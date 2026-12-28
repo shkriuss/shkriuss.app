@@ -317,6 +317,8 @@ As in [Notes](../notes/spec.md#removing-a-file-and-the-wipe), with
    deletes every `.part` file and the capture file.
 5. `secure_delete`, the checkpoint, and what a wipe cannot reach, as in
    Notes: a backup made before it, and old blocks of the flash storage.
+   The exception for an old copy in the database file is the same
+   ([Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5).
 
 ### Before the recovery key: the file key move
 

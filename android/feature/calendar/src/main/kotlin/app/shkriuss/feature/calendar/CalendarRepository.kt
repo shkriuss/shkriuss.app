@@ -10,6 +10,7 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.WriteAheadFile
 import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.data.oweRewrite
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.calendar.data.CalendarDatabase
@@ -365,6 +366,8 @@ class CalendarRepository(
             changedOne == null && counting != null && event.repeat != CalendarRules.ONCE -> DateDelete.Gone
             !isAnythingLeft(event, without = day, isChanged = changedOne != null) -> deletedOrGone(Undo.Action.EVENT_DELETED, deleteWithChangedDates(eventId))
             changedOne != null -> {
+                // Not a wipe, so nothing else notes that words were cleared.
+                database.oweRewrite()
                 val cancelled = checkNotNull(occurrenceWriter.update(changedOne.record.id) { stored(CalendarRules.cancelled(it)) })
                 deletedOrGone(Undo.Action.DATE_DELETED, listOf(UndoStep.Cancelled(cancelled.record.id, cancelled.changeNumber, before = changedOne)))
             }

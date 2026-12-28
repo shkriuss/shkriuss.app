@@ -494,7 +494,9 @@ file, and what can leave the phone, is in the
 [data inventory](../security/data-inventory.md#budget-appshkriussbudget).
 
 A deleted entry or category is deleted for good when its **Undo** ends:
-its content is cleared. A backup you made before that still holds it.
+its content is cleared. In rare cases an old copy of a few words can stay
+in Budget's own storage ([Privacy](privacy.md#what-each-app-stores)). A
+backup you made before that still holds it.
 Delete such a backup where you put it.
 
 To delete everything: in Android's Settings, open **Apps**, then

@@ -17,6 +17,13 @@ again with search. Its specification is
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first
   start.
+- The words of a deleted note now leave the database file for good once
+  the **Undo** has ended. Before, an old copy of a few of them could stay
+  in a part of the file that Notes no longer uses. Nobody could see it in
+  Notes, and it was in no backup and never synced. The first start after
+  the update clears what older versions left. A database of more than
+  100 MB is left as it is: that takes several hundred notes of the
+  greatest length.
 
 ## 1.1.1 (2026-12-28)
 

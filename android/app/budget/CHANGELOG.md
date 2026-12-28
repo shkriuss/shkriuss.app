@@ -15,6 +15,12 @@ month against the limits you plan. Its specification is
 - If the phone cannot open or make a file of the database, for example
   because it is full, Budget now says that it could not open your
   budget. Before, Budget could close without a message.
+- The amount, the note and the name of what you deleted now leave the
+  database file for good once the **Undo** has ended. Before, an old copy
+  of a few of them could stay in a part of the file that Budget no longer
+  uses. Nobody could see it in Budget, and it was in no backup and never
+  synced. The first start after the update clears what older versions
+  left.
 
 ## 1.1.1 (2026-12-27)
 

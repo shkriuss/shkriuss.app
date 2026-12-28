@@ -307,7 +307,8 @@ points 6 and 7). None works by itself: the app names each in its own code.
 
 1. **`SecureDelete`**, which the app adds to the builder of its database.
    It turns SQLite's `secure_delete` on, so the bytes that a write clears
-   are written over in the database file.
+   are written over in the database file. An old copy of a row can still
+   stay in the unused part of a page. Point 2 takes it out.
 2. **`WriteAheadFile`.** SQLite writes each change into the write-ahead
    file first, so what was wiped can still be there. `checkpointOrRetry`
    moves that file into the database file and cuts it to zero. The app
@@ -315,6 +316,19 @@ points 6 and 7). None works by itself: the app names each in its own code.
    was wiped. If a read stays open too long, or the database refuses it,
    it is tried again after 1, 5 and 30 seconds, in the scope that the app
    gives, and then at the next wipe or start. `tryCheckpoint` tries once.
+   - If words were cleared since the last time, SQLite first writes the
+     whole database file anew, with `VACUUM`. `RecordWriter` notes in the
+     file that this is owed, in the transaction of the wipe. The number
+     is SQLite's `application_id`: 0 to 3 is owed, 100 is done. No app
+     may use `application_id` for anything else.
+   - An app that clears words with a write that is neither a wipe nor a
+     deletion calls `oweRewrite` in the same transaction. So does one that
+     deletes a record which is in its wiped form already, such as an empty
+     note.
+   - When it does not begin, and what happens when it fails, is in
+     [ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew).
+     A checkpoint that could not write the file anew still counts as
+     finished.
 3. **`UndoTurns`**, which the class with the app's snackbar implements.
    The write that makes an **Undo**, the write of a pressed one and the
    work in `inTurn` run one at a time. The sweep, also the one before a
@@ -869,7 +883,8 @@ a wrong migration and a missing step fail.
 | `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that; a folder that cannot be listed, or whose names cannot be read, which never counts as empty and is never removed; and a **Start empty** that a start could not see, which never takes what the user added since. |
-| `WriteAheadFileTest` | `core/data` | With `SecureDelete` and a checkpoint, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, and that any other failure goes to the caller. |
+| `WriteAheadFileTest` | `core/data` | With `SecureDelete` and the cut of the write-ahead file alone, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, that any other failure goes to the caller, and that a second checkpoint waits for the first. |
+| `RewriteTest` | `core/data` | An old copy of a wiped row, which `SecureDelete` leaves in the database file, is gone after the checkpoint, or after the one at the next start; every record is as it was. Which writes ask for a new file, also none that rolls back, and that it is written anew once for each time. Where it does not begin or fails, nothing is lost and it is tried again: when SQLite refuses it, when the storage is full or has too little room, on a file that is too large or damaged, and after three tries that the app did not outlive. A wipe while the file is written anew asks for one more; a read that is open sees its records to its end; a database in memory is left alone. |
 | `SystemSqliteTest` | `core/data` | The records are in the file, with write-ahead logging and no lock file; the database opens where no lock file can be made; storage that takes no file is refused with an `SQLException`, and works in the same run once it does; six instances in one process that open a new file at the same moment make one database and lose no record. |
 | `UndoSnackbarsTest` | `core/data` | The rules of the one snackbar of an app that wipes, on an app whose notes are in a map: how an Undo ends, a press that comes twice, late or while another write has the turn, a press that the database refuses, a leave at each moment, which records the sweep leaves alone, what sync is told, also while an Undo moves from one snackbar to the next, a wipe or a sweep that is refused, with both answers of the app, and a message that waits. |
 | `WipedAfterUndoTest` | `core/data` | `SecureDelete`, `WriteAheadFile` and `UndoSnackbars` together, on a real database file: once an Undo ended, no file holds what was deleted, also when a read outlasts the wipe, and what a pressed Undo brought back is whole. |
@@ -880,7 +895,9 @@ a wrong migration and a missing step fail.
 
 All of them run in `./gradlew check`, on the JVM with Robolectric. Their
 SQLite is Robolectric's, not a phone's. None of them runs on an emulator
-yet ([emulator-tests.md](../development/emulator-tests.md)).
+yet. `WipedWordsTest` of `feature/notes` does: it checks what a wipe
+leaves in the files with the SQLite of a real Android
+([emulator-tests.md](../development/emulator-tests.md#the-test-of-wiped-words)).
 
 ## With sync
 

@@ -522,8 +522,10 @@ it stores, file by file, and what can leave the phone, is in the
 [data inventory](../security/data-inventory.md#notes-appshkriussnotes).
 
 A deleted note or file is deleted for good when its **Undo** ends: its
-content is cleared and its file removed. A backup you made before that
-still holds it. Delete such a backup where you put it. A file of a
+content is cleared and its file removed. In rare cases an old copy of a
+few words can stay in Notes' own storage
+([Privacy](privacy.md#what-each-app-stores)). A backup you made before
+that still holds it. Delete such a backup where you put it. A file of a
 deleted note that comes with the time of the note's deletion, or a
 later one, is not removed. If a restore brought it, it shows nowhere,
 but stays stored and goes into later backups. If sync brought it, only
