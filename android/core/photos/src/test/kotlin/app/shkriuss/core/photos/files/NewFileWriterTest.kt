@@ -33,7 +33,7 @@ class NewFileWriterTest {
 
     private val folder by lazy { temporary.newFolder() }
     private val keys by lazy { SoftwareKeysApp(File(folder, "shk-keys"), AppName.of("test")) }
-    private val records by lazy { TestRecords(StreamStore(File(folder, "files"))) }
+    private val records by lazy { TestRecords() }
     private val usable = MutableStateFlow(true)
     private val fileKeys = Mutex()
     private val writer by lazy { NewFileWriter(records, keys.crypto.files, usable, fileKeys) }
@@ -102,7 +102,7 @@ class NewFileWriterTest {
 
     @Test
     fun noFolderForTheStreamsStoresNothing() = runBlocking {
-        val blocked = TestRecords(StreamStore(File(folder, "blocked").apply { writeBytes(byteArrayOf(1)) }))
+        val blocked = TestRecords().apply { store.folder.writeBytes(byteArrayOf(1)) }
 
         val written = NewFileWriter(blocked, keys.crypto.files, usable, fileKeys).write { it.write(1) }
 

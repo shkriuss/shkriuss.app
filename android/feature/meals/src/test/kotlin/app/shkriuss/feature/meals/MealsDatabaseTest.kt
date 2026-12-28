@@ -45,7 +45,7 @@ class MealsDatabaseTest {
     }
 
     private fun repositoryOn(database: MealsDatabase) =
-        MealsRepository(database, clockAt(), TestIdSource(), StreamStore(temporary.newFolder("photos")))
+        MealsRepository(database, clockAt(), TestIdSource(), StreamStore(MealsDatabase.file(PhoneContext(context, temporary.newFolder()))))
 
     @Test
     fun theNewestSchemaFollowsTheRecordConventions() {

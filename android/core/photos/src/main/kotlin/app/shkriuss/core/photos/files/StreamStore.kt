@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos.files
 
 import app.shkriuss.core.crypto.StreamLength
+import app.shkriuss.core.data.DatabaseWithFiles
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -21,15 +22,15 @@ import java.util.concurrent.atomic.AtomicLong
  * removed after its record is wiped, so a stop leaves at most a stream
  * that no record needs.
  *
- * The app gives the folder. It must name the same folder for its
- * `DatabaseFile` of `core/data`, or a damaged database that is put aside
- * leaves the files behind, and the next start deletes them
+ * The folder is the one that the app's [DatabaseWithFiles] names, and
+ * never another: a damaged database that is put aside then takes the files
+ * with it. Files that stay behind are deleted at the next start
  * (docs/architecture/data.md, "A damaged file").
  */
-class StreamStore(
+class StreamStore(databaseFile: DatabaseWithFiles) {
     /** The folder of the streams, in the app's no-backup files folder. It is made when the first stream is written. */
-    val folder: File,
-) {
+    val folder: File = databaseFile.filesFolder
+
     private val changes = AtomicLong()
 
     /** Counts the streams written, moved in and removed while the app runs: what was worked out from the folder is out of date once it moves. */

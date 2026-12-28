@@ -60,10 +60,11 @@ enum class Remains {
  * of files that the records name, in the no-backup files folder. They go
  * aside with the database: with an empty one, the app would delete those
  * files as files that no record needs. So there is no default: an app
- * that stores no files says so with an empty list. A database file that is
+ * that stores no files says so with an empty list, and one that keeps them
+ * with `core/photos` makes a [DatabaseWithFiles]. A database file that is
  * empty or gone counts as damaged too, if the app had one ([remains]).
  */
-class DatabaseFile(
+open class DatabaseFile(
     /** The app. */
     val context: Context,
     /** The file name, in the app's database folder. */

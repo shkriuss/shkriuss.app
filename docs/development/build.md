@@ -368,9 +368,9 @@ second build must write the same mapping file, or the release stops. See
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
-  `WriteAheadFileTest`, `RewriteTest`, `SystemSqliteTest`,
-  `UndoSnackbarsTest`, `WipedAfterUndoTest` and `SampleMigrationTest`,
-  and `core/testing` has
+  `DatabaseWithFilesTest`, `WriteAheadFileTest`, `RewriteTest`,
+  `SystemSqliteTest`, `UndoSnackbarsTest`, `WipedAfterUndoTest` and
+  `SampleMigrationTest`, and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the form of an ID, the "changed
   since" query, reads that fail and are tried again, the clock of the
@@ -725,8 +725,9 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 15 test classes with 100 tests. The file part: the
-  folder of streams, its parts, what a sweep takes and what it could not
+- `core/photos` has 15 test classes with 102 tests. The file part: the
+  folder of streams, which comes only from the app's database file and
+  goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
   (`StreamStoreTest`); a new file whose key cannot be made, whose stream
   cannot be stored, whose content fails, or whose app locks, of which

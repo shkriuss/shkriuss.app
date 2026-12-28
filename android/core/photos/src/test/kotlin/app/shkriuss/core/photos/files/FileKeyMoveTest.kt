@@ -1,11 +1,8 @@
 package app.shkriuss.core.photos.files
 
-import android.app.Application
 import android.database.SQLException
-import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
-import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.putDamagedAside
 import java.io.File
@@ -47,12 +44,10 @@ class FileKeyMoveTest {
     private val folder by lazy { temporary.newFolder() }
     private val keys by lazy { SoftwareKeysApp(File(folder, "shk-keys"), AppName.of("test")) }
     private val crypto get() = keys.crypto
-    private val records by lazy { TestRecords(StreamStore(File(folder, "files"))) }
+    private val databaseFile by lazy { testDatabaseFile() }
+    private val records by lazy { TestRecords(StreamStore(databaseFile)) }
     private val usable = MutableStateFlow(true)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val databaseFile by lazy {
-        DatabaseFile(ApplicationProvider.getApplicationContext<Application>(), "test.db", folders = listOf("files"))
-    }
     private var openUndo: Set<String> = emptySet()
     private val ended = AtomicInteger()
 

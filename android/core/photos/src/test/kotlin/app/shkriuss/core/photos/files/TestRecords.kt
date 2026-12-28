@@ -1,14 +1,22 @@
 package app.shkriuss.core.photos.files
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.data.DatabaseWithFiles
+import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import java.util.concurrent.ConcurrentHashMap
+
+/** The database file of the test's app, with the folder of its files. Robolectric gives each test a phone with nothing on it. */
+internal fun testDatabaseFile(clock: TestClock = TestClock()): DatabaseWithFiles =
+    DatabaseWithFiles(ApplicationProvider.getApplicationContext<Application>(), "test.db", "files", clock)
 
 /**
  * The file records of an app, in memory: what an app's repository does
  * with its table, with no database. A record is the `id` of a file and its
  * wrapped key.
  */
-internal class TestRecords(override val store: StreamStore) : FileRecords {
+internal class TestRecords(override val store: StreamStore = StreamStore(testDatabaseFile())) : FileRecords {
     private val ids = TestIdSource()
 
     /** The records: each file with its wrapped key. */
