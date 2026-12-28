@@ -605,7 +605,7 @@ Wiped, a folder and a file:
    that the format asks for.
 2. A file whose stream is not on the phone, is not as long as its size
    says, or was found damaged since Drive started, is left out and counted,
-   as in [Notes](../notes/spec.md#writing), point 3. Its record goes in.
+   as in [Notes](../notes/spec.md#writing), point 4. Its record goes in.
 3. The dialogs show a progress bar and the percent, and the screen stays
    on. They have a button, **Stop**:
 
