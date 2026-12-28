@@ -67,6 +67,12 @@ class PermissionAllowListTest {
         "android.permission.HIDE_OVERLAY_WINDOWS",
     )
 
+    /** Shelf's allow list: the two of core/security only (docs/apps/shelf/spec.md, "Permissions"). */
+    private val shelf = listOf(
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.HIDE_OVERLAY_WINDOWS",
+    )
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -102,7 +108,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -113,6 +119,7 @@ class PermissionAllowListTest {
                 "meals" to meals.toSet(),
                 "calendar" to calendar.toSet(),
                 "trades" to trades.toSet(),
+                "shelf" to shelf.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -238,6 +245,27 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of trades)",
                 CheckApkRulesTask.permissionProblems(requests(*(trades + name).toTypedArray()), "trades"),
+            )
+        }
+    }
+
+    @Test
+    fun shelfsTwoPermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*shelf.toTypedArray()), "shelf"))
+    }
+
+    @Test
+    fun thePermissionsOfRemindersTheCameraAndTheNetworkFailInShelf() {
+        listOf(
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.USE_EXACT_ALARM",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.CAMERA",
+            "android.permission.INTERNET",
+        ).forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of shelf)",
+                CheckApkRulesTask.permissionProblems(requests(*(shelf + name).toTypedArray()), "shelf"),
             )
         }
     }

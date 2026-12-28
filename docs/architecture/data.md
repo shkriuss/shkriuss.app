@@ -335,9 +335,9 @@ points 6 and 7). None works by itself: the app names each in its own code.
    backup, and the move of the file keys run there, and leave alone the
    records that an **Undo** may still bring back.
 4. **`UndoSnackbars`**, the class with the snackbar itself. It decides
-   when an **Undo** is over, and wipes only then. Budget, Calendar
-   and Trades use it. Notes and Meals each have a class of their own with the same
-   rules.
+   when an **Undo** is over, and wipes only then. Budget, Calendar,
+   Trades and Shelf use it. Notes and Meals each have a class of their own
+   with the same rules.
    - A press takes its snackbar at once. Only its write waits for a turn.
    - A press that the database refuses keeps its **Undo** open, in a
      snackbar that says so.
@@ -602,15 +602,15 @@ its folder `shk-damaged/`:
   new one can start beside what is left of the old one, the marks
   included. No file is ever overwritten.
 - An app whose records name files gives `DatabaseFile` their folder, as
-  Notes and Meals do. Beside an empty database, the sweep at the start of
+  Notes, Meals and Shelf do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs. There is no
   default: an app that stores no files says so with an empty list.
-- An app that keeps its files with `core/photos`, as Meals does, makes one
+- An app that keeps its files with `core/photos`, as Meals and Shelf do, makes one
   `DatabaseWithFiles`. That is a `DatabaseFile` that names the folder
   once. The app gives the same one to its database and to `StreamStore`,
   which takes its folder from it, and from nowhere else. The function that
   opens the database takes a `DatabaseWithFiles` too, as
-  `MealsDatabase.open` does. So an app that gives its database a file that
+  `MealsDatabase.open` and `ShelfDatabase.open` do. So an app that gives its database a file that
   names no folder does not compile.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
@@ -656,7 +656,7 @@ its folder `shk-damaged/`:
   down there would put aside a file that is fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
-- In Notes and Meals, the rows of a database from before the recovery key
+- In Notes, Meals and Shelf, the rows of a database from before the recovery key
   need the random file keys. With a recovery key the app would delete
   those. It keeps them until the user deletes the last file that was put
   aside
