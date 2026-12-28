@@ -89,6 +89,15 @@ interface SyncContent {
      */
     fun mayHaveStream(fileId: String, length: Long): Boolean
 
+    /**
+     * True while a restore is moving in the stored stream of the file
+     * [fileId], also in the place of one that is here with its length but
+     * was found damaged. An app whose restore moves streams in answers
+     * this: what sync knows of the one that is here is not about the one
+     * that comes.
+     */
+    fun isMovingIn(fileId: String): Boolean = false
+
     /** Opens the stored stream of the file [fileId], which [hasStream] found. The caller closes it. */
     fun openStream(fileId: String): InputStream
 

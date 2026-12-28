@@ -16,6 +16,7 @@ import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.testing.FakeSyncApp
+import app.shkriuss.core.testing.FaultyStorage
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestSource
@@ -61,6 +62,8 @@ internal class MealsPhone(
     work: CoroutineContext = Dispatchers.IO,
     gateOpen: Flow<Boolean> = flowOf(true),
     syncApp: SyncApp = FakeSyncApp(),
+    /** Where the streams of the photos are read from. A test makes its reads fail. */
+    val storage: FaultyStorage = FaultyStorage(),
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
@@ -79,6 +82,7 @@ internal class MealsPhone(
         work = work,
         zone = { ZoneOffset.UTC },
         syncApp = syncApp,
+        openStream = storage::open,
     ).also { it.onScreen(true) }
     val repository get() = services.repository
     val store get() = repository.store

@@ -90,6 +90,9 @@ sealed interface BackupRefusal {
  * Each is one dialog. No step holds a title, a record or a file name.
  */
 sealed interface BackupStep {
+    /** "Checking your files", before a backup is written, at [percent] of their bytes, or with the circle while it is not known (null). */
+    data class CheckingFiles(val percent: Int? = null) : BackupStep
+
     /** "Writing the backup", at [percent] of the files, or with the circle while it is not known (null). */
     data class Writing(val percent: Int? = null) : BackupStep
 
@@ -102,8 +105,8 @@ sealed interface BackupStep {
     /**
      * The backup is written, and the file was read again and is whole. It
      * holds [notes] notes that are not deleted and [files] files.
-     * [leftOut] files are not on this phone or are damaged, and are not in
-     * it.
+     * [leftOut] files are missing or damaged on this phone, or cannot be
+     * read, and are not in it.
      */
     data class Written(val notes: Long, val files: Long, val leftOut: Long) : BackupStep
 
@@ -114,8 +117,8 @@ sealed interface BackupStep {
      * The backup is written, but it was not checked: the file could not be
      * read again, the keys could not be used, as once the phone is locked,
      * or what was read is not the backup just written, such as an older
-     * copy that a storage app handed back. [leftOut] files are not on this
-     * phone or are damaged, and are not in it.
+     * copy that a storage app handed back. [leftOut] files are missing or
+     * damaged on this phone, or cannot be read, and are not in it.
      */
     data class WrittenNotChecked(val leftOut: Long) : BackupStep
 
@@ -163,7 +166,7 @@ sealed interface BackupStep {
 
 /** True while a backup, its check or a restore runs: its dialog has no button, and the screen stays on. */
 val BackupStep.isWorking: Boolean
-    get() = this is BackupStep.Writing || this is BackupStep.Checking || this is BackupStep.Restoring
+    get() = this is BackupStep.CheckingFiles || this is BackupStep.Writing || this is BackupStep.Checking || this is BackupStep.Restoring
 
 /**
  * Backup and restore of Notes, on `Backups` of `core/backup`, as in Water
@@ -178,9 +181,12 @@ val BackupStep.isWorking: Boolean
  *   and before a backup. Notes never finishes a pending move at once: only
  *   [FileKeyMove] ends it, once every file key is sealed again (spec,
  *   "Before the recovery key: the file key move").
+ * - Then, before the document is opened, every file on the phone is read
+ *   to its end and checked ([FilesLook]): an older backup in the document
+ *   is whole until then.
  * - A backup is checked right after it is written: the file is read again
  *   to its last byte, as in Water.
- * - Each of the three shows how far it has come: its step is told again
+ * - Each of the four shows how far it has come: its step is told again
  *   each time the whole percent changes ([BackupProgress]).
  * - After a restore, the sweep runs, inside `NotesBackupContent.restore`.
  *
@@ -193,6 +199,7 @@ class NotesBackups(
     private val repository: NotesRepository,
     private val turns: UndoTurns,
     private val keyMove: FileKeyMove,
+    private val files: FilesLook,
     private val clock: Clock,
     private val zone: () -> ZoneId,
     private val work: CoroutineContext,
@@ -263,13 +270,24 @@ class NotesBackups(
      * Writes a backup into the document [to], and then reads it again and
      * checks everything a restore checks, so that a backup that cannot be
      * restored is found on the day it is made. First the deleted records
-     * are wiped, and the move of the file keys goes on. [show] gets the
-     * steps on the way, "Writing the backup" and "Checking the backup",
+     * are wiped, the move of the file keys goes on, and every file is
+     * looked at, which waits while Notes is locked or not on the screen.
+     * [show] gets the steps on the way, "Checking your files", "Writing the
+     * backup" and "Checking the backup",
      * with their percent. Returns how it ended.
      */
     suspend fun write(to: Uri, show: (BackupStep) -> Unit): BackupStep {
         if (!wipedFirst()) return BackupStep.NotWiped
         keyMove.run()
+        try {
+            // Without its keys no backup is made, and no file is read for nothing: the export below says why.
+            if (withContext(work) { crypto.backups.mayMakeBackup() }) {
+                files.run { done, total -> show(BackupStep.CheckingFiles(percentOf(BackupProgress(done, total)))) }
+            }
+        } catch (_: SQLException) {
+            return BackupStep.NotWritten
+        }
+        show(BackupStep.Writing())
         val export = try {
             when (val result = backups.export(to) { show(BackupStep.Writing(percentOf(it))) }) {
                 is ExportResult.Written -> result

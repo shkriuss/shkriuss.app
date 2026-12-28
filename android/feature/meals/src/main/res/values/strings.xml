@@ -119,9 +119,10 @@
     <string name="meals_app_lock_needs_repair">Needs repair</string>
 
     <!--
-        The dialogs of a backup and a restore. While Meals works, one of these three, with a progress bar and the
+        The dialogs of a backup and a restore. While Meals works, one of these four, with a progress bar and the
         percent under it, or a circle while the total is not known.
     -->
+    <string name="meals_backup_checking_photos">Checking your photos</string>
     <string name="meals_backup_writing">Writing the backup</string>
     <string name="meals_backup_checking">Checking the backup</string>
     <string name="meals_backup_restoring">Restoring the backup</string>
@@ -131,8 +132,8 @@
     <string name="meals_backup_written_text">The backup is written and checked. It holds %1$s and %2$s.</string>
     <!-- After the text of a backup that was written, when photos were left out. -->
     <plurals name="meals_backup_left_out">
-        <item quantity="one">%s photo is not on this phone or is damaged, and is not in this backup.</item>
-        <item quantity="other">%s photos are not on this phone or are damaged, and are not in this backup.</item>
+        <item quantity="one">%s photo is missing or damaged on this phone, or cannot be read, and is not in this backup. Keep your older backups: they may still hold it.</item>
+        <item quantity="other">%s photos are missing or damaged on this phone, or cannot be read, and are not in this backup. Keep your older backups: they may still hold them.</item>
     </plurals>
     <string name="meals_backup_not_usable_title">This backup cannot be used</string>
     <string name="meals_backup_not_usable_text">Meals wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.</string>

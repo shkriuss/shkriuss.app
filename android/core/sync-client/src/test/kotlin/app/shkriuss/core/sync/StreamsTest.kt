@@ -937,12 +937,38 @@ class StreamsTest : SyncTest() {
 
     /** A restore puts a whole stream in the place of a cut one, which counted as damaged. The deletion comes just before. */
     @Test
-    fun aFileWhoseStreamARestoreMovesInNowKeepsItsVersionThatWouldWin() = runBlocking {
+    fun aFileWhoseStreamARestoreMovesInNowKeepsItsVersionThatWouldWin() = aRestoreReplacesNow(bytes.copyOf(100))
+
+    @Test
+    fun aFileWhoseDamagedStreamOfTheRightLengthARestoreReplacesNowKeepsItsVersionThatWouldWin() = aRestoreReplacesNow(ByteArray(bytes.size))
+
+    /** The copy in the backup can be damaged too, or its move can fail. The server may still have the stream. */
+    @Test
+    fun aDamagedStreamThatARestoreLeavesHereIsStillFetched() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()
         phone.deleteForGood(id)
         phone.runUntilQuiet()
-        tablet.content.streamFile(id).writeBytes(bytes.copyOf(100))
+        tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
+
+        tablet.removeAndUndo(id)
+        tablet.content.movingIn = setOf(id)
+        tablet.fetchAll()
+        tablet.content.movingIn = emptySet()
+        tablet.client.lookAgainAfterRestore()
+
+        assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+    }
+
+    /** The older deletion of a file comes while a restore moves in its stream, in the place of [damaged], which sync knows not to fit. */
+    private fun aRestoreReplacesNow(damaged: ByteArray) = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.content.streamFile(id).writeBytes(damaged)
         tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
 
         tablet.removeAndUndo(id)
@@ -952,10 +978,49 @@ class StreamsTest : SyncTest() {
 
         tablet.content.streamFile(id).writeBytes(bytes)
         tablet.content.movingIn = emptySet()
+        tablet.client.lookAgainAfterRestore()
         tablet.runUntilQuiet()
         phone.runUntilQuiet()
         assertEquals("the file is back on every phone", tablet.records(), phone.records())
         assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
+    }
+
+    /** The server never got the file, so nothing can be fetched: only the stream that a restore brings can be sent. */
+    @Test
+    fun aDamagedStreamThatARestoreReplacedIsSentToTheServer() = runBlocking {
+        val phone = device("phone")
+        val id = phone.addFile("photo.jpg", bytes).record.id
+        phone.sendAll(comparison = false)
+        listed(phone)
+        phone.content.streamFile(id).writeBytes(ByteArray(bytes.size) { 1 })
+        phone.moveStreams()
+        assertEquals("damaged, so the app wants it fetched", StreamWork.FETCH, listed(phone).single().work)
+
+        // A restore of another file: this one is still damaged.
+        phone.client.lookAgainAfterRestore()
+        assertEquals(StreamWork.FETCH, listed(phone).single().work)
+
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.client.lookAgainAfterRestore()
+        phone.runUntilQuiet()
+
+        assertEquals("the file is on the server", setOf(id), server.streams.keys.map { (fileId, _) -> fileId }.toSet())
+        assertEquals("and its record", setOf(id), server.ids(LISTS.value))
+        assertEquals("nothing is left to do", emptyList<ListedStream>(), listed(phone))
+    }
+
+    @Test
+    fun aDamagedStreamThatARestoreReplacedIsNotFetchedAgain() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET here = 0, doesNotFit = 1") }
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+
+        tablet.content.streamFile(id).writeBytes(bytes)
+        tablet.client.lookAgainAfterRestore()
+
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
     }
 
     @Test

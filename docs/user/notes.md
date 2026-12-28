@@ -118,6 +118,10 @@ opens. Pick one file or several.
   1 GB of files. Notes tries at most 42 files of one pick. It says which
   files were not added, and why.
 - While a file is added, its row says "Adding ticket.jpg", with a bar.
+- From the next version on, Notes does not add a file that came
+  incomplete from the app you picked it in: "Could not read ticket.jpg.
+  Pick it again." If Notes says so each time, save the file on the phone
+  first, and add it from there.
 - Each file shows under the text, under **Files**: a small picture for
   an image, its name and its size. Its **More** button has **Save a
   copy** and **Remove**. **Remove** says "File removed", with **Undo**.
@@ -140,7 +144,10 @@ A file that cannot be opened says why in its row:
 Before you remove a damaged file, try to get it back:
 
 1. Restore a backup that holds it, if you have one. That can bring the
-   file back.
+   file back. From the next version on, a restore replaces the damaged
+   copy while the file's row says "This file is damaged". After Notes was
+   closed, open the image, or tap **Save a copy**, once first, so that
+   Notes finds the damage again.
 2. If it still says so and sync is on, tap **Save a copy** for it on
    your other phones. It may be whole there.
 3. Then tap **Remove** here, and add the file again, from that copy or
@@ -201,7 +208,11 @@ Make a backup:
    and enter the same 24 words. Otherwise tap **Create a recovery key**.
 3. Android's file picker opens, with a name such as
    `notes-2026-11-24.shkbackup`. Pick a place and tap **Save**.
-4. Notes writes the file, reads it again and checks it, with a bar and
+4. From the next version on, Notes first reads every file and checks
+   that it is whole: "Checking your files". If you leave Notes or it
+   locks meanwhile, it waits, and goes on when you are back and have
+   unlocked it.
+5. Notes writes the backup, reads it again and checks it, with a bar and
    the percent. The screen stays on meanwhile. It says "Backup written",
    and how many notes and files the backup holds.
 
@@ -212,10 +223,15 @@ Make a backup:
   length, is left out of the backup. The note keeps it, and the dialog
   says how many files are not in the backup. A file that sync brought
   before its note is in neither the backup nor that count until its
-  note is here: wait for the note before you rely on such a backup. A
-  file damaged in another way goes into the backup as it is, and stays
-  damaged after a restore: Notes finds that only when it opens the
-  file. Keep the original of a file you need.
+  note is here: wait for the note before you rely on such a backup.
+- From the next version on, a file that is damaged in another way, or
+  that the phone cannot read, is left out and counted too. If you see
+  that count, keep your older backups: they may still hold the file. Save
+  the new backup beside them, not over one of them.
+- In version 1.1.1, a file damaged in another way goes into the backup as
+  it is, and a file that the phone cannot read stops every backup. Notes
+  finds such damage only when it opens the file. Keep the original of a
+  file you need.
 - A backup holds all your files, so it is about as large as they are:
   1 GB of files makes a backup of about 1 GB. Writing and checking it
   takes a while. Keep Notes open until it is done. If Android stops
@@ -622,9 +638,11 @@ Limits of backups:
     Make it again, with Notes on the screen.
 15. A file that is damaged but has the right length stays damaged after
     a restore of a good copy of it: a restore brings no stored copy for
-    a file whose stored copy has the right length. Go on with the next
-    step for a damaged file ([Files](#files)). Removing it and restoring
-    again does not bring it back, because the removal is the newer edit.
+    a file whose stored copy has the right length. The next version
+    replaces it ([Files](#files)): keep the file and the backup until
+    then, or go on with the next step for a damaged file. Removing it and
+    restoring again does not bring it back, because the removal is the
+    newer edit.
 
 Limits of deleting:
 

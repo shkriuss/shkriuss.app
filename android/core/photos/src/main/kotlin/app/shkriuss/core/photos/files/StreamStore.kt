@@ -37,9 +37,10 @@ class StreamStore(databaseFile: DatabaseWithFiles) {
     val changeCount: Long get() = changes.get()
 
     /**
-     * The `id` of each file whose stream a restore moves in now: its record
-     * is there, and its stream comes next. While it does not, sync must not
-     * take the file for one that is not on this phone.
+     * The `id` of each file whose stream a restore moves in now, because
+     * the one here is missing or damaged: its record is there, and its
+     * stream comes next. While it does not, sync must not take the file for
+     * one that is not on this phone.
      */
     @Volatile
     var movingIn: Set<String> = emptySet()

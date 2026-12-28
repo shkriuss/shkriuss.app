@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /** Whether a file can be opened, and if not, why (docs/apps/meals/spec.md, "Photos that cannot be opened"). The app gives the words. */
 enum class FileState {
@@ -39,6 +40,24 @@ enum class FileState {
     /** It is damaged: its wrapped key or its stream is damaged, cut, or of the wrong length. */
     DAMAGED,
 }
+
+/** How a read of a stream from its start to its end went ([StreamReader.readThrough]). */
+internal enum class StreamEnd {
+    /** It ended without an error, with as many bytes as the file's record says. */
+    WHOLE,
+
+    /** A part of it is damaged, cut or swapped. */
+    DAMAGED,
+
+    /** The storage could not read it. This is no damage: another read may go well. */
+    UNREADABLE,
+
+    /** Every byte of it could be read. Whether they are right is not known, because its key cannot be used now. */
+    NOT_JUDGED,
+}
+
+/** How a read of a stored stream went ([end]), and which [stream] of its file it read ([StreamReader.streamOf]). */
+internal class ReadThrough(val end: StreamEnd, val stream: Int)
 
 /**
  * Reads the encrypted files of an app: the state of each, its content
@@ -84,13 +103,19 @@ class StreamReader(
         movedIn.update { it + 1 }
     }
 
+    /** Which stream of the file [id] is on the phone now: a number that goes up when sync or a restore moves in a new one. */
+    internal fun streamOf(id: String): Int = damaged.streamOf(id)
+
+    /** True if a read found the stream of the file [id] damaged while the app runs, and it is still that stream. */
+    internal fun isFoundDamaged(id: String): Boolean = id in damaged
+
     /**
      * The state of the file [id] of [size] bytes, from its stream on the
      * phone and from what `FileCrypto` answers for its key. A look at the
      * storage that fails says nothing against the file: the read of it
      * fails too, and says so. A read of the database that fails throws its
-     * `SQLException`. Once a read, an image or a copy, met damage, the
-     * file is damaged from then on.
+     * `SQLException`. Once a read, an image, a copy or the look before a
+     * backup, met damage, the file is damaged from then on.
      */
     suspend fun stateOf(id: String, size: Long): FileState = withContext(work) {
         val store = records.store
@@ -128,6 +153,87 @@ class StreamReader(
             throw failed
         }
         OpenFile(decrypting) { damaged.found(id, stream) }
+    }
+
+    /** Opens the stream of the file [id] as it is stored, encrypted. Throws an [IOException] if it cannot be opened. */
+    internal fun openStored(id: String): InputStream = openStream(records.store.stream(id))
+
+    /**
+     * Reads the stored stream of the file [id] of [size] bytes to its end
+     * and checks each segment with the file's key, for the look before a
+     * backup ([FilesLook]). [read] gets the bytes read so far. Nothing
+     * decrypted is kept or written. A damaged stream is damaged from now
+     * on, as after every other read. One that is whole now no longer is,
+     * whatever a read before said: a fault of the storage can pass. When
+     * the file's key cannot be used, for example because it was given up,
+     * its stream is read as it is stored, so that one that cannot be read
+     * is found all the same. It does not wait for the keys as [open] does:
+     * [FilesLook] calls it only while they may be used, and stops it when
+     * that ends.
+     */
+    internal suspend fun readThrough(id: String, size: Long, read: (bytes: Long) -> Unit): ReadThrough = withContext(work) {
+        val stream = damaged.streamOf(id)
+        val end = readToEnd(id, size, { openStored(id) }, read)
+        if (end == StreamEnd.DAMAGED) damaged.found(id, stream)
+        if (end == StreamEnd.WHOLE) damaged.foundWhole(id, stream)
+        ReadThrough(end, stream)
+    }
+
+    /**
+     * Reads a copy of the stream of the file [id] of [size] bytes, such as
+     * the one in a backup, which [open] opens, as [readThrough] reads the
+     * stored one. It changes nothing that is known of the stored one.
+     */
+    internal suspend fun readCopy(id: String, size: Long, open: () -> InputStream): StreamEnd = withContext(work) { readToEnd(id, size, open) {} }
+
+    private suspend fun readToEnd(id: String, size: Long, open: () -> InputStream, read: (bytes: Long) -> Unit): StreamEnd {
+        val key = try {
+            records.wrappedKeyOf(id)?.let { crypto.files.unwrap(id, it) }
+        } catch (_: IOException) {
+            // Damaged, given up or not usable now: this says nothing of the stream.
+            null
+        }
+        val input = try {
+            open()
+        } catch (_: IOException) {
+            return StreamEnd.UNREADABLE
+        }
+        return try {
+            val count = count(key?.decryptingStream(id, input) ?: input, read)
+            when {
+                key == null -> StreamEnd.NOT_JUDGED
+                count == size -> StreamEnd.WHOLE
+                else -> StreamEnd.DAMAGED
+            }
+        } catch (_: BlobException) {
+            // The key opened, and the stream is as long as this version writes it: whatever is wrong in it is damage.
+            StreamEnd.DAMAGED
+        } catch (_: IOException) {
+            StreamEnd.UNREADABLE
+        } finally {
+            try {
+                input.close()
+            } catch (_: IOException) {
+                // The reads gave the answer: a close that fails after them changes nothing.
+            }
+        }
+    }
+
+    /**
+     * Reads [input] to its end and counts its bytes. It stops between two
+     * reads when its coroutine is cancelled, and lets others go on there: a
+     * lock is only told to this read if the coroutine that hears of it runs.
+     */
+    private suspend fun count(input: InputStream, read: (bytes: Long) -> Unit): Long {
+        val buffer = ByteArray(BUFFER)
+        var count = 0L
+        while (true) {
+            yield()
+            val now = input.read(buffer)
+            if (now < 0) return count
+            count += now
+            read(count)
+        }
     }
 
     /**
@@ -263,8 +369,10 @@ class StreamReader(
     /**
      * The files whose stream a read found damaged while the app runs. A
      * file's stream changes only when sync or a restore moves in a new
-     * one: until then it stays damaged. A read that began before that move
-     * read the stream of before, and says nothing of the new one.
+     * one: until then it stays damaged, unless the look before a backup
+     * reads all of it without an error ([readThrough]). A read that began
+     * before that move read the stream of before, and says nothing of the
+     * new one.
      */
     private class DamagedStreams {
         private val fileIds = HashSet<String>()
@@ -280,6 +388,12 @@ class StreamReader(
         @Synchronized
         fun found(id: String, stream: Int) {
             if (streamOf(id) == stream) fileIds += id
+        }
+
+        /** A read of all of [stream] of the file [id] was whole: what a read before found was a fault that passed. */
+        @Synchronized
+        fun foundWhole(id: String, stream: Int) {
+            if (streamOf(id) == stream) fileIds -= id
         }
 
         /** Another stream of the file [id] moved in. */

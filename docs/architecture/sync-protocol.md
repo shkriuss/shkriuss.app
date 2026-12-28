@@ -1580,7 +1580,7 @@ Rules that keep every device ending the same:
    deleted record that is not wiped yet is held back. Otherwise
    another device could wipe it while **Undo** is still open on the
    first device, and **Undo** would bring back an empty record. Today
-   Notes, Budget, Meals, Calendar and Trades wipe.
+   Notes, Budget, Meals, Calendar, Trades and Shelf wipe.
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
     the time of the record it belongs to, as below, or to repair a time
@@ -1602,11 +1602,13 @@ Rules that keep every device ending the same:
     2.1, and devices would send it back and forth
     ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
     Meals does the same for a photo of a meal
-    ([Meals' spec](../apps/meals/spec.md#sync), point 3), and Trades for
-    a buy or sell of a trade
-    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5), and
-    Budget for a limit of a category
-    ([Budget's spec](../apps/budget/spec.md#a-limit-of-a-deleted-category)).
+    ([Meals' spec](../apps/meals/spec.md#sync), point 3), Trades for a
+    buy or sell of a trade
+    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5), Budget
+    for a limit of a category
+    ([Budget's spec](../apps/budget/spec.md#a-limit-of-a-deleted-category)),
+    and Shelf for a photo of an item
+    ([Shelf's spec](../apps/shelf/spec.md#deleting-and-the-wipe)).
     Calendar does it with two records of one kind: when two phones each
     changed the same date of a repeating event, the changed record that
     is older is deleted and wiped with the `updatedAt` of the one that
@@ -1736,6 +1738,11 @@ cursor still moves past it.
    if the file is deleted or cannot be read now, nothing changes: the
    Sync app gets no bytes of a file that the user removes meanwhile, and
    **Undo** can bring that file back.
+   A restore can put a whole stream in the place of a damaged one
+   ([backup-format.md](backup-format.md#the-restore-rule), point 5). So
+   after a restore, an app that does this hashes again each stream that
+   did not fit. One that fits now is on this phone again: it is not
+   fetched, and it goes to the server if the server may not have it.
 4. When every chunk of a stream is on the server, the Sync app calls
    `streamSent`. Only then does the file's record go into a batch.
    So an honest server never has a record whose file is missing.
@@ -2308,7 +2315,8 @@ The server:
    file that a restore brings back on the device that deleted it: before
    the deletion goes out, before and after its chunks go, and when the
    user removes it again and takes that back before its bytes came. A
-   stream that is missing here, which a comparison fetches.
+   stream that is missing here, which a comparison fetches. A damaged
+   stream that a restore replaced, which is sent and not fetched.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 

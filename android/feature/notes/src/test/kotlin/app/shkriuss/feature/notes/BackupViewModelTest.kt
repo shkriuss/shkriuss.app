@@ -475,4 +475,22 @@ class BackupViewModelTest {
         waitForTheEnd()
         assertTrue(state.step is BackupStep.Written)
     }
+
+    @Test
+    fun aBackupStartsWithTheLookThroughTheFilesWhichWaitsWhileNotesIsAway() {
+        giveKeys()
+        phone.add(phone.note("Trip"), picked("ticket.jpg", 2_400))
+        phone.services.onScreen(false)
+
+        model.write(document)
+
+        assertTrue("from the first moment", state.step is BackupStep.CheckingFiles)
+        waitFor { it == BackupStep.CheckingFiles(0) }
+        model.close()
+        assertEquals("a dialog with no button cannot be closed", BackupStep.CheckingFiles(0), state.step)
+        assertFalse("the document was not opened", TestDocuments.file(checkNotNull(document.lastPathSegment)).exists())
+        phone.services.onScreen(true)
+        waitForTheEnd()
+        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), state.step)
+    }
 }

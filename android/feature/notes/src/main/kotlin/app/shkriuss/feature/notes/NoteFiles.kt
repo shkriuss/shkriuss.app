@@ -9,8 +9,6 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
 import app.shkriuss.core.crypto.FileKey
-import java.io.File
-import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -30,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
  * One file the system's "open document" screen gave (docs/apps/notes/spec.md,
@@ -43,7 +42,11 @@ interface PickedFile {
     /** The type the picker gives, or null. */
     fun type(): String?
 
-    /** The size the picker reports, for the progress bar only, or null. The count of the bytes read is the truth. */
+    /**
+     * The size the picker reports, for the progress bar, or null. The count
+     * of the bytes read is the size. A file of which fewer bytes come than
+     * this says came incomplete, and is not added.
+     */
     fun reportedSize(): Long?
 
     /** Opens the file to read it. Throws [IOException] or [SecurityException] if it cannot be read now. */
@@ -165,16 +168,17 @@ class FileReader(
     /** True if a keyset file is damaged: then no file opens until the recovery key repairs it or the files are given up. */
     private val keysetIsDamaged: () -> Boolean,
     private val work: CoroutineContext,
-    /** Opens the stream file of a file for reading. Tests pass one that fails. */
-    private val openStream: (File) -> InputStream = ::FileInputStream,
+    /** Opens the stream of the file with this `id` for reading. Tests pass one that fails. */
+    private val openStream: (fileId: String) -> InputStream = repository.store::open,
 ) {
     private val copying = Mutex()
 
     /**
      * The files whose stream a read found damaged while Notes runs. A
      * stream changes only when sync or a restore moves in a new one
-     * ([streamMovedIn]): until then it stays damaged. Used only while
-     * holding its own lock, as [replaced].
+     * ([streamMovedIn]): until then it stays damaged, unless the look
+     * before a backup reads all of it without an error ([readThrough]).
+     * Used only while holding its own lock, as [replaced].
      */
     private val foundDamaged = mutableSetOf<String>()
 
@@ -200,7 +204,10 @@ class FileReader(
     }
 
     /** How many new streams of the file [fileId] moved in so far. A read asks before it opens the stream. */
-    private fun replacedSoFar(fileId: String): Int = synchronized(foundDamaged) { replaced[fileId] ?: 0 }
+    internal fun replacedSoFar(fileId: String): Int = synchronized(foundDamaged) { replaced[fileId] ?: 0 }
+
+    /** True if a read found the stream of the file [fileId] damaged while Notes runs, and it is still that stream. */
+    fun isFoundDamaged(fileId: String): Boolean = synchronized(foundDamaged) { fileId in foundDamaged }
 
     /**
      * Keeps that a read found the stream of the file [fileId] damaged. It
@@ -214,19 +221,31 @@ class FileReader(
         }
     }
 
+    /** Takes back what [markDamaged] kept of the file [fileId], for a read of that same stream that was whole. */
+    private fun markWhole(fileId: String, replacedBefore: Int) {
+        synchronized(foundDamaged) {
+            if (replacedSoFar(fileId) == replacedBefore) foundDamaged -= fileId
+        }
+    }
+
     /**
      * The state of [file], from its stream on the phone and from what
      * `FileCrypto` answers for its key. A read of the database that fails
      * throws its `SQLException`: the screen shows that it cannot open the
-     * notes. A stream of the right length is
-     * checked segment by segment only as it is read: once a read, an
-     * image or a copy, met damage, the file is damaged from then on.
+     * notes. A look at the storage that fails says nothing against the
+     * file: only a stream that is certainly not here is missing. A stream
+     * of the right length is checked segment by segment only as it is read:
+     * once a read, an image, a copy or the look before a backup, met
+     * damage, the file is damaged from then on.
      */
     suspend fun stateOf(file: NoteFile): FileState = withContext(work) {
         val store = repository.store
+        // Before the look at its length: a stream that moves in between the two is whole, not damaged.
+        val isHere = store.has(file.id)
+        val mayBeWhole = store.mayBeWhole(file.id, file.size)
         when {
-            !store.has(file.id) -> FileState.NOT_ON_PHONE
-            !store.isWhole(file.id, file.size) || synchronized(foundDamaged) { file.id in foundDamaged } -> FileState.DAMAGED
+            !mayBeWhole && !isHere -> FileState.NOT_ON_PHONE
+            !mayBeWhole || isFoundDamaged(file.id) -> FileState.DAMAGED
             else -> try {
                 val wrapped = repository.wrappedKeyOf(file.id) ?: return@withContext FileState.NOT_ON_PHONE
                 files.unwrap(file.id, wrapped)
@@ -249,7 +268,7 @@ class FileReader(
         val wrapped = repository.wrappedKeyOf(file.id) ?: throw FileNotFoundException("The file is deleted")
         val key = files.unwrap(file.id, wrapped)
         val replacedBefore = replacedSoFar(file.id)
-        val input = openStream(repository.store.stream(file.id))
+        val input = openStream(file.id)
         val decrypting = try {
             key.decryptingStream(file.id, input)
         } catch (failed: Exception) {
@@ -258,6 +277,101 @@ class FileReader(
             throw failed
         }
         Noticing(decrypting) { markDamaged(file.id, replacedBefore) }
+    }
+
+    /** How a read of a stream from its start to its end went ([readThrough]). */
+    enum class StreamEnd {
+        /** It ended without an error, with as many bytes as the file's record says. */
+        WHOLE,
+
+        /** A part of it is damaged, cut or swapped. */
+        DAMAGED,
+
+        /** The storage could not read it. This is no damage: another read may go well. */
+        UNREADABLE,
+
+        /** Every byte of it could be read. Whether they are right is not known, because its key cannot be used now. */
+        NOT_JUDGED,
+    }
+
+    /** How a read of a stored stream went ([end]), and which stream it read: the one after [replacedBefore] new ones ([replacedSoFar]). */
+    internal class ReadThrough(val end: StreamEnd, val replacedBefore: Int)
+
+    /**
+     * Reads the stored stream of the file [fileId] of [size] bytes to its
+     * end and checks each segment with the file's key, for the look before
+     * a backup (`FilesLook`). [read] gets the bytes read so far. Nothing
+     * decrypted is kept or written. A damaged stream is damaged from now
+     * on, as after every other read. One that is whole now no longer is,
+     * whatever a read before said: a fault of the storage can pass. When
+     * the file's key cannot be used, for example because it was given up,
+     * its stream is read as it is stored, so that one that cannot be read
+     * is found all the same.
+     */
+    internal suspend fun readThrough(fileId: String, size: Long, read: (bytes: Long) -> Unit): ReadThrough = withContext(work) {
+        val replacedBefore = replacedSoFar(fileId)
+        val end = readToEnd(fileId, size, { openStream(fileId) }, read)
+        if (end == StreamEnd.DAMAGED) markDamaged(fileId, replacedBefore)
+        if (end == StreamEnd.WHOLE) markWhole(fileId, replacedBefore)
+        ReadThrough(end, replacedBefore)
+    }
+
+    /**
+     * Reads a copy of the stream of the file [fileId] of [size] bytes, such
+     * as the one in a backup, which [open] opens, as [readThrough] reads
+     * the stored one. It changes nothing that is known of the stored one.
+     */
+    internal suspend fun readCopy(fileId: String, size: Long, open: () -> InputStream): StreamEnd =
+        withContext(work) { readToEnd(fileId, size, open) {} }
+
+    private suspend fun readToEnd(fileId: String, size: Long, open: () -> InputStream, read: (bytes: Long) -> Unit): StreamEnd {
+        val key = try {
+            repository.wrappedKeyOf(fileId)?.let { files.unwrap(fileId, it) }
+        } catch (_: IOException) {
+            // Damaged, given up or not usable now: this says nothing of the stream.
+            null
+        }
+        val input = try {
+            open()
+        } catch (_: IOException) {
+            return StreamEnd.UNREADABLE
+        }
+        return try {
+            val count = count(key?.decryptingStream(fileId, input) ?: input, read)
+            when {
+                key == null -> StreamEnd.NOT_JUDGED
+                count == size -> StreamEnd.WHOLE
+                else -> StreamEnd.DAMAGED
+            }
+        } catch (_: BlobException) {
+            // The key opened, and the stream is as long as this version writes it: whatever is wrong in it is damage.
+            StreamEnd.DAMAGED
+        } catch (_: IOException) {
+            StreamEnd.UNREADABLE
+        } finally {
+            try {
+                input.close()
+            } catch (_: IOException) {
+                // The reads gave the answer: a close that fails after them changes nothing.
+            }
+        }
+    }
+
+    /**
+     * Reads [input] to its end and counts its bytes. It stops between two
+     * reads when its coroutine is cancelled, and lets others go on there: a
+     * lock is only told to this read if the coroutine that hears of it runs.
+     */
+    private suspend fun count(input: InputStream, read: (bytes: Long) -> Unit): Long {
+        val buffer = ByteArray(BUFFER)
+        var count = 0L
+        while (true) {
+            yield()
+            val now = input.read(buffer)
+            if (now < 0) return count
+            count += now
+            read(count)
+        }
     }
 
     /** A decrypted stream that tells [onDamage] when a read meets a damaged segment. */
@@ -541,6 +655,9 @@ class FileAdds(
         if (now) repository.giveUpNewNote(noteId)
     }
 
+    /** True while a file was added whose record may not be flushed to storage yet. Used only by [runAdds]. */
+    private var notFlushed = false
+
     private suspend fun runAdds() {
         while (true) {
             val next = synchronized(lock) { queue.firstOrNull() }
@@ -548,17 +665,36 @@ class FileAdds(
                 wake.receive()
                 continue
             }
+            // The rest of the pick may wait for long: what was added of it does not.
+            if (!canStart.first()) flushAdded()
             canStart.first { it }
             var waits = false
             var last = false
             try {
                 waits = !addOne(next)
+                if (!waits && isLastOfItsBatch(next)) flushAdded()
             } finally {
                 if (!waits) last = done(next)
             }
             // A closed note waits for its last add before it is looked at for being empty.
             if (last) afterLastAdd(next.noteId)
         }
+    }
+
+    private fun isLastOfItsBatch(waiting: Waiting): Boolean =
+        synchronized(lock) { queue.none { it !== waiting && it.batch == waiting.batch } && waiting.batch !in later }
+
+    /**
+     * Flushes the records of the files added since the last flush, before
+     * the row of the last one goes: the user may delete the originals next.
+     * A write is only in the write-ahead file until then, so a power loss
+     * could take a record, and the next start would remove its stream. A
+     * flush that cannot finish now is tried again in the background.
+     */
+    private suspend fun flushAdded() {
+        if (!notFlushed) return
+        notFlushed = false
+        repository.flushOrRetry()
     }
 
     /** How the add of one file ended. */
@@ -653,9 +789,9 @@ class FileAdds(
             val total = readOrNull { waiting.picked.reportedSize() }
             show(waiting) { it.copy(name = name, total = total) }
             // The provider's answers and the turn for the keys take time, so the gate is looked at again just before the key.
-            val end = fileKeys.withLock { if (canStart.first()) copyAndWrite(waiting, name, type, startBytes) else AddEnd.Waits }
+            val end = fileKeys.withLock { if (canStart.first()) copyAndWrite(waiting, name, type, total, startBytes) else AddEnd.Waits }
             when (end) {
-                AddEnd.Added -> Unit
+                AddEnd.Added -> notFlushed = true
                 AddEnd.Waits -> return false
                 is AddEnd.Failed -> tell(end.problem)
             }
@@ -669,8 +805,8 @@ class FileAdds(
         return true
     }
 
-    /** The copy and the record, holding [fileKeys]. */
-    private suspend fun copyAndWrite(waiting: Waiting, name: String, type: String, startBytes: Long): AddEnd {
+    /** The copy and the record, holding [fileKeys]. [total] is the size the picker gave, or null. */
+    private suspend fun copyAndWrite(waiting: Waiting, name: String, type: String, total: Long?, startBytes: Long): AddEnd {
         val fileId = repository.reserveFileId()
         try {
             val key = files.newFileKey()
@@ -692,7 +828,7 @@ class FileAdds(
                 return AddEnd.Failed(AddProblem.CouldNotRead(name))
             }
             val copied = try {
-                encrypt(waiting, input, fileId, key, name, startBytes)
+                encrypt(waiting, input, fileId, key, name, total, startBytes)
             } finally {
                 try {
                     input.close()
@@ -730,16 +866,27 @@ class FileAdds(
     /**
      * Encrypts [source] into `<id>.part`, counting the bytes, then flushes
      * it and renames it to `<id>`. Stops at 25,000,001 bytes, or when the
-     * count takes all files past 1 GB. On a problem the part is deleted.
+     * count takes all files past 1 GB. When fewer bytes came than [total],
+     * the size the picker gave, the file came incomplete: some storage apps
+     * end a stream early without an error, and the user may delete the
+     * original next. On a problem the part is deleted.
      */
-    private fun encrypt(waiting: Waiting, source: InputStream, fileId: String, key: FileKey, name: String, startBytes: Long): Copied {
+    private fun encrypt(
+        waiting: Waiting,
+        source: InputStream,
+        fileId: String,
+        key: FileKey,
+        name: String,
+        total: Long?,
+        startBytes: Long,
+    ): Copied {
         val part = try {
             repository.store.startPart(fileId)
         } catch (_: IOException) {
             return Copied.Stopped(AddProblem.CouldNotAdd(name))
         }
         val problem = try {
-            copyInto(waiting, source, key.encryptingStream(fileId, part.output), name, startBytes)
+            copyInto(waiting, source, key.encryptingStream(fileId, part.output), name, total, startBytes)
         } catch (_: IOException) {
             CopyEnd(0, AddProblem.CouldNotAdd(name))
         } catch (cancelled: CancellationException) {
@@ -767,7 +914,14 @@ class FileAdds(
     private class CopyEnd(val count: Long, val stop: AddProblem?)
 
     /** Copies [source] into [encrypting] and closes it, counting the bytes. A write that fails throws [IOException]. */
-    private fun copyInto(waiting: Waiting, source: InputStream, encrypting: OutputStream, name: String, startBytes: Long): CopyEnd {
+    private fun copyInto(
+        waiting: Waiting,
+        source: InputStream,
+        encrypting: OutputStream,
+        name: String,
+        total: Long?,
+        startBytes: Long,
+    ): CopyEnd {
         var count = 0L
         val buffer = ByteArray(BUFFER)
         while (true) {
@@ -784,6 +938,7 @@ class FileAdds(
             val done = count
             show(waiting) { it.copy(done = done) }
         }
+        if (total != null && count < total) return CopyEnd(count, AddProblem.CouldNotRead(name))
         encrypting.close()
         return CopyEnd(count, null)
     }
