@@ -15,6 +15,7 @@ import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.MealEntity
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -140,27 +141,44 @@ class BackupViewModelTest {
         model.state.await { it.recoveryKey == RecoveryKeyLine.UNFINISHED }
     }
 
-    /** Storage can fail a read of the key file `record` for a moment. The row "Recovery key" opens the screen that says what is wrong. */
+    /** Broken storage: Android cannot even say whether the key file `record` is there. The row opens the screen that says what is wrong. */
     @Test
-    fun aRecoveryKeyThatCannotBeReadHidesNothingAndKeepsWhatItsRowShowed() {
+    fun aRecoveryKeyThatNobodyCanLookAtHidesNothingAndKeepsWhatItsRowShowed() {
         val key = giveKeys()
-        val recordCannotBeRead = { file: String -> file == "record" }
-        phone.keys.keysetReadFails = recordCannotBeRead
+        val record = keyFile("record")
+        val whole = record.readBytes()
+        fun hideRecord() {
+            assertTrue(record.delete())
+            // Linux refuses each look at a link to itself with an error of its own, never with "not found".
+            Files.createSymbolicLink(record.toPath(), record.toPath())
+        }
+        hideRecord()
         model.refresh()
         model.state.await { it.loaded }
         assertEquals("Nobody can tell how it stands", BackupScreen(loaded = true, recoveryKey = null, appLock = AppLockLine.OFF), state)
 
-        phone.keys.keysetReadFails = null
+        Files.delete(record.toPath())
+        record.writeBytes(whole)
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
         model.refresh()
         model.state.await { it.appLock == AppLockLine.ON }
         assertEquals(RecoveryKeyLine.SET_UP, state.recoveryKey)
 
         crypto.appLock.turnOff()
-        phone.keys.keysetReadFails = recordCannotBeRead
+        hideRecord()
         model.refresh()
         model.state.await { it.appLock == AppLockLine.OFF }
         assertEquals("Its row keeps what it showed", RecoveryKeyLine.SET_UP, state.recoveryKey)
+    }
+
+    /** Storage can fail a read of the key file `record`. While Android says that the file is there, Meals has its keys. */
+    @Test
+    fun aRecoveryKeyThatCannotBeReadIsStillSetUp() {
+        giveKeys()
+        phone.keys.keysetReadFails = { file -> file == "record" }
+        model.refresh()
+        model.state.await { it.loaded }
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), state)
     }
 
     @Test
@@ -354,8 +372,9 @@ class BackupViewModelTest {
         val lunch = phone.meal("Lunch", jpeg())
         val photo = phone.photosOf(lunch).single()
         // The key of the photos is damaged before there is a recovery key: the user gives it up, and adds a photo after that.
-        cutShort(keyFile("file-key"))
+        // Meals is not running then: a key that is still in memory would be stored again.
         crypto.appLock.lock()
+        cutShort(keyFile("file-key"))
         crypto.setup.giveUpDamagedFileKeys()
         phone.meal("Soup", jpeg())
         giveKeys()

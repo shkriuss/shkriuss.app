@@ -160,10 +160,13 @@ class StreamReaderTest {
         assertEquals(FileState.NO_LONGER_OPENS, stateOf(file))
     }
 
-    /** Damages the keyset file [name], which the app then reads again, as after its screen was off. */
+    /**
+     * Damages the keyset file [name] while no key is in memory, as in an app that is not running. An app that still
+     * holds the key would store it again.
+     */
     private fun damageKeyset(name: String) {
-        File(keysFolder, name).run { change(readBytes().size - 3) }
         keys.crypto.onScreenOff()
+        File(keysFolder, name).run { change(readBytes().size - 3) }
     }
 
     private companion object {

@@ -1165,25 +1165,23 @@ class NoteFilesTest {
         assertEquals(2, leaving.turns)
     }
 
-    /** The keysets of file keys that are read while Notes is away, from now on. */
-    private fun fileKeysReadWhileAway(): List<String> = CopyOnWriteArrayList<String>().also { read ->
-        keys.keysetReadFails = { name ->
-            if (!canStart.value && name.startsWith("file-key")) read += name
-            false
-        }
-    }
+    /** The keysets of file keys that are read while Notes is away, once [leave] dropped them. */
+    private val readWhileAway = CopyOnWriteArrayList<String>()
 
-    /** Notes leaves the screen with the app lock off: the file keys are dropped. */
+    /** Notes leaves the screen with the app lock off: the file keys are dropped, after a look at their files. */
     private fun leave() {
         canStart.value = false
         crypto.appLock.lock()
+        keys.keysetReadFails = { name ->
+            if (name.startsWith("file-key")) readWhileAway += name
+            false
+        }
     }
 
     @Test
     fun aMoveLoadsNoFileKeyWhenNotesLeavesWhileItWaitsForItsTurn() = runBlocking {
         add(phone.note(), TestPick())
         crypto.getRecoveryKey()
-        val read = fileKeysReadWhileAway()
         val busy = object : UndoTurns {
             override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T {
                 leave()
@@ -1193,7 +1191,7 @@ class NoteFilesTest {
 
         assertFalse(FileKeyMove(repository, crypto, fileKeys, busy, Dispatchers.IO, canStart, scope, { false }).run())
 
-        assertEquals(emptyList<String>(), read)
+        assertEquals(emptyList<String>(), readWhileAway)
         assertTrue(crypto.setup.fileKeyMoveIsPending())
     }
 
@@ -1202,7 +1200,6 @@ class NoteFilesTest {
         val id = phone.note()
         add(id, TestPick())
         crypto.getRecoveryKey()
-        val read = fileKeysReadWhileAway()
         val leaves = AtomicBoolean(true)
         val flushing = NotesRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = {
             if (leaves.getAndSet(false)) leave()
@@ -1211,7 +1208,7 @@ class NoteFilesTest {
 
         assertFalse(FileKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }).run())
 
-        assertEquals(emptyList<String>(), read)
+        assertEquals(emptyList<String>(), readWhileAway)
         assertTrue(crypto.setup.fileKeyMoveIsPending())
         canStart.value = true
         eventually { !crypto.setup.fileKeyMoveIsPending() }
@@ -1355,10 +1352,11 @@ class NoteFilesTest {
         keys.keystoreFails = false
         assertEquals(FileState.READY, reader.stateOf(file))
 
-        // The keyset of before is damaged on the disk: it counts as absent, and the security screen offers to give the files up.
+        // The keyset of before is damaged on the disk while Notes is not running: it counts as absent, and the security
+        // screen offers to give the files up. A keyset that is still in memory would be stored again.
+        crypto.appLock.lock()
         val old = File(folder, "shk-keys/file-key-old")
         old.writeBytes(old.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
-        crypto.appLock.lock()
         assertTrue(crypto.status().filesCanBeGivenUp)
         assertEquals("A keyset file is damaged: the recovery key screen is the way", FileState.KEYS_NOT_USABLE, reader.stateOf(file))
         assertFalse("Notes never ends the move by itself", keyMove.run())

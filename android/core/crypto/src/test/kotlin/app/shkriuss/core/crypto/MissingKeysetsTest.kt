@@ -240,7 +240,13 @@ class MissingKeysetsTest {
         assertEquals(KeySetupResult.STORED, proven.open().setup.storeDerivedKeys(recoveryKey))
         assertFalse(proven.open().status().let { it.keysAreMissing || it.needsRepair })
 
+        val noted = appWith(KeysetName.RECORD, listOf(KeysetName.FILE_KEY, KeysetName.BACKUP))
+        assertTrue("the note can prove them", noted.open().status().let { it.keysAreMissing && it.needsRepair })
+        assertEquals(KeySetupResult.STORED, noted.open().setup.storeDerivedKeys(recoveryKey))
+        assertFalse(noted.open().status().let { it.keysAreMissing || it.needsRepair })
+
         val unproven = appWith(KeysetName.RECORD, listOf(KeysetName.FILE_KEY, KeysetName.BACKUP))
+        assertTrue(unproven.note.delete())
         assertFalse("the words would be typed for nothing", unproven.open().status().keysAreMissing)
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { unproven.open().setup.storeDerivedKeys(recoveryKey) })
     }

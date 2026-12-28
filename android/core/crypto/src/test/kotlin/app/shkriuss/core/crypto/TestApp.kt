@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /** Thrown by [StoppingStore] where a test lets the app stop. */
 internal class Stopped : IOException("The app stopped here")
@@ -45,6 +46,8 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
     override fun read(name: KeysetName): ByteArray? = if (name in unreadable) null else files.read(name)
 
     override fun isMissing(name: KeysetName): Boolean = name !in unreadable && lookFails?.invoke(name) != true && files.isMissing(name)
+
+    override fun isThere(name: KeysetName): Boolean = name !in unreadable && files.isThere(name)
 
     override fun replace(name: KeysetName, blob: ByteArray) {
         stopIfDue()
@@ -127,6 +130,15 @@ internal class TestApp(
         readFails = { it == name && ++reads == n }
     }
 
+    /** As [readFails], for a read that gives wrong first bytes and no error. */
+    var readsWrong: ((KeysetName) -> Boolean)? = null
+
+    /** Makes only the [n]th read of [name] from now on give wrong bytes, counting from 1 ([readsWrong]). */
+    fun misreadOnce(name: KeysetName, n: Int) {
+        var reads = 0
+        readsWrong = { it == name && ++reads == n }
+    }
+
     /**
      * Files in [folder] that storage refuses to delete, by their names. As
      * [readFails], it counts also for a run that started before it was set.
@@ -147,6 +159,21 @@ internal class TestApp(
         Files.createSymbolicLink(File(folder, "${name.text}.tmp").toPath(), Path.of("/dev/full"))
     }
 
+    /**
+     * Breaks the storage under the file of [name]: Android says that the
+     * file is there, and every read of it ends with a read error, in this
+     * run and in every later one. A new file in its place is on whole
+     * storage. The answer puts the old file back, as if the error had passed.
+     */
+    fun breakStorageUnder(name: KeysetName): () -> Unit {
+        val file = File(folder, name.text).toPath()
+        val whole = File("${folder.path}-$name").toPath()
+        Files.move(file, whole)
+        // Linux answers a read at the start of this file with "Input/output error", as for a broken block.
+        Files.createSymbolicLink(file, Path.of("/proc/self/mem"))
+        return { Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING) }
+    }
+
     /** Starts the app. With [start] it also runs what an app does at start. */
     fun open(start: Boolean = true): ShkCrypto {
         val files = KeysetFiles(
@@ -154,7 +181,8 @@ internal class TestApp(
             readFile = { file ->
                 val name = KeysetName.entries.firstOrNull { it.text == file.name && file.parentFile?.path == folder.path }
                 if (name != null && readFails?.invoke(name) == true) throw IOException("The read stopped part way")
-                file.readBytes()
+                val bytes = file.readBytes()
+                if (name != null && readsWrong?.invoke(name) == true) ByteArray(bytes.size) else bytes
             },
             deleteFile = { file ->
                 if (file.name in cannotDelete) throw IOException("The storage refused")
@@ -186,7 +214,8 @@ internal class TestApp(
     /** The hardware key the stored keyset names, or null. */
     fun keyOf(name: KeysetName): HardwareKeyRef? = KeysetFiles(folder).read(name)?.let { WrappedKeyset.keyOf(it, name) }
 
-    /** The bytes of every keyset file, to check that nothing was changed. */
-    fun snapshot(): Map<String, String> =
-        folder.listFiles().orEmpty().sortedBy { it.name }.associate { it.name to it.readBytes().toHex() }
+    /** The bytes of every keyset file, to check that nothing was changed. One on broken storage has none ([breakStorageUnder]). */
+    fun snapshot(): Map<String, String> = folder.listFiles().orEmpty().sortedBy { it.name }.associate { file ->
+        file.name to if (Files.isSymbolicLink(file.toPath())) "broken storage" else file.readBytes().toHex()
+    }
 }

@@ -391,6 +391,21 @@ class StartOverTest {
         assertEquals(unchanged, randomOnly.snapshot())
     }
 
+    /** A start over stopped, and the old words would lead back. But the ID of the new key of the files is taken in `file-key-old`: one of the two would be lost. */
+    @Test
+    fun twoKeysOfFilesWithOneKeyIdNeverJoin() {
+        val (app, _) = stoppedSetup()
+        val random = KeysetCodec.keyIds(keysetOf(app, KeysetName.FILE_KEY_OLD)).single()
+        val clash = RecoveryKeyDeriver.derive(withKeyId(fresh, random), app.appName).fileKey
+        app.open()
+        app.vault.locked { app.vault.wrapAndStore(KeysetName.FILE_KEY, clash, app.keyOf(KeysetName.FILE_KEY)!!) }
+        val before = app.snapshot()
+
+        assertEquals(KeySetupResult.KEY_ID_IN_USE, app.open().setup.storeDerivedKeys(lost))
+
+        assertEquals(before, app.snapshot())
+    }
+
     @Test
     fun aNewRecoveryKeyAvoidsEveryKeyIdTheAppStores() {
         val (app, _) = stoppedSetup()

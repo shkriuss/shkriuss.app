@@ -129,6 +129,109 @@ class OtherKeptKeyTest {
         }
     }
 
+    /** One look at the kept file fails, or gives wrong bytes, while the user starts over with the very words it holds. */
+    @Test
+    fun oneBadLookAtTheKeptWordsDuringAStartOverWithThemRemovesNothing() {
+        val faults = mapOf<String, (TestApp, Int) -> Unit>(
+            "fails" to { app, n -> app.failOnlyRead(KeysetName.RECOVERY, n) },
+            "is wrong" to { app, n -> app.misreadOnce(KeysetName.RECOVERY, n) },
+        )
+        for ((what, fault) in faults) {
+            var stored = 0
+            for (n in 1..8) {
+                val app = appThatKeepsAnotherKey()
+                delete(app, KeysetName.BACKUP)
+                val before = recoveryFile(app).readBytes()
+                val crypto = app.open()
+                crypto.setup.otherKeyWasShown(crypto.setup.beginShowRecoveryKey().finish())
+                fault(app, n)
+
+                val result = crypto.setup.startOver(old)
+
+                app.readFails = null
+                app.readsWrong = null
+                if (result == StartOverResult.STORED) stored++
+                assertArrayEquals("read $n $what: $result", before, recoveryFile(app).readBytes())
+            }
+            assertTrue("a read that $what", stored > 0)
+        }
+    }
+
+    /**
+     * The start over with the kept words writes `record`, and storage
+     * cannot say that it stays. The kept key is the app's own by then. The
+     * app must not go on saying that it keeps another one.
+     */
+    @Test
+    fun theKeptKeyIsTheAppsOwnAgainAlsoWhenTheLastWriteReportedAnError() {
+        val proofs = mapOf<String, (ShkCrypto) -> Unit>(
+            "the words" to { assertEquals(KeySetupResult.STORED, it.setup.storeDerivedKeys(old)) },
+            "a handover" to { assertNotNull(it.setup.beginHandOver(asker).finish()) },
+            "its words on the screen" to { assertFalse(it.setup.isOfAnotherKey(it.setup.beginShowRecoveryKey().finish())) },
+        )
+        fun appWhoseUserSawTheOtherWords() = appThatKeepsAnotherKey().also { app ->
+            delete(app, KeysetName.BACKUP)
+            app.open().setup.apply { otherKeyWasShown(beginShowRecoveryKey().finish()) }
+        }
+        val whole = appWhoseUserSawTheOtherWords()
+        assertEquals(StartOverResult.STORED, KeySetup(whole.vault).startOver(old))
+        assertEquals("record", whole.store.changes.last())
+        for ((what, proof) in proofs) {
+            val app = appWhoseUserSawTheOtherWords()
+            val crypto = ShkCrypto(app.vault)
+            // Only `record` is left to write.
+            stopping(app, whole.store.changes.size) { crypto.setup.startOver(old) }
+            app.store.stopBeforeChange = null
+            app.flushFails = true
+            assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(old) })
+            app.flushFails = false
+            assertTrue("`record` is there all the same", crypto.status().hasDerivedKeys)
+
+            proof(crypto)
+
+            assertTrue(what, crypto.status().let { it.keepsRecoveryKey && !it.keepsOtherKey })
+        }
+    }
+
+    /** The app's own key took the place of the other one, and storage cannot say that it stays: the other one is gone all the same. */
+    @Test
+    fun nothingIsLeftOfTheOtherKeyWhenTheWriteOverItReportedAnError() {
+        val app = appThatKeepsAnotherKey()
+        val crypto = app.open()
+        crypto.setup.otherKeyWasShown(crypto.setup.beginShowRecoveryKey().finish())
+        val step = crypto.setup.beginKeepRecoveryKey(own)!!
+        app.flushFails = true
+
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { step.finish() })
+
+        app.flushFails = false
+        assertTrue(crypto.status().let { it.keepsRecoveryKey && !it.keepsOtherKey })
+        assertEquals(own.words(), crypto.setup.beginShowRecoveryKey().finish().words())
+    }
+
+    /** The app has a kept key whose words nobody saw. One look at its file gives wrong bytes just when the user keeps the app's own key. */
+    @Test
+    fun oneWrongReadDoesNotReplaceAKeyWhoseWordsNobodySaw() {
+        for (n in 1..4) {
+            val app = appThatKeepsAnotherKey()
+            val before = recoveryFile(app).readBytes()
+            val crypto = app.open()
+            app.misreadOnce(KeysetName.RECOVERY, n)
+
+            val step = try {
+                crypto.setup.beginKeepRecoveryKey(own)
+            } catch (refused: BlobException) {
+                assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                null
+            }
+
+            app.readsWrong = null
+            assertNull("read $n", step)
+            assertArrayEquals("read $n", before, recoveryFile(app).readBytes())
+            assertEquals("read $n", old.words(), crypto.setup.beginShowRecoveryKey().finish().words())
+        }
+    }
+
     @Test
     fun onceItsWordsWereShownTheAppsOwnKeyTakesItsPlace() {
         val app = appThatKeepsAnotherKey()
@@ -303,4 +406,73 @@ class OtherKeptKeyTest {
             }
         }
     }
+
+    /**
+     * One run read the kept key as damaged, the user started over, and the
+     * app stopped. The next run reads the kept key well and offers no start
+     * over again. So its words, or the new ones, must finish the setup, also
+     * after another stop, and every file must still open.
+     */
+    @Test
+    fun afterAStopTheKeptWordsOrTheNewOnesFinishTheSetup() {
+        assertTrue("the old words led back", waysBackAfterTheLossOf(KeysetName.RECORD) > 0)
+    }
+
+    /** Then `file-key-old` never held the key of the kept words, and only the old `backup` says that they lead back. */
+    @Test
+    fun soTheyDoAfterTheLossOfTheKeyOfTheFiles() {
+        assertTrue("the old words led back", waysBackAfterTheLossOf(KeysetName.FILE_KEY) > 0)
+    }
+
+    /** Stops the start over, and the words that finish it, at every change. Counts how often the old words took the place of the new `file-key`. */
+    private fun waysBackAfterTheLossOf(lost: KeysetName): Int {
+        val (_, hurt) = useless.entries.first()
+        var ledBack = 0
+        for (stop in 1..10) for (secondStop in 0..6) {
+            val app = TestApp(temporary.newFolder())
+            val wrapped = mutableMapOf(1 to addFile(app.open(), 1))
+            setUp(app, old)
+            wrapped[2] = addFile(app.open(), 2)
+            delete(app, lost)
+            val crypto = app.open()
+            hurt(app, crypto)
+            assertTrue(crypto.status().canStartOver)
+            stopping(app, stop) { crypto.setup.startOver(own) }
+            if (app.vault.isStored(KeysetName.FILE_KEY)) wrapped[3] = addFile(app.open(), 3)
+            val case = "$lost, stop $stop, then $secondStop"
+            if (app.open().status().let { it.hasDerivedKeys || it.canStartOver }) continue
+
+            val right = listOf(old, own).filter { app.open().setup.mayTakeKeysOf(it.keyId.toString()) }
+            assertEquals("$case: one of the two finishes it", 1, right.size)
+            if (right.single() == old && keysOf(app, KeysetName.FILE_KEY) == listOf(own.keyId)) ledBack++
+            val later = app.open()
+            if (secondStop > 0) stopping(app, secondStop) { later.setup.storeDerivedKeys(right.single()) }
+            assertEquals(case, KeySetupResult.STORED, app.open().setup.storeDerivedKeys(right.single()))
+
+            // Only the old words bring a lost file-key back: the user was warned.
+            if (lost == KeysetName.FILE_KEY && right.single() == own) wrapped.remove(2)
+            wrapped.forEach { (n, bytes) -> assertNotNull("$case, file $n", app.open().files.unwrap(fileId(n), bytes)) }
+            assertEquals(case, right.single().keyId, app.open().status().keyId)
+        }
+        return ledBack
+    }
+
+    private fun keysOf(app: TestApp, name: KeysetName): List<KeyId> {
+        app.open()
+        return (app.vault.look(name) as? Stored.Open)?.let { KeysetCodec.keyIds(it.keyset) }.orEmpty()
+    }
+
+    /** Runs [work] in the last run of [app] and stops it before its change number [stop]. */
+    private fun stopping(app: TestApp, stop: Int, work: () -> Unit) {
+        app.store.stopBeforeChange = app.store.changes.size + stop
+        try {
+            work()
+        } catch (_: Stopped) {
+            // The app stopped here.
+        }
+    }
+
+    private fun fileId(number: Int) = "00000000-0000-4000-8000-%012d".format(number)
+
+    private fun addFile(crypto: ShkCrypto, number: Int): ByteArray = crypto.files.wrap(fileId(number), crypto.files.newFileKey())
 }

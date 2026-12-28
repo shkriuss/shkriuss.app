@@ -24,6 +24,13 @@ internal interface KeysetStore {
     fun isMissing(name: KeysetName): Boolean
 
     /**
+     * True only if Android says for certain that a file of [name] is
+     * there, whether it can be read or not. False if there is none, and
+     * also if Android cannot say.
+     */
+    fun isThere(name: KeysetName): Boolean
+
+    /**
      * Stores [blob] as [name], so that after a stop either the old blob or
      * the new one is there, whole. That holds also when it fails: it
      * throws [BlobException] if it is not sure that the new blob is stored.
@@ -109,6 +116,9 @@ internal class KeysetFiles(
 
     // notExists is false both for a file that is there and for one whose details cannot be read.
     override fun isMissing(name: KeysetName): Boolean = Files.notExists(File(folder, name.text).toPath())
+
+    // The details of a file can be read though its bytes cannot: they lie at another place of the storage.
+    override fun isThere(name: KeysetName): Boolean = File(folder, name.text).isFile
 
     override fun isNoteMissing(): Boolean = Files.notExists(note.toPath())
 

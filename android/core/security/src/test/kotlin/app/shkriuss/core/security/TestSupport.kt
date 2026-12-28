@@ -23,6 +23,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Filter
 import org.robolectric.annotation.Implements
@@ -49,6 +50,24 @@ internal fun damage(file: File) {
  */
 internal fun cut(file: File) {
     file.writeBytes(file.readBytes().copyOf(4))
+}
+
+/**
+ * Breaks the storage under a keyset file: Android says that the file is
+ * there, and every read of it ends with a read error. A new file in its
+ * place is on whole storage.
+ */
+internal fun breakStorageUnder(file: File) {
+    assertTrue(file.delete())
+    // Linux answers a read at the start of this file with "Input/output error", as for a broken block.
+    Files.createSymbolicLink(file.toPath(), Path.of("/proc/self/mem"))
+}
+
+/** Breaks the storage under a keyset file so that Android cannot even say whether the file is there. */
+internal fun hideStorageUnder(file: File) {
+    assertTrue(file.delete())
+    // A link to itself: Linux refuses each look at it with an error of its own, never with "not found".
+    Files.createSymbolicLink(file.toPath(), file.toPath())
 }
 
 /**

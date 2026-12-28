@@ -243,7 +243,7 @@ class MealsBackups(
         }
     }
 
-    /** The row "Recovery key", or null while Android cannot read the key file that says whether Meals has its keys. */
+    /** The row "Recovery key", or null while Android cannot say whether the key file is there that shows that Meals has its keys. */
     private fun recoveryKeyLine(): RecoveryKeyLine? = try {
         val status = crypto.status()
         when {

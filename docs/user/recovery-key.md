@@ -98,7 +98,7 @@ What this means:
   security screen says "The recovery key is kept in Water", with **Open
   Water**.
 - Its backups open with the same 24 words, in this app on any phone.
-- The same button also repairs a damaged key file and opens the files
+- The same button also repairs a key file and opens the files
   again after the screen lock was removed, when Water keeps the same
   recovery key.
 - If the new app already has keys of another recovery key, it says so
@@ -238,9 +238,8 @@ opens the app lock screen ([The app lock](app-lock.md)).
 
 If the app cannot read one of its keys, the screen says in that place
 that it cannot tell, for example whether it keeps the recovery key or
-whether the app lock is on. Try again in a moment. If it goes on, a key
-file may be damaged
-([If a key file is damaged or missing](#if-a-key-file-is-damaged-or-missing)).
+whether the app lock is on. Try again in a moment. If it goes on, see
+[If a key file is damaged or missing](#if-a-key-file-is-damaged-or-missing).
 
 Screenshots and screen recordings are blocked on every one of these
 screens, and the app shows blank in the list of recent apps.
@@ -286,28 +285,34 @@ had, not for a new recovery key.
 ## If a key file is damaged or missing
 
 The security screen says when a key file of the app is damaged or
-missing. An older version of an app may not notice a missing file, or say
-that the app has no recovery key yet. Update the app then, before you
-create a new recovery key.
+missing, or when the phone cannot read it. An older version of an app
+may not notice a missing file, or say that the app has no recovery key
+yet. Update the app then, before you create a new recovery key.
 
-1. Tap **Enter the words to repair**, or **Enter the words** if the file
+1. If the screen says that the app cannot read a key file now, tap **Try
+   again**. If it still says so, restart the phone and look again. If
+   that does not help, the phone's storage may be failing. Go on with
+   step 2.
+2. Tap **Enter the words to repair**, or **Enter the words** if the file
    is missing, and enter your 24 words. If they are the right ones, the
    app makes the file again, and everything that they can open is back.
    It keeps a damaged file too. It never deletes it. If this phone keeps
    the words, you can look at them first with **Show the recovery key**.
-2. If you no longer have the words and a key file is missing, tap **I do
+   If the app then says that the app lock is off, turn it on again.
+3. If you no longer have the words and a key file is missing, tap **I do
    not have those words**
    ([If you no longer have the words](#if-you-no-longer-have-the-words)).
-3. If you no longer have the words and a key file is damaged, there may
-   be no such button. What you typed stays, and you can go on using the
-   app. But files and photos may not open, and the app may make no
-   backup. Only clearing the app's storage in Android's settings lets you
-   set up a new recovery key then. That deletes everything in the app, so
-   look for the words first.
-4. Some keys cannot be brought back by any words, for example the
-   key of files you added before you had a recovery key. Then the
-   security screen offers **Give up these files**. Those files can then
-   never be opened again, on any device. Backup and sync work again.
+4. If you no longer have the words, and a key file is damaged or cannot
+   be read, there may be no such button. What you typed stays, and you
+   can go on using the app. But files and photos may not open, and the
+   app may make no backup. Only clearing the app's storage in Android's
+   settings lets you set up a new recovery key then. That deletes
+   everything in the app, so look for the words first.
+5. Some keys cannot be brought back by any words, for example the
+   key of files you added before you had a recovery key. If such a key
+   file is damaged, the security screen offers **Give up these files**.
+   Those files can then never be opened again, on any device. Backup and
+   sync work again.
    The app asks before it does this.
 
 ## If you no longer have the words

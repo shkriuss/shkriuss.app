@@ -284,21 +284,29 @@ class HardwareKeyRulesTest {
         assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.vault.newKey(HardwareKeyKind.BACKGROUND) })
         assertFalse("number 1 does not come back while a file may name it", "shk.background.1" in app.hardware.existing())
 
+        // Proven words are about to write over the file. The new key gets a number that the file surely does not name.
+        val made = app.vault.newKey(HardwareKeyKind.BACKGROUND, toReplace = setOf(KeysetName.RECORD))
+        assertTrue("$made", made.number > 1000)
+        assertFalse("shk.background.1" in app.hardware.existing())
+        app.hardware.lose(made)
+
         app.readFails = null
         assertEquals(background(2), app.vault.newKey(HardwareKeyKind.BACKGROUND))
     }
 
     @Test
-    fun aKeysetFileWhoseReadFailsCountsAsOneThatAndroidCannotLookAt() {
+    fun aKeysetFileWhoseReadFailsIsNotMissingAndNotDamaged() {
         val app = appWithKeys()
         val failing = KeysetFiles(app.folder, readFile = { throw IOException("The read stopped part way") })
         assertNull(failing.read(KeysetName.RECORD))
         assertFalse("it may be there", failing.isMissing(KeysetName.RECORD))
 
         val vault = KeyVault(TestKeys.water, failing, app.hardware)
-        assertEquals(Stored.NotUsableNow, vault.look(KeysetName.RECORD))
+        assertEquals(Stored.Unreadable, vault.look(KeysetName.RECORD))
         assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).records.seal(recordId, ByteArray(1)) })
-        assertEquals("the status cannot tell whether the app has its keys", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).status() })
+        val status = ShkCrypto(vault).status()
+        assertTrue("the file is there, so the app has its keys", status.hasDerivedKeys)
+        assertNull("but it cannot say which", status.keyId)
         assertNotNull("and the files are as they were", app.open().records.seal(recordId, ByteArray(1)))
     }
 
