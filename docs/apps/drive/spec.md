@@ -745,8 +745,7 @@ As in Water and Notes, and:
    For the apps that are there, nothing changes.
 2. Before Drive is built, the code moves of
    [ADR 0054](../../adr/0054-repeated-app-code-moves-into-core.md) that
-   come first must be done, and `core/photos` must be there, which comes
-   with Shelf.
+   come first must be done. `core/photos` is there.
 
 ## Out of scope for version 1
 

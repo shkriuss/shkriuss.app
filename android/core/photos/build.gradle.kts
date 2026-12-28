@@ -3,7 +3,6 @@ plugins {
     id("shkriuss.android.compose")
     id("shkriuss.android.unit-test")
     id("shkriuss.android.instrumented-test")
-    id("shkriuss.android.test-fixtures")
 }
 
 android {
@@ -32,10 +31,4 @@ dependencies {
     // Real keys for the unit tests, where no Android Keystore exists
     // (ADR 0029). Test fixtures are never part of an app.
     testImplementation(testFixtures(project(":core:crypto")))
-
-    // The test fixtures, the images and the places of a copy that a test
-    // gives an app, draw nothing. But the Compose compiler of the module
-    // compiles them too, and it stops without the Compose runtime.
-    testFixturesCompileOnly(platform(libs.compose.bom))
-    testFixturesCompileOnly(libs.compose.ui)
 }

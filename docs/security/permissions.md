@@ -484,7 +484,7 @@ Meals' manifest removes one permission that a library asks for:
 |---|---|---|
 | `app.shkriuss.meals.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed in Meals' manifest, for good, as in Water. `androidx.core` uses it only on Android 12 and older. |
 
-Meals' own camera provider, `app.shkriuss.feature.meals.CameraProvider`,
+Meals' camera provider, `app.shkriuss.core.photos.CameraProvider`,
 authority `app.shkriuss.meals.camera`, is not exported and has
 `grantUriPermissions`:
 
@@ -1016,8 +1016,8 @@ at it.
 | `app.shkriuss.core.crypto.test` | `android.permission.USE_BIOMETRIC` | Android's own system prompt needs it. The tests of the Lock key and the Recovery guard show the prompt and answer it with the emulator's PIN. |
 | `app.shkriuss.core.notify.test` | `android.permission.POST_NOTIFICATIONS`, `android.permission.USE_EXACT_ALARM`, `android.permission.RECEIVE_BOOT_COMPLETED` | The three permissions of `core/notify`, from the module's own manifest, as an app gets them. The tests set real alarms and show real notifications on the emulator. The test APK also has the module's three receivers. |
 | `app.shkriuss.core.sync.test` | `android.permission.USE_BIOMETRIC`, `android.permission.HIDE_OVERLAY_WINDOWS` | The two permissions of `core/security`, which `core/sync-client` builds on, from that module's manifest. The test APK also has that module's screens and its two exported parts, and the courier provider of `core/sync-client`, which the tests call to show that it answers no caller but the Sync app. A provider of the tests runs in a second process, not exported. The tests show no screen and make no key. |
+| `app.shkriuss.core.photos.test` | None | The tests of the stored photo make images in memory. `core/photos` declares nothing in its manifest, so the test APK has no part of an app either. |
 | `app.shkriuss.feature.notes.test` | `android.permission.USE_BIOMETRIC`, `android.permission.HIDE_OVERLAY_WINDOWS` | The two permissions of `core/security`, which `feature/notes` builds on, from that module's manifest, as an app gets them. The test APK also has that module's screens and its two exported parts, `HandoverActivity` and `KeeperStatusProvider` ([The handover between apps](#the-handover-between-apps)), and the courier provider of `core/sync-client`, which answers nothing here. The tests of Notes at its limits use none of them: they show no screen and make no key. |
-| `app.shkriuss.feature.meals.test` | `android.permission.USE_BIOMETRIC`, `android.permission.HIDE_OVERLAY_WINDOWS` | The two permissions of `core/security`, which `feature/meals` builds on, from that module's manifest, as an app gets them. The test APK also has that module's screens and its two exported parts, and the courier provider of `core/sync-client`, which answers nothing here. The tests of the stored photo use none of them: they show no screen and make no key. |
 | `app.shkriuss.sync.test` | None | It runs inside Sync, as Sync: Android gives its calls Sync's package, certificate and permissions. It has no permission and no part of its own ([Between two apps](../development/emulator-tests.md#between-two-apps)). |
 | `app.shkriuss.water.test` | None | It runs inside Water, as Water: Android gives its calls Water's package, certificate and permissions. It has no permission and no part of its own ([Between two apps](../development/emulator-tests.md#between-two-apps)). |
 

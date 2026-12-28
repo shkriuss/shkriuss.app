@@ -14,8 +14,8 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
-import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.MealEntity

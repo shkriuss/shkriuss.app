@@ -67,6 +67,7 @@ class PhotoIntentsTest {
         assertEquals("image/*", four.type)
         assertEquals(4, four.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0))
         assertEquals(2, PhotoIntents.chooseIntent(2, MOST).getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0))
+        assertEquals("Never more than a record holds", MOST, PhotoIntents.chooseIntent(MOST + 1, MOST).getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0))
         // Android refuses a maximum of 1: without it, the picker takes one photo.
         assertFalse(PhotoIntents.chooseIntent(1, MOST).hasExtra(MediaStore.EXTRA_PICK_IMAGES_MAX))
         assertNull("Android's own picker, never that of Google Play services", four.component)

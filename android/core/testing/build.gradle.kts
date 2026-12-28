@@ -47,4 +47,8 @@ dependencies {
     // that tests its backup or its sync has these already.
     compileOnly(project(":core:backup"))
     compileOnly(project(":core:sync-client"))
+    // The photos and the place of a copy that a test gives an app
+    // (TestSource, TestTarget). Compile only, for the same reason: a module
+    // that tests its photos has them already.
+    compileOnly(project(":core:photos"))
 }

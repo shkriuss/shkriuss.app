@@ -1,4 +1,4 @@
-package app.shkriuss.core.photos.fixtures
+package app.shkriuss.core.testing
 
 import app.shkriuss.core.photos.files.CopyTarget
 import java.io.ByteArrayOutputStream

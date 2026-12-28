@@ -10,7 +10,6 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.photos.files.FileState
-import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.sync.CourierCall
 import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
@@ -22,6 +21,7 @@ import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity

@@ -4,16 +4,19 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorSpace
 import android.graphics.Paint
-import app.shkriuss.core.photos.fixtures.TestSource
-import app.shkriuss.core.photos.fixtures.jpeg
-import app.shkriuss.core.photos.fixtures.png
-import app.shkriuss.core.photos.fixtures.sizeOf
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.jpeg
+import app.shkriuss.core.testing.png
+import app.shkriuss.core.testing.sizeOf
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -22,7 +25,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -125,11 +130,54 @@ class PhotoMakerTest {
     @Test
     fun anImageOfMoreThan200MillionPixelsIsTooLargeFromItsHeaderAlone() {
         assertSame(Made.TooLarge, PhotoMaker.make(TestSource(pngHeader(20_000, 10_001))))
+        assertSame("So many that an Int does not hold them", Made.TooLarge, PhotoMaker.make(TestSource(pngHeader(50_000, 50_000))))
     }
 
     @Test
     fun aSourceThatFailsAsItIsReadIsAFailedRead() {
         assertSame(Made.ReadFailed, PhotoMaker.make(TestSource(fails = true)))
+    }
+
+    /** Android ends the grant of a picked photo when it stops the app. Picked again, the photo can be read. */
+    @Test
+    fun aPickedPhotoIsReadWhileItsGrantLasts() {
+        TestDocuments.folder = folder
+        Robolectric.setupContentProvider(TestDocuments::class.java, TestDocuments.AUTHORITY)
+        TestDocuments.file("photo").writeBytes(jpeg(300, 200))
+        val picked = PickedPhoto(RuntimeEnvironment.getApplication().contentResolver, TestDocuments.uri("photo"))
+
+        assertEquals(300 to 200, sizeOf((PhotoMaker.make(picked) as Made.Photo).jpeg))
+        TestDocuments.onOpen = { throw SecurityException("The grant has ended") }
+        try {
+            assertSame(Made.ReadFailed, PhotoMaker.make(picked))
+        } finally {
+            TestDocuments.onOpen = {}
+        }
+    }
+
+    @Test
+    fun theStoredPhotoHasTheQualityOfTheSpecification() {
+        val noise = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            val random = Random(1)
+            repeat(64) { x -> repeat(64) { y -> setPixel(x, y, Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256))) } }
+        }
+        val original = ByteArrayOutputStream().also { noise.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val at85 = ByteArrayOutputStream().also { noise.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+
+        assertEquals(at85.size, (PhotoMaker.make(TestSource(original)) as Made.Photo).jpeg.size)
+    }
+
+    /** The colours of a phone with a wide screen become the common ones, so that the photo looks the same everywhere. */
+    @Test
+    fun aPhotoOfOtherColoursIsStoredInSrgb() {
+        val wide = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+        val image = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888, false, wide).apply { eraseColor(Color.rgb(100, 180, 60)) }
+        val original = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        assertEquals("The test gives other colours", wide, BitmapFactory.decodeByteArray(original, 0, original.size).colorSpace)
+
+        val jpeg = (PhotoMaker.make(TestSource(original)) as Made.Photo).jpeg
+
+        assertEquals(ColorSpace.get(ColorSpace.Named.SRGB), BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).colorSpace)
     }
 
     /** [jpeg] with a comment segment after its start, as a camera writes one. */

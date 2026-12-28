@@ -6,6 +6,7 @@ import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +64,28 @@ class StreamStoreTest {
         assertTrue(store.removeAllBut(checkNotNull(store.list()), setOf("kept")))
 
         assertEquals(setOf("kept", "kept.part"), store.folder.list()!!.toSet())
+        assertEquals("What an app counted of the folder is out of date", 2L, store.changeCount)
+    }
+
+    /** The app says it, and the next start tries again. */
+    @Test
+    fun aSweepThatCannotRemoveAStreamSaysSoAndRemovesTheOthers() {
+        // No delete removes a folder that holds something.
+        File(store.stream("stuck"), "inside").apply { parentFile!!.mkdirs() }.writeBytes(byteArrayOf(1))
+        listOf("a", "z").forEach { store.stream(it).writeBytes(byteArrayOf(1)) }
+
+        assertFalse(store.removeAllBut(checkNotNull(store.list()).sortedBy { it.name }, keep = emptySet()))
+
+        assertEquals(listOf("stuck"), store.folder.list()!!.toList())
+        assertFalse(store.remove("stuck"))
+    }
+
+    /** An app that took it for empty would write a backup without its files. */
+    @Test
+    fun aFolderThatCannotBeReadIsNotAnEmptyOne() {
+        store.folder.writeBytes(byteArrayOf(1))
+
+        assertNull(store.list())
     }
 
     @Test
@@ -74,6 +97,12 @@ class StreamStoreTest {
     fun removingAStreamThatIsNotThereIsDone() {
         assertTrue(store.remove("file-1"))
         assertEquals(0L, store.changeCount)
+
+        store.folder.mkdirs()
+        store.stream("file-1").writeBytes(byteArrayOf(1))
+        assertTrue(store.remove("file-1"))
+        assertFalse(store.has("file-1"))
+        assertEquals(1L, store.changeCount)
     }
 
     @Test

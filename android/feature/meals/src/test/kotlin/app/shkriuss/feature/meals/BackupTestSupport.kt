@@ -14,12 +14,12 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
-import app.shkriuss.core.photos.fixtures.TestSource
-import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity

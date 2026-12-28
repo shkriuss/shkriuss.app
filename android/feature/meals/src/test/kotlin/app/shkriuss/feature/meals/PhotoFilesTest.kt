@@ -18,13 +18,13 @@ import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StreamReader
-import app.shkriuss.core.photos.fixtures.TestSource
-import app.shkriuss.core.photos.fixtures.TestTarget
-import app.shkriuss.core.photos.fixtures.jpeg
-import app.shkriuss.core.photos.fixtures.sizeOf
 import app.shkriuss.core.security.deleteUnneededFileKeys
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.TestTarget
 import app.shkriuss.core.testing.UnreadableFolder
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.sizeOf
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.ByteArrayInputStream
 import java.io.File

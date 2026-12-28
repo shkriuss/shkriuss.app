@@ -1,8 +1,9 @@
 package app.shkriuss.core.photos
 
 import android.net.Uri
-import app.shkriuss.core.photos.fixtures.jpeg
+import app.shkriuss.core.testing.jpeg
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +50,18 @@ class PhotoCameraTest {
 
         assertFalse(camera.capture.exists())
         assertTrue("Nothing to remove is done", camera.removeCapture())
+    }
+
+    /** A camera app may still have the file open. The photo in it is not encrypted. */
+    @Test
+    fun aRemovedCaptureFileIsEmptyForWhoeverStillHasItOpen() {
+        camera.newCapture().writeBytes(jpeg())
+
+        FileInputStream(camera.capture).use { open ->
+            assertTrue(camera.removeCapture())
+
+            assertEquals("The end of the file", -1, open.read())
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos.files
 
 import android.app.Application
+import android.database.SQLException
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -8,10 +9,12 @@ import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.putDamagedAside
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -60,8 +63,16 @@ class FileKeyMoveTest {
     @After
     fun stop() = scope.cancel()
 
+    /** Held while a file is being made. */
+    private val fileKeys = Mutex()
+
     private fun move(mayUse: Flow<Boolean> = usable) =
-        FileKeyMove(records, crypto, Mutex(), undoTurns, Dispatchers.IO, mayUse, scope, databaseFile) { ended.incrementAndGet() }
+        FileKeyMove(records, crypto, fileKeys, undoTurns, Dispatchers.IO, mayUse, scope, databaseFile) { ended.incrementAndGet() }
+
+    /** Whether the app may use its file keys at each look: always but at the [no]th. [looks] counts the looks. */
+    private fun noAt(no: Int) = flow { emit(looks.incrementAndGet() != no) }
+
+    private val looks = AtomicInteger()
 
     /** Records of [count] files, with keys from before the recovery key, in the order of their `id`s. */
     private fun saveFiles(count: Int): List<String> = List(count) {
@@ -87,6 +98,7 @@ class FileKeyMoveTest {
         assertEquals(ids.toSet(), sealedAgain())
         assertEquals("The new seals are stored before the old keys go", listOf(true), records.flushes)
         assertFalse(crypto.setup.fileKeyMoveIsPending())
+        assertFalse("No damaged database needs the old keys", File(folder, "shk-keys/file-key-kept").exists())
         // Once to seal them, and once more before the end.
         assertEquals(List(2) { listOf("", ids[499], ids[999]) }.flatten(), pages)
         assertEquals(1, ended.get())
@@ -125,9 +137,11 @@ class FileKeyMoveTest {
     /** An app drops its file keys when it leaves the screen: a look at the next key would load them again. */
     @Test
     fun theLookForKeysStopsBeforeTheNextOneOnceTheAppMayNotUseThem() = runBlocking {
+        // With no scope, nothing goes on after the run.
+        scope.cancel()
         saveFiles(3)
         getRecoveryKey()
-        // Yes to the start, to the first page and to the first key. The move then waits, and does not go on by itself.
+        // Yes to the start, to the first page and to the first key.
         var looks = 0
         val leaves = flow { emit(++looks <= 3) }
 
@@ -136,6 +150,92 @@ class FileKeyMoveTest {
         assertEquals("No key is sealed again: the look never ended", emptySet<String>(), sealedAgain())
         assertTrue(crypto.setup.fileKeyMoveIsPending())
         assertTrue(records.flushes.isEmpty())
+    }
+
+    /** One look at the start. Then, twice, one before the page and one before each key of it, and in between two for each file. */
+    @Test
+    fun theAppIsAskedBeforeEachPageAndEachKey() = runBlocking {
+        val ids = saveFiles(2)
+        getRecoveryKey()
+
+        assertTrue(move(noAt(0)).run())
+
+        assertEquals(1 + 3 + 2 * 2 + 3, looks.get())
+        assertEquals(ids.toSet(), sealedAgain())
+    }
+
+    /** Wherever it stops, a run does nothing more, also if the app could go on right after. */
+    @Test
+    fun aRunThatMayNotGoOnStopsThereAndKeepsTheOldKeys() = runBlocking {
+        // With no scope, nothing goes on after the run.
+        scope.cancel()
+        saveFiles(2)
+        getRecoveryKey()
+
+        // The looks of [theAppIsAskedBeforeEachPageAndEachKey]: the sixth is in the turn of the first file.
+        listOf(1 to 0, 2 to 0, 4 to 0, 5 to 0, 6 to 0, 8 to 1).forEach { (no, sealed) ->
+            looks.set(0)
+            assertFalse("No at look $no", move(noAt(no)).run())
+            assertEquals("No at look $no", no, looks.get())
+            assertEquals("No at look $no", sealed, sealedAgain().size)
+            assertTrue(crypto.setup.fileKeyMoveIsPending())
+        }
+        // One file is left: start, page, two keys, two for the file, then the page of the second look.
+        looks.set(0)
+        assertFalse(move(noAt(7)).run())
+        assertEquals("Both are sealed, but that was not seen", 2, sealedAgain().size)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertTrue(records.flushes.isEmpty())
+    }
+
+    /** The key of a file that is being made may be wrapped already. */
+    @Test
+    fun theOldKeysStayWhileAFileIsBeingMade() = runBlocking {
+        saveFiles(1)
+        getRecoveryKey()
+        fileKeys.lock()
+
+        val run = async(Dispatchers.IO) { move().run() }
+        withTimeout(10_000) { while (sealedAgain().isEmpty()) delay(10) }
+        delay(100)
+        assertTrue(run.isActive)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+
+        fileKeys.unlock()
+        assertTrue(run.await())
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun aReadThatFailsKeepsTheOldKeysAndTheNextRunGoesOn() = runBlocking {
+        saveFiles(1)
+        getRecoveryKey()
+
+        listOf(SQLException("The database is busy"), IOException("The storage failed")).forEach { failure ->
+            records.beforePage = { throw failure }
+            assertFalse(move().run())
+            assertTrue(crypto.setup.fileKeyMoveIsPending())
+            assertEquals(0, ended.get())
+        }
+
+        records.beforePage = {}
+        assertTrue(move().run())
+        assertEquals(1, ended.get())
+    }
+
+    /** A phone that is locked opens no key: the run ends, and says that the move is not done. */
+    @Test
+    fun aLockedPhoneKeepsTheOldKeys() = runBlocking {
+        saveFiles(1)
+        getRecoveryKey()
+        crypto.onScreenOff()
+        keys.phoneLocked = true
+
+        assertFalse(move().run())
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+
+        keys.phoneLocked = false
+        assertTrue(move().run())
     }
 
     @Test
@@ -195,11 +295,12 @@ class FileKeyMoveTest {
         saveFiles(1)
         getRecoveryKey()
 
-        assertTrue(move().run(poke = false))
+        val move = move()
+        assertTrue(move.run(poke = false))
 
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertEquals(0, ended.get())
-        assertTrue("No move is pending any more", move().run())
+        assertTrue("No move is pending any more", move.run())
         assertEquals("Only a run that ended one pokes", 0, ended.get())
     }
 

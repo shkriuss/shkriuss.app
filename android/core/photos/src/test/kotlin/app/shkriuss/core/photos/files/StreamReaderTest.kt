@@ -3,8 +3,9 @@ package app.shkriuss.core.photos.files
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
-import app.shkriuss.core.photos.fixtures.TestTarget
+import app.shkriuss.core.testing.TestTarget
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -56,6 +58,17 @@ class StreamReaderTest {
         assertArrayEquals(CONTENT, target.written.toByteArray())
     }
 
+    /** What a copy wrote before it failed is not encrypted: the user must hear that it is there. */
+    @Test
+    fun aCopyThatFailedAfterItOpenedItsDocumentSaysThatPartOfItMayBeThere() = runBlocking {
+        val file = saved()
+        val noStream = saved().also { records.store.remove(it.id) }
+
+        assertEquals(CopyResult.FAILED_PART_LEFT, reader.saveCopy(file.id, file.size, TestTarget(failWrite = true, startsEmpty = false)))
+        assertEquals("Not opened, and not empty", CopyResult.FAILED, reader.saveCopy(noStream.id, noStream.size, TestTarget(startsEmpty = false)))
+        assertEquals("Android made it for this copy", CopyResult.FAILED_PART_LEFT, reader.saveCopy(noStream.id, noStream.size, TestTarget()))
+    }
+
     @Test
     fun aFileWithNoStreamOrNoRecordIsNotOnThisPhone() {
         val noStream = saved().also { records.store.remove(it.id) }
@@ -86,11 +99,33 @@ class StreamReaderTest {
         assertThrows(BlobException::class.java) { runBlocking { reader.open(file.id).use { it.readBytes() } } }
         assertEquals(FileState.DAMAGED, stateOf(file))
         assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(file.id, file.size, TestTarget()))
+        assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(file.id, file.size, TestTarget(startsEmpty = false)))
 
         stream.writeBytes(whole)
         reader.streamMovedIn(file.id)
         assertEquals(1L, reader.streamsMovedIn.value)
         assertEquals(FileState.READY, stateOf(file))
+    }
+
+    @Test
+    fun aStreamWhoseFirstBytesAreDamagedIsClosedAndDamagedFromThen() {
+        val file = saved()
+        records.store.stream(file.id).change(at = 0)
+        var closed = false
+        val watched = StreamReader(records, keys.crypto, usable, Dispatchers.IO) { stream ->
+            object : FileInputStream(stream) {
+                override fun close() {
+                    closed = true
+                    super.close()
+                }
+            }
+        }
+        assertEquals("Its length says nothing of it", FileState.READY, runBlocking { watched.stateOf(file.id, file.size) })
+
+        assertThrows(BlobException::class.java) { runBlocking { watched.open(file.id) } }
+
+        assertTrue(closed)
+        assertEquals(FileState.DAMAGED, runBlocking { watched.stateOf(file.id, file.size) })
     }
 
     /** The words of a damaged file ask to remove it. While the user can still put the keys right, no file may say so. */

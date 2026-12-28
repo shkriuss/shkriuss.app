@@ -1,9 +1,12 @@
 package app.shkriuss.feature.meals
 
 import app.shkriuss.core.crypto.StreamLength
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.files.NewFile
-import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +86,17 @@ class MealsServicesTest {
         // The sweep comes after the capture file, and holds the turn until it ends.
         runBlocking { services.snackbars.inTurn {} }
         assertTrue(capture.exists())
+    }
+
+    /** `core/photos` takes both from the app: another number or another address would show only on a phone. */
+    @Test
+    fun mealsAddsNoPhotoAt2GbAndItsCaptureFileHasTheAddressOfItsProvider() {
+        services.onScreen(true)
+
+        val added = runBlocking { services.adds.make(TestSource()) { MealLimits.MOST_ALL_PHOTO_BYTES } }
+
+        assertEquals(PhotoProblem.AllFull, (added as PhotoAdded.Refused).problem)
+        assertEquals("content://${context.packageName}.camera/capture.jpg", services.camera.captureUri.toString())
     }
 
     @Test

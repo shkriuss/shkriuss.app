@@ -12,7 +12,8 @@ page is wrong, or silent on something that is not small, the fix is a
 change to this page first, agreed with the owner.
 
 - Package `app.shkriuss.meals`. App name in keys and backups: `meals`.
-  Modules `android/feature/meals` and `android/app/meals`.
+  Modules `android/feature/meals` and `android/app/meals`. The code for
+  its photos is in `android/core/photos`.
 - The page ends with what the owner [decided](#decided-by-the-owner),
   every [assumption](#assumptions) and what is still [open](#open).
 

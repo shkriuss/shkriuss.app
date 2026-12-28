@@ -53,6 +53,4 @@ dependencies {
     // Keystore exists (ADR 0029).
     // Test fixtures are never part of an app.
     testImplementation(testFixtures(project(":core:crypto")))
-    // The images and the places of a copy that the tests give Meals.
-    testImplementation(testFixtures(project(":core:photos")))
 }

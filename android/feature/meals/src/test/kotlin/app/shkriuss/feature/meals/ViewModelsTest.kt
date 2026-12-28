@@ -18,10 +18,10 @@ import app.shkriuss.core.photos.files.CopyTarget
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StreamReader
-import app.shkriuss.core.photos.fixtures.TestSource
-import app.shkriuss.core.photos.fixtures.TestTarget
-import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.TestTarget
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File

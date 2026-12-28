@@ -5,7 +5,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.photos.files.TestRecords
-import app.shkriuss.core.photos.fixtures.TestSource
+import app.shkriuss.core.testing.TestSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

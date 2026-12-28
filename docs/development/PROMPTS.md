@@ -108,8 +108,8 @@ At the end: the first audit of the whole suite
 
 | Lane | Steps, in this order | What they wait for |
 |---|---|---|
-| 1 | Trades, then Repairs. Trades brings the shared code for money, `core/money`. | The 17 code moves. Repairs also waits for `core/money` and `core/photos`. |
-| 2 | Shelf. It brings the shared code for photos, `core/photos`. | The 17 code moves |
+| 1 | Trades, then Repairs. Both use `core/money`. Repairs uses `core/photos` too. | The 17 code moves. Repairs also waits for `core/money` and `core/photos`. |
+| 2 | Shelf. It uses the shared code for photos, `core/photos`. | The 17 code moves |
 | 3 | Calendar | The 17 code moves, and its approved specification |
 
 At the end of each app: its audit (R2), then its release (R6).
