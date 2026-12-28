@@ -32,8 +32,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * [SyncContent] for streams and file keys have nothing to do.
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`
- * of its table. Budget never writes a record because another one came,
- * is deleted or is missing (spec, "Deleting and the wipe", point 7). A
+ * of its table. Sync writes no other record because of it: a limit that is
+ * older than the deletion of its category stays until the next sweep, so
+ * that a later version of the category can still come first
+ * ([BudgetRepository.sweep]; spec, "A limit of a deleted category"). A
  * deleted record that came takes the place of the content stored here,
  * which the write-ahead file still holds: so after that page [afterPage]
  * checkpoints, as after every wipe ([checkpoint]). Sync makes its calls

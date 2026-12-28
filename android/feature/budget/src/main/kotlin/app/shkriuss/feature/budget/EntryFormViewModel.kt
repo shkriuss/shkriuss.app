@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 /** What an edited entry's form opened with: the values a Save compares with (docs/apps/budget/spec.md, "The entry form", rule 5). */
 data class FormValues(
@@ -303,6 +305,8 @@ class EntryFormViewModel(
      * press does nothing, the entry is marked deleted, and the snackbar
      * "Entry deleted" offers Undo. While Save writes it does nothing. A
      * write the database refuses changes nothing, and the snackbar says so.
+     * A pressed delete is written also when the screen goes while it waits
+     * for its turn.
      */
     fun delete() {
         val open = form.value ?: return
@@ -312,10 +316,12 @@ class EntryFormViewModel(
         // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
-            try {
-                snackbars.offer(pressed, deleting = id) { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
-            } catch (_: SQLException) {
-                snackbars.show(BudgetMessage.CouldNotChange)
+            withContext(NonCancellable) {
+                try {
+                    snackbars.offer(pressed, deleting = id) { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
+                } catch (_: SQLException) {
+                    snackbars.show(BudgetMessage.CouldNotChange)
+                }
             }
         }
     }

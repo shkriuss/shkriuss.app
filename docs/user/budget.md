@@ -372,6 +372,18 @@ your own and the Sync app of shkriuss.app. It works as
   whose category has not come shows nowhere. If you delete a category
   on one phone while you add an entry to it on another, that entry
   stays under **No category** on every phone.
+- If another phone set or changed a limit of a category before you
+  deleted the category here, and had not sent it yet, the limit shows
+  nowhere when it comes, and goes too the next time Budget starts. If it
+  did so after your deletion, before it saw it, that newer change stays,
+  but the limit shows nowhere ([Your data](#your-data)).
+- If another phone renamed a category after you deleted it here, before
+  it saw the deletion, the category comes back, without the limits you
+  deleted with it. A limit that another phone set before your deletion,
+  and sent later, comes back with it if it reaches your phones together
+  with the new name. If it comes in an earlier sync, it can be gone by
+  then, because Sync starts Budget too. All your phones end the same
+  either way.
 - Sync can bring more than 100 categories or 100,000 entries. Budget
   keeps them all, and makes no new one until you delete some.
 - A later version of Budget can know a currency that an older one does
@@ -493,11 +505,18 @@ itself, has no account and tracks nothing. What it stores, file by
 file, and what can leave the phone, is in the
 [data inventory](../security/data-inventory.md#budget-appshkriussbudget).
 
-A deleted entry or category is deleted for good when its **Undo** ends:
-its content is cleared. In rare cases an old copy of a few words can stay
-in Budget's own storage ([Privacy](privacy.md#what-each-app-stores)). A
-backup you made before that still holds it.
-Delete such a backup where you put it.
+A deleted entry, or a deleted category with its limits, is deleted for
+good when its **Undo** ends: its content is cleared. In rare cases an old
+copy of a few words can stay in Budget's own storage
+([Privacy](privacy.md#what-each-app-stores)). A backup you made before
+that still holds it. Delete such a backup where you put it. A limit of a
+deleted category that comes, through sync or a restore, with the time of
+the category's deletion, or a later one, is not removed. That happens
+when another phone set or changed it before it knew of the deletion. An
+older one goes the next time Budget starts. The one that stays shows
+nowhere, but stays stored, syncs and goes into later backups, and
+its currency stays under **In use**, until a later version of its
+category comes and brings both back.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Budget**, **Storage**, and tap **Clear storage**. That also deletes

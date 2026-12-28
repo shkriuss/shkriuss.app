@@ -861,6 +861,12 @@ Android Keystore holds.
   ([spec.md](../apps/budget/spec.md#the-wiped-form)). A stop before the
   wipe is mended at the next start. Before a backup, Budget wipes too,
   and makes no backup if it cannot. A restore wipes what it brings.
+  A limit that sync or a restore brings for a category deleted here, and
+  that is older than the deletion, is deleted and wiped too: at the next
+  start, before the next backup, or right after the restore. A newer one
+  stays in the database, shows nowhere, and goes into backups and sync:
+  its amount, its currency, its month and the random ID of the category
+  ([spec.md](../apps/budget/spec.md#a-limit-of-a-deleted-category)).
 - `budget.db` is opened with SQLite's `secure_delete` on, so the bytes
   a write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
