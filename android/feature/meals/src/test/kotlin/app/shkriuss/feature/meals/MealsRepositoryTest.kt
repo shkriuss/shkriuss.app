@@ -65,7 +65,7 @@ class MealsRepositoryTest {
     fun aNewMealIsWrittenWithItsPhotosInTheOrderTheyWereMadeAndWithItsVeryTime() = runBlocking {
         val first = phone.newPhoto(2_400)
         val second = phone.newPhoto(3_100)
-        assertTrue(repository.hasNewPhotos())
+        assertTrue(repository.hasNewFiles())
         // The clock moves between two reads, as a real clock goes.
         phone.clock.stepEachRead = 7
 
@@ -88,7 +88,7 @@ class MealsRepositoryTest {
             assertEquals(meal.record.createdAt, photo.record.createdAt)
             assertTrue("The meal is written first", meal.changeNumber < photo.changeNumber)
         }
-        assertFalse("Their reservations end with the Save", repository.hasNewPhotos())
+        assertFalse("Their reservations end with the Save", repository.hasNewFiles())
     }
 
     @Test
@@ -135,7 +135,7 @@ class MealsRepositoryTest {
 
         assertEquals(deleted, stored(id))
         assertNull(storedPhoto(new.id))
-        assertTrue("The form drops its new photos itself", repository.hasNewPhotos())
+        assertTrue("The form drops its new photos itself", repository.hasNewFiles())
     }
 
     @Test
@@ -408,14 +408,14 @@ class MealsRepositoryTest {
     @Test
     fun theSweepKeepsTheStreamsOfNewPhotosAndOfAPhotoBeingMade() = runBlocking {
         val new = phone.newPhoto()
-        val making = repository.reservePhotoId()
+        val making = repository.reserveFileId()
         val part = phone.store.part(making).apply { writeBytes(ByteArray(3)) }
 
         repository.sweep(NoUndo)
 
         assertTrue(phone.store.has(new.id))
         assertTrue(part.exists())
-        repository.releasePhotoId(making)
+        repository.releaseFileId(making)
         repository.dropNewPhotos(listOf(new))
         repository.sweep(NoUndo)
         assertFalse(part.exists())
@@ -430,7 +430,7 @@ class MealsRepositoryTest {
 
         assertFalse(phone.store.has(first.id))
         assertFalse(phone.store.has(second.id))
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
         assertNull(repository.wrappedKeyOf(first.id))
     }
 
@@ -532,7 +532,7 @@ class MealsRepositoryTest {
         assertEquals("Khachapuri", stored(id)?.name)
         assertNull(stored(id)?.record?.deletedAt)
         assertNull(storedPhoto(photo.id)?.record?.deletedAt)
-        assertTrue("The new photo waits for the next Save", repository.hasNewPhotos())
+        assertTrue("The new photo waits for the next Save", repository.hasNewFiles())
         assertArrayEquals(Phone.WRAPPED_KEY, repository.wrappedKeyOf(new.id))
     }
 
@@ -627,36 +627,23 @@ class MealsRepositoryTest {
         assertEquals("After a page of sync", 2, checkpoints)
     }
 
+    /** The move of the file keys reads them so, a page at a time, and leaves out those of an open Undo itself. */
     @Test
-    fun theKeysToSealAgainLeaveOutTheOpenUndoAndWipedPhotos() = runBlocking {
+    fun theKeysOfTheMoveComeInTheOrderOfTheirPhotosWithoutThoseOfWipedOnes() = runBlocking {
         val shown = phone.newPhoto()
         phone.meal(photos = listOf(shown))
         val ofUndo = phone.newPhoto()
-        val undo = checkNotNull(repository.deleteMeal(phone.meal(photos = listOf(ofUndo))))
+        checkNotNull(repository.deleteMeal(phone.meal(photos = listOf(ofUndo))))
         val wiped = phone.newPhoto()
         repository.wipe(checkNotNull(repository.deleteMeal(phone.meal(photos = listOf(wiped)))))
+        val inOrder = listOf(shown.id, ofUndo.id).sorted()
 
-        val found = repository.photosToSealAgain(undo.ids) { true }
+        val found = repository.fileKeysAfter("", limit = 10)
 
-        assertEquals(listOf(shown.id), found)
-        assertNull("It stops when it may not go on", repository.photosToSealAgain(emptySet(), { false }) { true })
-    }
-
-    /** Meals drops its file keys when it leaves the screen: a look at the next key would load them again. */
-    @Test
-    fun theLookForKeysToSealAgainStopsBeforeTheNextKeyOnceItMayNotGoOn() = runBlocking {
-        phone.meal(photos = listOf(phone.newPhoto(), phone.newPhoto()))
-        var onScreen = true
-        var looked = 0
-
-        val found = repository.photosToSealAgain(emptySet(), { onScreen }) {
-            looked++
-            onScreen = false
-            true
-        }
-
-        assertNull(found)
-        assertEquals("Only the first key", 1, looked)
+        assertEquals(inOrder, found.map { it.id })
+        found.forEach { assertArrayEquals(Phone.WRAPPED_KEY, it.wrappedKey) }
+        assertEquals(inOrder.take(1), repository.fileKeysAfter("", limit = 1).map { it.id })
+        assertEquals(inOrder.drop(1), repository.fileKeysAfter(inOrder.first(), limit = 10).map { it.id })
     }
 
     @Test

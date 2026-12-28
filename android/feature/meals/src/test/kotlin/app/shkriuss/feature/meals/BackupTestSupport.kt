@@ -11,6 +11,11 @@ import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.fixtures.TestSource
+import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.OtherContent
@@ -88,7 +93,7 @@ internal class MealsPhone(
     }
 
     /** A new photo of the form, made from [bytes] with a real key, as **Take a photo** or **Choose photos** makes it. */
-    fun newPhoto(bytes: ByteArray = jpeg()): NewPhoto = runBlocking {
+    fun newPhoto(bytes: ByteArray = jpeg()): NewFile = runBlocking {
         when (val made = services.adds.make(TestSource(bytes)) { 0L }) {
             is PhotoAdded.Kept -> made.photo
             else -> error("The photo was not made: $made")
@@ -116,10 +121,10 @@ internal class MealsPhone(
      */
     fun mealWithBlankPhotos(name: String, vararg sizes: Long): String = runBlocking {
         val blank = sizes.map { size ->
-            val id = repository.reservePhotoId()
+            val id = repository.reserveFileId()
             store.folder.mkdirs()
             store.stream(id).writeBytes(ByteArray(StreamLength.of(size).toInt()) { (it % 251).toByte() })
-            repository.keepNewPhoto(id, size, Phone.WRAPPED_KEY)
+            NewFile(id, size, Phone.WRAPPED_KEY).also(repository::keepNewFile)
         }
         val id = repository.addMeal(NewMeal(MealKind.LUNCH, name, DayTime(DEC_16, FIVE_PAST_ONE), "", blank))
         clock.advanceBy(1)
@@ -140,7 +145,7 @@ internal class MealsPhone(
     fun read(row: PhotoEntity): ByteArray = runBlocking { services.reader.open(row.record.id).use { it.readBytes() } }
 
     /** The state of the photo [row]. */
-    fun stateOf(row: PhotoEntity): PhotoState = runBlocking { services.reader.stateOf(row.record.id, row.size) }
+    fun stateOf(row: PhotoEntity): FileState = runBlocking { services.reader.stateOf(row.record.id, row.size) }
 
     /** Stores [key] as the wrapped key of the photo [id], as damage on the disk could. */
     fun damageKey(id: String, key: ByteArray) = runBlocking {

@@ -1,0 +1,76 @@
+package app.shkriuss.core.photos.files
+
+import app.shkriuss.core.testing.TestIdSource
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The file records of an app, in memory: what an app's repository does
+ * with its table, with no database. A record is the `id` of a file and its
+ * wrapped key.
+ */
+internal class TestRecords(override val store: StreamStore) : FileRecords {
+    private val ids = TestIdSource()
+
+    /** The records: each file with its wrapped key. */
+    val saved = ConcurrentHashMap<String, ByteArray>()
+
+    /** The new files that no record holds yet. */
+    val held = ConcurrentHashMap<String, NewFile>()
+
+    /** The `id` of every file being made, and of every new file. */
+    val reserved: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** What [atFlush] said at each flush so far. */
+    val flushes = mutableListOf<Boolean>()
+
+    /** What a flush looks at. */
+    var atFlush: () -> Boolean = { true }
+
+    /** Whether a flush can be done now. */
+    var canFlush: Boolean = true
+
+    /** Runs before a page of keys is read, with the `id` it starts after. */
+    var beforePage: (afterId: String) -> Unit = {}
+
+    /** Writes the record of [file], as an app's Save does. */
+    fun save(file: NewFile) {
+        saved[file.id] = file.wrappedKey
+        held -= file.id
+        reserved -= file.id
+    }
+
+    override suspend fun wrappedKeyOf(id: String): ByteArray? = saved[id] ?: held[id]?.wrappedKey
+
+    override fun reserveFileId(): String = ids.newId().also { reserved += it }
+
+    override fun releaseFileId(id: String) {
+        reserved -= id
+    }
+
+    override fun keepNewFile(file: NewFile) {
+        held[file.id] = file
+    }
+
+    override fun hasNewFiles(): Boolean = reserved.isNotEmpty()
+
+    override suspend fun fileKeysAfter(afterId: String, limit: Int): List<StoredFileKey> {
+        beforePage(afterId)
+        return saved.toSortedMap().filterKeys { it > afterId }.map { (id, key) -> StoredFileKey(id, key) }.take(limit)
+    }
+
+    override suspend fun sealAgain(
+        id: String,
+        mayGoOn: suspend () -> Boolean,
+        needsNewSeal: (ByteArray) -> Boolean,
+        sealAgain: (String, ByteArray) -> ByteArray,
+    ): Boolean {
+        if (!mayGoOn()) return false
+        saved[id]?.let { if (needsNewSeal(it)) saved[id] = sealAgain(id, it) }
+        return true
+    }
+
+    override suspend fun flushWrites(): Boolean {
+        flushes += atFlush()
+        return canFlush
+    }
+}

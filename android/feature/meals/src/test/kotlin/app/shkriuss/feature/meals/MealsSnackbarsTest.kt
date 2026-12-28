@@ -1,5 +1,7 @@
 package app.shkriuss.feature.meals
 
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.files.CopyResult
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -335,7 +337,7 @@ class MealsSnackbarsTest {
     fun aMessageFromAPressStillEndsTheUndoAndTheMessageThatWaitedShowsAfterIt() {
         val soup = phone.meal("Soup")
         deleteWithUndo(soup)
-        val notAdded = MealsMessage.NotAdded(PhotoProblem.MealFull(2))
+        val notAdded = MealsMessage.NotAdded(PhotoProblem.NoPlaceLeft(2))
         snackbars.tell(notAdded)
 
         snackbars.show(MealsMessage.MealAdded)

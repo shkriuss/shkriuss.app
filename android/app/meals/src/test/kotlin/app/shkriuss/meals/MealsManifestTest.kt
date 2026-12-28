@@ -157,7 +157,7 @@ class MealsManifestTest(private val variant: String) {
 
         const val COURIER_PROVIDER = "app.shkriuss.core.sync.CourierProvider"
 
-        const val CAMERA_PROVIDER = "app.shkriuss.feature.meals.CameraProvider"
+        const val CAMERA_PROVIDER = "app.shkriuss.core.photos.CameraProvider"
 
         /** The eight screens of core/security, written out here, so that a ninth fails this test first. */
         val SECURITY_SCREENS = listOf(

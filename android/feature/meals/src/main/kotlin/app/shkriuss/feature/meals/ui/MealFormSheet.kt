@@ -61,6 +61,8 @@ import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTextStyle
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
+import app.shkriuss.core.photos.PhotoActions
+import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.feature.meals.FormPhoto
 import app.shkriuss.feature.meals.MealDays
 import app.shkriuss.feature.meals.MealForm
@@ -68,7 +70,6 @@ import app.shkriuss.feature.meals.MealFormScreen
 import app.shkriuss.feature.meals.MealFormViewModel
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealLimits
-import app.shkriuss.feature.meals.PhotoState
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.TextProblem
 import java.time.LocalTime
@@ -291,7 +292,7 @@ private fun PhotoSquare(photo: FormPhoto, index: Int, count: Int, models: MealsM
     val side = with(LocalDensity.current) { SQUARE.roundToPx() }
     val image by produceState<ImageBitmap?>(null, photo.id, photo.state, side) {
         value = null
-        if (photo.state != PhotoState.READY) return@produceState
+        if (photo.state != FileState.READY) return@produceState
         val decoded = decodeSquare(models, photo.id, photo.size, side)
         // A read that met damage marks the photo damaged: its square says so (spec, "Photos that cannot be opened").
         if (decoded == null) models.form.checkPhotosAgain()

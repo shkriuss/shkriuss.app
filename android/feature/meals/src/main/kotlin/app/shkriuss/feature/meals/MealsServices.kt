@@ -5,11 +5,16 @@ import android.content.Context
 import android.database.SQLException
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
-import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.photos.PhotoAdds
+import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.PhotoImages
+import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.StreamReader
+import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
@@ -102,8 +107,15 @@ class MealsServices(
     private val fileKeys = Mutex()
 
     /**
-     * The meals and the records of their photos, the folder of their
-     * streams and the capture file. After each write of its own that
+     * The capture file, and whether this run waits for the camera: only
+     * then does the camera provider open the file. The authority of the
+     * provider is that of the manifest.
+     */
+    val camera: PhotoCamera = PhotoCamera(File(context.noBackupFilesDir, CAMERA_FOLDER), authority = context.packageName + CAMERA_AUTHORITY_END)
+
+    /**
+     * The meals and the records of their photos, and the folder of their
+     * streams. After each write of its own that
      * wrote, a wipe too, the Sync app is poked, but not for what sync
      * itself took (docs/apps/meals/spec.md, "Sync", point 7). A stream
      * that sync moves in replaces one a read may have found damaged.
@@ -112,7 +124,7 @@ class MealsServices(
         database,
         clock,
         ids,
-        PhotoStore(File(context.noBackupFilesDir, PHOTOS_FOLDER), File(context.noBackupFilesDir, CAMERA_FOLDER)),
+        StreamStore(File(context.noBackupFilesDir, PHOTOS_FOLDER)),
         background = scope,
         changed = { sync.poke() },
         streamMovedIn = { reader.streamMovedIn(it) },
@@ -126,7 +138,7 @@ class MealsServices(
      * use the file keys. Once it finished, the records of the photos may
      * go: a poke.
      */
-    val keyMove: PhotoKeyMove = PhotoKeyMove(
+    val keyMove: FileKeyMove = FileKeyMove(
         repository,
         crypto,
         fileKeys,
@@ -134,21 +146,21 @@ class MealsServices(
         work,
         fileKeysUsable,
         scope,
-        databaseFile::mayHaveSetAside,
+        databaseFile,
         moved = { sync.poke() },
     )
 
     /** The making of photos, while Meals is on the screen and the gate is open. */
-    val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work)
+    val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work, MealLimits.MOST_ALL_PHOTO_BYTES)
 
-    /** The state of each photo, the images and **Save a copy**. */
-    val reader: PhotoReader = PhotoReader(repository, crypto.files, ::aKeysetIsDamaged, fileKeysUsable, work, openStream)
+    /** The state of each photo, and **Save a copy**. */
+    val reader: StreamReader = StreamReader(repository, crypto, fileKeysUsable, work, openStream)
+
+    /** The images of the photos, decoded in memory. */
+    val images: PhotoImages = PhotoImages(reader, work)
 
     /** The date and the minute of the screens: Today moves at midnight. */
     val today: MealsToday = MealsToday(clock, scope, zone)
-
-    /** Whether this run waits for the camera: only then does the camera provider open the capture file. */
-    val camera: CameraWait = CameraWait()
 
     /** Backup and restore, and what Settings shows about the recovery key and the app lock. */
     val backups: MealsBackups = MealsBackups(
@@ -177,6 +189,7 @@ class MealsServices(
         crypto,
         repository,
         snackbars,
+        camera,
         keyMove,
         clock,
         zone,
@@ -235,7 +248,7 @@ class MealsServices(
     fun start() {
         backups.start(scope)
         scope.launch {
-            repository.store.removeLeftCapture()
+            camera.removeLeftCapture()
             sweep()
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
@@ -272,14 +285,6 @@ class MealsServices(
         startedScreens.update { if (isShown) it + 1 else it - 1 }
     }
 
-    /** True if a keyset file that seals file keys, or one the words repair, is damaged: no photo opens until it is put right. */
-    private fun aKeysetIsDamaged(): Boolean = try {
-        val status = crypto.status()
-        status.needsRepair || status.filesCanBeGivenUp
-    } catch (_: BlobException) {
-        false
-    }
-
     companion object {
         /** The name of the app in keys and backups (docs/apps/meals/spec.md). The app class makes its `ShkCrypto` with it. */
         val APP_NAME: AppName = AppName.of("meals")
@@ -289,6 +294,9 @@ class MealsServices(
 
         /** The folder of the capture file, in the no-backup files folder. */
         const val CAMERA_FOLDER: String = "camera"
+
+        /** What follows the package name in the authority of the camera provider, `app.shkriuss.meals.camera`, as in the manifest. */
+        private const val CAMERA_AUTHORITY_END = ".camera"
 
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
         private const val STAGING_FOLDER = "shk-restore"

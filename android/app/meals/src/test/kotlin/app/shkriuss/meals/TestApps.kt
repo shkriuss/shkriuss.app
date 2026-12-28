@@ -4,6 +4,8 @@ import android.app.Application
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.photos.CameraHost
+import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
@@ -79,12 +81,15 @@ class TestMeals(
 }
 
 /** The app class of every test of the screens. */
-interface MealsTestApp : MealsHost {
+interface MealsTestApp : MealsHost, CameraHost {
     /** The database, the clock and the services of the test. */
     val test: TestMeals
 
     override val meals: MealsServices
         get() = test.services
+
+    override val camera: PhotoCamera
+        get() = test.services.camera
 }
 
 /**

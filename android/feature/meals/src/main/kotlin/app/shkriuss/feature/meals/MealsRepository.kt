@@ -13,16 +13,17 @@ import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
+import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.FileRecords
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.files.StoredFileKey
+import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
 import app.shkriuss.feature.meals.data.PhotoOfWipedMeal
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -61,21 +62,6 @@ class Undo internal constructor(
 /** One record that [Undo] acts on, with the change number the action's write gave it. */
 internal data class UndoStep(val id: String, val changeNumber: Long)
 
-/**
- * A photo made in the open form and not saved yet (docs/apps/meals/spec.md,
- * "Words used on this page"): its stream is stored under its reserved
- * [id], and its record is written by the form's Save. Its wrapped key
- * stays here, in memory, until then.
- */
-class NewPhoto internal constructor(
-    /** The reserved `id` of its record, which also names its stream. */
-    val id: String,
-    /** The JPEG's length in bytes, before encryption. */
-    val size: Long,
-    /** Its file key, wrapped. Only `core/crypto` opens it. */
-    internal val wrappedKey: ByteArray,
-)
-
 /** A new meal, as its form's Save writes it (docs/apps/meals/spec.md, "The meal form"). */
 data class NewMeal(
     /** Its kind. */
@@ -87,7 +73,7 @@ data class NewMeal(
     /** Its note, as stored. */
     val note: String,
     /** Its photos, in the order they were made. */
-    val photos: List<NewPhoto> = emptyList(),
+    val photos: List<NewFile> = emptyList(),
     /** Its `id`, if [MealsRepository.reserveMealId] handed one out for it. Null: it gets a new one. */
     val id: String? = null,
 )
@@ -107,7 +93,7 @@ data class MealChanges(
     /** The new note, as stored, or null. */
     val note: String? = null,
     /** The photos made in the form, in the order they were made. */
-    val newPhotos: List<NewPhoto> = emptyList(),
+    val newPhotos: List<NewFile> = emptyList(),
     /** The `id`s of the photos removed in the form. */
     val removedPhotoIds: Set<String> = emptySet(),
 ) {
@@ -140,7 +126,7 @@ enum class Saved {
  * The database is the truth: a stream is written before its record and
  * removed after its record is wiped.
  *
- * The new photos of the open form are held here ([keepNewPhoto]): their
+ * The new photos of the open form are held here ([keepNewFile]): their
  * `id`s stay reserved, so the sweep keeps their streams, and their keys
  * stay in memory until a Save writes their records or the form drops
  * them ([dropNewPhotos]).
@@ -158,8 +144,8 @@ class MealsRepository(
     private val database: MealsDatabase,
     clock: Clock,
     ids: IdSource,
-    /** The streams of the photos and the capture file. */
-    val store: PhotoStore,
+    /** The streams of the photos. */
+    override val store: StreamStore,
     /** Where a checkpoint that could not finish is tried again, so that no caller waits for it. None: it waits for the next wipe or start. */
     background: CoroutineScope? = null,
     checkpoint: suspend () -> Boolean = { database.checkpoint() },
@@ -168,7 +154,7 @@ class MealsRepository(
     private val changed: () -> Unit = {},
     /** Called with a photo's `id` once sync moved in its stream: what found the stream before damaged looks at it again. */
     private val streamMovedIn: (photoId: String) -> Unit = {},
-) {
+) : FileRecords {
     private val meals = database.meals()
     private val photos = database.photos()
     private val mealWriter = RecordWriter(database, meals, clock, ids)
@@ -178,7 +164,7 @@ class MealsRepository(
     private val writeAhead = WriteAheadFile(background, checkpoint, wait)
 
     /** The new photos of the open form, by `id`, until a Save writes them or the form drops them. */
-    private val held = ConcurrentHashMap<String, NewPhoto>()
+    private val held = ConcurrentHashMap<String, NewFile>()
 
     /**
      * Held while streams are removed, and by a backup while it writes, so
@@ -282,36 +268,38 @@ class MealsRepository(
      * of the new photo of the open form. Null if it is neither, as a photo
      * deleted meanwhile. Only `core/crypto` opens it.
      */
-    internal suspend fun wrappedKeyOf(id: String): ByteArray? =
+    override suspend fun wrappedKeyOf(id: String): ByteArray? =
         photos.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey ?: held[id]?.wrappedKey
 
     /** The bytes of the new photos of the open form: their streams are on the phone, and their records not yet. */
     fun newPhotoBytes(): Long = held.values.sumOf { it.size }
 
     /** The `id` of a photo being made, reserved until its form drops it or a Save writes it: its stream is written under it first. */
-    fun reservePhotoId(): String = photoWriter.reserveId()
+    override fun reserveFileId(): String = photoWriter.reserveId()
 
     /** Ends the reservation of the photo [id] whose making failed or came too late: nothing of it is kept. */
-    fun releasePhotoId(id: String) = photoWriter.release(id)
+    override fun releaseFileId(id: String) = photoWriter.release(id)
 
-    /** Keeps the photo [id], whose stream of a JPEG of [size] bytes is written, as a new photo of the open form. */
-    fun keepNewPhoto(id: String, size: Long, wrappedKey: ByteArray): NewPhoto = NewPhoto(id, size, wrappedKey).also { held[id] = it }
+    /** Keeps [file], whose stream of a JPEG is written, as a new photo of the open form. */
+    override fun keepNewFile(file: NewFile) {
+        held[file.id] = file
+    }
 
     /** True while a photo is being made or a form holds a new photo: a key is wrapped whose record does not exist yet. */
-    fun hasNewPhotos(): Boolean = photoWriter.reservedIds().isNotEmpty()
+    override fun hasNewFiles(): Boolean = photoWriter.reservedIds().isNotEmpty()
 
     /**
      * Drops [dropped], new photos that no Save will write: their streams
      * are removed while this holds [streams], and their `id`s are given
      * up. A stream that could not be removed goes at the next start.
      */
-    suspend fun dropNewPhotos(dropped: Collection<NewPhoto>) = withContext(NonCancellable) {
+    suspend fun dropNewPhotos(dropped: Collection<NewFile>) = withContext(NonCancellable) {
         if (dropped.isEmpty()) return@withContext
         streams.withLock { dropped.forEach { store.remove(it.id) } }
         dropped.forEach { forget(it) }
     }
 
-    private fun forget(photo: NewPhoto) {
+    private fun forget(photo: NewFile) {
         held.remove(photo.id)
         photoWriter.release(photo.id)
     }
@@ -434,7 +422,7 @@ class MealsRepository(
     }
 
     /** Makes the records of [new], with the time of [meal] and their positions in the order they were made. Inside the caller's transaction. */
-    private suspend fun writeNewPhotos(meal: MealEntity, new: List<NewPhoto>) {
+    private suspend fun writeNewPhotos(meal: MealEntity, new: List<NewFile>) {
         new.forEachIndexed { position, photo ->
             photoWriter.create(photo.id, at = meal.record.updatedAt) { fields, number ->
                 stored(PhotoEntity(fields, number, meal.record.id, position, photo.size, photo.wrappedKey))
@@ -631,16 +619,7 @@ class MealsRepository(
                     fetched.delete()
                     return@withLock false
                 }
-                try {
-                    FileOutputStream(fetched, true).use { it.fd.sync() }
-                    store.moveIn(photoId) { target ->
-                        Files.move(fetched.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                        renamed = true
-                    }
-                } catch (failed: IOException) {
-                    fetched.delete()
-                    throw failed
-                }
+                store.moveFetchedIn(photoId, fetched) { renamed = true }
                 true
             }
         } finally {
@@ -695,10 +674,10 @@ class MealsRepository(
     /**
      * Flushes every write so far to storage, with a checkpoint. A write
      * is not flushed when it ends, so a power loss can take it back.
-     * [PhotoKeyMove] asks for this before it deletes the old keys. False if it
+     * [FileKeyMove] asks for this before it deletes the old keys. False if it
      * could not be done now.
      */
-    internal suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
+    override suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
 
     /**
      * Removes every stream that no unwiped photo names, and every part of
@@ -715,34 +694,9 @@ class MealsRepository(
         store.removeAllBut(listed, keep)
     }
 
-    /**
-     * The photos whose wrapped key [needsNewSeal] says must be sealed
-     * again, deleted ones that are not wiped too, without those in
-     * [leaveAlone]: the records of an Undo that is still open (spec,
-     * "Before the recovery key: the file key move"). Null if [mayGoOn] says
-     * no: it is asked before each page of keys, and right before
-     * [needsNewSeal] looks at each key.
-     */
-    internal suspend fun photosToSealAgain(
-        leaveAlone: Set<String>,
-        mayGoOn: suspend () -> Boolean = { true },
-        needsNewSeal: (ByteArray) -> Boolean,
-    ): List<String>? {
-        val found = ArrayList<String>()
-        // A page of keys is looked at before the next is read, so only a few are in memory. Nothing is written meanwhile.
-        var after = ""
-        do {
-            if (!mayGoOn()) return null
-            val page = photos.keysAfter(after, MealLimits.PHOTOS_AT_A_TIME)
-            for (photo in page) {
-                if (photo.id in leaveAlone) continue
-                if (!mayGoOn()) return null
-                if (needsNewSeal(photo.wrappedKey)) found += photo.id
-            }
-            page.lastOrNull()?.let { after = it.id }
-        } while (page.size == MealLimits.PHOTOS_AT_A_TIME)
-        return found
-    }
+    /** The wrapped keys of up to [limit] photos after [afterId], deleted ones that are not wiped too, as the move of the file keys reads them. */
+    override suspend fun fileKeysAfter(afterId: String, limit: Int): List<StoredFileKey> =
+        photos.keysAfter(afterId, limit).map { StoredFileKey(it.id, it.wrappedKey) }
 
     /**
      * Writes the photo [id] with its key sealed again by [sealAgain], in
@@ -752,7 +706,7 @@ class MealsRepository(
      * is. So is [mayGoOn], before any key is looked at: the wait for the
      * transaction can be long. False if it said no: nothing was written.
      */
-    internal suspend fun sealAgain(
+    override suspend fun sealAgain(
         id: String,
         mayGoOn: suspend () -> Boolean,
         needsNewSeal: (ByteArray) -> Boolean,

@@ -1,5 +1,6 @@
 package app.shkriuss.feature.meals.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -8,6 +9,8 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.photos.PhotoImages
+import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.DayViewModel
@@ -16,7 +19,6 @@ import app.shkriuss.feature.meals.MealFormViewModel
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.MealsSnackbars
 import app.shkriuss.feature.meals.MealsToday
-import app.shkriuss.feature.meals.PhotoReader
 import app.shkriuss.feature.meals.SettingsViewModel
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -45,13 +47,13 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
                 MealFormViewModel(
                     services.repository,
                     services.adds,
+                    services.camera,
                     services.reader,
                     services.snackbars,
                     services.today,
                     createSavedStateHandle(),
                     services.scope,
                     fileKeysUsable = services.fileKeysUsable,
-                    camera = services.camera,
                     afterClose = { services.keyMove.run() },
                 )
             }
@@ -85,8 +87,14 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
     /** The one snackbar of Meals. */
     val snackbars: MealsSnackbars = services.snackbars
 
+    /** The streams of the photos, which say when sync or a restore moved one in. */
+    val reader: StreamReader = services.reader
+
     /** The images of the photos, decoded in memory. */
-    val reader: PhotoReader = services.reader
+    val images: PhotoImages = services.images
+
+    /** The address of the capture file, which the camera writes into. */
+    val capture: Uri = services.camera.captureUri
 
     /** True while Meals is on the screen and its gate is open: only then are photos decoded. */
     val fileKeysUsable: Flow<Boolean> = services.fileKeysUsable

@@ -4,9 +4,28 @@ import android.graphics.ImageDecoder
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.photos.Made
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.PhotoAdds
+import app.shkriuss.core.photos.PhotoImage
+import app.shkriuss.core.photos.PhotoImages
+import app.shkriuss.core.photos.PhotoMaker
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.files.CopyResult
+import app.shkriuss.core.photos.files.CopyTarget
+import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.files.StreamReader
+import app.shkriuss.core.photos.fixtures.TestSource
+import app.shkriuss.core.photos.fixtures.TestTarget
+import app.shkriuss.core.photos.fixtures.jpeg
+import app.shkriuss.core.photos.fixtures.sizeOf
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.testing.UnreadableFolder
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -79,14 +98,17 @@ class PhotoFilesTest {
         }
     }
 
-    private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO) }
+    private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO, MealLimits.MOST_ALL_PHOTO_BYTES) }
     private val reader by lazy { readerOf { FileInputStream(it) } }
+    private val images by lazy { PhotoImages(reader, Dispatchers.IO) }
+
+    /** The database file of the app of the test, beside which no damaged one was put aside. */
+    private val databaseFile by lazy { MealsDatabase.file(context) }
 
     /** The reader of the photos, whose files [openStream] opens, and which may use its keys while [usable] is true. */
-    private fun readerOf(usable: Flow<Boolean> = canStart, openStream: (File) -> InputStream) = PhotoReader(
+    private fun readerOf(usable: Flow<Boolean> = canStart, openStream: (File) -> InputStream) = StreamReader(
         repository,
-        crypto.files,
-        { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } },
+        crypto,
         usable,
         Dispatchers.IO,
         openStream,
@@ -97,7 +119,7 @@ class PhotoFilesTest {
         override fun read(): Int = throw IOException("The read stopped part way")
     }
 
-    private val keyMove by lazy { PhotoKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }) }
+    private val keyMove by lazy { FileKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, databaseFile) }
 
     @After
     fun close() {
@@ -108,17 +130,17 @@ class PhotoFilesTest {
     private fun make(source: PhotoSource = TestSource(), used: Long = 0): PhotoAdded = runBlocking { adds.make(source) { used } }
 
     /** A new photo of the form, made from [bytes]. */
-    private fun kept(bytes: ByteArray = jpeg()): NewPhoto = (make(TestSource(bytes)) as PhotoAdded.Kept).photo
+    private fun kept(bytes: ByteArray = jpeg()): NewFile = (make(TestSource(bytes)) as PhotoAdded.Kept).photo
 
     /** A saved photo: made, then saved with a new meal. Returns the photo and its meal's `id`. */
-    private fun saved(bytes: ByteArray = jpeg()): Pair<NewPhoto, String> {
+    private fun saved(bytes: ByteArray = jpeg()): Pair<NewFile, String> {
         val photo = kept(bytes)
         return photo to phone.meal(photos = listOf(photo))
     }
 
     private fun read(id: String): ByteArray = runBlocking { reader.open(id).use { it.readBytes() } }
 
-    private fun state(photo: NewPhoto): PhotoState = runBlocking { reader.stateOf(photo.id, photo.size) }
+    private fun state(photo: NewFile): FileState = runBlocking { reader.stateOf(photo.id, photo.size) }
 
     /** Writes [key] into the record of the photo [id], as a damaged one would be, through the one write that may change it. */
     private fun sealKey(id: String, key: ByteArray) = runBlocking {
@@ -141,17 +163,17 @@ class PhotoFilesTest {
         assertEquals(640 to 480, sizeOf(stored))
         assertFalse("The stream is not the JPEG", phone.store.stream(photo.id).readBytes().copyOfRange(45, 45 + stored.size).contentEquals(stored))
         assertTrue(MealRules.isWrappedKey(photo.wrappedKey))
-        assertTrue("Its `id` stays reserved until a Save or a drop", repository.hasNewPhotos())
-        assertEquals(PhotoState.READY, state(photo))
+        assertTrue("Its `id` stays reserved until a Save or a drop", repository.hasNewFiles())
+        assertEquals(FileState.READY, state(photo))
     }
 
     @Test
     fun aSavedPhotoIsReadWithTheKeyOfItsRecord() {
         val (photo, _) = saved(jpeg(300, 200))
 
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
         assertEquals(300 to 200, sizeOf(read(photo.id)))
-        assertEquals(PhotoState.READY, state(photo))
+        assertEquals(FileState.READY, state(photo))
     }
 
     @Test
@@ -160,12 +182,12 @@ class PhotoFilesTest {
 
         assertEquals(PhotoProblem.CameraGaveNoPhoto, refused.problem)
         assertEquals(emptyList<File>(), phone.store.list())
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
     }
 
     @Test
     fun aPhotoThatCannotBeMadeIsRefusedAndLeavesNothing() {
-        val tooLarge = PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO) { Made.TooLarge }
+        val tooLarge = PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO, MealLimits.MOST_ALL_PHOTO_BYTES) { Made.TooLarge }
 
         val refused = listOf(
             make(TestSource("not a photo".toByteArray())),
@@ -178,7 +200,7 @@ class PhotoFilesTest {
             refused.map { (it as PhotoAdded.Refused).problem },
         )
         assertEquals(emptyList<File>(), phone.store.list())
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
     }
 
     @Test
@@ -195,7 +217,7 @@ class PhotoFilesTest {
         assertEquals("No photo is read", 0, reads.get())
         assertEquals(PhotoProblem.AllFull, (past as PhotoAdded.Refused).problem)
         assertEquals(emptyList<File>(), phone.store.list())
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
     }
 
     /** The first photo of an app with no recovery key also stores the first key file. */
@@ -209,7 +231,7 @@ class PhotoFilesTest {
 
         assertEquals(PhotoProblem.CouldNotAdd, (refused as PhotoAdded.Refused).problem)
         assertEquals(emptyList<File>(), phone.store.list())
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
         assertTrue("with room again", make() is PhotoAdded.Kept)
     }
 
@@ -221,7 +243,7 @@ class PhotoFilesTest {
 
         assertEquals(PhotoProblem.KeysNotUsable, (refused as PhotoAdded.Refused).problem)
         assertEquals(emptyList<File>(), phone.store.list())
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
     }
 
     @Test
@@ -230,7 +252,7 @@ class PhotoFilesTest {
         val looks = AtomicInteger()
         val seen = canStart.onStart { looks.incrementAndGet() }
         // The gate closes while the image is read: after the photo began, before its key.
-        val closing = PhotoAdds(repository, crypto.files, seen, fileKeys, Dispatchers.IO) { source ->
+        val closing = PhotoAdds(repository, crypto.files, seen, fileKeys, Dispatchers.IO, MealLimits.MOST_ALL_PHOTO_BYTES) { source ->
             if (made.incrementAndGet() == 1) canStart.value = false
             PhotoMaker.make(source)
         }
@@ -265,13 +287,13 @@ class PhotoFilesTest {
                 emitAll(gate)
             }
         }
-        val locked = PhotoAdds(repository, crypto.files, seen, fileKeys, Dispatchers.IO)
+        val locked = PhotoAdds(repository, crypto.files, seen, fileKeys, Dispatchers.IO, MealLimits.MOST_ALL_PHOTO_BYTES)
 
         val making = scope.async { locked.make(TestSource()) { 0 } }
         // The third look comes after the key failed; at the fourth the photo waits for the gate again.
         eventually { looks.get() >= 4 }
         assertFalse("It waits, with no message", making.isCompleted)
-        assertFalse("No `id` is held while it waits", repository.hasNewPhotos())
+        assertFalse("No `id` is held while it waits", repository.hasNewFiles())
         keys.keystoreFails = false
         gate.value = true
 
@@ -287,9 +309,9 @@ class PhotoFilesTest {
         phone.store.stream(cut.id).writeBytes(phone.store.stream(cut.id).readBytes().copyOf(100))
         damageKeyOf(damagedKey.id)
 
-        assertEquals(PhotoState.NOT_ON_PHONE, state(missing))
-        assertEquals(PhotoState.DAMAGED, state(cut))
-        assertEquals(PhotoState.DAMAGED, state(damagedKey))
+        assertEquals(FileState.NOT_ON_PHONE, state(missing))
+        assertEquals(FileState.DAMAGED, state(cut))
+        assertEquals(FileState.DAMAGED, state(damagedKey))
     }
 
     @Test
@@ -298,18 +320,18 @@ class PhotoFilesTest {
 
         keys.keystoreFails = true
         crypto.appLock.lock()
-        assertEquals(PhotoState.KEYS_NOT_USABLE, state(photo))
+        assertEquals(FileState.KEYS_NOT_USABLE, state(photo))
         keys.keystoreFails = false
-        assertEquals(PhotoState.READY, state(photo))
+        assertEquals(FileState.READY, state(photo))
     }
 
     @Test
     fun aPhotoIsDecodedToFitItsPlaceOrToCoverIt() = runBlocking {
         val (photo, _) = saved(jpeg(640, 480))
 
-        val fitted = checkNotNull(reader.decode(photo.id, photo.size, 320, 320))
-        val covered = checkNotNull(reader.decode(photo.id, photo.size, 100, 100, cover = true))
-        val notEnlarged = checkNotNull(reader.decode(photo.id, photo.size, 2_000, 2_000))
+        val fitted = checkNotNull(images.decode(photo.id, photo.size, 320, 320))
+        val covered = checkNotNull(images.decode(photo.id, photo.size, 100, 100, cover = true))
+        val notEnlarged = checkNotNull(images.decode(photo.id, photo.size, 2_000, 2_000))
 
         assertEquals(320 to 240, fitted.width to fitted.height)
         assertEquals("Scaled to cover it and cut to its middle", 100 to 100, covered.width to covered.height)
@@ -320,10 +342,10 @@ class PhotoFilesTest {
     fun aStreamThatDecryptsToAnotherLengthThanItsRecordIsDamagedFromThen() = runBlocking {
         val (photo, _) = saved()
 
-        assertNull(reader.decode(photo.id, photo.size + 1, 100))
+        assertNull(images.decode(photo.id, photo.size + 1, 100))
 
-        assertEquals(PhotoState.DAMAGED, state(photo))
-        assertNull("A place of no size shows nothing", reader.decode(photo.id, photo.size, 0))
+        assertEquals(FileState.DAMAGED, state(photo))
+        assertNull("A place of no size shows nothing", images.decode(photo.id, photo.size, 0))
     }
 
     /** The words for a damaged photo ask the user to remove it, so a failure that passes must never be taken for damage. */
@@ -339,17 +361,17 @@ class PhotoFilesTest {
             var fails = true
             val reading = readerOf { file -> if (fails) failure(file) else FileInputStream(file) }
 
-            assertEquals(PhotoImage.NotNow, reading.imageOf(photo.id, photo.size, 100))
-            assertEquals(PhotoState.READY, reading.stateOf(photo.id, photo.size))
+            assertEquals(PhotoImage.NotNow, PhotoImages(reading, Dispatchers.IO).imageOf(photo.id, photo.size, 100))
+            assertEquals(FileState.READY, reading.stateOf(photo.id, photo.size))
 
             fails = false
-            assertTrue(reading.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+            assertTrue(PhotoImages(reading, Dispatchers.IO).imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
         }
 
         phone.database.refuseReadsOf("photo")
-        assertEquals(PhotoImage.NotNow, reader.imageOf(photo.id, photo.size, 100))
+        assertEquals(PhotoImage.NotNow, images.imageOf(photo.id, photo.size, 100))
         phone.database.acceptReadsOf("photo")
-        assertTrue(reader.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+        assertTrue(images.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
     }
 
     /** "Not on this phone" sends the user to a backup, and offers Remove. A look at the storage that fails is no reason for it. */
@@ -362,11 +384,11 @@ class PhotoFilesTest {
         // A file where the folder was: each look into it and each read of it fails.
         assertTrue(streams.createNewFile())
 
-        assertEquals(PhotoState.READY, state(photo))
-        assertEquals(PhotoImage.NotNow, reader.imageOf(photo.id, photo.size, 100))
+        assertEquals(FileState.READY, state(photo))
+        assertEquals(PhotoImage.NotNow, images.imageOf(photo.id, photo.size, 100))
 
         assertTrue(streams.delete() && aside.renameTo(streams))
-        assertTrue(reader.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+        assertTrue(images.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
     }
 
     @Test
@@ -380,13 +402,13 @@ class PhotoFilesTest {
         stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
         damageKeyOf(damagedKey.id)
 
-        suspend fun shown(photo: NewPhoto) = reader.imageOf(photo.id, photo.size, 100)
-        assertEquals(PhotoImage.CannotOpen(PhotoState.NOT_ON_PHONE), shown(missing))
-        assertEquals(PhotoImage.CannotOpen(PhotoState.DAMAGED), shown(damaged))
-        assertEquals(PhotoImage.CannotOpen(PhotoState.DAMAGED), shown(damagedKey))
+        suspend fun shown(photo: NewFile) = images.imageOf(photo.id, photo.size, 100)
+        assertEquals(PhotoImage.CannotOpen(FileState.NOT_ON_PHONE), shown(missing))
+        assertEquals(PhotoImage.CannotOpen(FileState.DAMAGED), shown(damaged))
+        assertEquals(PhotoImage.CannotOpen(FileState.DAMAGED), shown(damagedKey))
         keys.keystoreFails = true
         crypto.appLock.lock()
-        assertEquals(PhotoImage.CannotOpen(PhotoState.KEYS_NOT_USABLE), shown(whole))
+        assertEquals(PhotoImage.CannotOpen(FileState.KEYS_NOT_USABLE), shown(whole))
     }
 
     /** Damage in the first bytes of a stream is refused before any part of it is read. */
@@ -401,10 +423,10 @@ class PhotoFilesTest {
                 stream.writeBytes(stream.readBytes().also { it[at] = (it[at] + 1).toByte() })
             }
 
-            assertNull(reader.decode(shown.id, shown.size, 100))
-            assertEquals("Byte $at", PhotoState.DAMAGED, state(shown))
+            assertNull(images.decode(shown.id, shown.size, 100))
+            assertEquals("Byte $at", FileState.DAMAGED, state(shown))
             assertEquals("Byte $at", CopyResult.DAMAGED, reader.saveCopy(copied.id, copied.size, TestTarget(startsEmpty = false)))
-            assertEquals("Byte $at", PhotoState.DAMAGED, state(copied))
+            assertEquals("Byte $at", FileState.DAMAGED, state(copied))
         }
     }
 
@@ -420,7 +442,7 @@ class PhotoFilesTest {
             val stream = phone.store.stream(photo.id)
             val whole = File(temporary.newFolder(), "whole").apply { writeBytes(stream.readBytes()) }
             stream.writeBytes(damage(stream.readBytes()))
-            lateinit var reading: PhotoReader
+            lateinit var reading: StreamReader
             reading = readerOf { file ->
                 FileInputStream(file).also {
                     phone.store.moveIn(photo.id) { target -> assertTrue(whole.renameTo(target)) }
@@ -428,9 +450,9 @@ class PhotoFilesTest {
                 }
             }
 
-            assertNull("It reads the stream of before", reading.decode(photo.id, photo.size, 100))
+            assertNull("It reads the stream of before", PhotoImages(reading, Dispatchers.IO).decode(photo.id, photo.size, 100))
 
-            assertEquals(PhotoState.READY, reading.stateOf(photo.id, photo.size))
+            assertEquals(FileState.READY, reading.stateOf(photo.id, photo.size))
         }
     }
 
@@ -443,12 +465,12 @@ class PhotoFilesTest {
         canStart.value = false
 
         val state = scope.async { reading.stateOf(photo.id, photo.size) }
-        val image = scope.async { reading.decode(photo.id, photo.size, 100) }
+        val image = scope.async { PhotoImages(reading, Dispatchers.IO).decode(photo.id, photo.size, 100) }
         val copy = scope.async { reading.saveCopy(photo.id, photo.size, TestTarget()) }
 
         stays { !state.isCompleted && opened.get() == 0 }
         canStart.value = true
-        assertEquals(PhotoState.READY, state.awaitEnd())
+        assertEquals(FileState.READY, state.awaitEnd())
         assertNotNull(image.awaitEnd())
         assertEquals(CopyResult.SAVED, copy.awaitEnd())
     }
@@ -465,7 +487,7 @@ class PhotoFilesTest {
 
         stays { !state.isCompleted }
         canStart.value = true
-        assertEquals(PhotoState.READY, state.awaitEnd())
+        assertEquals(FileState.READY, state.awaitEnd())
     }
 
     @Test
@@ -491,7 +513,7 @@ class PhotoFilesTest {
         assertEquals("An empty document stays", CopyResult.FAILED_PART_LEFT, reader.saveCopy(gone.id, gone.size, TestTarget()))
         assertEquals("A document that held something stays as it was", CopyResult.FAILED, reader.saveCopy(gone.id, gone.size, TestTarget(startsEmpty = false)))
         assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(damaged.id, damaged.size, TestTarget()))
-        assertEquals(PhotoState.DAMAGED, state(damaged))
+        assertEquals(FileState.DAMAGED, state(damaged))
     }
 
     @Test
@@ -523,7 +545,7 @@ class PhotoFilesTest {
         val (photo, _) = saved()
 
         assertTrue(keyMove.run())
-        assertEquals(PhotoState.READY, state(photo))
+        assertEquals(FileState.READY, state(photo))
     }
 
     @Test
@@ -545,7 +567,7 @@ class PhotoFilesTest {
             assertEquals(before.getValue(row.record.id).record, row.record)
             assertTrue(crypto.files.isSealedByCurrentKey(row.wrappedKey))
         }
-        assertEquals(PhotoState.READY, state(shown))
+        assertEquals(FileState.READY, state(shown))
         assertEquals(2, asked)
     }
 
@@ -561,7 +583,7 @@ class PhotoFilesTest {
                 phone.database.photos().every().all { crypto.files.isSealedByCurrentKey(it.wrappedKey) }
             flushes
         })
-        val move = PhotoKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false })
+        val move = FileKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, databaseFile)
 
         assertFalse(move.run())
         assertTrue("A power loss could still bring the old seals back", crypto.setup.fileKeyMoveIsPending())
@@ -639,7 +661,7 @@ class PhotoFilesTest {
         phone.meal(photos = listOf(new))
         assertTrue(keyMove.run())
         assertFalse(crypto.setup.fileKeyMoveIsPending())
-        assertEquals(PhotoState.READY, state(new))
+        assertEquals(FileState.READY, state(new))
     }
 
     @Test
@@ -671,7 +693,7 @@ class PhotoFilesTest {
         repository.wipe(checkNotNull(repository.deleteMeal(meal)))
         assertTrue(keyMove.run())
         assertFalse(crypto.setup.fileKeyMoveIsPending())
-        assertEquals(PhotoState.READY, state(good))
+        assertEquals(FileState.READY, state(good))
     }
 
     @Test
@@ -703,7 +725,7 @@ class PhotoFilesTest {
             }
         }
 
-        assertFalse(PhotoKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope, { false }).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope, databaseFile).run())
 
         assertEquals("Only the first photo", 1, leaving.turns)
         assertEquals(1, phone.database.photos().every().count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })
@@ -726,7 +748,7 @@ class PhotoFilesTest {
             }
         }
 
-        assertFalse(PhotoKeyMove(repository, crypto, fileKeys, waiting, Dispatchers.IO, canStart, scope, { false }).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, waiting, Dispatchers.IO, canStart, scope, databaseFile).run())
 
         assertEquals(1, phone.database.photos().every().count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })
         canStart.value = true

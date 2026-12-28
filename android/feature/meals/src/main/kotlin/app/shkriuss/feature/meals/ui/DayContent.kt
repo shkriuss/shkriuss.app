@@ -273,7 +273,7 @@ private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onE
  */
 internal suspend fun decodeSquare(models: MealsModels, id: String, size: Long, side: Int): ImageBitmap? {
     models.fileKeysUsable.first { it }
-    return models.reader.decode(id, size, side, side, cover = true)?.asImageBitmap()
+    return models.images.decode(id, size, side, side, cover = true)?.asImageBitmap()
 }
 
 /** The image of a day of History: its photo, how many streams had moved in when it was decoded, and the image, null if it could not be shown. */

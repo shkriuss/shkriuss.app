@@ -25,16 +25,7 @@ object MealLimits {
     /** The positions a photo can have among the new photos of its Save. */
     val POSITIONS: IntRange = 0 until MOST_PHOTOS_PER_MEAL
 
-    /** An image to add with more pixels than this is refused: "This photo is too large." */
-    const val MOST_PIXELS: Long = 200_000_000L
-
-    /** The longer side of a stored photo, in pixels, at most. */
-    const val LONGER_SIDE: Int = 2_048
-
-    /** The quality of the JPEG of a stored photo. */
-    const val JPEG_QUALITY: Int = 85
-
-    /** The largest stored photo, in bytes. At 2,048 pixels a JPEG never reaches it. */
+    /** The largest photo that a record, a backup and sync hold, in bytes. No photo that Meals makes is larger (`StoredPhoto.MOST_BYTES`). */
     const val MOST_PHOTO_BYTES: Long = 10_000_000L
 
     /** The bytes of all shown and new photos: 2 GB. A restore or sync can bring more. */
@@ -48,7 +39,7 @@ object MealLimits {
 
     /**
      * How many photo records are read at a time where Meals reads all of
-     * them: the move of the file keys and a backup. Each holds a key.
+     * them: a backup. Each holds a key.
      */
     const val PHOTOS_AT_A_TIME: Int = 500
 

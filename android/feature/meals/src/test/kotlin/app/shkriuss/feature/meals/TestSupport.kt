@@ -1,9 +1,6 @@
 package app.shkriuss.feature.meals
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.ImageDecoder
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
@@ -17,6 +14,9 @@ import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.acceptReadsOfShown
@@ -27,11 +27,7 @@ import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoDao
 import app.shkriuss.feature.meals.data.PhotoEntity
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.IOException
-import java.io.OutputStream
-import java.nio.ByteBuffer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -117,48 +113,16 @@ internal fun ShkCrypto.getRecoveryKey() {
     setup.storeDerivedKeys(setup.createRecoveryKey())
 }
 
-/** A JPEG of [width] by [height] pixels in [color], as a camera or the picker gives one. */
-internal fun jpeg(width: Int = 640, height: Int = 480, color: Int = Color.rgb(200, 120, 40)): ByteArray {
-    val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
-    return ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-}
-
-/** A PNG of [width] by [height] pixels, all of it in [color], transparent if its alpha is 0. */
-internal fun png(width: Int, height: Int, color: Int): ByteArray {
-    val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
-    return ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-}
-
-/** The size of the image in [bytes], as `ImageDecoder` reads it. */
-internal fun sizeOf(bytes: ByteArray): Pair<Int, Int> {
-    var size = 0 to 0
-    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { _, info, _ -> size = info.size.width to info.size.height }
-    return size
-}
-
-/** A photo that a test gives: [bytes] as the picker or the camera gave them. [fails] makes its read fail, as after a stop. */
-internal class TestSource(
-    private val bytes: ByteArray = jpeg(),
-    override val fromCamera: Boolean = false,
-    private val fails: Boolean = false,
-) : PhotoSource {
-    override fun isEmpty(): Boolean = bytes.isEmpty()
-
-    override fun decoderSource(): ImageDecoder.Source {
-        if (fails) throw IOException("Android stopped Meals meanwhile")
-        return ImageDecoder.createSource(ByteBuffer.wrap(bytes))
-    }
-}
-
 /** What one test of the repository needs: a database, a clock, the IDs, a folder of streams and the repository on them. */
 internal class Phone(folder: File, val database: MealsDatabase = memoryDatabase()) : AutoCloseable {
     val clock = clockAt()
     val ids = TestIdSource()
-    val store = PhotoStore(File(folder, "photos"), File(folder, "camera"))
+    val store = StreamStore(File(folder, "photos"))
+    val camera = PhotoCamera(File(folder, "camera"), authority = "app.shkriuss.meals.camera")
     val repository = MealsRepository(database, clock, ids, store, checkpoint = { true })
 
     /** Writes a meal on [day] at [minute], and returns its `id`. */
-    fun meal(name: String = "Khachapuri", day: LocalDate = DEC_16, minute: Int = FIVE_PAST_ONE, photos: List<NewPhoto> = emptyList()): String =
+    fun meal(name: String = "Khachapuri", day: LocalDate = DEC_16, minute: Int = FIVE_PAST_ONE, photos: List<NewFile> = emptyList()): String =
         runBlocking { repository.addMeal(NewMeal(MealKind.at(minute), name, DayTime(day, minute), "", photos)) }
 
     /**
@@ -166,11 +130,11 @@ internal class Phone(folder: File, val database: MealsDatabase = memoryDatabase(
      * key of the right shape, but no real encryption: for the tests of the
      * records, which never open a photo.
      */
-    fun newPhoto(size: Long = 2_400): NewPhoto {
-        val id = repository.reservePhotoId()
+    fun newPhoto(size: Long = 2_400): NewFile {
+        val id = repository.reserveFileId()
         store.folder.mkdirs()
         store.stream(id).writeBytes(ByteArray(StreamLength.of(size).toInt()))
-        return repository.keepNewPhoto(id, size, WRAPPED_KEY)
+        return NewFile(id, size, WRAPPED_KEY).also(repository::keepNewFile)
     }
 
     override fun close() = database.close()
@@ -179,31 +143,6 @@ internal class Phone(folder: File, val database: MealsDatabase = memoryDatabase(
         /** A wrapped key of the shape blob kind 4 has: its start and a length within the limits. */
         val WRAPPED_KEY: ByteArray = byteArrayOf(0x53, 0x48, 0x4B, 0x01, 0x04) + ByteArray(60) { it.toByte() }
     }
-}
-
-/**
- * Where **Save a copy** writes in a test: the bytes. [startsEmpty] is
- * false for a document that held something before.
- */
-internal class TestTarget(
-    private val failWrite: Boolean = false,
-    private val startsEmpty: Boolean = true,
-) : CopyTarget {
-    val written = ByteArrayOutputStream()
-
-    override fun open(): OutputStream = object : OutputStream() {
-        override fun write(byte: Int) {
-            if (failWrite) throw IOException("The place is full")
-            written.write(byte)
-        }
-
-        override fun write(bytes: ByteArray, offset: Int, length: Int) {
-            if (failWrite) throw IOException("The place is full")
-            written.write(bytes, offset, length)
-        }
-    }
-
-    override fun isEmpty(): Boolean = startsEmpty
 }
 
 /**

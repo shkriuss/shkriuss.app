@@ -9,6 +9,8 @@ import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.fixtures.jpeg
 import app.shkriuss.core.sync.CourierCall
 import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
@@ -228,7 +230,7 @@ class MealsSyncContentTest {
         tablet.take(first)
         tablet.take(second)
         assertEquals(phone.records(), tablet.records())
-        assertEquals("the record is there, its stream not yet", PhotoState.NOT_ON_PHONE, tablet.meals.stateOf(photo))
+        assertEquals("the record is there, its stream not yet", FileState.NOT_ON_PHONE, tablet.meals.stateOf(photo))
         val day = tablet.repository.day(DEC_16).first().getOrThrow().single()
         assertEquals("the day shows what came at once", id, day.meal.id)
         assertEquals(listOf(photo.record.id), day.photos.map { it.id })
@@ -236,7 +238,7 @@ class MealsSyncContentTest {
         val movedIn = tablet.meals.services.reader.streamsMovedIn.value
         assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
         assertEquals("an open form and the rows read the photo again", movedIn + 1, tablet.meals.services.reader.streamsMovedIn.value)
-        assertEquals(PhotoState.READY, tablet.meals.stateOf(photo))
+        assertEquals(FileState.READY, tablet.meals.stateOf(photo))
         assertArrayEquals(phone.meals.read(photo), tablet.meals.read(photo))
         assertEquals(listOf(photo.record.id), tablet.meals.photosOf(id).map { it.record.id })
         stays { tablet.pokes.pokes.get() == 0 }
@@ -272,7 +274,7 @@ class MealsSyncContentTest {
         phone.sendStreams(photo.record.id)
         val tablet = syncingPhone()
         tablet.take(phone.batch())
-        assertEquals("the tablet does not have the photo", PhotoState.NOT_ON_PHONE, tablet.meals.stateOf(photo))
+        assertEquals("the tablet does not have the photo", FileState.NOT_ON_PHONE, tablet.meals.stateOf(photo))
 
         // The phone removes the photo in the form. Before that removal comes, the tablet deletes the meal and taps Undo:
         // its version of the photo is later, but the tablet has no bytes to send with it.
@@ -322,7 +324,7 @@ class MealsSyncContentTest {
         assertTrue(folder.delete() && away.renameTo(folder))
 
         assertEquals("the tablet keeps the photo", listOf(photo.record.id), tablet.meals.photosOf(id).map { it.record.id })
-        assertEquals(PhotoState.READY, tablet.meals.stateOf(photo))
+        assertEquals(FileState.READY, tablet.meals.stateOf(photo))
     }
 
     /** A restore writes the records first, and then moves the streams in. */
@@ -355,7 +357,7 @@ class MealsSyncContentTest {
         sync.await()
 
         assertEquals("the new phone keeps the photo", listOf(photo.record.id), restored.meals.photosOf(id).map { it.record.id })
-        assertEquals(PhotoState.READY, restored.meals.stateOf(photo))
+        assertEquals(FileState.READY, restored.meals.stateOf(photo))
         assertEquals("the restore has ended", emptySet<String>(), restored.meals.store.movingIn)
     }
 
@@ -467,7 +469,7 @@ class MealsSyncContentTest {
         assertEquals(listOf(photo.record.id), phone.meals.photosOf(id).map { it.record.id })
         assertEquals(PhotoTotals(1, photo.size), phone.repository.totals().first().getOrThrow())
         assertEquals(photo.size, phone.repository.shownBytes())
-        assertEquals(PhotoState.READY, phone.meals.stateOf(photo))
+        assertEquals(FileState.READY, phone.meals.stateOf(photo))
     }
 
     @Test
@@ -506,12 +508,12 @@ class MealsSyncContentTest {
         val whole = phone.meals.store.stream(photo.record.id).readBytes()
         RandomAccessFile(phone.meals.store.stream(photo.record.id), "rw").use { it.setLength(it.length() - 1) }
         // A row's image meets the damage, and the reader remembers it while Meals runs.
-        assertNull(phone.meals.services.reader.decode(photo.record.id, photo.size, 100))
-        assertEquals(PhotoState.DAMAGED, phone.meals.stateOf(photo))
+        assertNull(phone.meals.services.images.decode(photo.record.id, photo.size, 100))
+        assertEquals(FileState.DAMAGED, phone.meals.stateOf(photo))
 
         assertTrue(phone.content.moveStreamIn(photo.record.id, temporary.newFile().apply { writeBytes(whole) }))
 
-        assertEquals("the stream that came replaced the damaged one", PhotoState.READY, phone.meals.stateOf(photo))
+        assertEquals("the stream that came replaced the damaged one", FileState.READY, phone.meals.stateOf(photo))
     }
 
     @Test
