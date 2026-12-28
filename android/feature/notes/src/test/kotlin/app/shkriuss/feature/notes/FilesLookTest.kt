@@ -6,8 +6,10 @@ import app.shkriuss.core.testing.FaultyStorage.Companion.ALWAYS
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.rename
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.data.AttachmentEntity
+import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
@@ -15,8 +17,12 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -148,6 +154,25 @@ class FilesLookTest {
         assertEquals(BackupStep.Written(notes = 1, files = 2, leftOut = 1), backUp(phone))
 
         assertEquals(files.map { it.record.id }.toSet(), readBefore)
+    }
+
+    /** The look does not read a stream of a wrong length, and a backup breaks off at one. By then the document is open. */
+    @Test
+    fun aCutFileThatCannotBeLookedAtWhileTheBackupIsWrittenIsLeftOut() {
+        val (phone, files) = phoneWithThreeFiles()
+        val cut = phone.store.stream(files[1].record.id)
+        cut.writeBytes(cut.readBytes().copyOf(500))
+        val away = File(temporary.newFolder(), "cut")
+        TestDocuments.onOpen = { mode ->
+            if (mode == "wt") {
+                // A link to itself: every look at it fails, until the first file is read for the backup.
+                assertTrue(cut.renameTo(away))
+                Files.createSymbolicLink(cut.toPath(), cut.toPath())
+                phone.storage.onRead = { if (away.exists()) assertTrue(cut.delete() && away.renameTo(cut)) }
+            }
+        }
+
+        assertEquals(BackupStep.Written(notes = 1, files = 2, leftOut = 1), backUp(phone))
     }
 
     // What a restore replaces.
@@ -355,6 +380,35 @@ class FilesLookTest {
         assertEquals("the damaged file is judged after the unlock", BackupStep.Written(notes = 1, files = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
     }
 
+    /** A lock takes the keys away and then closes the gate. The unlock can come before the look hears of either. */
+    @Test
+    fun aLockAndAnUnlockThatTheLookIsNotToldOfLeaveNoFileUnjudged() {
+        val (phone, files) = phoneWithThreeFiles()
+        val map = files[1]
+        damage(phone, map)
+        phone.damageKey(map.record.id, map.wrappedKey.copyOf().also { it[60] = (it[60] + 1).toByte() })
+        var asked = 0
+        val usable = flow {
+            when (asked++) {
+                // The first file, and then the damaged one, whose key cannot be used now.
+                0, 1 -> {
+                    emit(true)
+                    awaitCancellation()
+                }
+                2 -> emit(false)
+                else -> {
+                    phone.damageKey(map.record.id, map.wrappedKey)
+                    emit(true)
+                }
+            }
+        }
+        val look = FilesLook(phone.repository, phone.services.reader, usable, Dispatchers.IO)
+
+        runBlocking { withTimeout(10_000) { look.run { _, _ -> } } }
+
+        assertTrue("it is read again with its key", look.isFoundDamaged(map.record.id))
+    }
+
     // What the dialog shows.
 
     @Test
@@ -461,6 +515,29 @@ class FilesLookTest {
 
         assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals("the damaged stream stays", FileState.DAMAGED, phone.stateOf(map))
+    }
+
+    /** The records are restored by then: "nothing has changed" would be wrong, and the other files still move in. */
+    @Test
+    fun aDatabaseThatCannotBeReadWhileACopyIsCheckedLeavesOnlyThatFile() {
+        val (phone, files) = phoneWithThreeFiles()
+        val (bad, gone) = files
+        backUp(phone, older)
+        damage(phone, bad)
+        assertTrue(runCatching { phone.read(bad) }.isFailure)
+        assertTrue(phone.store.stream(gone.record.id).delete())
+        // The streams are held, so the restore waits after its transaction, before the moves.
+        runBlocking { phone.repository.streams.lock() }
+        val ending = CompletableFuture.supplyAsync { restore(phone, older) }
+        eventually { phone.store.movingIn.isNotEmpty() }
+        phone.database.rename("${AttachmentEntity.TABLE} RENAME TO away")
+        phone.repository.streams.unlock()
+
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
+        phone.database.rename("away RENAME TO ${AttachmentEntity.TABLE}")
+        assertEquals("the damaged one stays, the other moved in", listOf(FileState.DAMAGED, FileState.READY), listOf(bad, gone).map(phone::stateOf))
+        assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone, older))
+        assertEquals(FileState.READY, phone.stateOf(bad))
     }
 
     /** Writes a backup of [phone] whose copy of [file] has one wrong byte, into [older]. */

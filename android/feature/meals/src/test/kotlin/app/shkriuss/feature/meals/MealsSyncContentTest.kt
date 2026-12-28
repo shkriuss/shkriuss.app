@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import android.graphics.Color
+import android.net.Uri
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -372,18 +373,13 @@ class MealsSyncContentTest {
         val tablet = syncingPhone()
         val (id, photo) = mealWithPhoto(phone)
         val removal = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, id, photo)
-        val backups = tablet.meals.services.backups
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), backups.write(backup) {})
-        // The tablet's stream is damaged, with its length kept. A read finds it, and so does the Sync app.
-        val stream = tablet.meals.store.stream(photo.record.id)
-        val good = sha256(stream)
-        stream.writeBytes(stream.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
-        assertTrue(runCatching { tablet.meals.read(photo) }.isFailure)
+        val good = sha256(tablet.meals.store.stream(photo.record.id))
+        val question = tablet.backedUpAndThenDamaged(backup, photo)
+        // The Sync app finds it too.
         tablet.client.streamSent(tablet.call, photo.record.id, good, fits = false)
 
-        val question = backups.look(backup) {} as BackupStep.Question
         tablet.repository.streams.lock()
-        val restore = async(Dispatchers.Default) { backups.restore(backup, question) {} }
+        val restore = async(Dispatchers.Default) { tablet.meals.services.backups.restore(backup, question) {} }
         val sync = try {
             eventually { tablet.meals.store.movingIn.isNotEmpty() }
             async(Dispatchers.Default) { tablet.take(removal) }.also { eventually { it.isCompleted } }
@@ -396,8 +392,71 @@ class MealsSyncContentTest {
 
         assertEquals("the tablet keeps the photo", listOf(photo.record.id), tablet.meals.photosOf(id).map { it.record.id })
         assertEquals(FileState.READY, tablet.meals.stateOf(photo))
-        val streams = StreamListLayout.read(ByteArrayOutputStream().also { tablet.client.streams(tablet.call, it) }.toByteArray()).orEmpty()
-        assertEquals("its good stream goes to the server", listOf(photo.record.id to StreamWork.SEND), streams.map { it.fileId to it.work })
+        assertEquals("its good stream goes to the server", listOf(photo.record.id to StreamWork.SEND), tablet.streamWork())
+    }
+
+    /** The Sync app found that a damaged stream does not fit its hash, so it waits for a fetch. A restore brings one that fits. */
+    @Test
+    fun aDamagedPhotoThatARestoreReplacedIsSentWithoutAFetch() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        val good = sha256(phone.meals.store.stream(photo.record.id))
+        phone.sendStreams(photo.record.id)
+        val question = phone.backedUpAndThenDamaged(backup, photo)
+        phone.client.streamSent(phone.call, photo.record.id, good, fits = false)
+        assertEquals(listOf(photo.record.id to StreamWork.FETCH), phone.streamWork())
+
+        assertEquals(BackupStep.Restored, phone.meals.services.backups.restore(backup, question) {})
+
+        assertEquals(listOf(photo.record.id to StreamWork.SEND), phone.streamWork())
+    }
+
+    /** After a comparison starts, a stream counts as on the server only once the server says so, also while a restore replaces it. */
+    @Test
+    fun aDamagedPhotoWhoseRecordComesWhileARestoreReplacesItIsStillSentToAServerWithoutIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        phone.sendStreams(photo.record.id)
+        val page = phone.batch()
+        tablet.take(page)
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
+        val question = tablet.backedUpAndThenDamaged(backup, photo)
+        tablet.client.compare(tablet.call)
+        tablet.cursor = 0
+
+        tablet.repository.streams.lock()
+        val restore = async(Dispatchers.Default) { tablet.meals.services.backups.restore(backup, question) {} }
+        try {
+            eventually { tablet.meals.store.movingIn.isNotEmpty() }
+            tablet.take(page)
+        } finally {
+            // Also after a wait in vain: a restore cannot be cancelled, so the test would never end.
+            tablet.repository.streams.unlock()
+        }
+
+        assertEquals(BackupStep.Restored, restore.await())
+        assertEquals(listOf(photo.record.id to StreamWork.SEND), tablet.streamWork())
+    }
+
+    /** What sync has to do with each stream on this phone, by its photo's `id`. */
+    private suspend fun SyncPhone.streamWork(): List<Pair<String, StreamWork>> {
+        val list = ByteArrayOutputStream().also { client.streams(call, it) }.toByteArray()
+        return StreamListLayout.read(list).orEmpty().map { it.fileId to it.work }
+    }
+
+    /** Writes [backup], then damages the stream of [photo], with its length kept, so that a read finds it. Returns the question before a restore. */
+    private suspend fun SyncPhone.backedUpAndThenDamaged(backup: Uri, photo: PhotoEntity): BackupStep.Question {
+        val backups = meals.services.backups
+        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), backups.write(backup) {})
+        val stream = meals.store.stream(photo.record.id)
+        stream.writeBytes(stream.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
+        assertTrue(runCatching { meals.read(photo) }.isFailure)
+        return backups.look(backup) {} as BackupStep.Question
     }
 
     @Test

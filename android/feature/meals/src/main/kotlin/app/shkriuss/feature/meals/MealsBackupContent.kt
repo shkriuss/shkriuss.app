@@ -98,8 +98,7 @@ class MealsBackupContent(
             eachRecord(database.photos()::changedSinceWithMeal, MealLimits.PHOTOS_AT_A_TIME) { into.record(MealsBackupCodec.encode(it)) }
             database.photos().shownSizes()
         }
-        // Just before, every photo was read: one failed look at the storage now says nothing against a photo that was whole then.
-        val whole = shown.filter { store.mayBeWhole(it.id, it.size) && look.mayGoIntoABackup(it.id) }
+        val whole = shown.filter { look.mayGoIntoABackup(it.id, it.size) }
         // Not on this phone, damaged or not to be read: its record is in the backup, its stream is not (spec, "Backup contents", point 1).
         into.filesLeftOut((shown.size - whole.size).toLong())
         into.fileBytes(whole.sumOf { StreamLength.of(it.size) })

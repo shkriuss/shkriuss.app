@@ -533,7 +533,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 181 tests. They are the
+- `core/sync-client` has 19 test classes with 182 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -726,7 +726,7 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 16 test classes with 109 tests. The file part: the
+- `core/photos` has 16 test classes with 111 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -737,9 +737,10 @@ second build must write the same mapping file, or the release stops. See
   is damaged, and a copy that is saved, that damage stops, or that fails
   (`StreamReaderTest`); the look through every file before a backup,
   with a file that fails once or twice, one that gets a new stream
-  meanwhile, a key that does not open, nothing kept open while the keys
-  may not be used, and whether a copy in a backup is whole
-  (`FilesLookTest`); the document of a copy, with a storage app that
+  meanwhile, one that cannot be looked at afterwards, a key that does not
+  open, nothing kept open while the keys may not be used, a lock and an
+  unlock that the look is not told of, and whether a copy in a backup is
+  whole (`FilesLookTest`); the document of a copy, with a storage app that
   answers in its own way (`ChosenDocumentTest`); the move of the file
   keys, with an app that locks at each step, a locked phone, an open
   Undo, a file being made, a new file with no record, a damaged key, a
@@ -1073,7 +1074,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 19 test classes with 406 tests: the limits of every
+- `feature/notes` has 19 test classes with 411 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1174,9 +1175,10 @@ second build must write the same mapping file, or the release stops. See
     which are left out and named, an older backup in the document, whole
     until every file was read, a fault that passes, which leaves no file
     out and marks none, a file whose key cannot be used, which is not
-    judged, a lock and a leave during the look, with nothing read or kept
-    open until the user is back, and a damaged file, which only a whole
-    copy replaces.
+    judged, a cut file that cannot be looked at while the backup is
+    written, a lock and a leave during the look, with nothing read or
+    kept open until the user is back, a damaged file, which only a whole
+    copy replaces, and a database that cannot be read during that.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup and
     what stops one before it is written, a backup that holds something
@@ -1703,7 +1705,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 336 tests: the schema,
+- `feature/meals` has 15 test classes with 341 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of

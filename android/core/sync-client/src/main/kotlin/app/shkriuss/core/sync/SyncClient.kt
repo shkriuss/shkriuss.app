@@ -1097,14 +1097,14 @@ class SyncClient(
      * the row says so from now on, and the stream goes to the server again.
      * Bytes that cannot be looked at or read now are kept, and so are those
      * that a restore moves in now: what the row says is about the stream
-     * that they replace, and the app says that this one is not here.
+     * that they replace.
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
         if (!content.mayHaveStream(file.id, length)) return false
         val stream = stream(file.id)?.takeIf { it.doesNotFit } ?: return true
         val mayFit = try {
-            !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
+            content.isMovingIn(file.id) || !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
         } catch (_: IOException) {
             return true
         }

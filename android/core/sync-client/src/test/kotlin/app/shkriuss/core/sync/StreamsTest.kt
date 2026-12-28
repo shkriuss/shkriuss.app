@@ -937,12 +937,18 @@ class StreamsTest : SyncTest() {
 
     /** A restore puts a whole stream in the place of a cut one, which counted as damaged. The deletion comes just before. */
     @Test
-    fun aFileWhoseStreamARestoreMovesInNowKeepsItsVersionThatWouldWin() = runBlocking {
+    fun aFileWhoseStreamARestoreMovesInNowKeepsItsVersionThatWouldWin() = aRestoreReplacesNow(bytes.copyOf(100))
+
+    @Test
+    fun aFileWhoseDamagedStreamOfTheRightLengthARestoreReplacesNowKeepsItsVersionThatWouldWin() = aRestoreReplacesNow(ByteArray(bytes.size))
+
+    /** The older deletion of a file comes while a restore moves in its stream, in the place of [damaged], which sync knows not to fit. */
+    private fun aRestoreReplacesNow(damaged: ByteArray) = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()
         phone.deleteForGood(id)
         phone.runUntilQuiet()
-        tablet.content.streamFile(id).writeBytes(bytes.copyOf(100))
+        tablet.content.streamFile(id).writeBytes(damaged)
         tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
 
         tablet.removeAndUndo(id)

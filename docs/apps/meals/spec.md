@@ -456,7 +456,7 @@ that no record names, and the next start removes it.
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |
 | The file key move | One transaction per photo | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. |
-| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it. |
+| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it, a damaged one only once a read found the damage again. |
 
 ### A write fails
 

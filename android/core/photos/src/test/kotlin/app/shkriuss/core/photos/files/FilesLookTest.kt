@@ -6,10 +6,13 @@ import app.shkriuss.core.testing.FaultyStorage
 import app.shkriuss.core.testing.FaultyStorage.Companion.ALWAYS
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
@@ -51,6 +54,13 @@ class FilesLookTest {
 
     private fun stateOf(file: NewFile): FileState = runBlocking { reader.stateOf(file.id, file.size) }
 
+    private fun mayGoIn(file: NewFile): Boolean = look.mayGoIntoABackup(file.id, file.size)
+
+    /** Damages the wrapped key in the record of [file]. */
+    private fun breakKeyOf(file: NewFile) {
+        records.saved[file.id] = file.wrappedKey.copyOf().also { it[60] = (it[60] + 1).toByte() }
+    }
+
     /** The stored stream of [file], with one byte changed. */
     private fun damagedCopyOf(file: NewFile): ByteArray = records.store.stream(file.id).readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
 
@@ -66,11 +76,11 @@ class FilesLookTest {
         runLook()
 
         val goIn = listOf(good, damagedOnce, unreadableOnce)
-        assertEquals(List(3) { true }, goIn.map { look.mayGoIntoABackup(it.id) })
+        assertEquals(List(3) { true }, goIn.map(::mayGoIn))
         assertEquals(List(3) { FileState.READY }, goIn.map(::stateOf))
-        assertFalse(look.mayGoIntoABackup(damaged.id))
+        assertFalse(mayGoIn(damaged))
         assertEquals(FileState.DAMAGED, stateOf(damaged))
-        assertFalse(look.mayGoIntoABackup(unreadable.id))
+        assertFalse(mayGoIn(unreadable))
         assertEquals("a failed read is no damage", FileState.READY, stateOf(unreadable))
         assertFalse(look.isFoundDamaged(unreadable.id))
     }
@@ -84,8 +94,8 @@ class FilesLookTest {
 
         listOf(damaged, unreadable).forEach { look.streamMovedIn(it.id) }
 
-        assertTrue(look.mayGoIntoABackup(damaged.id))
-        assertTrue(look.mayGoIntoABackup(unreadable.id))
+        assertTrue(mayGoIn(damaged))
+        assertTrue(mayGoIn(unreadable))
     }
 
     /** Its bytes cannot be judged without the key, but a stream that cannot be read is found all the same. */
@@ -93,14 +103,14 @@ class FilesLookTest {
     fun aFileWhoseKeyDoesNotOpenIsNotJudged() {
         val (closed, unreadable) = listOf(stored(5_000), stored(700))
         records.store.stream(closed.id).writeBytes(damagedCopyOf(closed))
-        listOf(closed, unreadable).forEach { records.saved[it.id] = it.wrappedKey.copyOf().also { key -> key[60] = (key[60] + 1).toByte() } }
+        listOf(closed, unreadable).forEach(::breakKeyOf)
         storage.failing[unreadable.id] = ALWAYS
 
         runLook()
 
-        assertTrue(look.mayGoIntoABackup(closed.id))
+        assertTrue(mayGoIn(closed))
         assertFalse(look.isFoundDamaged(closed.id))
-        assertFalse(look.mayGoIntoABackup(unreadable.id))
+        assertFalse(mayGoIn(unreadable))
     }
 
     @Test
@@ -126,7 +136,7 @@ class FilesLookTest {
         looking.await()
 
         assertEquals("the file that was stopped is read again", openedBefore + openedBefore.last(), storage.opened.take(3))
-        assertEquals(List(3) { true }, files.map { look.mayGoIntoABackup(it.id) })
+        assertEquals(List(3) { true }, files.map(::mayGoIn))
     }
 
     @Test
@@ -140,6 +150,50 @@ class FilesLookTest {
 
         assertEquals(emptyList<String>(), storage.opened)
         assertEquals(emptyList<Pair<Long, Long>>(), shown)
+        assertEquals("and does not go into a backup", List(2) { false }, listOf(gone, cut).map(::mayGoIn))
+    }
+
+    /** One look at the storage that fails says nothing against a good file. A backup breaks off at a stream of a wrong length. */
+    @Test
+    fun aFileThatCannotBeLookedAtNowGoesInOnlyIfTheLookFoundItWhole() {
+        val (good, cut) = listOf(stored(2_400), stored(700))
+        records.store.stream(cut.id).writeBytes(ByteArray(10))
+        runLook()
+        listOf(good, cut).map { records.store.stream(it.id).toPath() }.forEach { stream ->
+            // A link to itself: every look at it fails.
+            Files.delete(stream)
+            Files.createSymbolicLink(stream, stream)
+        }
+
+        assertTrue(mayGoIn(good))
+        assertFalse(mayGoIn(cut))
+    }
+
+    /** A lock takes the keys away and then closes the gate. The unlock can come before the look hears of either. */
+    @Test
+    fun aLockAndAnUnlockThatTheLookIsNotToldOfLeaveNoFileUnjudged() = runBlocking {
+        val file = stored(2_400)
+        records.store.stream(file.id).writeBytes(damagedCopyOf(file))
+        breakKeyOf(file)
+        var asked = 0
+        val gate = flow {
+            when (asked++) {
+                0 -> {
+                    emit(true)
+                    awaitCancellation()
+                }
+                // After the read without a key.
+                1 -> emit(false)
+                else -> {
+                    records.saved[file.id] = file.wrappedKey
+                    emit(true)
+                }
+            }
+        }
+
+        withTimeout(WAIT_MILLIS) { FilesLook(records, reader, gate, Dispatchers.IO).run { _, _ -> } }
+
+        assertTrue("it is read again with its key", look.isFoundDamaged(file.id))
     }
 
     @Test

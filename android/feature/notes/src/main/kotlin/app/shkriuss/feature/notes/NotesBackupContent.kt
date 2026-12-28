@@ -98,8 +98,7 @@ class NotesBackupContent(
             eachRecord(database.attachments()::changedSinceWithNote, NoteLimits.FILES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
             database.attachments().shownSizes()
         }
-        // Just before, every file was read: one failed look at the storage now says nothing against a file that was whole then.
-        val whole = shown.filter { store.mayBeWhole(it.id, it.size) && look.mayGoIntoABackup(it.id) }
+        val whole = shown.filter { look.mayGoIntoABackup(it.id, it.size) }
         // Not on this phone, damaged or not to be read: its record is in the backup, its stream is not (spec, "Writing", point 4).
         into.filesLeftOut((shown.size - whole.size).toLong())
         into.fileBytes(whole.sumOf { StreamLength.of(it.size) })

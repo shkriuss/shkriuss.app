@@ -7,8 +7,10 @@ import app.shkriuss.core.testing.FaultyStorage.Companion.ALWAYS
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.rename
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.PhotoEntity
+import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
@@ -149,6 +151,25 @@ class PhotosLookTest {
         assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
 
         assertEquals(photos.map { it.record.id }.toSet(), readBefore)
+    }
+
+    /** The look does not read a stream of a wrong length, and a backup breaks off at one. By then the document is open. */
+    @Test
+    fun aCutPhotoThatCannotBeLookedAtWhileTheBackupIsWrittenIsLeftOut() {
+        val (phone, photos) = phoneWithThreePhotos()
+        val cut = phone.store.stream(photos[1].record.id)
+        cut.writeBytes(cut.readBytes().copyOf(500))
+        val away = File(temporary.newFolder(), "cut")
+        TestDocuments.onOpen = { mode ->
+            if (mode == "wt") {
+                // A link to itself: every look at it fails, until the first photo is read for the backup.
+                assertTrue(cut.renameTo(away))
+                Files.createSymbolicLink(cut.toPath(), cut.toPath())
+                phone.storage.onRead = { if (away.exists()) assertTrue(cut.delete() && away.renameTo(cut)) }
+            }
+        }
+
+        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
     }
 
     // What a restore replaces.
@@ -462,6 +483,29 @@ class PhotosLookTest {
 
         assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals("the damaged stream stays", FileState.DAMAGED, phone.stateOf(bad))
+    }
+
+    /** The records are restored by then: "nothing has changed" would be wrong, and the other photos still move in. */
+    @Test
+    fun aDatabaseThatCannotBeReadWhileACopyIsCheckedLeavesOnlyThatPhoto() {
+        val (phone, photos) = phoneWithThreePhotos()
+        val (bad, gone) = photos
+        backUp(phone, older)
+        damage(phone, bad)
+        assertTrue(runCatching { phone.read(bad) }.isFailure)
+        assertTrue(phone.store.stream(gone.record.id).delete())
+        // The streams are held, so the restore waits after its transaction, before the moves.
+        runBlocking { phone.repository.streams.lock() }
+        val ending = CompletableFuture.supplyAsync { restore(phone, older) }
+        eventually { phone.store.movingIn.isNotEmpty() }
+        phone.database.rename("${PhotoEntity.TABLE} RENAME TO away")
+        phone.repository.streams.unlock()
+
+        assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
+        phone.database.rename("away RENAME TO ${PhotoEntity.TABLE}")
+        assertEquals("the damaged one stays, the other moved in", listOf(FileState.DAMAGED, FileState.READY), listOf(bad, gone).map(phone::stateOf))
+        assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone, older))
+        assertEquals(FileState.READY, phone.stateOf(bad))
     }
 
     /** Writes a backup of [phone] whose copy of [photo] has one wrong byte, into [older]. */

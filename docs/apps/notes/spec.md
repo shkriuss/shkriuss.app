@@ -566,7 +566,7 @@ record needs, and the next start removes it.
 | **Undo**, **Pin** | One transaction | Nothing half done. |
 | The file key move | One transaction per file | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. Notes cannot tell; save it again. |
-| A restore | One transaction; the streams move in; the wipe | A file whose stream has not moved yet shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it ([backup-format.md](../../architecture/backup-format.md#the-restore-rule), point 5). |
+| A restore | One transaction; the streams move in; the wipe | A file whose stream has not moved yet shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it ([backup-format.md](../../architecture/backup-format.md#the-restore-rule), point 5), a damaged one only once a read found the damage again ([After a restore](#after-a-restore), point 1). |
 
 ### A write fails
 
