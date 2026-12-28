@@ -10,6 +10,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.security.SecurityHost
@@ -18,7 +19,6 @@ import app.shkriuss.core.testing.tap as tapMatch
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
-import app.shkriuss.feature.water.BackupStep
 import app.shkriuss.feature.water.WaterRepository
 import app.shkriuss.feature.water.WaterServices
 import kotlinx.coroutines.runBlocking

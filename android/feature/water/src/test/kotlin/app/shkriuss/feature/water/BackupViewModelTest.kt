@@ -3,6 +3,8 @@ package app.shkriuss.feature.water
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.backup.BackupAnswer
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
@@ -22,8 +24,10 @@ import java.io.FileNotFoundException
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,7 +65,7 @@ class BackupViewModelTest {
     private val water = RemindersSetup(clock)
     private val crypto get() = water.keys.crypto
     private val repository get() = water.repository
-    private val model = BackupViewModel(water.services.backups, Dispatchers.Unconfined)
+    private val model = BackupViewModel(water.services.backups, water.services.keys, Dispatchers.Unconfined)
     private val state get() = model.state.value
     private val document = TestDocuments.uri("water-2026-11-13.shkbackup")
 
@@ -107,7 +111,7 @@ class BackupViewModelTest {
 
     /** Everything stored, as text, without the change numbers. */
     /** When the backup of the question was made, and how many drinks it holds, or null while no question shows. */
-    private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.drinks }
+    private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.count }
 
     private fun everything(): List<String> = runBlocking {
         val database = water.database
@@ -278,7 +282,7 @@ class BackupViewModelTest {
             steps.toList(),
         )
         // Three drinks, a goal and a setting are in the file. The deleted drink, the goal and the setting are no drinks.
-        assertEquals(BackupStep.Written(drinks = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
         assertTrue(TestDocuments.file("water-2026-11-13.shkbackup").length() > 0)
 
         model.close()
@@ -345,7 +349,7 @@ class BackupViewModelTest {
         giveKeys()
         twoDrinksAndMore()
         write(document)
-        assertEquals(BackupStep.Written(drinks = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
         model.close()
         val older = TestDocuments.file("water-2026-11-13.shkbackup").readBytes()
         runBlocking { repository.addDrink(THE_DAY, 13 * 60, 150) }
@@ -404,7 +408,7 @@ class BackupViewModelTest {
         runBlocking { water.services.start().join() }
         write(document)
 
-        assertEquals(BackupStep.Written(drinks = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
     }
 
     @Test
@@ -431,7 +435,7 @@ class BackupViewModelTest {
             runBlocking { water.services.start().join() }
             write(document)
 
-            assertEquals("the next start repairs them", BackupStep.Written(drinks = 2), state.step)
+            assertEquals("the next start repairs them", BackupStep.Written(count = 2), state.step)
             assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(before)
@@ -543,6 +547,22 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun afterARestoreTheSyncAppIsPokedSoThatTheRestoredRecordsGo() {
+        giveKeys()
+        backupOfAnotherPhone(crypto, clock, document) { addDrink(THE_DAY, 7 * 60, 150) }
+        assertTrue(runBlocking { water.services.sync.setOn(true) })
+        look(document)
+        val before = water.syncApp.pokes.get()
+
+        restore()
+
+        assertEquals(BackupStep.Restored, state.step)
+        // Nothing waits for a poke, so it can come a moment after the restore ended.
+        runBlocking { withTimeout(10_000) { while (water.syncApp.pokes.get() == before) delay(5) } }
+        assertEquals(before + 1, water.syncApp.pokes.get())
+    }
+
+    @Test
     fun aRestoreStandsWhenTheRemindersCannotReadTheDatabaseAfterIt() {
         giveKeys()
         backupOfAnotherPhone(crypto, clock, document) { addDrink(THE_DAY, 7 * 60, 150) }
@@ -570,7 +590,7 @@ class BackupViewModelTest {
 
         look(TestDocuments.uri("photo.jpg"))
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NotABackup), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NotABackup), state.step)
     }
 
     @Test
@@ -580,7 +600,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NewerVersion), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NewerVersion), state.step)
     }
 
     @Test
@@ -592,7 +612,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.OtherApp("notes")), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.OtherApp("notes")), state.step)
     }
 
     @Test
@@ -604,9 +624,9 @@ class BackupViewModelTest {
 
         look(document)
 
-        val shortName = other.crypto.backups.keyId().toString()
-        assertEquals(BackupStep.Refused(BackupRefusal.OtherRecoveryKey(shortName)), state.step)
-        assertTrue("eight hex digits: $shortName", Regex("[0-9a-f]{8}").matches(shortName))
+        val keyId = other.crypto.backups.keyId()
+        assertEquals(BackupStep.Refused(BackupAnswer.OtherRecoveryKey(keyId)), state.step)
+        assertTrue("eight hex digits: $keyId", Regex("[0-9a-f]{8}").matches(keyId.toString()))
     }
 
     @Test
@@ -617,7 +637,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NoKeys), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NoKeysNow), state.step)
     }
 
     @Test
@@ -629,7 +649,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.Damaged), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.Damaged), state.step)
     }
 
     // The three failures. In each, nothing in Water changes.
@@ -720,7 +740,7 @@ class BackupViewModelTest {
         model.opened()
         write(document)
 
-        assertEquals("the backup is not refused as \"not ready\"", BackupStep.Written(drinks = 0), state.step)
+        assertEquals("the backup is not refused as \"not ready\"", BackupStep.Written(count = 0), state.step)
     }
 
     @Test

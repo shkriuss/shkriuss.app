@@ -496,7 +496,7 @@ says.
 
 ### Backup and restore screens
 
-Built with `core/backup`: `WaterBackups` and
+Built with `core/backup`, whose `BackupRunner` gives each step, and with
 `BackupViewModel` in `android/feature/water`. Each step is one dialog.
 `WaterScreens` draws them once, after the destinations, so they do not
 depend on the destination that shows.
@@ -754,16 +754,18 @@ Water stores no files and has no table with a wrapped file key.
    there is nothing to move.
 4. **Only because Water stores no files.** Water may finish a pending
    move at once only because no row of Water holds a wrapped file key. A
-   later version of Water that stores files must take this call out
-   first. It must seal every file key again under the new `file-key`, as
+   later version of Water that stores files must first change what
+   `WaterBackup` says about files. It must seal every file key again
+   under the new `file-key`, as
    [crypto-design.md](../../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key)
-   says, before it calls `finishFileKeyMove()`. Otherwise the files
+   says, before anything calls `finishFileKeyMove()`. Otherwise the files
    sealed with the old key can never be opened again: they are lost.
-5. The code carries the same warning, as a comment on the call to
-   `finishFileKeyMove()`, in `WaterBackups`. There
-   is one such call. It runs when Water starts, each time its screen
-   starts, which is also the way back from a screen of `core/security`,
-   and before Water goes on after the first-need dialog.
+5. The code carries the same warning where Water says that it stores no
+   files (`WaterBackup`), and as a comment on the call to
+   `finishFileKeyMove()`, in `BackupRunner` of `core/backup`. There is
+   one such call. It runs when Water starts, each time its screen starts,
+   which is also the way back from a screen of `core/security`, and
+   before Water goes on after the first-need dialog.
 
 ## Units
 
@@ -1343,8 +1345,8 @@ that this backup holds something this version of Water cannot read.
      has ([What a reminder shows](#what-a-reminder-shows), point 6).
    - A restored drink was not logged now. So it does not answer a
      reminder by itself.
-   - The restore and this step are one: `WaterBackups` does not stop
-     between them when the screen goes away
+   - The restore and this step are one: `WaterBackupContent` runs it
+     inside the restore, which does not stop when the screen goes away
      (`WaterReminders.afterRestore`).
    - If the database refuses a read in this step, the restore still
      stands, since its records are written. A reminder that is showing

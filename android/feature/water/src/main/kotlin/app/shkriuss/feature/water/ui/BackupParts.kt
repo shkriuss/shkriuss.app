@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupAnswer
 import app.shkriuss.core.backup.BackupDocuments
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkListItem
@@ -28,9 +30,7 @@ import app.shkriuss.core.security.SecurityScreens
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.AppLockLine
 import app.shkriuss.feature.water.BackupOpen
-import app.shkriuss.feature.water.BackupRefusal
 import app.shkriuss.feature.water.BackupScreen
-import app.shkriuss.feature.water.BackupStep
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RecoveryKeyLine
@@ -169,8 +169,8 @@ private fun RestoreQuestion(question: BackupStep.Question, model: BackupViewMode
         title = stringResource(R.string.water_restore_question_title),
         text = pluralStringResource(
             R.plurals.water_restore_question_text,
-            quantityOf(question.drinks),
-            format.count(question.drinks),
+            quantityOf(question.count),
+            format.count(question.count),
             format.dateTime(question.madeAt),
         ),
         // The dialog stays until the ViewModel shows the next one: "Restoring the backup".
@@ -186,13 +186,13 @@ private fun wordsOf(step: BackupStep): Pair<String, String> {
     val format = rememberWaterFormat()
     return when (step) {
         is BackupStep.Written -> stringResource(R.string.water_backup_written_title) to
-            pluralStringResource(R.plurals.water_backup_written_text, quantityOf(step.drinks), format.count(step.drinks))
+            pluralStringResource(R.plurals.water_backup_written_text, quantityOf(step.count), format.count(step.count))
         BackupStep.WrittenNotUsable -> words(R.string.water_backup_not_usable_title, R.string.water_backup_not_usable_text)
         BackupStep.WrittenNotChecked -> words(R.string.water_backup_not_checked_title, R.string.water_backup_not_checked_text)
         BackupStep.NotWritten -> words(R.string.water_backup_not_written_title, R.string.water_backup_not_written_text)
         BackupStep.NoKeys -> words(R.string.water_backup_no_keys_title, R.string.water_backup_no_keys_text)
         BackupStep.Restored -> words(R.string.water_restored_title, R.string.water_restored_text)
-        is BackupStep.Refused -> wordsOf(step.reason)
+        is BackupStep.Refused -> wordsOf(step.answer)
         BackupStep.NotRead -> words(R.string.water_not_read_title, R.string.water_not_read_text)
         BackupStep.NoRoom -> words(R.string.water_no_room_title, R.string.water_no_room_text)
         BackupStep.Unreadable -> words(R.string.water_unreadable_title, R.string.water_unreadable_text)
@@ -203,15 +203,15 @@ private fun wordsOf(step: BackupStep): Pair<String, String> {
 
 /** The words for a file Water does not take, as docs/user/backup.md names each answer. */
 @Composable
-private fun wordsOf(reason: BackupRefusal): Pair<String, String> = when (reason) {
-    BackupRefusal.NotABackup -> words(R.string.water_refused_not_a_backup_title, R.string.water_refused_not_a_backup_text)
-    BackupRefusal.NewerVersion -> words(R.string.water_refused_newer_title, R.string.water_refused_newer_text)
-    is BackupRefusal.OtherApp -> stringResource(R.string.water_refused_other_app_title) to
-        stringResource(R.string.water_refused_other_app_text, reason.name)
-    is BackupRefusal.OtherRecoveryKey -> stringResource(R.string.water_refused_other_key_title) to
-        stringResource(R.string.water_refused_other_key_text, reason.shortName)
-    BackupRefusal.NoKeys -> words(R.string.water_refused_no_keys_title, R.string.water_refused_no_keys_text)
-    BackupRefusal.Damaged -> words(R.string.water_refused_damaged_title, R.string.water_refused_damaged_text)
+private fun wordsOf(answer: BackupAnswer): Pair<String, String> = when (answer) {
+    BackupAnswer.NotABackup -> words(R.string.water_refused_not_a_backup_title, R.string.water_refused_not_a_backup_text)
+    BackupAnswer.NewerVersion -> words(R.string.water_refused_newer_title, R.string.water_refused_newer_text)
+    is BackupAnswer.OtherApp -> stringResource(R.string.water_refused_other_app_title) to
+        stringResource(R.string.water_refused_other_app_text, answer.appName)
+    is BackupAnswer.OtherRecoveryKey -> stringResource(R.string.water_refused_other_key_title) to
+        stringResource(R.string.water_refused_other_key_text, answer.keyId.toString())
+    BackupAnswer.NoKeysNow -> words(R.string.water_refused_no_keys_title, R.string.water_refused_no_keys_text)
+    BackupAnswer.Damaged -> words(R.string.water_refused_damaged_title, R.string.water_refused_damaged_text)
 }
 
 @Composable

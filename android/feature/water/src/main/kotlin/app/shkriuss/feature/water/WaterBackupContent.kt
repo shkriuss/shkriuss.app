@@ -2,11 +2,15 @@ package app.shkriuss.feature.water
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
@@ -20,6 +24,22 @@ import app.shkriuss.feature.water.data.SettingsEntity
 import app.shkriuss.feature.water.data.WaterDatabase
 import java.nio.ByteBuffer
 
+/** What Water says about its backups, beside its records (docs/apps/water/spec.md, "Backup and restore screens" and "Files"). */
+object WaterBackup : AppBackup {
+    /** The dialogs count the drinks. Goals and settings are not drinks. */
+    override val countedType: String = IntakeEntity.TABLE
+
+    /**
+     * Water stores no files. A later version of Water that does MUST CHANGE
+     * THIS FIRST: until then, a pending move of the file keys deletes the
+     * key that its files need (spec, "Files", point 4).
+     */
+    override val files: BackupFiles = BackupFiles.None
+
+    /** Water wipes nothing: a deleted drink keeps its amount and its time. */
+    override val wipe: BackupWipe = BackupWipe.None
+}
+
 /**
  * Water's records in a backup and out of one (docs/apps/water/spec.md,
  * "Backup contents"). Data version 1: three record types, no files.
@@ -31,10 +51,16 @@ import java.nio.ByteBuffer
  * read. Then the transaction rolls back and nothing changes. The check of
  * a backup runs the same checks and writes nothing ([checker]).
  *
- * `WaterBackups` uses it with `Backups` of `core/backup`, and lets the
- * reminders follow the restored data after a restore.
+ * After a restore that wrote its records, [afterRestore] runs, still
+ * inside [restore]: the reminders follow the restored data, and Water
+ * pokes the Sync app, which sends them (spec, "After a restore").
  */
-class WaterBackupContent(private val database: WaterDatabase, clock: Clock, ids: IdSource) : BackupContent {
+class WaterBackupContent(
+    private val database: WaterDatabase,
+    clock: Clock,
+    ids: IdSource,
+    private val afterRestore: suspend () -> Unit = {},
+) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val drinks = RecordWriter(database, database.intake(), clock, ids)
     private val goals = RecordWriter(database, database.goals(), clock, ids)
@@ -71,6 +97,7 @@ class WaterBackupContent(private val database: WaterDatabase, clock: Clock, ids:
             from.forEachFile { checks.file(it.id, it.length) }
             checks.end()
         }
+        afterRestore()
     }
 
     /** Water's data version. */
@@ -109,18 +136,6 @@ internal class WaterBackupChecks(dataVersion: Int) : BackupChecker {
 
     override fun end() = Unit
 }
-
-/**
- * Thrown by [WaterBackupContent.restore], and by the check of a backup
- * through [WaterBackupChecks], when a backup holds something this
- * version of Water cannot read: another record type, a record ID that is
- * not a version 4 UUID, a content of another length, a value or a record
- * time outside its limits, a record ID that is there twice in one type,
- * or a file. It is the third failure of
- * docs/architecture/backup-format.md, "The answers". The message names
- * what was wrong, never what a record holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Water cannot read this backup: $reason")
 
 /**
  * The content of each record type, as docs/apps/water/spec.md fixes it.

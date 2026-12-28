@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.database.SQLException
-import app.shkriuss.core.backup.Backups
+import app.shkriuss.core.backup.BackupRunner
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
@@ -74,27 +74,23 @@ class WaterServices(
     /** The reminders: the app's `AlarmSource`, `AlarmHandler` and `ButtonHandler`. */
     val reminders: WaterReminders = WaterReminders(context, repository, time, ReminderBook.of(context), open, notify, work)
 
-    /** Backup and restore, and what Settings shows about the recovery key and the app lock. */
-    val backups: WaterBackups = WaterBackups(
-        Backups(
-            context.contentResolver,
-            crypto.backups,
-            APP_NAME,
-            WaterBackupContent(database, clock, ids),
-            // In the no-backup files folder, next to the keys, and not in the cache folder, which Android may empty
-            // at any time (docs/architecture/backup-format.md, "Staging").
-            File(context.noBackupFilesDir, STAGING_FOLDER),
-            clock,
-            work,
-        ),
+    /** Backup and restore. After a restore, the reminders follow the restored data, and the Sync app is poked. */
+    val backups: BackupRunner = BackupRunner(
+        context,
         crypto,
-        reminders,
-        time,
+        APP_NAME,
+        WaterBackup,
+        WaterBackupContent(database, clock, ids) {
+            reminders.afterRestore()
+            sync.poke()
+        },
         clock,
         zone,
         work,
-        afterRestore = { sync.poke() },
     )
+
+    /** What Settings shows about the recovery key and the app lock. */
+    val keys: WaterKeys = WaterKeys(crypto, backups, work)
 
     /**
      * Water's records, as sync hands them over. After the last page of a
@@ -123,7 +119,7 @@ class WaterServices(
     val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
-     * Call once in the app class's `onCreate`. It calls `Backups.start()`,
+     * Call once in the app class's `onCreate`. It calls `BackupRunner.start()`,
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
      * of the file keys, which Water may do because it stores no files
@@ -136,7 +132,7 @@ class WaterServices(
      */
     fun start(): Job {
         backups.start()
-        scope.launch { backups.keys() }
+        scope.launch { keys.now() }
         return scope.launch {
             try {
                 repository.repairRecordsOutsideLimits()
@@ -149,9 +145,6 @@ class WaterServices(
     companion object {
         /** The name of the app in keys and backups (docs/apps/water/spec.md). The app class makes its `ShkCrypto` with it. */
         val APP_NAME: AppName = AppName.of("water")
-
-        /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
-        private const val STAGING_FOLDER = "shk-restore"
 
         /** The folder where sync would put a stream while it is fetched. Water has none, so it stays empty. */
         private const val FETCH_FOLDER = "shk-sync-fetch"

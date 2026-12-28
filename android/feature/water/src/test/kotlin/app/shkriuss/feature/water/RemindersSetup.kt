@@ -9,6 +9,7 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.notify.fixtures.ShownNotification
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.water.data.WaterDatabase
@@ -60,6 +61,9 @@ internal class RemindersSetup(val clock: TestClock) {
     /** The app's keys, on the stand-in for the Keystore. The app has no recovery key until a test gives it one. */
     val keys = SoftwareKeysApp(File(app.filesDir, "shk-keys"), WaterServices.APP_NAME)
 
+    /** The Sync app on this phone. It is not installed until a test says so. */
+    val syncApp = FakeSyncApp()
+
     /** What the app lock answers about the text of notifications. */
     var hidesText = false
 
@@ -101,8 +105,19 @@ internal class RemindersSetup(val clock: TestClock) {
         app.notify.start()
     }
 
-    private fun newServices() =
-        WaterServices(app, WaterDatabase.file(app), database, clock, ids, open, notify = { app.notify }, crypto = keys.crypto, zone = ::readZone, work = Dispatchers.Unconfined)
+    private fun newServices() = WaterServices(
+        app,
+        WaterDatabase.file(app),
+        database,
+        clock,
+        ids,
+        open,
+        notify = { app.notify },
+        crypto = keys.crypto,
+        zone = ::readZone,
+        work = Dispatchers.Unconfined,
+        syncApp = syncApp,
+    )
 
     private fun readZone(): ZoneId {
         if (nextZoneReadFails) {

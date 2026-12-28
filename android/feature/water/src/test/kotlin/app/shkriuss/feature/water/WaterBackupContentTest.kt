@@ -10,6 +10,7 @@ import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.CheckResult
 import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.backup.RestoreResult
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
