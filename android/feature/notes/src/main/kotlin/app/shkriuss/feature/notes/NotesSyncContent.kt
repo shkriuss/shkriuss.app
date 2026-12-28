@@ -18,7 +18,6 @@ import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
-import java.io.FileInputStream
 import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -150,14 +149,15 @@ class NotesSyncContent(
         true
     }
 
+    // A damaged stream that a restore replaces now does not count: what sync knows of it is not about the one that comes.
     override fun hasStream(fileId: String, length: Long): Boolean =
-        RecordIds.allows(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
+        RecordIds.allows(fileId) && fileId !in store.movingIn && store.stream(fileId).let { it.isFile && it.length() == length }
 
     // The restore is asked first: when it no longer names the stream, the move has ended, and the look sees what it left.
     override fun mayHaveStream(fileId: String, length: Long): Boolean =
         RecordIds.allows(fileId) && (fileId in store.movingIn || mayBeStored(store.stream(fileId), length))
 
-    override fun openStream(fileId: String): InputStream = FileInputStream(store.stream(fileId))
+    override fun openStream(fileId: String): InputStream = store.open(fileId)
 
     override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean = repository.moveFetchedStreamIn(fileId, fetched)
 
@@ -180,8 +180,8 @@ class NotesSyncContent(
         val file = files.find(fileId) ?: return false
         if (database.notes().find(file.noteId)?.record?.isDeleted != false) return false
         val fetching = fetchesNow()
-        // A fetch of this very file is counted already: it is not counted twice.
-        val own = if (fileId in fetching && !store.isWhole(fileId, file.size)) file.size else 0L
+        // Once held, as while its fetch goes on, or damaged but as long as it should be, it is counted already: not twice.
+        val own = if (isHeld(fileId, file.size, fetching)) file.size else 0L
         return bytesHeld(fetching) - own + file.size <= mostStreamBytes
     }
 
@@ -199,12 +199,13 @@ class NotesSyncContent(
     private suspend fun bytesHeld(fetching: Set<String>): Long {
         val state = Triple(database.attachments().lastChangeNumber(), store.changeCount, fetching)
         counted?.takeIf { it.state == state }?.let { return it.bytes }
-        val bytes = database.attachments().keptFileSizes().sumOf {
-            if (store.isWhole(it.id, it.size) || it.id in fetching) it.size else 0L
-        }
+        val bytes = database.attachments().keptFileSizes().sumOf { if (isHeld(it.id, it.size, fetching)) it.size else 0L }
         counted = StreamsHeld(state, bytes)
         return bytes
     }
+
+    /** True if the file [id] of [size] bytes takes room on the phone: a stream of its length is here, or it is being fetched. */
+    private fun isHeld(id: String, size: Long, fetching: Set<String>): Boolean = id in fetching || store.isWhole(id, size)
 
     /** [bytes] of kept files whose stream is here or being fetched, worked out in [state]: the change number, the store's changes and the fetches. */
     private class StreamsHeld(val state: Triple<Long, Long, Set<String>>, val bytes: Long)

@@ -958,6 +958,44 @@ class StreamsTest : SyncTest() {
         assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
     }
 
+    /** The server never got the file, so nothing can be fetched: only the stream that a restore brings can be sent. */
+    @Test
+    fun aDamagedStreamThatARestoreReplacedIsSentToTheServer() = runBlocking {
+        val phone = device("phone")
+        val id = phone.addFile("photo.jpg", bytes).record.id
+        phone.sendAll(comparison = false)
+        listed(phone)
+        phone.content.streamFile(id).writeBytes(ByteArray(bytes.size) { 1 })
+        phone.moveStreams()
+        assertEquals("damaged, so the app wants it fetched", StreamWork.FETCH, listed(phone).single().work)
+
+        // A restore of another file: this one is still damaged.
+        phone.client.lookAgainAfterRestore()
+        assertEquals(StreamWork.FETCH, listed(phone).single().work)
+
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.client.lookAgainAfterRestore()
+        phone.runUntilQuiet()
+
+        assertEquals("the file is on the server", setOf(id), server.streams.keys.map { (fileId, _) -> fileId }.toSet())
+        assertEquals("and its record", setOf(id), server.ids(LISTS.value))
+        assertEquals("nothing is left to do", emptyList<ListedStream>(), listed(phone))
+    }
+
+    @Test
+    fun aDamagedStreamThatARestoreReplacedIsNotFetchedAgain() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET here = 0, doesNotFit = 1") }
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+
+        tablet.content.streamFile(id).writeBytes(bytes)
+        tablet.client.lookAgainAfterRestore()
+
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
+    }
+
     @Test
     fun aFileWhoseStreamHereDoesNotFitTakesTheDeletionOverItsVersionThatWouldWin() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()

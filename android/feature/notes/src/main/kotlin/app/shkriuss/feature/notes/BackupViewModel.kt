@@ -124,12 +124,12 @@ class BackupViewModel(
 
     /**
      * The user picked the place [to] for a new backup, or left the picker
-     * (null). The backup is written, and then the file is read again and
-     * checked.
+     * (null). The files are checked, the backup is written, and then it is
+     * read again and checked.
      */
     fun write(to: Uri?) {
         if (to == null || screen.value.step != null) return
-        show(BackupStep.Writing())
+        show(BackupStep.CheckingFiles())
         viewModelScope.launch(work) {
             show(backups.write(to, ::show))
         }

@@ -8,6 +8,7 @@ import androidx.room3.useReaderConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.TestClock
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -208,9 +210,12 @@ class NotesAtTheLimitsTest {
         }
         models.clear()
 
+        val reader = FileReader(repository, ShkCrypto.create(context, NotesServices.APP_NAME).files, { false }, Dispatchers.IO)
+        val look = FilesLook(repository, reader, flowOf(true), Dispatchers.IO)
+        timed(test, "the look through the files before a backup") { look.run { _, _ -> } }
         timed(test, "a backup") {
             val sink = CountingSink()
-            NotesBackupContent(database, repository, clock, ids).list(sink)
+            NotesBackupContent(database, repository, clock, ids, look).list(sink)
             assertEquals("Every note and every file record is in the backup", NOTES + files, sink.records)
             assertEquals("No stream is on this phone", files, sink.leftOut)
             assertEquals(0L, sink.files)

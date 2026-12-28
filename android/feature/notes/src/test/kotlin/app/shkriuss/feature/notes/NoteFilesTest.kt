@@ -10,7 +10,6 @@ import app.shkriuss.core.testing.UnreadableFolder
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import java.io.File
-import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -326,6 +325,63 @@ class NoteFilesTest {
         assertEquals(listOf<AddProblem>(AddProblem.CouldNotRead("ticket.jpg"), AddProblem.CouldNotRead("half.jpg")), problems)
         assertEquals(emptyList<AttachmentEntity>(), files(id))
         assertEquals(emptyList<File>(), phone.store.list())
+    }
+
+    @Test
+    fun aFileOfWhichFewerBytesComeThanThePickerSaidIsNotAdded() {
+        val id = phone.note()
+
+        add(id, TestPick(name = "cut.jpg", bytes = ByteArray(100), size = 300), TestPick(name = "empty.jpg", bytes = ByteArray(0), size = 1))
+
+        assertEquals(listOf<AddProblem>(AddProblem.CouldNotRead("cut.jpg"), AddProblem.CouldNotRead("empty.jpg")), problems)
+        assertEquals(emptyList<AttachmentEntity>(), files(id))
+        assertEquals("the part is gone too", emptyList<File>(), phone.store.list())
+    }
+
+    @Test
+    fun aFileWhoseSizeThePickerDoesNotKnowIsAddedAlsoAnEmptyOne() {
+        val id = phone.note()
+
+        add(id, TestPick(bytes = ByteArray(300), size = null), TestPick(bytes = ByteArray(0), size = null), TestPick(bytes = ByteArray(5), size = -1))
+
+        assertEquals(emptyList<AddProblem>(), problems)
+        assertEquals(listOf(300L, 0L, 5L), files(id).map { it.size })
+    }
+
+    /** A commit alone is not flushed: a power loss could take the records, and the next start would remove the streams. */
+    @Test
+    fun theFilesOfAPickAreFlushedToStorageBeforeTheirLastRowGoes() {
+        val id = phone.note()
+        val recordsWhenFlushed = CopyOnWriteArrayList<Int>()
+        val flushing = NotesRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = {
+            recordsWhenFlushed += phone.database.attachments().every().size
+            true
+        })
+        val adds = FileAdds(flushing, crypto.files, canStart, fileKeys, { problems += it }, { "File" }, scope, Dispatchers.IO)
+
+        adds.add(id, listOf(TestPick("a.jpg"), TestPick("b.jpg"), TestPick("c.jpg", failOpen = true)))
+        adds.adding.await { it.isEmpty() }
+
+        assertEquals("once, after the last file, also when that one was not added", listOf(2), recordsWhenFlushed)
+    }
+
+    @Test
+    fun oneFailedLookAtTheStorageDoesNotCallAGoodFileMissingOrDamaged() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick())
+        val file = shown(id).single()
+        // A link to itself: every look at it fails, and nothing says that there is no file.
+        val stream = phone.store.stream(file.id).toPath()
+        val aside = folder.toPath().resolve("aside")
+        Files.move(stream, aside)
+        Files.createSymbolicLink(stream, stream)
+
+        assertEquals(FileState.READY, reader.stateOf(file))
+
+        Files.delete(stream)
+        assertEquals("Now it is certain", FileState.NOT_ON_PHONE, reader.stateOf(file))
+        Files.move(aside, stream)
+        assertEquals(FileState.READY, reader.stateOf(file))
     }
 
     /** The first file of an app with no recovery key also stores the first key file. */
@@ -756,8 +812,8 @@ class NoteFilesTest {
         val id = phone.note()
         val pick = TestPick(bytes = ByteArray(1_500_000) { (it % 7).toByte() })
         add(id, pick)
-        val failingClose = FileReader(repository, crypto.files, { false }, Dispatchers.IO) { file ->
-            object : FilterInputStream(FileInputStream(file)) {
+        val failingClose = FileReader(repository, crypto.files, { false }, Dispatchers.IO) { fileId ->
+            object : FilterInputStream(phone.store.open(fileId)) {
                 override fun close() {
                     super.close()
                     throw IOException("The stream file did not close")

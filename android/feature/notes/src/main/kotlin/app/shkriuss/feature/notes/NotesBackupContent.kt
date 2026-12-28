@@ -21,7 +21,6 @@ import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
-import java.io.FileInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -46,9 +45,12 @@ import kotlinx.coroutines.sync.withLock
  * this phone, which only sync can bring, is left out with its stream: a
  * restore refuses a file without its note. The
  * streams of the files of that read that are not deleted and are whole on
- * the phone follow, and the rest are counted as left out. No stream is
+ * the phone follow, and the rest are counted as left out: a stream that is
+ * missing or of another length, and one that was found damaged or could
+ * not be read ([FilesLook.mayGoIntoABackup]). No stream is
  * removed while it runs: it holds `NotesRepository.streams`. The wipe of
- * the deleted records comes before it (`NotesBackups`). A deleted record
+ * the deleted records and the look through every file come before it
+ * (`NotesBackups`). A deleted record
  * that still holds content stops it with [NotWipedException], so a backup
  * never holds deleted content.
  *
@@ -58,7 +60,8 @@ import kotlinx.coroutines.sync.withLock
  * back and nothing changes. After it, the streams move in for the files
  * that have no whole one here, also when the stored record was newer and
  * stayed: **Undo** makes a file's record newer, and its key and its bytes
- * never change. Each is told to [streamMovedIn], so that damage a read
+ * never change. A stream that a read found damaged is not whole. Each that
+ * moved in is told to [look], so that damage a read
  * found in the stream before no longer counts, and [afterRestore] runs the
  * sweep of every start: deleted records are wiped,
  * the files of deleted and wiped notes go with their note's time, and
@@ -75,8 +78,8 @@ class NotesBackupContent(
     private val repository: NotesRepository,
     clock: Clock,
     ids: IdSource,
+    private val look: FilesLook,
     private val afterRestore: suspend () -> Unit = {},
-    private val streamMovedIn: (fileId: String) -> Unit = {},
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val notes = RecordWriter(database, database.notes(), clock, ids)
@@ -96,12 +99,13 @@ class NotesBackupContent(
             eachRecord(database.attachments()::changedSinceWithNote, NoteLimits.FILES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
             database.attachments().shownSizes()
         }
-        val whole = shown.filter { store.isWhole(it.id, it.size) }
-        // Not on this phone, or damaged: its record is in the backup, its stream is not (spec, "Writing", point 3).
+        // Just before, every file was read: one failed look at the storage now says nothing against a file that was whole then.
+        val whole = shown.filter { store.mayBeWhole(it.id, it.size) && look.mayGoIntoABackup(it.id) }
+        // Not on this phone, damaged or not to be read: its record is in the backup, its stream is not (spec, "Writing", point 4).
         into.filesLeftOut((shown.size - whole.size).toLong())
         into.fileBytes(whole.sumOf { StreamLength.of(it.size) })
         whole.forEach { file ->
-            FileInputStream(store.stream(file.id)).use { into.file(file.id, StreamLength.of(file.size), it) }
+            store.open(file.id).use { into.file(file.id, StreamLength.of(file.size), it) }
         }
     }
 
@@ -130,7 +134,7 @@ class NotesBackupContent(
         val checks = NotesBackupChecks(from.dataVersion)
         val notMovedIn = try {
             // The streams that will move in are named inside the transaction: whoever sees the records sees that too.
-            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = it.keys } }
+            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = needTheirStream(it) } }
             moveStreamsIn(from, moveIn)
         } finally {
             store.movingIn = emptySet()
@@ -182,37 +186,68 @@ class NotesBackupContent(
         }.toMap()
     }
 
+    /** The `id` of each file of [moveIn] whose stream a restore replaces, or brings: it is not whole here, or was found damaged. */
+    private fun needTheirStream(moveIn: Map<String, Long>): Set<String> =
+        moveIn.filterNot { (id, size) -> store.isWhole(id, size) && !look.isFoundDamaged(id) }.keys
+
     /**
      * Moves in, by a rename, each stream of [moveIn] that is not whole on
      * the phone: none there, or one of another length, which the staged one
-     * replaces (spec, "After a restore", point 1). A rename that fails, or
+     * replaces, or one that a read found damaged, if the staged one is
+     * whole (spec, "After a restore", point 1). A rename that fails, or
      * a list of the staged streams that cannot be read, leaves those files
-     * as a stop would: they show "Not on this phone", and restoring the
+     * as a stop would: they show "Not on this phone", or "This file is
+     * damaged", and restoring the
      * same backup again brings them. Returns the `id`s of the files of
-     * [moveIn] that are not whole on the phone at the end. Each stream that
-     * moved in is told to [streamMovedIn], also when what follows its
+     * [moveIn] that this is true of at the end. Each stream that
+     * moved in is told to [look], also when what follows its
      * rename failed.
      */
     private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
         if (moveIn.isEmpty()) return emptySet()
+        // The files whose stream in this backup is damaged like the one here: restoring it again would bring nothing better.
+        val noBetter = mutableSetOf<String>()
         return repository.streams.withLock {
             try {
                 from.forEachFile { file: CheckedFile ->
-                    val size = moveIn[file.id] ?: return@forEachFile
-                    if (store.isWhole(file.id, size)) return@forEachFile
-                    try {
-                        store.moveIn(file.id, file::moveTo)
-                    } catch (_: IOException) {
-                        // As a stop between the transaction and the moves: the record is there, its stream is not yet.
-                    }
-                    // It was not whole before, so a whole one now moved in, also when the flush after the rename threw.
-                    if (store.isWhole(file.id, size)) streamMovedIn(file.id)
+                    moveIn[file.id]?.let { size -> if (!moveOneIn(file, size)) noBetter += file.id }
+                    store.movingIn -= file.id
                 }
             } catch (_: IOException) {
                 // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.
             }
-            moveIn.filterNot { (id, size) -> store.isWhole(id, size) }.keys
+            moveIn.filter { (id, size) -> !store.mayBeWhole(id, size) || (look.isFoundDamaged(id) && id !in noBetter) }.keys
         }
+    }
+
+    /**
+     * Moves the stream [file] of the backup in for its file of [size]
+     * bytes, if that file needs it. False only if the one here was found
+     * damaged and this one is damaged too: then the one here stays, because
+     * what found it damaged may have been a fault of the storage that
+     * passed, and backups that Notes made up to 1.1.1 can hold damaged
+     * files. While that cannot be told, the one here stays too.
+     */
+    private suspend fun moveOneIn(file: CheckedFile, size: Long): Boolean {
+        val isMissing = !store.mayBeWhole(file.id, size)
+        if (!isMissing) {
+            if (store.isWhole(file.id, size) && !look.isFoundDamaged(file.id)) return true
+            // Damaged, or a look at the storage failed: what is here goes only for a copy that is certainly whole.
+            val isWhole = look.isWholeCopy(file.id, size, file::open)
+            if (isWhole != true) return isWhole == null
+        }
+        var isRenamed = false
+        try {
+            store.moveIn(file.id) { target ->
+                file.moveTo(target)
+                isRenamed = true
+            }
+        } catch (_: IOException) {
+            // As a stop between the transaction and the moves: the record is there, its stream is not yet.
+        }
+        // Where none was before, a whole one now moved in, also when what followed the rename threw.
+        if (isRenamed || (isMissing && store.isWhole(file.id, size))) look.streamMovedIn(file.id)
+        return true
     }
 
     /** Notes' data version. */
@@ -304,7 +339,8 @@ class UnreadableBackupException(reason: String) : Exception("Notes cannot read t
 /**
  * Thrown by [NotesBackupContent.restore] at its end when the streams of
  * some files that are not deleted did not move in. The restore is done:
- * its records are taken and the sweep has run. Those files show "Not on this phone", and restoring the same
+ * its records are taken and the sweep has run. Those files show "Not on
+ * this phone" or "This file is damaged", and restoring the same
  * backup again brings them (docs/apps/notes/spec.md, "A write fails").
  * It is no [IOException], so it is never taken for a read that failed
  * and changed nothing.
