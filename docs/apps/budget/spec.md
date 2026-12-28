@@ -515,7 +515,7 @@ category is gone, so nobody could remove it.
    wipe.
 5. A limit whose category is not stored stays: the category can still
    come.
-6. **A known limit**, as for
+6. **A known limit**, kept by the owner, as for
    [a file of a deleted note](../notes/spec.md#a-file-of-a-deleted-note),
    point 6: the end can depend on the order in which records arrive. A
    limit is set on phone A, then phone B deletes its category before it
@@ -875,7 +875,9 @@ point; currencies; no network price data
    wins in sync, and [the privacy page](../../user/privacy.md#budget)
    and [the user guide](../../user/budget.md#your-data) name that
    exception. It is the one case in which Budget writes a record because
-   another one is deleted
+   another one is deleted. In one rare case the order in which records
+   arrive decides whether such a limit goes or stays; the owner keeps
+   that as a known limit, as in Notes
    ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
 
 ## Assumptions
