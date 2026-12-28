@@ -742,6 +742,12 @@ class NoteFilesTest {
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
     }
 
+    /** An update that named another folder would find none of the files on the phone (docs/apps/notes/spec.md, "On this phone only"). */
+    @Test
+    fun theFilesAreInTheFolderWhereEveryVersionKeepsThem() {
+        NotesPhone(folder).use { assertEquals(File(folder, "no-backup/attachments"), it.store.folder) }
+    }
+
     @Test
     fun fileKeysAreUsableOnlyWhileNotesIsOnTheScreenAndTheGateIsOpen() = runBlocking {
         val gate = MutableStateFlow(true)
