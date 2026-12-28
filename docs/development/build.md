@@ -405,7 +405,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 35 test classes with 456 tests. They are the items 1
+- `core/crypto` has 35 test classes with 458 tests. They are the items 1
   to 8 and 10 to 18 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format

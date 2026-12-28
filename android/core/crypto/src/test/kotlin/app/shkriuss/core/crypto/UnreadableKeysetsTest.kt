@@ -306,6 +306,29 @@ class UnreadableKeysetsTest {
         }
     }
 
+    /** The words mended the file once already. When its new key goes too, nothing lists or names that key's number any more. */
+    @Test
+    fun norDoesTheNextRepairTakeTheNumberOfTheOneBefore() {
+        val app = appWithKeys().app
+        app.hardware.lose(app.keyOf(KeysetName.RECORD)!!)
+        app.breakStorageUnder(KeysetName.RECORD)
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+
+        app.hardware.lose(app.keyOf(KeysetName.RECORD)!!)
+        val putBack = app.breakStorageUnder(KeysetName.RECORD)
+        val crypto = app.open()
+        app.store.stopBeforeChange = 1
+        try {
+            crypto.setup.storeDerivedKeys(recoveryKey)
+            fail("did not stop")
+        } catch (_: Stopped) {
+            // The new hardware key was made. The file was not written yet.
+        }
+        putBack()
+        app.open()
+        assertTrue("the file must not name the new key", app.vault.look(KeysetName.RECORD) is Stored.KeyGone)
+    }
+
     @Test
     fun theOldHardwareKeyGoesAtTheNextStart() {
         val app = appWithKeys().app

@@ -205,6 +205,38 @@ class RepairFromMemoryTest {
         }
     }
 
+    /** No later use tries again then. So one read, look or write that fails only for a moment must not cost the key. */
+    @Test
+    fun oneFaultWhileTheScreenTurnsOffCostsNoKey() {
+        val losses = mapOf<String, (TestApp, String) -> Unit>(
+            "damaged" to { app, name -> hurts.getValue("only zeros")(File(app.folder, name)) },
+            "gone" to { app, name -> assertTrue(File(app.folder, name).delete()) },
+            "without its hardware key" to { app, _ -> app.hardware.lose(app.keyOf(KeysetName.FILE_KEY)!!) },
+        )
+        val faults = buildMap<String, (TestApp) -> Unit> {
+            for (name in KeysetName.entries) for (n in 1..6) {
+                put("read $n of ${name.text} fails") { it.failOnlyRead(name, n) }
+                put("look $n at ${name.text} fails") { it.store.failOnlyLook(name, n) }
+            }
+            put("the phone is full for one write of file-key") { it.fillPhoneFor(KeysetName.FILE_KEY) }
+            put("the phone is full for one write of file-key-old") { it.fillPhoneFor(KeysetName.FILE_KEY_OLD) }
+            put("one flush fails") { it.nextFlushFails = true }
+        }
+        val lost = mutableListOf<String>()
+        for (moving in listOf(false, true)) for ((loss, lose) in losses) for ((fault, cause) in faults) {
+            val run = running(moving)
+            lose(run.app, if (moving) "file-key-old" else "file-key")
+            cause(run.app)
+
+            run.crypto.onScreenOff()
+
+            run.app.readFails = null
+            run.app.nextFlushFails = false
+            if (runCatching { run.app.open().files.unwrap(fileId, run.wrapped) }.isFailure) lost += "moving: $moving, $loss, $fault"
+        }
+        assertEquals(emptyList<String>(), lost)
+    }
+
     /**
      * Behind the app lock, a damaged file may not say any more which key it
      * needs. The app must not turn its lock off by itself: the words do it.

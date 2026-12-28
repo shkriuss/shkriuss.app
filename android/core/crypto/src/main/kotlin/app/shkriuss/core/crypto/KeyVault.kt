@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.subtle.Random
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import javax.crypto.Cipher
@@ -475,15 +476,17 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *
      * [toReplace] are unreadable files that proven recovery words are about
      * to write over. They stop nothing. If one of them can be under a key
-     * of [kind], the new number leaves [FREE_NUMBERS] numbers free: the
-     * file may name a key that is gone, whose number nobody can tell. If
-     * the file can be read again after a stop, it must not name the new key.
+     * of [kind], the new number is more than [FREE_NUMBERS] higher, by a
+     * step picked at random: the file may name a key that is gone, whose
+     * number nobody can tell, also one that an earlier repair made this
+     * way. If the file can be read again after a stop, it must not name the
+     * new key.
      */
     fun newKey(kind: HardwareKeyKind, toReplace: Set<KeysetName> = emptySet()): HardwareKeyRef {
         val listed = hardware.aliases().mapNotNull { HardwareKeyRef.ofAlias(it) }
         val named = KeysetName.entries.mapNotNull { if (it in toReplace) namedKeyOrNull(it) else namedKeyIfReadable(it) }
         var number = (listed + named).filter { it.kind == kind }.maxOfOrNull { it.number }?.plus(1) ?: 1
-        if (toReplace.any { kind.mayWrap(it) }) number += FREE_NUMBERS
+        if (toReplace.any { kind.mayWrap(it) }) number += FREE_NUMBERS + Random.randInt(RANDOM_STEP)
         while (hardware.exists(HardwareKeyRef(kind, number))) number++
         val key = HardwareKeyRef(kind, number)
         hardware.make(key)
@@ -687,13 +690,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * Drops the file-key keysets from memory, locked: when the app locks,
      * and when the screen turns off. No words bring back a `file-key-old`,
      * nor a `file-key` from before the recovery key, which is there without
-     * a `record`. So if such a file is damaged, this is the last moment to
-     * store it again. That can fail, as on a phone that is locked already,
-     * and the keysets go all the same.
+     * a `record`. So if such a file is gone or damaged, this is the last
+     * moment to store it again. It is tried twice, because the first look
+     * or write can fail only for a moment. Both can fail, as on a phone
+     * that is locked already, and the keysets go all the same.
      */
     fun forgetFileKeys() = locked {
         try {
-            if (fileKeyOld != null || fileKey != null && isMissing(KeysetName.RECORD)) repairFileKeysFromMemory()
+            if (fileKeyOld != null || fileKey != null && !isThere(KeysetName.RECORD)) repeat(2) { repairFileKeysFromMemory() }
         } finally {
             fileKey = null
             fileKeyOld = null
@@ -837,5 +841,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
 
         /** Far more hardware keys of one kind than an app makes: each change of the app lock makes one or two. */
         const val FREE_NUMBERS = 1000
+
+        /** Two repairs in a row take the same step once in a million times. The numbers last for more than 2,000 repairs. */
+        const val RANDOM_STEP = 1_000_000
     }
 }

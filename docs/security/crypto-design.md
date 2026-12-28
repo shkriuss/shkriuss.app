@@ -463,9 +463,10 @@ destroying it.
    number can come back after its key was deleted and no file names it.
    - A keyset file that Android cannot read may name any number. So
      nothing is made then, unless proven words are about to write over
-     that very file. The new number then leaves 1,000 numbers free. The
-     unreadable file may name a key that is gone. If a stop comes in
-     between and the file can be read again, it does not name the new
+     that very file. The new number is then higher by 1,000 and a random
+     number below a million. The unreadable file may name a key that is
+     gone, also one that an earlier repair made this way. If a stop comes
+     in between and the file can be read again, it does not name the new
      key.
 5. Making, replacing and deleting hardware keys and keyset files happens
    one step at a time, under one lock in the app. A prompt that waits for
@@ -2191,8 +2192,9 @@ it opens is not a keyset of the right kind. A `file-key` or
 ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
 When the screen turns off or the app locks, this also happens before the
 keys leave memory, for the two that no words bring back: `file-key-old`,
-and a `file-key` in an app without a recovery key. A phone that is locked
-by then refuses that, and the key is gone.
+and a `file-key` in an app without a recovery key. It is tried twice
+then, because one look or one write can fail only for a moment. A phone
+that is locked by then refuses both, and the key is gone.
 For everything else there are two ways out.
 
 **Repair with proven words**, for `record`, `backup`, `file-key` and

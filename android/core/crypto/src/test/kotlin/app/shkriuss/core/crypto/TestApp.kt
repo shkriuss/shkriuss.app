@@ -173,7 +173,7 @@ internal class TestApp(
     fun breakStorageUnder(name: KeysetName): () -> Unit {
         val file = File(folder, name.text).toPath()
         val whole = File("${folder.path}-$name").toPath()
-        Files.move(file, whole)
+        Files.move(file, whole, StandardCopyOption.REPLACE_EXISTING)
         breakStorageAt(file)
         return { Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING) }
     }
