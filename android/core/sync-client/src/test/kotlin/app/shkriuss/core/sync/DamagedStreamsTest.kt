@@ -2,7 +2,9 @@ package app.shkriuss.core.sync
 
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import java.io.ByteArrayOutputStream
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -365,8 +367,9 @@ class DamagedStreamsTest : SyncTest() {
             val id = phone.addFile("photo.jpg", damaged(at)).record.id
             phone.runUntilQuiet()
 
+            phone.client.restoreBrings(setOf(id))
             phone.content.streamFile(id).writeBytes(good)
-            phone.client.lookAgainAfterRestore(setOf(id))
+            phone.client.lookAgainAfterRestore()
             assertEquals("byte $at", listOf(id), phone.look())
             phone.runUntilQuiet()
             assertTrue("byte $at: the good stream is on the server", server.has(id, TestDevice.sha256(good)))
@@ -382,6 +385,97 @@ class DamagedStreamsTest : SyncTest() {
             tablet.runUntilQuiet()
             assertEquals("byte $at", TestDevice.sha256(good), phone.stored(id))
             assertEquals("byte $at", TestDevice.sha256(good), tablet.stored(id))
+        }
+    }
+
+    /** The app says in the restore's own transaction which streams come. After that a stop at any point changes nothing. */
+    @Test
+    fun aFileThatARestoreMendedGoesAlsoWhenTheAppStoppedBeforeSyncLookedAgain() = runBlocking {
+        for (removedBefore in listOf(false, true)) {
+            newServer()
+            val phone = device("stopped $removedBefore", wipes = false)
+            val id = phone.addFile("photo.jpg", damaged(3)).record.id
+            phone.runUntilQuiet()
+            if (removedBefore) {
+                phone.deleteFile(id)
+                phone.runUntilQuiet()
+            }
+            phone.database.withWriteTransaction {
+                if (removedBefore) phone.attachments.restore(id)
+                phone.client.restoreBrings(setOf(id))
+            }
+            phone.content.streamFile(id).writeBytes(good)
+            assertEquals("nothing is sent under the old hash", emptyList<ListedStream>(), listed(phone))
+
+            assertEquals(listOf(id), phone.look())
+            phone.runUntilQuiet()
+            assertTrue("removed before: $removedBefore", server.has(id, TestDevice.sha256(good)))
+        }
+    }
+
+    /** The app stopped before the streams moved: what is here is what sync knew, or it is still missing. */
+    @Test
+    fun aRestoreThatStoppedBeforeItsStreamsMovedLeavesSyncAsItWas() = runBlocking {
+        val (_, tablet, id) = syncedFile()
+        tablet.client.restoreBrings(setOf(id, UUID(0, 1).toString()))
+        assertEquals("sync finds by itself that the stream is the one it knew", emptyList<String>(), tablet.look())
+        assertFalse(tablet.status().hasStreamsToMove)
+
+        tablet.content.streamFile(id).delete()
+        tablet.client.restoreBrings(setOf(id))
+        assertEquals("a missing one is still fetched", StreamWork.FETCH, listed(tablet).single().work)
+        tablet.runUntilQuiet()
+        assertEquals(TestDevice.sha256(good), tablet.stored(id))
+    }
+
+    /** The app found the stream damaged, and a restore put another whole one in its place. The mark is not about that one. */
+    @Test
+    fun aStreamThatARestoreBringsIsAskedAboutAgainAlsoIfTheOneBeforeWasFoundDamaged() = runBlocking {
+        val (_, tablet, id) = syncedFile()
+        val other = damaged(4)
+        whole += TestDevice.sha256(other)
+        tablet.content.streamFile(id).writeBytes(damaged(3))
+        tablet.doesNotFit(id)
+        assertEquals(listOf(id, id), tablet.look())
+
+        tablet.client.restoreBrings(setOf(id))
+        tablet.content.streamFile(id).writeBytes(other)
+        assertEquals("nothing is fetched over it", emptyList<ListedStream>(), listed(tablet))
+        assertEquals(listOf(id), tablet.look())
+    }
+
+    /**
+     * The server lost the file's stream, and only this phone has it. A comparison takes the record while a restore moves
+     * the stream in, or after the app stopped right behind that: the stream still goes to the server.
+     */
+    @Test
+    fun aStreamThatARestoreBringsGoesToAServerThatLostIt() = runBlocking {
+        for (stopped in listOf(false, true)) for (wasHere in listOf(false, true)) for (edited in listOf(false, true)) {
+            newServer()
+            val phone = device("brings $stopped $wasHere $edited")
+            val tablet = device("edits $stopped $wasHere $edited")
+            val id = phone.addFile("photo.jpg", good).record.id
+            phone.runUntilQuiet()
+            tablet.runUntilQuiet()
+            clock.advanceBy(10)
+            if (edited) tablet.attachments.update(id) { it.copy(name = "new.jpg") }
+            tablet.runUntilQuiet()
+            if (wasHere) phone.content.streamFile(id).writeBytes(damaged(3)) else phone.content.streamFile(id).delete()
+            server.streams.clear()
+            phone.client.compare(phone.call())
+
+            phone.client.restoreBrings(setOf(id))
+            if (stopped) phone.content.streamFile(id).writeBytes(good) else phone.content.movingIn = setOf(id)
+            phone.fetchAll()
+            phone.content.streamFile(id).writeBytes(good)
+            phone.content.movingIn = emptySet()
+            if (!stopped) phone.client.lookAgainAfterRestore()
+            phone.look()
+
+            val case = "stopped: $stopped, a damaged one was here: $wasHere, a later version came: $edited"
+            assertEquals(case, StreamWork.SEND, listed(phone).singleOrNull()?.work)
+            phone.runUntilQuiet()
+            assertTrue(case, server.has(id, TestDevice.sha256(good)))
         }
     }
 

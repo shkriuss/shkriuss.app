@@ -1,6 +1,8 @@
 package app.shkriuss.feature.notes
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -502,7 +504,7 @@ class NotesSyncContentTest {
         assertTrue(runCatching { tablet.notes.read(file) }.isSuccess)
     }
 
-    /** Sync knows only the hash of the damaged bytes, which went to the server as the file. The restore says which streams it brought. */
+    /** Sync knows only the hash of the damaged bytes, which went to the server as the file. The restore tells sync which streams it brings. */
     @Test
     fun aFileThatWasDamagedBeforeItSyncedGoesAgainOnceARestoreMendedIt() = runBlocking<Unit> {
         pickerDocumentsIn(temporary.newFolder())
@@ -515,6 +517,31 @@ class NotesSyncContentTest {
         phone.notes.services.start()
 
         assertEquals(BackupStep.Restored, phone.notes.services.backups.restore(backup, question) {})
+
+        eventually { runBlocking { phone.streamWork() } == listOf(file.record.id to StreamWork.SEND) }
+        assertTrue(runCatching { phone.notes.read(file) }.isSuccess)
+    }
+
+    /**
+     * The app stops once the restore has moved the stream in, or no more of sync's rows can be written then: nothing
+     * after the restore's transaction counts. The app starts again, and the good one still goes.
+     */
+    @Test
+    fun aFileThatARestoreMendedGoesAlsoWhenTheAppStoppedRightAfterIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val (_, file) = sentNoteWithFile(phone)
+        val question = phone.backedUpAndThenDamaged(backup, file)
+        phone.sendStreams(file.record.id)
+        phone.notes.database.useWriterConnection {
+            it.executeSQL("CREATE TRIGGER stopped BEFORE UPDATE ON sync_stream WHEN OLD.doesNotFit <> 0 BEGIN SELECT RAISE(ABORT, 'stopped'); END")
+        }
+
+        assertEquals(BackupStep.Restored, phone.notes.services.backups.restore(backup, question) {})
+        phone.notes.database.useWriterConnection { it.executeSQL("DROP TRIGGER stopped") }
+        assertEquals("it waits for the app", emptyList<Pair<String, StreamWork>>(), phone.streamWork())
+        phone.notes.services.start()
 
         eventually { runBlocking { phone.streamWork() } == listOf(file.record.id to StreamWork.SEND) }
         assertTrue(runCatching { phone.notes.read(file) }.isSuccess)

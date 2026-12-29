@@ -2,6 +2,8 @@ package app.shkriuss.feature.meals
 
 import android.graphics.Color
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -517,7 +519,7 @@ class MealsSyncContentTest {
         assertTrue(runCatching { tablet.meals.read(photo) }.isSuccess)
     }
 
-    /** Sync knows only the hash of the damaged bytes, which went to the server as the photo. The restore says which streams it brought. */
+    /** Sync knows only the hash of the damaged bytes, which went to the server as the photo. The restore tells sync which streams it brings. */
     @Test
     fun aPhotoThatWasDamagedBeforeItSyncedGoesAgainOnceARestoreMendedIt() = runBlocking<Unit> {
         pickerDocumentsIn(temporary.newFolder())
@@ -530,6 +532,31 @@ class MealsSyncContentTest {
         phone.meals.services.start()
 
         assertEquals(BackupStep.Restored, phone.meals.services.backups.restore(backup, question) {})
+
+        eventually { runBlocking { phone.streamWork() } == listOf(photo.record.id to StreamWork.SEND) }
+        assertTrue(runCatching { phone.meals.read(photo) }.isSuccess)
+    }
+
+    /**
+     * The app stops once the restore has moved the stream in, or no more of sync's rows can be written then: nothing
+     * after the restore's transaction counts. The app starts again, and the good one still goes.
+     */
+    @Test
+    fun aPhotoThatARestoreMendedGoesAlsoWhenTheAppStoppedRightAfterIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        val question = phone.backedUpAndThenDamaged(backup, photo)
+        phone.sendStreams(photo.record.id)
+        phone.meals.database.useWriterConnection {
+            it.executeSQL("CREATE TRIGGER stopped BEFORE UPDATE ON sync_stream WHEN OLD.doesNotFit <> 0 BEGIN SELECT RAISE(ABORT, 'stopped'); END")
+        }
+
+        assertEquals(BackupStep.Restored, phone.meals.services.backups.restore(backup, question) {})
+        phone.meals.database.useWriterConnection { it.executeSQL("DROP TRIGGER stopped") }
+        assertEquals("it waits for the app", emptyList<Pair<String, StreamWork>>(), phone.streamWork())
+        phone.meals.services.start()
 
         eventually { runBlocking { phone.streamWork() } == listOf(photo.record.id to StreamWork.SEND) }
         assertTrue(runCatching { phone.meals.read(photo) }.isSuccess)

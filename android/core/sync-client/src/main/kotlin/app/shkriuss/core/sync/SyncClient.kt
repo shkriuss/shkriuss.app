@@ -215,16 +215,34 @@ class SyncClient(
     }
 
     /**
-     * Call after a restore, which can put a whole stream in the place of a
-     * damaged one: [movedIn] names the files whose stream it moved in. Each
-     * of these, and each stream that counts as one that does not fit its
-     * hash, is hashed again. One that fits is on this phone again. Its file
-     * would else wait for a fetch, and if the server never got the stream,
-     * the file would never be sent. One that does not fit waits until the
-     * app reads it ([lookAtStreams]): sync may know only the hash of the
-     * damaged one that was here before.
+     * Call in the transaction in which a restore takes its records, with the
+     * live [fileIds] whose stream it moves in next: with files, an app must.
+     * A stream that comes can be another one than sync knows, which may know
+     * only the hash of the damaged one that was here before. So from now on
+     * each counts as one that does not fit its hash, until sync or the app
+     * has looked at it ([lookAgainAfterRestore], [lookAtStreams]). It is
+     * written here, not after the streams moved, so that a stop of the app
+     * in between loses nothing. It takes no lock of this class: a call that
+     * holds it may be waiting for the transaction.
      */
-    suspend fun lookAgainAfterRestore(movedIn: Set<String> = emptySet()) = oneAtATime.withLock {
+    suspend fun restoreBrings(fileIds: Set<String>) = database.withWriteTransaction {
+        val store = SyncStore(this)
+        fileIds.forEach { id ->
+            // One that sync never hashed is hashed when it is first sent.
+            val stream = store.stream(id)?.takeIf { it.hash != null } ?: return@forEach
+            store.putStream(stream.copy(here = false, doesNotFit = true, damaged = null, recordDeleted = false))
+        }
+    }
+
+    /**
+     * Call after a restore, once its streams have moved in ([restoreBrings]):
+     * each stream that counts as one that does not fit its hash is hashed
+     * again. One that fits is on this phone again. Its file would else wait
+     * for a fetch, and if the server never got the stream, the file would
+     * never be sent. One that does not fit waits until the app reads it
+     * ([lookAtStreams]).
+     */
+    suspend fun lookAgainAfterRestore() = oneAtATime.withLock {
         var afterId = ""
         while (true) {
             val page = database.withReadTransaction { SyncStore(this).streamPage(afterId, STREAM_PAGE) }
@@ -232,7 +250,6 @@ class SyncClient(
             afterId = page.last().fileId
             page.filter { it.doesNotFit }.forEach { hashAgain(it.fileId) }
         }
-        movedIn.forEach { hashAgain(it) }
     }
 
     /** Keeps what the stream of the live file [fileId] here shows now against the hash that sync knows of it ([compared]). */
@@ -1283,10 +1300,16 @@ class SyncClient(
      * stream, does not hold them back ("Sending a file", point 7). The row
      * no longer says that it is here: one that is missing since the last
      * look would else never be fetched, as no look sees a stream that is
-     * both here and on the server.
+     * both here and on the server. One that a restore moves in now is here
+     * soon, and this phone may have to send it: nothing changes for it.
      */
     private suspend fun SyncStore.countOnServerIfNotHere(fileId: String) {
-        stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true, here = false)) }
+        if (content.isMovingIn(fileId)) return
+        val before = stream(fileId)?.takeUnless { it.onServer } ?: return
+        // A row that says that the bytes do not fit can be older than the bytes, as when the app stopped after a restore.
+        val now = if (before.doesNotFit) compared(before) else before
+        keepLook(before, now)
+        if (!isHere(now)) putStream(now.copy(onServer = true, here = false))
     }
 
     /**
@@ -1322,8 +1345,8 @@ class SyncClient(
             val onServer = when {
                 // This phone cannot send a stream that is not here, or that is not the one the version that came names.
                 // So that one counts as on the server, as the version says: this phone's own versions of the record are
-                // not held back for it.
-                !row.here -> true
+                // not held back for it. One that a restore moves in now is here soon.
+                !row.here && !content.isMovingIn(record.id) -> true
                 // What the app knows of the same stream stays: a comparison checks it, and an answer may have said that
                 // the server lacks it.
                 stream != null && stream.hash == hash -> stream.onServer

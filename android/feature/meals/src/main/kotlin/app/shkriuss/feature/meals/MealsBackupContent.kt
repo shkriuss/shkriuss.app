@@ -59,7 +59,9 @@ import kotlinx.coroutines.sync.withLock
  * back and nothing changes. After it, the streams move in for the photos
  * that have no whole one here, also when the stored record was newer and
  * stayed: **Undo** makes a photo's record newer, and its key and its bytes
- * never change. A stream that a read found damaged is not whole. Each that
+ * never change. A stream that a read found damaged is not whole. Which ones
+ * come is told to [streamsCome] in the transaction, so that a stop of the
+ * app before they are in loses nothing. Each that
  * moved in is told to [look], so that damage a read found in the stream
  * before no longer counts. Then [afterRestore] runs the sweep of every
  * start: deleted records are wiped, the photos of deleted and wiped meals
@@ -78,7 +80,8 @@ class MealsBackupContent(
     clock: Clock,
     ids: IdSource,
     private val look: FilesLook,
-    private val afterRestore: suspend (movedIn: Set<String>) -> Unit = {},
+    private val streamsCome: suspend (fileIds: Set<String>) -> Unit = {},
+    private val afterRestore: suspend () -> Unit = {},
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val meals = RecordWriter(database, database.meals(), clock, ids)
@@ -130,16 +133,19 @@ class MealsBackupContent(
 
     override suspend fun restore(from: CheckedBackup) {
         val checks = MealsBackupChecks(from.dataVersion)
-        var comes = emptySet<String>()
         val notMovedIn = try {
             // The streams that will move in are named inside the transaction: whoever sees the records sees that too.
-            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = needTheirStream(it) } }
-            comes = store.movingIn
+            val moveIn = database.withWriteTransaction {
+                takeRecords(from, checks).also {
+                    store.movingIn = needTheirStream(it)
+                    streamsCome(store.movingIn)
+                }
+            }
             moveStreamsIn(from, moveIn)
         } finally {
             store.movingIn = emptySet()
         }
-        afterRestore(comes)
+        afterRestore()
         // A photo that the sweep deleted with its meal needs no stream, and a second restore would bring none.
         if (notMovedIn.any { needsItsStream(it) }) throw PhotosNotMovedInException()
     }

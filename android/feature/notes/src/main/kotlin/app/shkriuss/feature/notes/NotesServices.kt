@@ -180,6 +180,7 @@ class NotesServices(
                 clock,
                 ids,
                 filesLook,
+                streamsCome = ::streamsCome,
                 afterRestore = ::afterRestore,
             ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
@@ -286,17 +287,20 @@ class NotesServices(
         return filesLook.isWholeCopy(fileId, size) { repository.store.open(fileId) }
     }
 
+    /** In the transaction of a restore: sync writes down that the streams of [fileIds] may be others from now on. */
+    private suspend fun streamsCome(fileIds: Set<String>) = syncClient.restoreBrings(fileIds)
+
     /**
      * After a restore: the sweep. Then sync looks again at the streams that
-     * did not fit, and at those of [movedIn], because the restore may have
-     * replaced a damaged one. Then a poke, so the restored records and files go.
+     * did not fit, also at those that the restore brought ([streamsCome]).
+     * Then a poke, so the restored records and files go.
      */
-    private suspend fun afterRestore(movedIn: Set<String>) {
+    private suspend fun afterRestore() {
         sweep()
         try {
-            syncClient.lookAgainAfterRestore(movedIn)
+            syncClient.lookAgainAfterRestore()
         } catch (_: SQLException) {
-            // The restore is done. Restoring the same backup again looks at them again.
+            // The restore is done. Each stream still counts as one that does not fit, so the next look settles it.
         }
         sync.poke()
     }

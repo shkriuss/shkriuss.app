@@ -1754,10 +1754,15 @@ cursor still moves past it.
    nothing about it. In each of these cases the app's other files go on.
    A restore can put a whole stream in the place of a damaged one
    ([backup-format.md](backup-format.md#the-restore-rule), point 5). So
-   after a restore, an app that does this hashes again each stream that
-   did not fit, and each that the restore was to bring. One that fits
-   now is on this phone again: it is not fetched, and it goes to the
-   server if the server may not have it.
+   in the transaction in which it takes the records, an app that does
+   this writes down that each stream that the restore brings does not
+   fit, without a mark, and that it is not on this phone yet. After the
+   streams have moved in, it hashes again each stream that did not fit.
+   One that fits now is on this phone again: it is not fetched, and it
+   goes to the server if the server may not have it. If the app stops in
+   between, the next look at the streams settles them. While a restore
+   moves a stream in, a page with the file's record does not make it
+   count as on the server.
 4. When every chunk of a stream is on the server, the Sync app calls
    `streamSent`. Only then does the file's record go into a batch.
    So an honest server never has a record whose file is missing.

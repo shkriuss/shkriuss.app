@@ -999,11 +999,13 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
    again.
 2. A restore while sync is on: as in Water. Then
    [the sweep](#removing-a-file-and-the-wipe) deletes, with the note's
-   time, the files of notes that are deleted and wiped. After it, sync
-   hashes again each stream that did not fit what this phone knew of it,
-   and each that the restore was to bring: the restore may have put a
-   whole one in the place of a damaged one
-   (`SyncClient.lookAgainAfterRestore`).
+   time, the files of notes that are deleted and wiped. A stream that
+   the restore brings may take the place of a damaged one. So sync writes
+   down which ones come, together with the restored records
+   (`SyncClient.restoreBrings`). After the sweep it hashes them again,
+   and each other stream that did not fit what this phone knew of it
+   (`SyncClient.lookAgainAfterRestore`). If Notes stops in between, sync
+   does so the next time Notes looks at its files.
 
 ### If something goes wrong
 
