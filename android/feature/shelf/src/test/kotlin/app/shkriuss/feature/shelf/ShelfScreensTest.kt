@@ -7,6 +7,7 @@ import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.core.testing.writeTo
 import app.shkriuss.feature.shelf.data.PhotoTotals
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -54,13 +55,16 @@ class ShelfScreensTest {
     fun aSearchFollowsOnceTheTypingStops() {
         shelf.add(content("Drill"))
         shelf.add(content("Lamp", note = "Next to the drill"))
-        val pauses = mutableListOf<Pair<Long, CompletableDeferred<Unit>>>()
+        val pauses = CopyOnWriteArrayList<Pair<Long, CompletableDeferred<Unit>>>()
         val items = parts.items { millis -> CompletableDeferred<Unit>().also { pauses += millis to it }.await() }
         items.state.await { it.rows.size == 2 }
 
+        // One key after the other: of keys that come while a thread is busy, it sees only the last.
         items.search("dri")
+        eventually { pauses.size == 1 }
         items.search("dril\nl")
         assertEquals("The field shows it at once", "dril l", items.state.value.typed)
+        eventually { pauses.size == 2 }
         items.search("drill")
         eventually { pauses.size == 3 }
         assertEquals(setOf(300L), pauses.map { it.first }.toSet())

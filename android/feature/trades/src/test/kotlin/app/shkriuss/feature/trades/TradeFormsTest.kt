@@ -3,6 +3,7 @@ package app.shkriuss.feature.trades
 import android.os.Bundle
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.TRY_AGAIN_MILLIS
 import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.core.money.Currencies
@@ -11,6 +12,7 @@ import app.shkriuss.core.testing.TestIdSource
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,9 +33,14 @@ class TradeFormsTest {
     @After
     fun close() = parts.close()
 
+    /** The form, open, once the tap is over: for a moment after the form shows, what is typed can still show late. */
     private fun NewTradeFormViewModel.opened(): OpenForm<Unit, NewTradeFields> {
+        val jobs = viewModelScope.coroutineContext.job.children
+        val before = jobs.toSet()
         open()
-        return checkNotNull(state.await { it.form != null }.form)
+        val form = checkNotNull(state.await { it.form != null }.form)
+        eventually { jobs.all { it in before } }
+        return form
     }
 
     private fun NewTradeFormViewModel.now(isRight: (NewTradeFields) -> Boolean) =

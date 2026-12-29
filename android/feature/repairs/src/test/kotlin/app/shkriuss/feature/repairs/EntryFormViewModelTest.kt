@@ -1112,16 +1112,19 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     @Test
     fun aFormThatCannotBeReadKeepsWhatWasTypedAndSaysSo() {
         val id = repairs.add(full)
+        repairs.addThing("Car")
         openEdit(id)
+        // Room watches the tables now. One that it cannot begin to watch stays an error until Repairs starts again.
+        model.screen.waitFor { it.things.size == 1 }
         model.onNoteChange("x")
         repairs.hide("entry")
-        repairs.addThing("Car")
+        repairs.addThing("Boat")
         model.screen.waitFor { it.couldNotRead }
         assertEquals("x", open.fields.note)
         repairs.bringBack("entry")
         model.screen.waitFor { !it.couldNotRead }
         repairs.take(repairs.database.things(), ThingEntity(RecordFields(idNumber(900), NOON, NOON, null), 0, "Well"))
-        model.screen.waitFor { it.things.size == 2 }
+        model.screen.waitFor { it.things.size == 3 }
     }
 
     companion object {
