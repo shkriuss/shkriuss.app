@@ -333,10 +333,11 @@ own and the Sync app of shkriuss.app. It works as
 - If your phone is full while a photo comes, the photo waits. Sync goes
   on where it stopped at a later run, once there is room.
 - If the phone cannot read one of your photos, that photo waits, and
-  what you write still syncs. With Sync 1.1.0, your other photos can wait
-  behind it too. So can older meals while Meals compares everything, as
-  after you turn sync on. The next version of Sync no longer lets them
-  wait.
+  what you write still syncs. One case is left with Sync 1.1.0: if the
+  phone stops half way through reading a photo that sync could read
+  before, your other photos wait too. So can meals while Meals compares
+  everything, as after you turned sync on. The next version of Sync fixes
+  that.
 - If two of your phones hold different copies of one photo, the storage
   of one of them has damaged it. Meals keeps the copy on this phone until
   it has read it, while it is open and unlocked. A good copy stays. A
@@ -681,6 +682,9 @@ Other:
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Photos](#photos) says how to get
     the photo back from there.
+28. With Sync 1.1.0, a photo that the phone cannot read to its end can
+    hold up your other photos, and meals that sync still compares
+    ([Sync](#sync)).
 
 Not in version 1.0.1:
 

@@ -36,9 +36,10 @@ checks every photo first, and says how many it had to leave out.
   good when you save a meal. Before, they could be gone if the phone lost
   its power shortly after.
 - If the phone cannot read one photo, sync no longer stops for all your
-  meals and photos: that photo waits. With Sync 1.1.0, your other photos
-  can still wait behind it, and at a first sync also your meals. The next
-  version of Sync no longer lets them wait.
+  meals and photos: that photo waits. One case is left with Sync 1.1.0:
+  if the phone stops half way through reading a photo that sync could
+  read before, your other photos wait too, and so can meals just after
+  you turned sync on. The next version of Sync fixes that.
 - If key files of Meals go missing, for example after a fault of the
   phone's storage, the security screen now always has a button for your
   24 words, and they bring your keys back, also if the files went missing
@@ -65,9 +66,9 @@ checks every photo first, and says how many it had to leave out.
   also after you entered the words.
 - If a key file for photos is damaged or goes missing while Meals still
   has its key open, Meals now writes the file again by itself. Before,
-  **Give up these files** could close photos that still opened. If you had
-  no recovery key, a file that went missing closed them for good at the
-  next start.
+  the key could be gone once Meals was closed, and without a recovery key
+  your photos then stayed closed for good. Also, **Give up these files**
+  could close photos that still opened.
 - If the phone fails once to open the recovery key that it keeps, or the
   key file of the app lock, Meals now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Meals
