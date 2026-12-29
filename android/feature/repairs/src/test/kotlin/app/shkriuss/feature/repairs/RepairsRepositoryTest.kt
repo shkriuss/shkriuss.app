@@ -220,6 +220,40 @@ class RepairsRepositoryTest {
         assertEquals("One action", listOf("changed"), repairs.doneSince())
     }
 
+    /** What the reminders follow. The rest of an entry moves nothing. */
+    @Test
+    fun eachWriteTellsWhichNextOnesItMoved() {
+        val otherDay = NEXT_YEAR.copy(day = NEXT_YEAR.day.plusDays(1))
+        fun moved() = repairs.moves.toList().also { repairs.moves.clear() }
+        fun next(to: NextOne?) = EntryChanges(next = To(to))
+
+        val car = repairs.addThing("Car")
+        val plain = repairs.add(content(car))
+        assertEquals("No next one", emptyList<Any>(), moved())
+        val first = repairs.add(content(car, next = NEXT_YEAR))
+        assertEquals(listOf(mapOf(first to NEXT_YEAR)), moved())
+        val second = repairs.add(content(car, next = otherDay), logged = LoggedEntry(first, NEXT_YEAR))
+        assertEquals("Log it", listOf(mapOf(second to otherDay, first to null)), moved())
+
+        repairs.change(plain, next(NEXT_YEAR))
+        assertEquals(listOf(mapOf(plain to NEXT_YEAR)), moved())
+        repairs.change(plain, EntryChanges(title = To("Tyres"), next = To(NEXT_YEAR)))
+        assertEquals("The same", emptyList<Any>(), moved())
+        repairs.change(plain, next(NEXT_YEAR.copy(minute = 1)))
+        assertEquals("Another time", listOf(mapOf(plain to NEXT_YEAR.copy(minute = 1))), moved())
+
+        val undo = deleteThing(car, plain, first, second)
+        assertEquals("The one without a next one is not named", listOf(mapOf(plain to null, second to null)), moved())
+        undo(undo)
+        assertEquals(listOf(mapOf(plain to NEXT_YEAR.copy(minute = 1), second to otherDay)), moved())
+        repairs.change(plain, next(null))
+        assertEquals(listOf(mapOf(plain to null)), moved())
+        undo(deleteEntry(plain))
+        wipe(deleteEntry(first))
+        runBlocking { repository.sweep() }
+        assertEquals("Nothing to follow", emptyList<Any>(), moved())
+    }
+
     @Test
     fun loggingLeavesANextOneThatIsAnotherByThen() {
         val moved = repairs.add(full)

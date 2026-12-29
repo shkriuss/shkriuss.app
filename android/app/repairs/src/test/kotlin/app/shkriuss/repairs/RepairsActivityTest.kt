@@ -96,7 +96,7 @@ class RepairsActivityTest {
             val before = repairs.now.reading.value
             scenario.moveToState(CREATED)
             Locale.setDefault(Locale.forLanguageTag("ka-GE"))
-            app.clock.advanceBy(3 * 86_400_000L)
+            app.test.clock.advanceBy(3 * 86_400_000L)
             scenario.moveToState(RESUMED)
             val after = repairs.now.reading.value
             assertEquals(before.today.plusDays(3) to "ka", after.today to after.language.language)

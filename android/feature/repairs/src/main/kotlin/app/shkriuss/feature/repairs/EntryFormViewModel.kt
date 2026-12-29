@@ -91,6 +91,8 @@ class EntryFormViewModel(
     private val work: CoroutineContext,
     /** True while Repairs is on the screen and unlocked. */
     fileKeysUsable: Flow<Boolean>,
+    /** Runs on the main thread after each Save of an entry with a next one: [RemindersViewModel.ask]. */
+    private val savedWithNext: () -> Unit,
     private val afterClose: suspend () -> Unit,
 ) : ViewModel(), PhotoForm {
     private val open = MutableStateFlow<EntryForm?>(null)
@@ -324,7 +326,8 @@ class EntryFormViewModel(
         keep(saving, queue.state.value.form)
         writes.launch(work) {
             val problem = try {
-                if (saving.entryId == null) add(saving, content, itsPhotos) else change(saving, saving.entryId, changes)
+                val pressed = phone.millis
+                if (saving.entryId == null) add(saving, content, itsPhotos, pressed) else change(saving, saving.entryId, content, changes, pressed)
             } catch (_: SQLException) {
                 SaveProblem.REFUSED
             }
@@ -333,19 +336,26 @@ class EntryFormViewModel(
     }
 
     /** Writes the new entry of [saving], and with **Log it** also the old one. Why nothing was written, or null. */
-    private suspend fun add(saving: EntryForm, content: EntryContent, itsPhotos: PhotoChanges): SaveProblem? {
-        if (!repository.addEntry(checkNotNull(saving.makes), content, itsPhotos.new, saving.logged)) return SaveProblem.TOO_MANY_ENTRIES
+    private suspend fun add(saving: EntryForm, content: EntryContent, itsPhotos: PhotoChanges, pressed: Long): SaveProblem? {
+        if (!repository.addEntry(checkNotNull(saving.makes), content, itsPhotos.new, saving.logged, pressed)) return SaveProblem.TOO_MANY_ENTRIES
         queue.saved(saving.opening)
         end(saving)
         snackbars.show(RepairsMessage.EntryAdded)
+        saved(content)
         return null
     }
 
-    /** Writes [changes] of the entry [id]. If it was deleted in this moment, nothing is written, and the new photos go. */
-    private suspend fun change(saving: EntryForm, id: String, changes: EntryChanges): SaveProblem? {
-        if (repository.changeEntry(id, changes, turns = snackbars) == Written.GONE) queue.close(saving.opening) else queue.saved(saving.opening)
+    /** Writes [changes] of the entry [id], which make it [content]. If it was deleted in this moment, nothing is written, and the new photos go. */
+    private suspend fun change(saving: EntryForm, id: String, content: EntryContent, changes: EntryChanges, pressed: Long): SaveProblem? {
+        val isGone = repository.changeEntry(id, changes, turns = snackbars, pressed) == Written.GONE
+        if (isGone) queue.close(saving.opening) else queue.saved(saving.opening)
         end(saving)
+        if (!isGone) saved(content)
         return null
+    }
+
+    private fun saved(content: EntryContent) {
+        if (content.next != null) viewModelScope.launch { savedWithNext() }
     }
 
     private fun end(form: EntryForm) = open.update { now -> now.takeIf { it?.opening != form.opening } }

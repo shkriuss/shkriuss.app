@@ -5,7 +5,9 @@ import app.shkriuss.core.data.ScreenClock
 import app.shkriuss.core.data.millisToNextMinute
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -25,15 +27,29 @@ data class PhoneReading(
 
     /**
      * True if the moment of [next] is not later than the current minute:
-     * "That time has passed." The moment decides, not the time on the clock:
-     * a time that does not exist, when the clock jumps forward, is later by
-     * the jump, and of a time that comes twice, the first counts.
+     * "That time has passed."
      */
-    fun hasPassed(next: NextOne): Boolean =
-        next.day.atStartOfDay().plusMinutes(next.minute.toLong()).atZone(zone).toInstant().toEpochMilli() <= millis
+    fun hasPassed(next: NextOne): Boolean = momentOf(next.localMinute) <= millis
+
+    /**
+     * The moment of the local [minute], in milliseconds since 1970 UTC. A
+     * time that does not exist, when the clock jumps forward, is later by the
+     * jump, and of a time that comes twice, the first counts. So two times
+     * are compared by their moments, never by what the clock shows.
+     */
+    internal fun momentOf(minute: Long): Long =
+        LocalDateTime.ofEpochSecond(minute * SECONDS_PER_MINUTE, 0, ZoneOffset.UTC).atZone(zone).toInstant().toEpochMilli()
+
+    /** The local minute that the phone's clock shows at the moment [millis], in the time zone of now. */
+    internal fun minuteAt(millis: Long): Long =
+        Math.floorDiv(Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime().toEpochSecond(ZoneOffset.UTC), SECONDS_PER_MINUTE)
 
     /** True if the day of [next] is before today: it is **overdue**. */
     fun isOverdue(next: NextOne): Boolean = next.day < today
+
+    private companion object {
+        const val SECONDS_PER_MINUTE = 60L
+    }
 }
 
 /** The days of an entry (docs/apps/repairs/spec.md, "Table `entry`"). */

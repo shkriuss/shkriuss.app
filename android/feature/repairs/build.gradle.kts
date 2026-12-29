@@ -28,6 +28,9 @@ dependencies {
     // currency dialog (docs/apps/repairs/spec.md, "Money"). What an entry
     // holds names a Money, so the module shows core/money to the app.
     api(project(":core:money"))
+    // The reminders of the next ones: alarms and notifications
+    // (docs/apps/repairs/spec.md, "When it reminds").
+    implementation(project(":core:notify"))
     // The photos: their encrypted streams and keys, the camera, the photo
     // picker and the stored photo (docs/apps/repairs/spec.md, "Photos").
     implementation(project(":core:photos"))
@@ -45,4 +48,6 @@ dependencies {
     // Real keys for the photos, where no Android Keystore exists (ADR 0029).
     // Test fixtures are never part of an app.
     testImplementation(testFixtures(project(":core:crypto")))
+    // Android's alarms and notifications, as a test sees and moves them.
+    testImplementation(testFixtures(project(":core:notify")))
 }

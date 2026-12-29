@@ -1396,11 +1396,12 @@ key ([permissions.md](permissions.md#shelf-appshkriussshelf)).
 
 ## Repairs (`app.shkriuss.repairs`)
 
-Repairs is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing can
-be typed and no photo added yet. It makes no backup, does not sync and
-shows no notification. When it starts, it sweeps: it wipes what is still
-deleted and removes the streams that no photo needs.
+Repairs is in development. Its data, its rules and its reminders are in
+place, but its screens are not: it shows one line, behind the app lock,
+and nothing can be typed and no photo added yet. So it has nothing to
+remind of. It makes no backup and does not sync. When it starts, it
+sweeps: it wipes what is still deleted and removes the streams that no
+photo needs. Then it sets the alarms of its entries.
 
 ### On the phone
 
@@ -1412,6 +1413,8 @@ Android Keystore holds.
 | The database `repairs.db` | Repairs' database folder | Three record tables ([spec.md](../apps/repairs/spec.md#data)). `thing`, one row per thing: **its name**. `entry`, one row per repair or service: the random ID of its thing, whether it is a repair or a service, **what was done**, the day, **what it cost** and in which currency, **its note**, the day and time of the next one, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its entry, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of things, and the words and notes of entries.** A total is not stored: Repairs adds it up each time. | No backup yet |
 | The streams of the photos, `photos/` | Repairs' no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
 | The camera's file, `camera/capture.jpg` | Repairs' no-backup folder | Where the camera app writes the photo it takes, **not encrypted**, through Repairs' camera provider ([permissions.md](permissions.md#repairs-appshkriussrepairs)). Made empty when the camera is to start, which no screen of Repairs does yet. Cut to zero and removed once Repairs has made the stored photo from it, when the camera returns with none, when the form closes, and, if one is left, at every start. | No |
+| The preferences file `app.shkriuss.repairs` | Repairs' preferences folder | For each entry with a next one, by its random ID: the day and time of the next one as one number (`for.<id>`), its mark (`mark.<id>`, up to which minute its reminder is dealt with), the end of **Remind me tomorrow** (`snooze.<id>`) and the time of its notification on screen (`showing.<id>`) ([spec.md](../apps/repairs/spec.md#on-this-phone-only)). IDs, times and numbers only. Never a name, a word or a note. They go when the entry is deleted or has no next one any more. | No |
+| The preferences file `app.shkriuss.core.notify` | Repairs' preferences folder | For each alarm, named by the random ID of its entry: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
 | The preferences file `app.shkriuss.core.security` | Repairs' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Repairs has no screen that changes them yet. | No |
 | Key files, `shk-keys/` | Repairs' no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Repairs has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Repairs' no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
@@ -1441,8 +1444,18 @@ Android Keystore holds.
   the streams, of `repairs.db` and of its write-ahead file, under
   Android's file-based encryption.
 
-Android also keeps a picture of Repairs' screen in the recent apps, as for
-Water.
+Android also keeps some things for Repairs, outside Repairs' folders:
+
+- The alarm of each entry whose next one is to come: its time and the
+  random ID. No word of the entry. While Repairs cannot read its
+  database, and for up to 15 minutes after, also an alarm to try again,
+  `core-notify-ask-again`.
+- A reminder's notification while it shows, with what was done, the name
+  of the thing and when the next one is due. If the user turned on
+  Android's notification history, Android keeps the notifications of the
+  last 24 hours there, with those words, also after the notification is
+  gone or the entry is deleted.
+- A picture of Repairs' screen in the recent apps, as for Water.
 
 ### What leaves the phone, and how
 
@@ -1450,6 +1463,30 @@ Nothing. Repairs makes no backup and does not sync yet, and no screen of
 it saves a copy of a photo yet. Its courier provider answers no call, and
 the handover between apps gives nothing, since Repairs keeps no recovery
 key ([permissions.md](permissions.md#repairs-appshkriussrepairs)).
+
+Two things leave Repairs' storage. They stay inside the phone:
+
+1. **Notifications.** A reminder shows what was done, the name of its
+   thing and when the next one is due: "Oil change" and "Car · Due
+   today", with the button **Remind me tomorrow**. Never the cost, the
+   note or a photo.
+   - On the lock screen it is private: Android shows its words only if
+     the phone's setting allows it.
+   - Its words and its button reach another app only if you gave that app
+     notification access. Such an app can pass them on to a watch.
+     Repairs does not mark its reminders "local only", as Water does not.
+   - With the app lock on, a reminder shows only its hidden form: "Next
+     repairs and services" and "The app lock hides this notification.
+     Open the app to see it.", without its words and without the button.
+     Unless **Show the text in notifications** is on.
+   - If a reminder cannot be shown, a notice comes in its place: "Next
+     repairs and services" and "A reminder could not be shown. Open the
+     app to see it.", with no word of the entry and no button.
+2. **Intents.** An alarm carries only the random ID of its entry. A tap
+   on a reminder opens Repairs with that ID. The button's press goes only
+   to Repairs' own receiver, and carries the ID, the button, the
+   reminder's time and the number of days, 1. Never a name, a word or a
+   note.
 
 ### How to delete it
 

@@ -34,13 +34,11 @@ class RepairsManifestTest(private val variant: String) {
     private val Element.shortName: String get() = this["name"].substringAfterLast('.')
 
     @Test
-    fun itAsksForTheTwoPermissionsOfTheAppLockOnly() {
+    fun itAsksForTheThreePermissionsOfTheRemindersAndTheTwoOfTheAppLock() {
         assertEquals(id, manifest.getAttribute("package"))
         val permissions = listOf("uses-permission", "uses-permission-sdk-23", "permission", "permission-group", "permission-tree").flatMap { manifest.all(it) }
-        assertEquals(
-            listOf("uses-permission android.permission.HIDE_OVERLAY_WINDOWS", "uses-permission android.permission.USE_BIOMETRIC"),
-            permissions.map { "${it.tagName} ${it["name"]}" }.sorted(),
-        )
+        val names = listOf("HIDE_OVERLAY_WINDOWS", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "USE_BIOMETRIC", "USE_EXACT_ALARM")
+        assertEquals(names.map { "uses-permission android.permission.$it" }, permissions.map { "${it.tagName} ${it["name"]}" }.sorted())
     }
 
     @Test
@@ -55,7 +53,8 @@ class RepairsManifestTest(private val variant: String) {
     /** The three of the shared modules check in their code who calls. A permission on one of them would hide that nobody else does. */
     @Test
     fun othersReachFourPartsAndNoReceiver() {
-        assertEquals(emptyList<Element>(), manifest.all("receiver"))
+        val receivers = manifest.all("receiver").associate { it["name"] to it["exported"] }
+        assertEquals(listOf("Alarm", "Button", "SystemEvent").associate { "app.shkriuss.core.notify.${it}Receiver" to "false" }, receivers)
         val open = parts.filter { it["exported"] == "true" }.associateBy { it.shortName }
         assertEquals(setOf("RepairsActivity", "HandoverActivity", "KeeperStatusProvider", "CourierProvider"), open.keys)
         assertEquals("$id.keeper" to "$id.courier", open.getValue("KeeperStatusProvider")["authorities"] to open.getValue("CourierProvider")["authorities"])
@@ -64,9 +63,14 @@ class RepairsManifestTest(private val variant: String) {
     }
 
     @Test
-    fun onlyTheLauncherAndTheHandoverAnswerAnIntent() {
-        val actions = parts.associate { part -> part.shortName to part.all("action").map { it["name"] } }.filterValues { it.isNotEmpty() }
-        assertEquals(mapOf("RepairsActivity" to listOf("android.intent.action.MAIN"), "HandoverActivity" to listOf("app.shkriuss.action.HANDOVER")), actions)
+    fun onlyTheLauncherTheHandoverAndAndroidItselfAreAnswered() {
+        val actions = parts.associate { part -> part.shortName to part.all("action").map { it["name"].substringAfterLast('.') }.sorted() }.filterValues { it.isNotEmpty() }
+        val expected = mapOf(
+            "RepairsActivity" to listOf("MAIN"),
+            "HandoverActivity" to listOf("HANDOVER"),
+            "SystemEventReceiver" to listOf("BOOT_COMPLETED", "MY_PACKAGE_REPLACED", "TIMEZONE_CHANGED", "TIME_SET"),
+        )
+        assertEquals(expected, actions)
     }
 
     @Test

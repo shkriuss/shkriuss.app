@@ -122,7 +122,7 @@ class RepairsDatabaseTest {
         val file = RepairsDatabase.file(context)
         val database = RepairsDatabase.open(file)
         try {
-            test(RepairsRepository(database, TestClock(NOON), TestIdSource(), StreamStore(file)), database)
+            test(RepairsRepository(database, TestClock(NOON), TestIdSource(), StreamStore(file), NotedMoves()), database)
         } finally {
             database.close()
         }

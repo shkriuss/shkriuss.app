@@ -41,7 +41,20 @@ data class NextOne(
     val day: LocalDate,
     /** The time, in minutes after midnight. */
     val minute: Int,
-)
+) {
+    /**
+     * Both as one number, the **local minute**: how many minutes the phone's
+     * clock shows since 1970-01-01 00:00. It is the reminder number of an
+     * entry too (docs/apps/repairs/spec.md, "When it reminds", point 2):
+     * another day or time is another number.
+     */
+    internal val localMinute: Long
+        get() = day.toEpochDay() * MINUTES_PER_DAY + minute
+
+    private companion object {
+        const val MINUTES_PER_DAY = 1_440L
+    }
+}
 
 /** A photo of an entry, without its key. */
 data class Photo(

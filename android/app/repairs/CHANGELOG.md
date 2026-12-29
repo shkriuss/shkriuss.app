@@ -24,18 +24,25 @@ Not released yet.
   what you changed.
 - **Log it** opens a new entry that takes over from the last one. When
   you save it, the last one no longer has a next one, both in one write.
-- An entry can have a next one, with a day and a time. It does not remind
-  yet: the reminders come in the next part.
+- An entry can have a next one, with a day and a time, and reminds of it
+  with a notification, once, at that time. If the phone was off then, it
+  comes late and says "Missed". **Remind me tomorrow** on it brings it
+  back a day later at the same time. It goes when you change, log or
+  delete the next one. **Undo** of a delete brings the reminder back too.
+- A reminder shows what was done and the name of the thing. With the app
+  lock on, it shows neither.
+- The reminders wait for the screens: nothing can be typed yet, no screen
+  asks Android for notifications, and a tap on one only opens Repairs.
 - Deleting an entry or a thing offers **Undo**. A thing is deleted with
   its entries and their photos. When the Undo ends, what was deleted is
   wiped, and the files of the photos are removed. At every start Repairs
   wipes what a stop left.
 - Every screen of Repairs is behind the app lock, and a test checks it for
   every screen, from now on.
-- Permissions: the two of the app lock's screens
+- Permissions: three for the reminders and the two of the app lock's
+  screens
   ([permissions.md](../../../docs/security/permissions.md#repairs-appshkriussrepairs)).
-  The three for reminders come with them. No camera permission, no
-  network, no storage.
+  No camera permission, no network, no storage.
 - No other app can reach any part of Repairs but its screen, the two parts
   of the handover between apps and the courier provider of sync. The
   handover gives nothing, since Repairs keeps no recovery key yet, and the

@@ -6,7 +6,7 @@ notifications ([CLAUDE.md](../../CLAUDE.md)). The decisions are in
 [ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md) and
 [ADR 0030](../adr/0030-how-core-notify-keeps-alarms.md).
 
-Water, Reminders, Tasks and Calendar use it.
+Water, Reminders, Tasks, Calendar and Repairs use it.
 
 ## At a glance
 
@@ -192,8 +192,8 @@ When Android fires an alarm:
    the alarm's id, so the app's next notification for that alarm
    replaces it. A tap starts the app anew on its start screen, with the
    alarm's id as the intent's identifier, as a tap on a reminder of
-   Water, Reminders, Tasks or Calendar does: a screen of the app that is
-   open closes, so no second one opens on top of it. Reminders opens the form
+   Water, Reminders, Tasks, Calendar or Repairs does: a screen of the app
+   that is open closes, so no second one opens on top of it. Reminders opens the form
    of the reminder with that id, and Tasks the list and the form of the
    task with that id. Then the sync runs as after any alarm, so the
    next reminder is set. This is the owner's
@@ -417,6 +417,9 @@ more: the sync still runs.
   reminder, whose time is not the one Calendar stored as showing, or
   whose date was changed or cancelled alone
   ([spec.md](../apps/calendar/spec.md#the-notification), point 4).
+- Repairs removes one whose entry is deleted, not stored or has no next
+  one, or whose time is not the one Repairs stored as showing
+  ([spec.md](../apps/repairs/spec.md#the-notification), point 4).
 - Water removes its reminder when it is from an earlier day, when it is
   not the reminder Water stored as showing, or when reminders are off,
   as after **Start empty**. The notice of a failed reminder, which has
@@ -479,8 +482,8 @@ one:
 | `answered()` | Calls `notify.permissionAnswered()` and reads the state again. From then on `ask()` opens nothing. |
 | `settingsIntent()` | The page of Android's settings for that channel. |
 
-Water, Reminders and Tasks use it, and so does the logic of Calendar,
-whose screens are to come. When the app asks, its dialog, and the
+Water, Reminders and Tasks use it, and so does the logic of Calendar and
+of Repairs, whose screens are to come. When the app asks, its dialog, and the
 line for each state, with their words, are the app's. `core/notify` has no
 screen. Water's is the first: a dialog that explains, then Android's
 question, and a line on Today and in Settings for each state

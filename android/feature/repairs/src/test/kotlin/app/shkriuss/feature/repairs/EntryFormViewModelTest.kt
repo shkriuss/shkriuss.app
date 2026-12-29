@@ -119,6 +119,75 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     }
 
     @Test
+    fun aSaveWithANextOneAsksForNotifications() {
+        openNew()
+        model.onTitleChange("Oil change")
+        save()
+        staysSo { screens.asks == 0 }
+        val id = entries().single().id
+        openEdit(id)
+        model.addNext()
+        save()
+        waitUntil { screens.asks == 1 }
+        openEdit(id)
+        model.onNoteChange("5W-30")
+        save()
+        waitUntil { screens.asks == 2 }
+        openNew()
+        model.onTitleChange("Tyres")
+        model.addNext()
+        save()
+        waitUntil { screens.asks == 3 }
+        openEdit(id)
+        model.removeNext()
+        save()
+        openEdit(id)
+        save()
+        staysSo { screens.asks == 3 }
+    }
+
+    /** Else a next one of 09:00 that Save took at 08:59:59 could count from 09:00, and never remind. */
+    @Test
+    fun aReminderCountsFromTheMomentForWhichSaveCheckedItsTime() {
+        openNew()
+        model.onTitleChange("Oil change")
+        model.addNext()
+        val saves = listOf<() -> Unit>({ model.save() }, { model.onNextMinuteChange(600); model.save() })
+        saves.forEachIndexed { index, press ->
+            if (index > 0) openEdit(entries().single().id)
+            screens.work.stop()
+            press()
+            val pressed = repairs.clock.nowMillis
+            repairs.clock.advanceBy(60_000)
+            screens.work.go()
+            waitUntilClosed()
+            assertEquals(pressed, repairs.movesBegan.single())
+            repairs.movesBegan.clear()
+        }
+    }
+
+    @Test
+    fun aSaveThatStoresNothingDoesNotAskForNotifications() {
+        val id = repairs.add(full)
+        openEdit(id)
+        model.onNoteChange("5W-40")
+        repairs.refuseWrites("entry")
+        model.save()
+        model.form.waitFor { it?.saveProblem != null }
+        repairs.acceptWrites("entry")
+        model.cancel()
+        waitUntilClosed()
+        openEdit(id)
+        model.onNoteChange("5W-40")
+        screens.work.stop()
+        model.save()
+        runBlocking { repairs.repository.deleteEntry(id) }
+        screens.work.go()
+        waitUntilClosed()
+        staysSo { screens.asks == 0 }
+    }
+
+    @Test
     fun saveWithoutAChangeWritesNothing() {
         val id = repairs.add(full)
         val before = repairs.entryRow(id)

@@ -1,7 +1,11 @@
 package app.shkriuss.feature.repairs
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.files.NewFile
@@ -40,7 +44,12 @@ class RepairsServicesTest {
     private val gate = MutableStateFlow(true)
     private val file = RepairsDatabase.file(context)
     private var zone: ZoneId = ZoneOffset.UTC
-    private val services = RepairsServices(context, file, before.database, before.clock, TestIdSource(), keys.crypto, gate, StoppableWork(), { zone })
+    private val services =
+        RepairsServices(context, file, before.database, before.clock, TestIdSource(), keys.crypto, gate, Intent(), { notify }, StoppableWork(), { zone })
+    private val notify: Notify by lazy {
+        val reminders = services.reminders
+        Notify(context, listOf(RepairsReminders.CHANNEL), reminders, reminders, before.clock, hidesText = { false }, worker = { it.run() }, buttons = reminders)
+    }
     private val repository = services.repository
 
     @After
@@ -131,6 +140,17 @@ class RepairsServicesTest {
         before.acceptWrites("entry")
         services.snackbars.undo(again)
         waitUntil { before.entry(id) != null }
+    }
+
+    /** An update that keeps them elsewhere would forget what was dealt with. */
+    @Test
+    fun theRemindersFollowTheRepositoryAndAreRememberedInTheirFile() {
+        zone = ZoneOffset.ofHours(4)
+        val id = runBlocking { repository.newEntryId().also { repository.addEntry(it, content(next = NEXT_YEAR)) } }
+        val nine = NEXT_YEAR.day.atTime(9, 0).toInstant(ZoneOffset.ofHours(4)).toEpochMilli()
+        assertEquals(listOf(nine), NotifyTestDevice(context).waitingAlarms())
+        val values = context.getSharedPreferences("app.shkriuss.repairs", Context.MODE_PRIVATE).all
+        assertEquals(mapOf("for.$id" to 30_493_980L, "mark.$id" to NOON / 60_000 + 4 * 60), values)
     }
 
     @Test

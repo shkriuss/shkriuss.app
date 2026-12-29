@@ -24,12 +24,13 @@ Decisions:
 
 Code:
 
-- `android/feature/repairs`: the data and logic. The reminders, the
+- `android/feature/repairs`: the data and logic, with the reminders. The
   screens, backup and restore and sync come next.
 - `android/app/repairs`: the app. Until the screens come, it shows one
   line.
-- `android/core/money` and `android/core/photos`: the code for money and
-  for photos, shared with other apps.
+- `android/core/money`, `android/core/photos` and `android/core/notify`:
+  the code for money, for photos, and for alarms and notifications,
+  shared with other apps.
 - What changed:
   [CHANGELOG.md](../../../android/app/repairs/CHANGELOG.md).
 - How the modules fit together:

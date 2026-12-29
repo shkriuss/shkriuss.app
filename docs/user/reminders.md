@@ -1,7 +1,7 @@
 # Reminders and notifications
 
 Some apps of the suite remind you at a time you set: Water, Reminders,
-Tasks and Calendar. This page says when a reminder shows, and when it
+Tasks, Calendar and Repairs. This page says when a reminder shows, and when it
 cannot.
 
 Water, Reminders and Tasks have reminders now. How to use Water's

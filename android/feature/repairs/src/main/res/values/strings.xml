@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The channel of the reminders, as Android's settings show it. -->
+    <string name="repairs_channel_name">Next repairs and services</string>
+    <string name="repairs_channel_description">Shows when the next repair or service of a thing is due.</string>
+
+    <!--
+        The text of a reminder. Its title is what the user typed under "What
+        was done", such as "Oil change". On time: "Due today". Late: "Missed:
+        09:00", or "Missed: Fri, 24 Dec, 09:00" when that is not today. After
+        "Remind me tomorrow": "It was due on Fri, 24 Dec."
+    -->
+    <string name="repairs_reminder_due_today">Due today</string>
+    <!-- %1$s is a time, "09:00", or a date and a time, "Fri, 24 Dec, 09:00". -->
+    <string name="repairs_reminder_missed">Missed: %1$s</string>
+    <!-- %1$s is a date, "Fri, 24 Dec", and %2$s a time, "09:00". -->
+    <string name="repairs_reminder_date_and_time">%1$s, %2$s</string>
+    <!-- %1$s is a date, "Fri, 24 Dec". -->
+    <string name="repairs_reminder_was_due">It was due on %1$s.</string>
+    <!-- %1$s is the name of the thing that the user typed, and %2$s one of the texts above: "Car · Due today". -->
+    <string name="repairs_reminder_of_thing">%1$s · %2$s</string>
+
+    <!-- The one button of a reminder. It shows again on the next day, at the same time. -->
+    <string name="repairs_reminder_tomorrow">Remind me tomorrow</string>
+</resources>
