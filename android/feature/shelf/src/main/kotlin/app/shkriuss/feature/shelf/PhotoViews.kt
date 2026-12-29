@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -129,8 +130,11 @@ internal class PhotoViews(
     }
 
     /** A photo that went, removed or deleted elsewhere, does not come back into the view. */
-    suspend fun closeViewOfGone() = combine(photos, viewed) { now, id -> id.takeIf { now.shown.none { it.id == id } } }
-        .collect { gone -> if (gone != null) viewed.compareAndSet(gone, null) }
+    suspend fun closeViewOfGone() = merge(photos, viewed).collect {
+        // Both as they are now: what this follows can still be on its way, such as the photos of a form that just opened.
+        val id = viewed.value
+        if (id != null && photos.value.shown.none { it.id == id }) viewed.compareAndSet(id, null)
+    }
 
     /** The number of the photo that the view shows, from 1, or null while it is closed. */
     fun viewedNumber(): Int? = photos.value.shown.indexOfFirst { it.id == viewed.value }.takeIf { it >= 0 }?.let { it + 1 }

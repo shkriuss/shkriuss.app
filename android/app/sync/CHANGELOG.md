@@ -8,6 +8,37 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
 
+## 1.1.1 (2026-12-29)
+
+Released as `sync-v1.1.1`.
+
+Update Sync on all your phones. The order does not matter: phones with
+this version and with older ones go on syncing with each other. Your
+server stays as it is. Update your apps too: only Notes from version
+1.1.2 on and Meals from version 1.0.1 on keep a good file when sync
+brings a damaged copy of it.
+
+- If Android cannot read Sync's own settings file at a start, Sync now
+  keeps this phone's keys, and goes on at a later start that can read it.
+  Before, Sync deleted them, and this phone had to join the server again.
+  At a start that cannot read the file, Sync still opens on the join
+  steps. The guide says what to do then
+  ([Known problems](../../../docs/user/sync.md#known-problems), point
+  13).
+- If Android cannot read Sync's key files for a moment while Sync starts,
+  Sync now leaves them as they are. Before, it could delete one of them,
+  or the keys of the phone that open them, and you then had to join the
+  server again on this phone.
+- One item that the server cannot handle no longer stops the sync of your
+  other apps. Sync leaves out only the app it belongs to, says so under
+  that app on **Apps**, and tries again later. Before, Sync ended the
+  whole run there, so the apps after it in the list did not sync.
+- A file or photo that the phone cannot read to its end no longer holds
+  up the others of its app. Before, they could wait too, and so could the
+  notes or meals that sync still compared, as after you turned sync on.
+- If the server does not answer when you close it, Settings now says that
+  the close waits for the server, with **Cancel**. Before, nothing showed
+  that Sync would send it again, and only leaving the server stopped it.
 - When the phone's clock is very far off, for example by a year, Sync
   now names it. Android then refuses the server's certificate, because
   by the phone's clock it has expired or is not valid yet. Sync says so,
@@ -18,21 +49,6 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 - If Android cannot delete what a stopped change of a key file left
   behind, Sync now opens all the same, and tries again at each start.
   Before, Sync closed at each start.
-- If Android could not read the key files for a moment while Sync
-  started, Sync could delete one of them, or the keys of the phone that
-  open them. After that, you had to join the server again on this phone.
-  Now Sync leaves them as they are.
-- If Android cannot read Sync's own settings file at a start, Sync now
-  keeps this phone's keys, and goes on at a later start that can read it.
-  Before, Sync deleted them, and this phone had to join the server again.
-- One item that the server cannot handle no longer stops the sync of your
-  other apps. Sync leaves out only the app it belongs to, says so under
-  that app on **Apps**, and tries again later.
-- If the server does not answer when you close it, Settings now says that
-  the close waits for the server, with **Cancel**. Before, nothing showed
-  that Sync would send it again, and only leaving the server stopped it.
-- A file that the phone cannot read to its end no longer holds up the
-  other files of its app.
 
 ## 1.1.0 (2026-12-26)
 

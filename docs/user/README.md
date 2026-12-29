@@ -28,14 +28,14 @@ One guide per app:
 - [Sync](sync.md): keep the apps the same on your phones, through a
   server of your own. Joining a server, Apps, Devices and Settings,
   what stops sync and what to do, the three permissions, and the known
-  problems of 1.1.0. On the hub website at `/sync/`. The server itself
+  problems of 1.1.1. On the hub website at `/sync/`. The server itself
   is in the [self-hosting guide](../self-hosting/guide.md), on the hub
   website at `/self-hosting/`.
 - [Budget](budget.md): keep what you spend and what you receive, each
   in a category and in its own currency, and see each month against
   the limits you plan. Month, a category, Entries, the entry form,
   categories, limits, currencies, Settings, backup and restore, sync,
-  the two permissions, and the known problems of 1.1.1. On the hub
+  the two permissions, and the known problems of 1.1.2. On the hub
   website at `/budget/`.
 - [Meals](meals.md): keep a log of what you eat, meal by meal, with
   photos if you want them, encrypted on your phone. Today, History and

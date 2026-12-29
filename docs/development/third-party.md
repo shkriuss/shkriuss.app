@@ -6,7 +6,7 @@ and its notice.
 - Status: complete for Water, Reminders, Tasks, Notes, Budget, Meals
   and Sync: everything that ships in the release APK of Water `1.1.0`,
   of Reminders `1.1.0`, of Tasks `1.1.0`, of Notes `1.1.2`, of Budget
-  `1.1.1`, of Meals `1.0.1` and of Sync `1.1.0`, and the screen that
+  `1.1.2`, of Meals `1.0.1` and of Sync `1.1.1`, and the screen that
   shows it in each app.
   [How to check again](#how-to-check-again) says how to keep it right.
 - The project's own licences are in
@@ -80,7 +80,7 @@ Water's does.
 ## What ships in Budget
 
 The same seven parts, in the same versions, in the release APK of
-Budget `1.1.1`. Its release runtime class path is the same as Tasks',
+Budget `1.1.2`. Its release runtime class path is the same as Tasks',
 and so is what R8 removes ([How the list is made](#how-the-list-is-made)).
 
 The app's list is `Licences` in `android/feature/budget`, with its own
@@ -484,7 +484,7 @@ R8 removes, no Google Play services, no `WebView`, no native library, 54
 files `META-INF/*.version`, and the three licence texts by their
 SHA-256.
 
-### What the APK of Budget 1.1.1 holds
+### What the APK of Budget 1.1.2 holds
 
 The same as Water's: the 110 modules on the class path, one dex file
 with classes of the seven parts and of none of the seven libraries that
@@ -500,7 +500,7 @@ R8 removes, no Google Play services, no `WebView`, no native library, 54
 files `META-INF/*.version`, and the three licence texts by their
 SHA-256.
 
-### What the APK of Sync 1.1.0 holds
+### What the APK of Sync 1.1.1 holds
 
 The 110 modules on the class path, one dex file with classes of the
 seven parts and of none of the seven libraries that R8 removes, no class

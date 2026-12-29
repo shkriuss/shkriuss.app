@@ -21,6 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -59,7 +60,8 @@ class ItemFormPhotosTest {
     private fun ItemFormViewModel.awaitShown(count: Int): List<FormPhoto> =
         awaitPhotos { shown -> !shown.isAdding && shown.photos.size == count && shown.photos.none { it.state == null } }.photos
 
-    private fun ItemFormViewModel.awaitClosed() = state.await { it.form == null }
+    /** Waits until the form closed, and its photos left the screen, which follow a moment later: the next form must not be taken for it. */
+    private fun ItemFormViewModel.awaitClosed() = state.await { it.form == null && it.photos.photos.isEmpty() && it.photos.freePlaces == 0 }
 
     /** The form of a new item, open and ready for a photo. */
     private fun newItem(saved: SavedStateHandle = SavedStateHandle()): ItemFormViewModel = parts.form(saved).also {
@@ -76,7 +78,8 @@ class ItemFormPhotosTest {
     /** **Choose photos**, and the picker gives [sources]. */
     private fun ItemFormViewModel.pick(vararg sources: PhotoSource) {
         awaitPhotos { it.canAdd }
-        checkNotNull(choosePhotos())
+        // Right after another photo the screen can still say what it said before that one, and a press then does nothing.
+        eventually({ "The picker may not open" }) { choosePhotos() != null }
         photosPicked(sources.toList())
     }
 
@@ -365,6 +368,7 @@ class ItemFormPhotosTest {
         val form = newItem()
         form.pick(*pickedPhotos(2))
         pause.awaitStart()
+        form.awaitPhotos { it.isMaking }
         form.cancel()
         form.openNew()
         form.state.await { it.form != null }
@@ -617,6 +621,23 @@ class ItemFormPhotosTest {
         form.awaitPhotos { it.viewed == 1 }
         form.closePhoto()
         form.awaitPhotos { it.viewed == null }
+    }
+
+    /** What closes the view of a photo that goes can hear of the tap before it hears of the photos. */
+    @Test
+    fun aPhotoTappedRightAfterItsFormOpenedStaysOpen() {
+        val held = HeldWork()
+        val photos = MutableStateFlow(PhotosOfForm())
+        val views = PhotoViews(repository, photos, parts.reader, snackbars, parts.isUsable, parts.scope, held)
+        parts.scope.launch(held) { views.closeViewOfGone() }
+        held.hold()
+        photos.value = PhotosOfForm(opening = 1, stored = listOf(Photo(idNumber(1), 5)))
+        views.view(idNumber(1))
+        held.release(newestFirst = true)
+        assertEquals(1, views.viewedNumber())
+        photos.value = PhotosOfForm(opening = 1, stored = emptyList())
+        photos.value = PhotosOfForm(opening = 1, stored = listOf(Photo(idNumber(1), 5)))
+        assertNull("It went, and does not come back into the view", views.viewedNumber())
     }
 
     @Test

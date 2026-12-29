@@ -7,44 +7,25 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
-- If key files of Budget go missing, for example after a fault of the
-  phone's storage, the security screen now always has a button for your
-  24 words, and they bring everything back. Before, the button was not
-  there if the phone kept the recovery key, and Budget could offer to
-  create a new recovery key as in a new app.
-- If key files of Budget went missing, or the phone's screen lock was
-  removed while the app lock was on, and you no longer have your 24
-  words, Budget can now go on with a new recovery key. The security
-  screen then has the button **I do not have those words**, and warns
-  first. What you typed stays. Before, a new recovery key needed
-  clearing Budget's storage.
-- If Budget locked while its app lock screen was open, that screen now
-  asks for the system prompt again when you come back. Before, it stayed
-  without a prompt and without its settings until you closed it and opened
-  it again.
-- If the phone keeps another recovery key than the one Budget uses, **Show
-  the recovery key** now says that these are not the words of this app.
-  You can then enter the words of this app, and the phone keeps those.
-  Budget no longer uses the other one for another app. This can happen
-  only after key files went missing. Before, Budget showed those words as
-  its own.
-- If the phone fails once to open the recovery key that it keeps, or the
-  key file of the app lock, Budget now asks you to try again. Only when
-  that fails too does it say that the file is damaged. Before, Budget
-  said so at once.
-- If a key file of Budget is damaged, your 24 words now repair it also
-  when no other key file opens. If the phone cannot read a key file any
-  more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused.
-- If the phone cannot open or make a file of the database, for example
-  because it is full, Budget now says that it could not open your
-  budget. Before, Budget could close without a message.
+## 1.1.2 (2026-12-29)
+
+Released as `budget-v1.1.2`.
+
+Update Budget on all your phones: each phone clears old copies of deleted
+words only from its own storage. The order does not matter. Phones with
+this version and with older ones go on syncing with each other, and this
+version opens the backups of all older ones.
+
+- A **Delete** no longer gets lost without a word when its screen closes
+  while Budget is still writing another change. Only if Android ends
+  Budget in that moment does the entry or category stay.
 - The amount, the note and the name of what you deleted now leave the
   database file for good once the **Undo** has ended. Before, an old copy
   of a few of them could stay in a part of the file that Budget no longer
   uses. Nobody could see it in Budget, and it was in no backup and never
   synced. The first start after the update clears what older versions
-  left.
+  left. [Privacy](../../../docs/user/privacy.md#what-each-app-stores)
+  names the rare cases in which a copy can still stay.
 - When another phone set or changed a limit of a category before you
   deleted the category here, Budget now deletes that limit too, the next
   time it starts, also if it came with a restore. Before, it stayed: no
@@ -52,8 +33,42 @@ month against the limits you plan. Its specification is
   into every backup and to your other phones. The first start after the
   update deletes such limits that older versions left. If the other phone
   changed the limit after your deletion, that newer change still stays.
-- A **Delete** no longer gets lost without a word when its screen closes
-  while Budget is still writing another change.
+- If key files of Budget are missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring your keys back, also if the files went missing
+  before this update. Before, the button was not there if the phone kept
+  the recovery key, and Budget could offer to create a new recovery key
+  as in a new app. So if **Make a backup** says "No backup was made" each
+  time, open **Recovery key** in Settings: Budget 1.1.0 and 1.0.0 could,
+  very rarely, delete such a file themselves.
+- If a key file of Budget is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
+- If key files of Budget went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Budget can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Before, a new recovery key mostly needed
+  clearing Budget's storage.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Budget now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Budget
+  said so at once.
+- If the phone keeps another recovery key than the one Budget uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Budget no longer gives another app its keys from the other one. This
+  can happen only after key files went missing. Before, Budget showed
+  those words as its own.
+- If Budget locked while its app lock screen was open, that screen now
+  asks for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Budget now says that it could not open your
+  budget. Before, Budget could close without a message, also at its very
+  first start.
 
 ## 1.1.1 (2026-12-27)
 

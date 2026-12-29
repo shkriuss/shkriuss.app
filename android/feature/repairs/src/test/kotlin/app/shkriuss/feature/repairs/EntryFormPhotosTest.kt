@@ -71,8 +71,10 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         screens.snackbars.current.waitFor { it == RepairsMessage.PhotoNotAdded(problem) }
     }
 
+    /** Waits until the form closed, and left the screen, which follows a moment later: the next form must not be taken for it. */
     private fun waitUntilClosed() {
         model.form.waitFor { it == null }
+        model.screen.waitFor { it == EntryFormScreen() }
     }
 
     private fun save(): List<Photo> {
@@ -81,16 +83,26 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         return runBlocking { repairs.repository.currentThing(OTHER) }.entries.first().let { checkNotNull(repairs.entry(it.id)) }.photos
     }
 
-    private fun takeWith(content: ByteArray = byteArrayOf(1), tookPhoto: Boolean = true) {
+    /**
+     * **Take a photo**. Right after another photo the screen can still say
+     * what it said before that one, and a press then does nothing: so the
+     * button shows first, and then it is pressed until the camera opens.
+     */
+    private fun openTheCamera() {
         model.screen.waitFor { it.photos.canAdd }
-        assertTrue(model.takePhoto())
+        waitUntil { model.takePhoto() }
+    }
+
+    private fun takeWith(content: ByteArray = byteArrayOf(1), tookPhoto: Boolean = true) {
+        openTheCamera()
         camera.capture.writeBytes(content)
         model.cameraReturned(tookPhoto)
     }
 
     private fun pick(count: Int = 1) {
         model.screen.waitFor { it.photos.canAdd }
-        checkNotNull(model.choosePhotos()) { "The picker may not open" }
+        // As in [openTheCamera].
+        waitUntil({ "The picker may not open" }) { model.choosePhotos() != null }
         model.photosPicked(List(count) { TestSource(byteArrayOf(1)) })
     }
 
@@ -742,7 +754,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         pick(2)
         waitForPhotos(2)
         screens.leave()
-        waitUntilClosed()
+        model.form.waitFor { it == null }
         waitUntil { repairs.streams().isEmpty() }
     }
 
@@ -755,7 +767,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         model.save()
         screens.leave()
         screens.work.go()
-        waitUntilClosed()
+        model.form.waitFor { it == null }
         assertEquals(photos, runBlocking { repairs.repository.currentThing(OTHER) }.photos.values.single().map { it.id })
         staysSo { repairs.streams() == photos.toSet() }
     }

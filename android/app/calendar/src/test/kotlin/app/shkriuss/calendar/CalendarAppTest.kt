@@ -41,7 +41,10 @@ class CalendarAppTest {
     private val onThisPhone = app.getSharedPreferences("app.shkriuss.calendar", Context.MODE_PRIVATE)
 
     @After
-    fun close() = app.calendar.database.close()
+    fun close() {
+        waitForTheRemindersOf(app)
+        app.calendar.database.close()
+    }
 
     /** Waits for the threads of the app, up to ten seconds. */
     private fun eventually(what: String, condition: () -> Boolean) {
