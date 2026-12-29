@@ -705,6 +705,8 @@ For sync:
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
 | `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and ends a pending move of the file keys in an app that stores no files. Water uses it. The other apps still have this code of their own ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
 | `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, on `BackupRunner`: which step shows, which file a restore takes, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first ends a pending move of the file keys. Water uses it. |
+| `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its note (`BackupNote`) and its two rows; and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. The way on to sync is a function that the app gives, with no default. Water uses both. |
+| `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". Every other word is in `core/backup`. |
 | `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. `BackupRunner` takes only an app that stores no files and wipes nothing: `BackupFiles` and `BackupWipe` have no other answer. |
 | `UnreadableBackupException` | `core/backup` | What the app's `restore` and `BackupChecker` throw for a backup that this version cannot read, in an app that uses `BackupRunner` |
 | `BackupDocuments` | `core/backup` | The two intents for the system file picker, the result of the picker, and the suggested file name |
@@ -717,9 +719,12 @@ For sync:
    restore.
 2. `core` never depends on a feature. So `core/backup` knows no table and
    no record type of any app.
-3. No screen is part of `core/backup`. The screens are the app's. The
-   first are Water's
-   ([spec.md](../apps/water/spec.md#backup-and-restore-screens)).
+3. The section and the dialogs of `core/backup` are those of
+   [Water's specification](../apps/water/spec.md#backup-and-restore-screens).
+   They are parts of the app's own screens: the module has no activity.
+   Water uses them. The other apps still have their own, with the same
+   words and what their files or their wipe add
+   ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)).
 
 ## The system file picker
 
@@ -928,6 +933,8 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
 14. Progress: writing tells the bytes of the files out of the total the
     app gave, or no total without one; a check and a restore tell the
     bytes of the document read, out of its length, up to all of it.
+15. Every word of the section and the dialogs, and the way from a tap
+    through a backup and a restore.
 
 In `core/data`: `takeFromBackup` gives each of its three answers, keeps
 the four fields, takes a change number only when it writes, and several

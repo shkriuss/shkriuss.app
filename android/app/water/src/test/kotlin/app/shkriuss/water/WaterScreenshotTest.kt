@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
@@ -578,7 +579,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     @Config(application = NewWaterApp::class)
     fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
         openSettings()
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         captureWindows("FirstNeedBackup")
     }
@@ -589,8 +590,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         // The storage does not answer, so "Writing the backup" stays on screen.
         TestDocuments.onOpen = { held.await() }
         openSettings()
-        pick(R.string.water_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_backup_writing))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_writing))
         captureWindows("BackupWriting")
     }
 
@@ -599,8 +600,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         seedAWeek()
         openSettings()
-        pick(R.string.water_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_backup_written_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         captureWindows("BackupWritten")
     }
 
@@ -610,8 +611,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         seedAWeek()
         val backup = writeABackup()
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_restore_question_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         captureWindows("RestoreQuestion")
     }
 
@@ -621,9 +622,9 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         seedAWeek()
         val backup = writeABackup()
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.water_restore)
-        compose.waitForText(words(R.string.water_restored_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
         captureWindows("BackupRestored")
     }
 
@@ -632,8 +633,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
-        compose.waitForText(words(R.string.water_refused_not_a_backup_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
         captureWindows("RestoreNotABackup")
     }
 
@@ -643,8 +644,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         seedAWeek()
         TestDocuments.onOpen = { mode -> if (mode == "wt") throw FileNotFoundException("the storage app refuses") }
         openSettings()
-        pick(R.string.water_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_backup_not_written_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_written_title))
         captureWindows("BackupNotWritten")
     }
 
@@ -654,8 +655,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         seedAWeek()
         TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("the storage app refuses to read") }
         openSettings()
-        pick(R.string.water_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_backup_not_checked_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_checked_title))
         captureWindows("BackupNotChecked")
     }
 
@@ -671,8 +672,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
             }
         }
         openSettings()
-        pick(R.string.water_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_backup_not_usable_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_usable_title))
         captureWindows("BackupNotUsable")
     }
 
@@ -689,8 +690,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
             }
         }
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_backup_checking))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_checking))
         captureWindows("BackupChecking")
     }
 
@@ -709,9 +710,9 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
             }
         }
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.water_restore)
-        compose.waitForText(words(R.string.water_backup_restoring))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restoring))
         captureWindows("BackupRestoring")
     }
 
@@ -720,8 +721,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 2))
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_refused_newer_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_newer_title, "Water"))
         captureWindows("RestoreNewerVersion")
     }
 
@@ -731,8 +732,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         val notes = AppName.of("notes")
         val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(notes), appName = notes)
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_refused_other_app_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_other_app_title))
         captureWindows("RestoreOtherApp")
     }
 
@@ -742,8 +743,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(WaterServices.APP_NAME))
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_refused_other_key_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_other_key_title))
         captureWindows("RestoreOtherKey")
     }
 
@@ -755,8 +756,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         val file = TestDocuments.file(BACKUP_NAME)
         file.writeBytes(file.readBytes().dropLast(1).toByteArray())
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_refused_damaged_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_damaged_title))
         captureWindows("RestoreDamaged")
     }
 
@@ -765,8 +766,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.onOpen = { throw FileNotFoundException("the storage app refuses") }
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.water_not_read_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_read_title))
         captureWindows("RestoreNotRead")
     }
 
@@ -776,15 +777,15 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         seedAWeek()
         val backup = writeABackup()
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_restore_question_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         // The staging folder cannot be made: a file stands in its place.
         File(RuntimeEnvironment.getApplication().noBackupFilesDir, "shk-restore").apply {
             deleteRecursively()
             writeText("in the way")
         }
-        compose.tap(R.string.water_restore)
-        compose.waitForText(words(R.string.water_no_room_title))
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_no_room_title))
         captureWindows("RestoreNoRoom")
     }
 
@@ -793,8 +794,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("note"))))
         openSettings()
-        pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.water_unreadable_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_unreadable_title, "Water"))
         captureWindows("RestoreUnreadable")
     }
 
