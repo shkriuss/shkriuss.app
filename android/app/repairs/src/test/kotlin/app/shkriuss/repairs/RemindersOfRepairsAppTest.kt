@@ -105,6 +105,17 @@ class RemindersOfRepairsAppTest {
         comes("the alarm of tomorrow") { (device.waitingAlarms().singleOrNull() ?: 0) > System.currentTimeMillis() }
     }
 
+    /** Android and other apps can read an intent. */
+    @Test
+    fun aTapOpensRepairsAnewWithNothingButTheId() {
+        val id = remind()
+        val tap = checkNotNull(device.shown(id)?.tap)
+        assertEquals(id, tap.identifier)
+        assertEquals(listOf(RepairsActivity::class.java.name, app.packageName), listOf(tap.component?.className, tap.component?.packageName))
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK, tap.flags)
+        assertEquals(listOf(null, null, null, null), listOf(tap.extras, tap.data, tap.action, tap.clipData))
+    }
+
     @Test
     fun aStartTellsAndroidTheChannelAndLooksAtWhatShows() {
         assertEquals(

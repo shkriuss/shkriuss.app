@@ -552,7 +552,7 @@ alarms from the database.
 | Saving the form, also from **Log it** | Nothing changes, and the old next one stays. The form stays with what was typed and its new photos, and says above its buttons: "Could not save the entry. Try again." |
 | Saving a thing's name | Nothing changes. The dialog stays open, and says under the field: "Could not save the thing. Try again." |
 | A delete or an **Undo** | Nothing changes: "Could not change your repairs. Try again." A failed **Undo** keeps its **Undo**, as in Notes. |
-| The phone-only file, after the database | The change of the database stays. Values of an old reminder number count as missing: the mark is the current minute, with no snooze. |
+| The phone-only file, after the database | The change of the database stays. Values of an old reminder number count as missing: the mark is the current minute, with no snooze. At a start it is one minute earlier, because Android may have started Repairs for that very reminder. |
 | **Remind me tomorrow** | Nothing changes. The notification stays with its button, so the press can come again. |
 | The alarm handler | The notice of `core/notify` takes its place. |
 | Making the capture file, adding a photo, reading a stream, writing a copy | As in [Meals](../meals/spec.md#a-write-fails). |
@@ -769,8 +769,8 @@ Repairs stops between a page and the step after it, the step no longer
 knows what came. The phone-only values count only for their reminder
 number, which holds the whole next one. So an entry that came with
 another next one gets the current minute as its mark when Repairs next
-sets its alarms, at the latest at its next start, and one that lost its
-next one or was deleted loses its values. The review removes the
+sets its alarms, or one minute earlier at its next start, and one that
+lost its next one or was deleted loses its values. The review removes the
 notifications that no longer fit.
 
 ## Permissions

@@ -2074,7 +2074,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 15 test classes with 477 tests: the schema,
+- `feature/repairs` has 15 test classes with 482 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2119,11 +2119,12 @@ second build must write the same mapping file, or the release stops. See
     other file.
   - `WhoSeesAReminderTest`: with the app lock off, a reminder shows the
     entry and its thing; with it on, open and locked, nothing of them, and
-    no button; and a tap opens Repairs with the ID alone.
+    no button.
   - `RemindersOfRepairsAppTest`: the real app class, with its own threads
     and database, connects its reminders with `core/notify`: the alarm,
-    the button, the channel, what a start removes, and the text that goes
-    when nobody can tell whether the app lock is on.
+    the button, a tap, which opens Repairs with the ID alone, the channel,
+    what a start removes, and the text that goes when nobody can tell
+    whether the app lock is on.
   - `RepairsManifestTest` names everything Repairs' merged manifest lets
     another app reach: five permissions and none that it defines, the
     three receivers of `core/notify`, not exported, Repairs' screen, with

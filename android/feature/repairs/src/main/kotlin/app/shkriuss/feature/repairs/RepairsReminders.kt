@@ -87,6 +87,15 @@ class RepairsReminders internal constructor(
     private val notify: () -> Notify,
 ) : AlarmSource, AlarmHandler, ButtonHandler, ShownReview, NextOneWrites {
     private val turns = Mutex()
+
+    /**
+     * The mark of an entry that the file does not know with its next one:
+     * one minute before Repairs started, because Android may have started it
+     * for that very reminder. Null, which is now, once [alarms] has followed
+     * all that was written before.
+     */
+    private var markOfUnknown: Long? = phone().let { ReminderRule.markNow(it.copy(millis = it.millis - MILLIS_PER_MINUTE)) }
+
     private val hasMore = MutableStateFlow(false)
 
     /** True while a reminder is still to come, as the alarms were named last: the line about notifications shows only then. */
@@ -97,19 +106,19 @@ class RepairsReminders internal constructor(
 
     private fun <T> inTurn(step: suspend () -> T): T = runBlocking { turns.withLock { step() } }
 
-    /**
-     * An entry that the file does not know with its next one counts from
-     * now: it came while Repairs could not follow it. A due alarm is named
-     * until [onAlarm] has dealt with it.
-     */
+    /** What counts of the entry [id] with [next]. If the file does not know it so, it came while Repairs could not follow it, or the disk refused its values. */
+    private fun stateOf(id: String, next: NextOne): ReminderState = file.stateOf(id, next.localMinute).let { it.copy(mark = it.mark ?: markOfUnknown) }
+
+    /** A due alarm is named until [onAlarm] has dealt with it. */
     override fun alarms(): List<Alarm> = inTurn {
         // Before the read, so that nothing that becomes due during it is passed over.
         val now = phone()
         val states = entries.reminderTimes().associate { entry ->
-            val state = file.stateOf(entry.id, NextOne(dateOf(entry.nextDay), entry.nextMinute).localMinute)
+            val state = stateOf(entry.id, NextOne(dateOf(entry.nextDay), entry.nextMinute))
             entry.id to state.copy(mark = ReminderRule.markAt(now, state.mark))
         }
         file.writeAll(states)
+        markOfUnknown = null
         val alarms = states.mapNotNull { (id, state) -> ReminderRule.alarmAt(now, state)?.let { Alarm(AlarmId(id), it.atMillis) } }
         hasMore.value = alarms.isNotEmpty()
         alarms
@@ -133,10 +142,12 @@ class RepairsReminders internal constructor(
         val entry = try {
             entries.reminding(id)
         } catch (failed: Exception) {
-            file.stored(id)?.let { state -> file.write(mapOf(id to shownIn(state, alarm, now))) }
+            // The file does not know the entry if the disk refused its values. Then this is the alarm of its next one.
+            val state = file.stored(id) ?: ReminderState(now.minuteAt(alarm.atMillis))
+            file.write(mapOf(id to shownIn(state, alarm, now)))
             throw failed
         } ?: return@inTurn
-        val state = file.stateOf(id, entry.next.localMinute)
+        val state = stateOf(id, entry.next)
         val due = ReminderRule.alarmAt(now, state)
         if (due?.atMillis != alarm.atMillis) return@inTurn
         file.write(mapOf(id to state.copy(showing = alarm.atMillis)))
@@ -234,6 +245,8 @@ class RepairsReminders internal constructor(
         /** The action of **Remind me tomorrow**. Its value is the number of days. */
         internal const val TOMORROW = "tomorrow"
         internal const val ONE_DAY = 1L
+
+        private const val MILLIS_PER_MINUTE = 60_000L
 
         private val RemindingEntry.next: NextOne
             get() = NextOne(dateOf(nextDay), nextMinute)

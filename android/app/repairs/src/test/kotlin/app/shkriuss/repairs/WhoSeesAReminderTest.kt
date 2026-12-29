@@ -1,7 +1,6 @@
 package app.shkriuss.repairs
 
 import android.app.Application
-import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.notify.R as NotifyR
@@ -15,7 +14,6 @@ import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,16 +72,4 @@ class WhoSeesAReminderTest {
     @Test
     @Config(application = LockedRepairsApp::class)
     fun whileRepairsIsLockedItComesAndSaysNothingOfTheEntry() = checkThatItSaysNothing(remind())
-
-    /** Android and other apps can read an intent. */
-    @Test
-    @Config(application = LockedRepairsApp::class)
-    fun aTapOpensRepairsAnewWithNothingButTheId() {
-        val tap = checkNotNull(remind().tap)
-        assertEquals(id, tap.identifier)
-        assertEquals(listOf(RepairsActivity::class.java.name, app.packageName), listOf(tap.component?.className, tap.component?.packageName))
-        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK, tap.flags)
-        assertEquals(listOf(null, null, null, null), listOf(tap.extras, tap.data, tap.action, tap.clipData))
-        assertFalse(tap.hasExtra(Intent.EXTRA_TEXT))
-    }
 }

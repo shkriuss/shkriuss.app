@@ -1,5 +1,6 @@
 package app.shkriuss.feature.repairs
 
+import android.content.Context
 import android.content.Intent
 import android.database.SQLException
 import androidx.room3.withWriteTransaction
@@ -468,7 +469,7 @@ class RepairsRemindersTest {
         delete(deleted, phone.unfollowed)
         val added = addOilChange(next = next("2027-12-26", 9), with = phone.unfollowed)
         val passed = addOilChange(next = next("2027-12-24", 9, 21), with = phone.unfollowed)
-        phone.passTo("2027-12-24T09:21")
+        phone.passTo("2027-12-24T09:22")
         phone.start()
         assertEquals("No old snooze, and what passed before this start is over", listOf("2027-12-25T08:00", "2027-12-26T09:00"), phone.alarms())
         assertEquals(listOf(null, "Due today", 1), listOf(phone.textOf(removed), phone.textOf(kept), device.shownCount()))
@@ -758,6 +759,77 @@ class RepairsRemindersTest {
         addOilChange(next = next("2027-12-30", 9))
         phone.start()
         assertEquals("The next write that works brings everything", "Due today" to listOf("2027-12-30T09:00"), phone.textOf(id) to phone.alarms())
+    }
+
+    /** Android starts Repairs for the alarm of an entry that the file does not know, up to a minute late. */
+    @Test
+    fun whatTheDiskRefusedAtTheSaveStillShowsWhenItsOwnAlarmStartsRepairs() {
+        listOf("2027-12-24T09:00" to false, "2027-12-25T09:00" to true).forEach { (time, staysFull) ->
+            phone.disk.isFull = true
+            val id = addOilChange(next = next(time.substringBefore('T'), 9))
+            assertEquals(listOf(time), phone.alarms())
+            phone.disk.isFull = staysFull
+            phone.clock.nowMillis = phone.millis("$time:59.999")
+            phone.start()
+            assertEquals("It fires once", 1, phone.passTo("$time:59.999"))
+            assertEquals("Due today", phone.textOf(id))
+        }
+    }
+
+    @Test
+    fun whatTheDiskRefusedShowsIfTheDatabaseCanBeReadOnlyOnceTheAlarmComes() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        repairs.hide("entry")
+        phone.clock.nowMillis = phone.millis("2027-12-24T09:00")
+        phone.start()
+        repairs.bringBack("entry")
+        phone.passTo("2027-12-24T09:00")
+        assertEquals("Due today", phone.textOf(id))
+    }
+
+    @Test
+    fun whatTheDiskRefusedShowsLateIfTheDatabaseCannotBeReadAtTheStart() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        // The full disk refused the file of core/notify too.
+        assertTrue(phone.app.getSharedPreferences("app.shkriuss.core.notify", Context.MODE_PRIVATE).edit().clear().commit())
+        repairs.hide("entry")
+        phone.clock.nowMillis = phone.millis("2027-12-24T09:00")
+        phone.start()
+        phone.passTo("2027-12-24T09:10")
+        assertEquals(null, phone.textOf(id))
+        repairs.bringBack("entry")
+        // core/notify asks for the alarms once more after a quarter of an hour.
+        phone.passTo("2027-12-24T09:20")
+        assertEquals("Missed: 09:00", phone.textOf(id))
+    }
+
+    @Test
+    fun whatTheDiskRefusedAndCannotBeReadLeavesANoticeAndComesNoSecondTime() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        phone.disk.isFull = false
+        repairs.hide("entry")
+        phone.clock.nowMillis = phone.millis("2027-12-24T09:00")
+        phone.start()
+        phone.passTo("2027-12-24T09:10")
+        repairs.bringBack("entry")
+        phone.start()
+        phone.passTo("2027-12-24T09:20")
+        assertEquals(phone.app.getString(NotifyR.string.notify_reminder_failed) to emptyList<String>(), phone.textOf(id) to phone.alarms())
+        assertFalse("Nothing is still to come", phone.reminders.isAnyToCome.value)
+    }
+
+    /** Only the first look after a start goes back: later, what nothing followed counts from now. */
+    @Test
+    fun whatNothingFollowedWhileRepairsRunsCountsFromTheLookThatFindsIt() {
+        phone.passTo("2027-12-24T09:00")
+        phone.start()
+        phone.clock.nowMillis = phone.millis("2027-12-24T09:01")
+        addOilChange(next = next("2027-12-24", 9, 1), with = phone.unfollowed)
+        phone.app.notify.sync()
+        assertEquals(emptyList<String>(), phone.alarms())
     }
 
     @Test
