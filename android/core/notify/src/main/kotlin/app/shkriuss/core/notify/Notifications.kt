@@ -72,13 +72,15 @@ data class OnScreen(
  * the app gave `Notify` a [ButtonHandler]: only then may a notification
  * have buttons. [later] runs a step of [hideShown] after a number of
  * milliseconds, on the worker of `core/notify`, which does not wait in
- * between.
+ * between. With [showsNothing], [show] changes nothing on screen
+ * ([showingNothing]).
  */
 class Notifications internal constructor(
     private val context: Context,
     private val hidesText: () -> Boolean,
     private val clock: Clock,
     private val takesPresses: Boolean = false,
+    internal val showsNothing: Boolean = false,
     private val later: (millis: Long, step: () -> Unit) -> Unit,
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -95,6 +97,9 @@ class Notifications internal constructor(
      *
      * A notification whose [ShkNotification.endsAtMillis] has passed is
      * not shown, and one with the same key is removed.
+     *
+     * In the handler of an alarm that fired before, this shows nothing and
+     * leaves what is on screen as it is ([AlarmHandler.onAlarm]).
      */
     fun show(notification: ShkNotification) {
         require(notification.open.component?.packageName == context.packageName) {
@@ -107,6 +112,7 @@ class Notifications internal constructor(
         require(notification.buttons.isEmpty() || takesPresses) {
             "An app that puts buttons on its notifications passes a ButtonHandler to Notify"
         }
+        if (showsNothing) return
         val endsAt = notification.endsAtMillis
         val end = endsAt?.let(::endOf)
         if (endsAt != null && end == null) {
@@ -140,6 +146,13 @@ class Notifications internal constructor(
         }
         manager.notify(notification.key, NOTIFICATION_ID, builder.build())
     }
+
+    /**
+     * The same notifications, but [show] shows nothing. For the handler of
+     * an alarm that fired before: the user had that reminder.
+     */
+    internal fun showingNothing(): Notifications =
+        Notifications(context, hidesText, clock, takesPresses, showsNothing = true, later)
 
     /**
      * Posts every notification of [channels] that is on screen again, in

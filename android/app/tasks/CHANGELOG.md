@@ -53,6 +53,9 @@ specification is
 - If the phone cannot open or make a file of the database, for example
   because it is full, Tasks now says that it could not open your tasks.
   Before, Tasks could close without a message.
+- If Android stops Tasks right after a reminder, while the phone's storage
+  is full and Tasks cannot read its data, that reminder now stays on
+  screen. Before, it went away when Tasks started again.
 
 ## 1.1.0 (2026-12-26)
 

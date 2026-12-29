@@ -28,6 +28,20 @@ internal class AlarmSync(
     /** True while the alarm [ASK_AGAIN] that this object set may wait. One that an earlier process set costs one more sync. */
     private var asksAgain = false
 
+    /** What the handler gets for an alarm that fired before: [Notifications.show] of it shows nothing. */
+    private val showingNothing = notifications.showingNothing()
+
+    /** Every alarm whose handler ran in this process. The app knows of these, also if the disk refused what it wrote. */
+    private val handledHere = mutableSetOf<Alarm>()
+
+    /**
+     * The alarms that this object handed to the app again ([handOverAgain]).
+     * Their "fired" stays in the file while this process runs: the disk may
+     * refuse the app's own note once more, and the next process must know
+     * then that they showed.
+     */
+    private val handedOverAgain = mutableSetOf<AlarmId>()
+
     /**
      * Registers what the app wants now, and removes what it no longer
      * wants.
@@ -58,7 +72,7 @@ internal class AlarmSync(
     fun sync(setAll: Boolean) {
         val now = clock.nowMillis()
         val wanted = try {
-            source.alarms()
+            alarmsOfTheApp(now)
         } catch (failure: Exception) {
             // Nothing is logged in core/notify (hard rule 10).
             if (setAll) registry.read().registered.forEach { (id, at) -> scheduler.set(Alarm(id, at)) }
@@ -74,7 +88,7 @@ internal class AlarmSync(
         // An alarm that fired stays done for as long as the app names it
         // with the same time. A fired time that lies ahead means the clock
         // was set back: that alarm is due again.
-        val fired = before.fired.filter { (id, at) -> at <= now && Alarm(id, at) in wantedNow }
+        val fired = before.fired.filter { (id, at) -> at <= now && (Alarm(id, at) in wantedNow || id in handedOverAgain) }
         // The soonest ones are enough. Every alarm that fires ends in a
         // sync, which registers the ones after it.
         val next = wanted.filter { fired[it.id] != it.atMillis }.sortedBy { it.atMillis }.take(MOST_ALARMS)
@@ -91,6 +105,59 @@ internal class AlarmSync(
     }
 
     /**
+     * Hands the alarms to the app again that fired and that it still names
+     * ([alarmsOfTheApp]). For a start of the app, before its [ShownReview]:
+     * the app then knows again which notification on screen is the one of
+     * its last alarm, and keeps it.
+     *
+     * The file lists an alarm as fired at a start only if no sync worked
+     * after it, or if the app still names it. So a usual start asks the app
+     * nothing here. If the app cannot name its alarms, nothing changes: the
+     * sync of the start asks it again.
+     */
+    fun catchUp() {
+        if (registry.read().fired.isEmpty()) return
+        try {
+            alarmsOfTheApp(clock.nowMillis())
+        } catch (_: Exception) {
+            // Nothing is logged in core/notify (hard rule 10).
+        }
+    }
+
+    /**
+     * What the app names now. If an alarm that fired in an earlier process
+     * is among it, with the same time, the app does not know that it fired:
+     * the disk refused what its handler wrote, and then the app stopped.
+     * Until it knows, it names no later time of that alarm. So it gets that
+     * alarm again, once in this process, and is asked once more. One that it
+     * names even then stays done, as it was.
+     */
+    private fun alarmsOfTheApp(now: Long): List<Alarm> {
+        val wanted = source.alarms()
+        val fired = registry.read().fired
+        val unknown = wanted.filter { fired[it.id] == it.atMillis && it.atMillis <= now && it !in handledHere }
+        if (unknown.isEmpty()) return wanted
+        unknown.forEach(::handOverAgain)
+        return source.alarms()
+    }
+
+    /**
+     * Runs the app's handler for [alarm], which fired before. It writes what
+     * it should have written then. What it shows is not shown: the user had
+     * the reminder, or the notice in its place, so a failure tells them
+     * nothing new either.
+     */
+    private fun handOverAgain(alarm: Alarm) {
+        handledHere += alarm
+        handedOverAgain += alarm.id
+        try {
+            handler.onAlarm(alarm, showingNothing)
+        } catch (_: Exception) {
+            // Nothing is logged in core/notify (hard rule 10).
+        }
+    }
+
+    /**
      * Sets the alarm [ASK_AGAIN]. It is never written into the file, so
      * when it fires, [fired] drops it before the app's handler and runs a
      * sync that sets every alarm again. If the app still cannot name its
@@ -103,7 +170,7 @@ internal class AlarmSync(
 
     /**
      * Android fired the alarm [id]. The app's handler runs if that alarm
-     * is registered and due, and so at most once for one id and time.
+     * is registered and due, and so shows at most once for one id and time.
      * Anything else is an old or repeated broadcast, or [ASK_AGAIN], and
      * is dropped. Then the alarms are registered again, which sets the
      * next time of a reminder that repeats.
@@ -121,6 +188,7 @@ internal class AlarmSync(
         val due = at != null && at <= clock.nowMillis()
         if (at != null && due) {
             val alarm = Alarm(id, at)
+            handledHere += alarm
             var handlerFailed = false
             try {
                 handler.onAlarm(alarm, notifications)

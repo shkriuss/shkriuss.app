@@ -66,6 +66,11 @@ fun interface AlarmHandler {
      * If the app stops in the middle, it is called again for the same
      * alarm later. So doing it twice must give the same result as doing
      * it once.
+     *
+     * It is called again also if [AlarmSource.alarms] still names [alarm]
+     * once it fired: the disk refused what this wrote, and then the app
+     * stopped. [Notifications.show] then shows nothing, because the reminder
+     * showed. What this writes makes the app name the next time.
      */
     fun onAlarm(alarm: Alarm, notifications: Notifications)
 }

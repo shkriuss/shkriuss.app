@@ -54,6 +54,10 @@ year. Its specification is
 - If the phone cannot open or make a file of the database, for example
   because it is full, Reminders now says that it could not open your
   reminders. Before, Reminders could close without a message.
+- If Android stops Reminders right after a reminder, while the phone's
+  storage is full and Reminders cannot read its data, that reminder now
+  stays on screen, and its next time comes when it should. Before, it went
+  away when Reminders started again, and its next time could come late.
 
 ## 1.1.0 (2026-12-26)
 
