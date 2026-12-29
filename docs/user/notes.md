@@ -335,7 +335,7 @@ cannot allow a phone to join a server: update Notes first. It works as
   on where it stopped at a later run, once there is room.
 - If the phone cannot read one of your files, that file waits, and what
   you write still syncs. One case is left with Sync 1.1.0: if the phone
-  stops half way through reading a file that sync could read before, your
+  can no longer read a file to its end that sync could read before, your
   other files wait too. So can notes while Notes compares everything, as
   after you turned sync on. The next version of Sync fixes that.
 - If two of your phones hold different copies of one file, the storage of

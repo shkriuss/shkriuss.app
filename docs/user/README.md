@@ -40,7 +40,7 @@ One guide per app:
 - [Meals](meals.md): keep a log of what you eat, meal by meal, with
   photos if you want them, encrypted on your phone. Today, History and
   a day, the meal form and its photos, Settings, backup and restore,
-  sync, the two permissions, and the known problems of 1.0.0. On the
+  sync, the two permissions, and the known problems of 1.0.1. On the
   hub website at `/meals/`.
 
 Pages:

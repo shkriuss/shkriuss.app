@@ -42,7 +42,7 @@ leave out.
   they could be gone if the phone lost its power shortly after.
 - If the phone cannot read one attached file, sync no longer stops for
   all your notes and files: that file waits. One case is left with Sync
-  1.1.0: if the phone stops half way through reading a file that sync
+  1.1.0: if the phone can no longer read a file to its end that sync
   could read before, your other files wait too, and so can notes just
   after you turned sync on. The next version of Sync fixes that.
 - If the phone could not look at a stored file for a moment, Notes no
