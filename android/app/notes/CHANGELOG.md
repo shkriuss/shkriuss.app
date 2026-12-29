@@ -7,49 +7,89 @@ again with search. Its specification is
 
 ## Unreleased
 
+## 1.1.2 (2026-12-29)
+
+Released as `notes-v1.1.2`.
+
+Update Notes on all your phones, and soon if you use sync. If the storage
+of one of your phones damaged an attached file, sync can put the damaged
+copy in the place of a good one, on each phone that still has an older
+version. We know of no such case. After the update, make a new backup:
+Notes now checks every attached file first, and says how many it had to
+leave out.
+
+- If two of your phones hold different copies of an attached file,
+  because the storage of one of them damaged it, sync no longer
+  replaces the copy on this phone before Notes has read it. A good
+  copy stays. A damaged one is replaced by the one on your server once
+  Notes is open and unlocked. Before, a damaged copy could replace the
+  good one, for example if one phone was restored from a backup of the
+  other. An older version still does that on its own phone, so update
+  them all.
+- Before it writes a backup, Notes now reads every attached file and
+  checks that it is whole: "Checking your files". A file that is damaged,
+  or that the phone cannot read, is left out and counted, and the backup
+  says to keep your older ones. Before, one file that the phone could not
+  read stopped every backup, and an older backup that you saved over was
+  lost. A damaged file could go into the backup as a good one.
+- A restore now replaces an attached file that Notes found damaged with
+  the whole one of the backup. Before, the file could stay damaged.
+- If the app that you pick a file in hands over fewer bytes than it
+  announced, Notes no longer adds the file: "Could not read ticket.jpg.
+  Pick it again." Before, Notes kept the incomplete file without a word.
+- Notes now makes sure that files you added are in the phone's storage
+  for good before the last file of a pick stops saying "Adding". Before,
+  they could be gone if the phone lost its power shortly after.
+- If the phone cannot read one attached file, sync no longer stops for
+  all your notes and files: that file waits. One case is left with Sync
+  1.1.0: if the phone stops half way through reading a file that sync
+  could read before, your other files wait too, and so can notes just
+  after you turned sync on. The next version of Sync fixes that.
+- If the phone could not look at a stored file for a moment, Notes no
+  longer calls it missing or damaged.
 - If key files of Notes go missing, for example after a fault of the
   phone's storage, the security screen now always has a button for your
-  24 words, and they bring everything back. Before, the button was not
-  there if the phone kept the recovery key, and Notes could offer to
-  create a new recovery key as in a new app. A new key closed the files
-  you had attached for good.
+  24 words, and they bring your keys back, also if the files went missing
+  before this update. Before, the button was not there if the phone kept
+  the recovery key, and Notes could offer to create a new recovery key as
+  in a new app. A new key could then close the files you had attached for
+  good. The guide says what to do
+  ([If Notes cannot use its keys](../../../docs/user/notes.md#if-notes-cannot-use-its-keys)).
+- If a key file of Notes is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
 - If key files of Notes went missing, or the phone's screen lock was
   removed while the app lock was on, and you no longer have your 24
   words, Notes can now go on with a new recovery key. The security
   screen then has the button **I do not have those words**, and warns
   first. What you typed stays. Files that do not open now then stay
-  closed for good. Before, a new recovery key needed clearing Notes'
-  storage.
+  closed for good. Before, a new recovery key mostly needed clearing
+  Notes' storage.
 - If the phone loses its key while files still move to your recovery key,
   your 24 words now open the files that had moved, and you can attach
   files again. For the others, the security screen offers **Give up these
   files**: nothing can open them any more. Before, no file opened, also
   after you entered the words.
-- If Notes locked while its app lock screen was open, that screen now asks
-  for the system prompt again when you come back. Before, it stayed
-  without a prompt and without its settings until you closed it and opened
-  it again.
-- If the phone keeps another recovery key than the one Notes uses, **Show
-  the recovery key** now says that these are not the words of this app.
-  You can then enter the words of this app, and the phone keeps those.
-  Notes no longer uses the other one for another app. This can happen only
-  after key files went missing. Before, Notes showed those words as its
-  own.
+- If a key file for files is damaged or goes missing while Notes still
+  has its key open, Notes now writes the file again by itself. Before,
+  the key could be gone once Notes was closed, and without a recovery key
+  your files then stayed closed for good. Also, **Give up these files**
+  could close files that still opened.
 - If the phone fails once to open the recovery key that it keeps, or the
   key file of the app lock, Notes now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Notes
   said so at once.
-- If a key file of Notes is damaged, your 24 words now repair it also
-  when no other key file opens. If the phone cannot read a key file any
-  more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused.
-- If a key file for files is damaged while Notes still has its key open,
-  Notes now writes the file again by itself. Before, **Give up these
-  files** could close files that still opened.
-- If the phone cannot open or make a file of the database, for example
-  because it is full, Notes now says that it could not open your notes.
-  Before, Notes could close without a message, also at its very first
-  start.
+- If the phone keeps another recovery key than the one Notes uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Notes no longer gives another app its keys from the other one. This can
+  happen only after key files went missing. Before, Notes showed those
+  words as its own.
+- If Notes locked while its app lock screen was open, that screen now asks
+  for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
 - The words of a deleted note now leave the database file for good once
   the **Undo** has ended. Before, an old copy of a few of them could stay
   in a part of the file that Notes no longer uses. Nobody could see it in
@@ -57,31 +97,10 @@ again with search. Its specification is
   the update clears what older versions left. A database of more than
   100 MB is left as it is: that takes several hundred notes of the
   greatest length.
-- Before it writes a backup, Notes now reads every attached file and
-  checks that it is whole: "Checking your files". A file that is damaged,
-  or that the phone cannot read, is left out and counted, and the backup
-  says to keep your older ones. Before, one file that the phone could not
-  read stopped every backup, and an older backup that you saved over was
-  lost. A damaged file went into the backup as a good one.
-- A restore now replaces an attached file that Notes found damaged with
-  the whole one of the backup. Before, the file stayed damaged.
-- If the app that you pick a file in hands over fewer bytes than it
-  announced, Notes no longer adds the file: "Could not read ticket.jpg.
-  Pick it again." Before, Notes kept the incomplete file without a word.
-- If the phone could not look at a stored file for a moment, Notes no
-  longer calls it missing or damaged.
-- If the phone cannot read one attached file, sync no longer stops for
-  all your notes and files. Only that file waits.
-- Notes now makes sure that files you added are in the phone's storage
-  for good before their rows stop saying "Adding". Before, they could be
-  gone if the phone lost its power shortly after.
-- If two of your phones hold different copies of an attached file,
-  because the storage of one of them damaged it, sync no longer
-  replaces the copy on this phone before Notes has read it. A good
-  copy stays. A damaged one is replaced by the one on your server once
-  Notes is open and unlocked. Before, a damaged copy could replace the
-  good one, if both phones were restored from the same backup. Update
-  Notes on all your phones: an older version still replaces its copy.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Notes now says that it could not open your notes.
+  Before, Notes could close without a message, also at its very first
+  start.
 
 ## 1.1.1 (2026-12-28)
 
