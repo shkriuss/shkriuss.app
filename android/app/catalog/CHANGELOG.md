@@ -17,6 +17,8 @@ development.
 - **Recovery key screens** show the words of a kept recovery key that is
   not the app's own, with the line that says so, and what another app
   reads when it asks such an app for its keys.
+- **Recovery key screens** show the security screen of an app that cannot
+  read one of its key files.
 - **Empty, loading and error states** shows an error state with two
   buttons, as an app whose file is damaged has.
 - **Progress bars** shows the progress circle, a turning circle for

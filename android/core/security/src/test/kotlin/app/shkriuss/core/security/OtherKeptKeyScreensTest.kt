@@ -34,7 +34,7 @@ class OtherKeptKeyScreensTest {
     private val sync = AppName.of("sync")
 
     /** An app with its keys from [own], that still keeps [other]. */
-    private class Phone(val app: SoftwareKeysApp, val own: RecoveryKey, val other: RecoveryKey)
+    private class Phone(val app: SoftwareKeysApp, val own: RecoveryKey, val other: RecoveryKey, val keptFile: File)
 
     /** The words [Phone.own] came when every key file but the kept one was gone, and so was the note: nothing could check them. */
     private fun phone(): Phone {
@@ -47,7 +47,7 @@ class OtherKeptKeyScreensTest {
         listOf("record", "backup", "file-key").forEach { assertTrue(File(folder, it).delete()) }
         assertTrue(File(folder.path + "-recovery-key-id").delete())
         assertEquals(KeySetupResult.STORED, setup.storeDerivedKeys(own))
-        return Phone(app, own, other)
+        return Phone(app, own, other, File(folder, "recovery"))
     }
 
     private fun show(phone: Phone, background: QueuedDispatcher? = null): ShowViewModel {
@@ -104,6 +104,12 @@ class OtherKeptKeyScreensTest {
         val model = ShowViewModel(phone.app.crypto, inline).also { it.onShow() }
         assertEquals(ShowNotNow, model.state.value)
         phone.app.keystoreFails = false
+
+        // Nor is one prompt that could not open the file.
+        val whole = phone.keptFile.readBytes()
+        damage(phone.keptFile)
+        assertEquals(ShowNotNow, show(phone).state.value)
+        phone.keptFile.writeBytes(whole)
 
         phone.app.crypto.setup.beginKeepRecoveryKey(phone.own)!!.finish()
         assertEquals(Kept.KEPT to OtherKeptKey.NONE, kept(security))

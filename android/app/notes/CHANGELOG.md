@@ -39,6 +39,13 @@ again with search. Its specification is
   key file of the app lock, Notes now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Notes
   said so at once.
+- If a key file of Notes is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
+- If a key file for files is damaged while Notes still has its key open,
+  Notes now writes the file again by itself. Before, **Give up these
+  files** could close files that still opened.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first

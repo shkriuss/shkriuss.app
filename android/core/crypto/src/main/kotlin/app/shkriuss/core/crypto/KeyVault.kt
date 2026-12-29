@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.subtle.Random
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import javax.crypto.Cipher
@@ -20,11 +21,17 @@ internal sealed class Stored {
     /** Its hardware key is gone. Only then may the file be written over. */
     class KeyGone(val key: HardwareKeyRef) : Stored()
 
+    /** It cannot be opened now, and nobody can say more: [KeyNotUsable] or [Unreadable]. Nothing is lost. */
+    sealed class NotUsableNow : Stored()
+
+    /** Its hardware key cannot be used or asked about now. */
+    object KeyNotUsable : NotUsableNow()
+
     /**
-     * Its hardware key cannot be used or asked about now, or Android cannot
-     * say whether its file is there. Nothing is lost.
+     * Android cannot read its file now, or cannot say whether it is there.
+     * That can pass in a moment. Where the storage is broken it never does.
      */
-    object NotUsableNow : Stored()
+    object Unreadable : NotUsableNow()
 
     /** The file is damaged or changed, or holds what may not be there. */
     object Damaged : Stored()
@@ -43,7 +50,8 @@ internal class FileKeysets(val current: KeysetHandle, val old: KeysetHandle?)
  *    Android says it is permanently invalidated. Every other failure is
  *    "not usable now": nothing is deleted and nothing is made again.
  * 2. A keyset file that cannot be opened is never written over, unless
- *    its hardware key is gone.
+ *    its hardware key is gone, or proven recovery words make the same
+ *    keyset again ([KeySetup.storeDerivedKeys]).
  * 3. A new hardware key gets a number above every number in use, and is
  *    never made under an alias that exists.
  * 4. Everything here runs one step at a time under one lock. A prompt
@@ -65,6 +73,13 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     private var record: KeysetHandle? = null
     private var fileKey: KeysetHandle? = null
     private var fileKeyOld: KeysetHandle? = null
+
+    /**
+     * True if [fileKey] came into memory through the system prompt: the app
+     * lock is on. A damaged file does not always say that any more. It means
+     * nothing while [fileKey] is not in memory.
+     */
+    private var fileKeyNeedsPrompt = false
 
     /**
      * Files behind a key that needs the prompt that this run of the app
@@ -122,6 +137,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     fun blobIfReadable(name: KeysetName): ByteArray? =
         store.read(name) ?: if (store.isMissing(name)) null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
 
+    /** True only if Android says for certain that a file of [name] is there, whether it can be read or not. */
+    fun isThere(name: KeysetName): Boolean = store.isThere(name)
+
     /** The stored bytes of [name], or null. */
     fun storedBlob(name: KeysetName): ByteArray? = store.read(name)
 
@@ -136,18 +154,28 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * if it may be there but Android cannot read it now.
      */
     fun notedKeyId(): KeyId? {
-        val bytes = store.readNote() ?: if (store.isNoteMissing()) return null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        val bytes = store.readNote() ?: if (isNoteMissing()) return null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         return if (bytes.size == NOTE_BYTES) KeyId.fromBytes(bytes) else null
     }
+
+    /** True only if Android says for certain that there is no note of the recovery key. */
+    fun isNoteMissing(): Boolean = store.isNoteMissing()
 
     /**
      * Writes [keyId] down as the recovery key of this app, if the note does
      * not say so already. Call it just before `record` is stored from that
      * key: a stop between the two leaves a setup that the same words
-     * finish. Throws [BlobException] if the note cannot be written now.
+     * finish. A note that Android cannot read is written over: the app
+     * knows its recovery key without it then. Throws [BlobException] if the
+     * note cannot be written now.
      */
     fun noteKeyId(keyId: KeyId) {
-        if (notedKeyId() != keyId) store.replaceNote(keyId.toBytes())
+        val noted = try {
+            notedKeyId()
+        } catch (_: BlobException) {
+            null
+        }
+        if (noted != keyId) store.replaceNote(keyId.toBytes())
     }
 
     /**
@@ -176,7 +204,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * second look at `record` could fail and turn the answer around.
      */
     fun hadRecoveryKey(): Boolean =
-        !store.isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
+        !isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
             namedKeyOrNull(KeysetName.FILE_KEY)?.kind == HardwareKeyKind.LOCK ||
             blobIfReadable(KeysetName.BACKUP) != null || blobIfReadable(KeysetName.FILE_KEY_OLD) != null
 
@@ -250,7 +278,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     fun look(name: KeysetName): Stored {
         // A file that Android cannot look at may be there. Only Android's certain answer makes it missing, so that
         // nothing is written over it ("Rules for making, replacing and losing a hardware key").
-        val blob = store.read(name) ?: return if (store.isMissing(name)) Stored.Missing else Stored.NotUsableNow
+        val blob = store.read(name) ?: return if (store.isMissing(name)) Stored.Missing else Stored.Unreadable
         val key = try {
             WrappedKeyset.keyOf(blob, name)
         } catch (_: BlobException) {
@@ -268,7 +296,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         } catch (_: HardwareKeyGone) {
             return Stored.KeyGone(key)
         } catch (_: HardwareKeyNotUsable) {
-            return Stored.NotUsableNow
+            return Stored.KeyNotUsable
         } catch (_: HardwareBlobRefused) {
             return Stored.Damaged
         } catch (_: BlobException) {
@@ -426,18 +454,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /**
-     * False only if Android says that the keyset [name] can be read again:
-     * its file is there, and so is the hardware key that it names. One read
-     * that fails must not cost the only copy, and to keep a keyset that is
-     * stored after all does no harm: it is the very keyset of its file.
+     * False only if the keyset [name] can be read again: its file opens, or
+     * a prompt can open it. A damaged file, and one read that fails, must
+     * not cost the only copy. To keep a keyset that is stored after all does
+     * no harm: it is the very keyset of its file.
      */
-    private fun mayBeOnlyInMemory(name: KeysetName): Boolean = try {
-        val key = namedKeyIfReadable(name)
-        key == null || key in invalidated || !hardware.exists(key)
-    } catch (_: BlobException) {
-        true
-    } catch (_: HardwareKeyFailure) {
-        true
+    private fun mayBeOnlyInMemory(name: KeysetName): Boolean = when (look(name)) {
+        is Stored.Open, is Stored.NeedsPrompt -> false
+        else -> true
     }
 
     /**
@@ -452,11 +476,20 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * read now may name any number, so then this throws [BlobException]
      * and makes nothing (rule 4 of "Rules for making, replacing and
      * losing a hardware key").
+     *
+     * [toReplace] are unreadable files that proven recovery words are about
+     * to write over. They stop nothing. If one of them can be under a key
+     * of [kind], the new number is more than [FREE_NUMBERS] higher, by a
+     * step picked at random: the file may name a key that is gone, whose
+     * number nobody can tell, also one that an earlier repair made this
+     * way. If the file can be read again after a stop, it must not name the
+     * new key.
      */
-    fun newKey(kind: HardwareKeyKind): HardwareKeyRef {
+    fun newKey(kind: HardwareKeyKind, toReplace: Set<KeysetName> = emptySet()): HardwareKeyRef {
         val listed = hardware.aliases().mapNotNull { HardwareKeyRef.ofAlias(it) }
-        val named = KeysetName.entries.mapNotNull { namedKeyIfReadable(it) }
+        val named = KeysetName.entries.mapNotNull { if (it in toReplace) namedKeyOrNull(it) else namedKeyIfReadable(it) }
         var number = (listed + named).filter { it.kind == kind }.maxOfOrNull { it.number }?.plus(1) ?: 1
+        if (toReplace.any { kind.mayWrap(it) }) number += FREE_NUMBERS + Random.randInt(RANDOM_STEP)
         while (hardware.exists(HardwareKeyRef(kind, number))) number++
         val key = HardwareKeyRef(kind, number)
         hardware.make(key)
@@ -467,12 +500,12 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /**
      * The key of [kind] that a keyset is wrapped with now: the one the
      * files name, with the highest number, if it still exists. Else a new
-     * one.
+     * one ([newKey], also for [toReplace]).
      */
-    fun keyFor(kind: HardwareKeyKind): HardwareKeyRef {
+    fun keyFor(kind: HardwareKeyKind, toReplace: Set<KeysetName> = emptySet()): HardwareKeyRef {
         val named = KeysetName.entries.mapNotNull { namedKeyOrNull(it) }.filter { it.kind == kind }
         val newest = named.maxByOrNull { it.number }
-        return if (newest != null && hardware.exists(newest)) newest else newKey(kind)
+        return if (newest != null && hardware.exists(newest)) newest else newKey(kind, toReplace)
     }
 
     /**
@@ -598,7 +631,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      */
     fun fileKeysets(create: Boolean): FileKeysets = locked {
         keepFileKeysInMemory()
-        val current = fileKey ?: loadFileKey(create).also { fileKey = it }
+        val current = fileKey ?: loadFileKey(create).also {
+            fileKey = it
+            fileKeyNeedsPrompt = false
+        }
         val old = fileKeyOld ?: loadFileKeyOld().also { fileKeyOld = it }
         FileKeysets(current, old)
     }
@@ -650,12 +686,25 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** Keeps the `file-key` keyset that a prompt just opened or wrapped. */
     fun rememberFileKey(keyset: KeysetHandle) {
         fileKey = keyset
+        fileKeyNeedsPrompt = true
     }
 
-    /** Drops the file-key keysets from memory, locked: when the app locks, and when the screen turns off. */
+    /**
+     * Drops the file-key keysets from memory, locked: when the app locks,
+     * and when the screen turns off. No words bring back a `file-key-old`,
+     * nor a `file-key` from before the recovery key, which is there without
+     * a `record`. So if such a file is gone or damaged, this is the last
+     * moment to store it again. It is tried twice, because the first look
+     * or write can fail only for a moment. Both can fail, as on a phone
+     * that is locked already, and the keysets go all the same.
+     */
     fun forgetFileKeys() = locked {
-        fileKey = null
-        fileKeyOld = null
+        try {
+            if (fileKeyOld != null || fileKey != null && !isThere(KeysetName.RECORD)) repeat(2) { repairFileKeysFromMemory() }
+        } finally {
+            fileKey = null
+            fileKeyOld = null
+        }
     }
 
     /** Drops every keyset from memory, so that the next use reads the files again. */
@@ -687,8 +736,61 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         return (current == null || !isOnlyInMemory(KeysetName.FILE_KEY)) && (old == null || !isOnlyInMemory(KeysetName.FILE_KEY_OLD))
     }
 
-    /** True if nothing stored can open the keyset [name] any more, for certain. */
-    private fun isOnlyInMemory(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
+    /**
+     * As [keepFileKeysInMemory], and also for a `file-key` or `file-key-old`
+     * in memory whose file is damaged: the file is copied to the set-aside
+     * folder, and the keyset is stored again over it. This opens the files
+     * with the Keystore to look at them, so it does not run at each use of a
+     * file key, but where the keysets are judged anyway.
+     *
+     * A `file-key` that came through the system prompt is left alone: a
+     * file that needs no prompt would turn the app lock off, and the
+     * recovery words repair it.
+     *
+     * False if a keyset that needs this could not be stored now. It stays
+     * in memory, and nobody may write another keyset into its file.
+     */
+    fun repairFileKeysFromMemory(): Boolean {
+        val nothingIsOnlyInMemory = keepFileKeysInMemory()
+        val current = fileKey
+        val old = fileKeyOld
+        val oldIsStored = old == null || isStoredOverDamage(KeysetName.FILE_KEY_OLD, old)
+        val currentIsStored = current == null || fileKeyNeedsPrompt || isStoredOverDamage(KeysetName.FILE_KEY, current)
+        fileKey = current
+        fileKeyOld = old
+        return nothingIsOnlyInMemory && oldIsStored && currentIsStored
+    }
+
+    /** Stores [keyset] again if the file of [name] is damaged. False if that does not work now, or if nobody can tell. */
+    private fun isStoredOverDamage(name: KeysetName, keyset: KeysetHandle): Boolean = when (look(name)) {
+        is Stored.Damaged -> isStoredAgain(name, keyset)
+        // The file may be damaged. The words can bring back only a file-key, and check it themselves.
+        is Stored.NotUsableNow -> name == KeysetName.FILE_KEY
+        // The keyset is only in memory, and the look before this one could not see it.
+        is Stored.Missing, is Stored.KeyGone -> false
+        is Stored.Open, is Stored.NeedsPrompt -> true
+    }
+
+    private fun isStoredAgain(name: KeysetName, keyset: KeysetHandle): Boolean {
+        try {
+            setAside(name)
+        } catch (_: BlobException) {
+            // No copy of the damaged file can be made now, so it is not written over.
+            return false
+        }
+        storeFromMemory(name, keyset)
+        return look(name) is Stored.Open
+    }
+
+    /**
+     * True if nothing stored can open the keyset [name] any more, for
+     * certain. Two looks must say so: one wrong read can name a hardware
+     * key that was never made, and storing the keyset again would turn an
+     * app lock off.
+     */
+    private fun isOnlyInMemory(name: KeysetName): Boolean = isGoneFromStorage(name) && isGoneFromStorage(name)
+
+    private fun isGoneFromStorage(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
 
     /** If this fails, the keyset stays in memory, and the next use tries again. */
     private fun storeFromMemory(name: KeysetName, keyset: KeysetHandle) {
@@ -704,6 +806,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         }
         try {
             wrapAndStore(name, keyset, key)
+            if (name == KeysetName.FILE_KEY) fileKeyNeedsPrompt = false
         } catch (_: HardwareKeyFailure) {
             // The Keystore refuses its use now.
         } catch (_: BlobException) {
@@ -738,5 +841,11 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
 
         /** One prompt can go wrong by chance. A second one that ends the same way shows that the file is damaged. */
         const val REFUSALS_OF_A_DAMAGED_FILE = 2
+
+        /** Far more hardware keys of one kind than an app makes: each change of the app lock makes one or two. */
+        const val FREE_NUMBERS = 1000
+
+        /** Two repairs in a row take the same step once in a million times. The numbers last for more than 2,000 repairs. */
+        const val RANDOM_STEP = 1_000_000
     }
 }

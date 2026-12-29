@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -344,5 +345,19 @@ class SecurityContentTest {
     fun withARecoveryKeyTheSentenceIsNotShown() {
         securityScreen(RecoveryKeyState.SET_UP)
         compose.onNodeWithText(text(R.string.sec_no_key_other_app)).assertDoesNotExist()
+    }
+
+    /** In an unfinished setup, the damaged key of the files can be the one that the words give. */
+    @Test
+    fun nobodyIsToldThatNoWordsHelpWhileTheyMay() {
+        var shown by mutableStateOf(SecurityState())
+        compose.setContent { ShkTheme { SecurityContent(shown, previewBuild = false, actions = SecurityActions()) } }
+        for (recoveryKey in listOf(RecoveryKeyState.UNFINISHED, RecoveryKeyState.SET_UP)) for (needsRepair in listOf(true, false)) {
+            shown = SecurityState(loaded = true, recoveryKey = recoveryKey, needsRepair = needsRepair, filesCanBeGivenUp = true)
+            compose.waitForIdle()
+            val wordsMayHelp = recoveryKey == RecoveryKeyState.UNFINISHED && needsRepair
+            compose.onAllNodes(hasText(text(R.string.sec_give_up_text_words))).assertCountEquals(if (wordsMayHelp) 1 else 0)
+            compose.onAllNodes(hasText(text(R.string.sec_give_up_text))).assertCountEquals(if (wordsMayHelp) 0 else 1)
+        }
     }
 }

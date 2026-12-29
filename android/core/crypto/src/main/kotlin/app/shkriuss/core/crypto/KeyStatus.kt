@@ -70,6 +70,13 @@ class KeyStatus internal constructor(
      */
     val keysAreMissing: Boolean,
     /**
+     * True if Android cannot read a keyset file now that the recovery words
+     * can bring back. That can pass in a moment, so a screen first asks to
+     * try again. If it stays, entering the words writes the file again, as
+     * for [needsRepair].
+     */
+    val canWriteUnreadableAgain: Boolean,
+    /**
      * True if a keyset that seals file keys is damaged, or its hardware
      * key is gone, and no words can bring it back. The user can give those
      * files up
@@ -81,7 +88,7 @@ class KeyStatus internal constructor(
      * True if no recovery key can be stored before those files are given
      * up: a new one, entered words and keys from another app all fail. It
      * is so in an app with no recovery key yet whose key of the files is
-     * damaged, unless a setup that stopped left a keyset that can prove
+     * damaged, unless a setup that stopped left something that can prove
      * its words.
      */
     val filesStopEveryKey: Boolean,

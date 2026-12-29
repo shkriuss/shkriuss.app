@@ -47,13 +47,18 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
 
     /**
      * What the security screen shows. Throws [BlobException] while
-     * Android cannot read the `record` file now: whether the app has its
-     * keys cannot be told then, and no screen may offer a new recovery
-     * key.
+     * Android cannot say whether the `record` file is there: whether the
+     * app has its keys cannot be told then, and no screen may offer a new
+     * recovery key. A `record` that is there and cannot be read still says
+     * that the app has them.
+     *
+     * A key of files that is in memory while its file is damaged is stored
+     * again first ([KeyVault.repairFileKeysFromMemory]).
      */
     fun status(): KeyStatus = vault.locked {
-        // One read decides. A second read that failed would make the app look as if it had no keys, or as if it were new.
-        val hasDerivedKeys = vault.blobIfReadable(KeysetName.RECORD) != null
+        vault.repairFileKeysFromMemory()
+        // One look decides. A second one that failed would make the app look as if it had no keys, or as if it were new.
+        val hasDerivedKeys = vault.isThere(KeysetName.RECORD) || vault.blobIfReadable(KeysetName.RECORD) != null
         val lock = appLock.read()
         val keys = hardwareKeys()
         // Asked once: a read that failed only the second time would promise that files stay, though they are lost.
@@ -73,6 +78,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             startingOverLosesFiles = canStartOver && setup.startingOverLosesFiles(),
             needsRepair = setup.needsRepair(),
             keysAreMissing = setup.keysAreMissing(),
+            canWriteUnreadableAgain = setup.canWriteUnreadableAgain(),
             filesCanBeGivenUp = setup.fileKeysToGiveUp().isNotEmpty(),
             filesStopEveryKey = setup.damagedFileKeyStopsEveryKey(),
             hardwareKeys = keys.found,
@@ -83,8 +89,9 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
     /**
      * [status], for the screens that offer, show or take the 24 words of a
      * setup. It throws [BlobException] also while Android cannot read one
-     * of the files that a setup needs, so that they ask to try again
-     * before the user writes or types the words for nothing. Every other
+     * of the files that a setup needs and the words cannot write again, so
+     * that they ask to try again before the user writes or types the words
+     * for nothing. Every other
      * screen needs [status]: Settings, for example, still says then where
      * the recovery key stands and that the app lock needs repair.
      */

@@ -423,6 +423,7 @@ class SecurityViewModel internal constructor(
         startingOverLosesFiles = status.startingOverLosesFiles,
         needsRepair = status.needsRepair,
         keysAreMissing = status.keysAreMissing,
+        canWriteUnreadableAgain = status.canWriteUnreadableAgain,
         filesCanBeGivenUp = status.filesCanBeGivenUp,
         appLock = status.appLock,
         // Without a screen lock the app lock cannot be on, whatever its file holds.

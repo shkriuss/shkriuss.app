@@ -74,7 +74,7 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
             )
             else -> {
                 RecoveryKeySection(state, actions)
-                if (state.keysAreMissing || state.needsRepair || state.filesCanBeGivenUp) RepairSection(state, actions)
+                if (state.wordsRepair || state.filesCanBeGivenUp) RepairSection(state, actions)
                 ShkSectionHeader(stringResource(R.string.sec_section_app_lock))
                 Paragraph(
                     stringResource(
@@ -126,7 +126,8 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
             when {
                 state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
                 state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
-                state.keepsNoUnseenWords && !state.keysAreInAnotherApp && state.appLock == AppLockState.ON ->
+                // Beside a file that cannot be read, turning the app lock off would not lead there.
+                state.keepsNoUnseenWords && !state.keysAreInAnotherApp && !state.canWriteUnreadableAgain && state.appLock == AppLockState.ON ->
                     Paragraph(stringResource(R.string.sec_unfinished_app_lock))
             }
             if (state.otherKey != OtherKeptKey.NONE) Paragraph(stringResource(R.string.sec_keeps_other))
@@ -190,30 +191,24 @@ private fun OpenKeeperButtons(keepers: List<KeeperApp>, onOpen: (KeeperApp) -> U
     keepers.forEach { keeper -> ShkTonalButton(stringResource(R.string.sec_open_keeper, keeper.label), { onOpen(keeper) }) }
 }
 
+/** The key files that are damaged, missing or cannot be read, and what the user can do. */
 @Composable
 private fun RepairSection(state: SecurityState, actions: SecurityActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    val damaged = state.needsRepair || state.filesCanBeGivenUp
-    ShkSectionHeader(stringResource(if (damaged) R.string.sec_section_repair else R.string.sec_section_missing))
-    if (state.needsRepair || state.keysAreMissing) {
-        val isSetUp = state.recoveryKey == RecoveryKeyState.SET_UP
-        // The same words bring back a missing file beside a damaged one.
-        Paragraph(stringResource(if (state.needsRepair) R.string.sec_repair else R.string.sec_missing))
-        // An unfinished setup says these two in its own section.
-        if (isSetUp && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
-        val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && state.keepsNoUnseenWords && !state.keysAreInAnotherApp
-        if (startsOverOnceTheLockIsOff && state.appLock == AppLockState.ON) Paragraph(stringResource(R.string.sec_unfinished_app_lock))
-        Buttons {
-            ShkFilledButton(stringResource(if (state.needsRepair) R.string.sec_repair_button else R.string.sec_show_enter), actions.onEnter)
-            if (isSetUp) StartOverButton(state, actions)
-        }
-        if (state.getKeysKeepers.isNotEmpty()) {
-            Paragraph(stringResource(R.string.sec_keepers_repair))
-            GetKeysButtons(state.getKeysKeepers, actions.onGetKeys)
-        }
-    }
+    ShkSectionHeader(
+        stringResource(
+            when {
+                state.needsRepair || state.filesCanBeGivenUp -> R.string.sec_section_repair
+                state.keysAreMissing -> R.string.sec_section_missing
+                else -> R.string.sec_section_unreadable
+            },
+        ),
+    )
+    if (state.wordsRepair) WordsRepair(state, actions)
     if (state.filesCanBeGivenUp) {
-        Paragraph(stringResource(R.string.sec_give_up_text))
+        // Without a finished setup, the key of the files can be the one that the words give.
+        val wordsMayHelp = state.needsRepair && state.recoveryKey == RecoveryKeyState.UNFINISHED
+        Paragraph(stringResource(if (wordsMayHelp) R.string.sec_give_up_text_words else R.string.sec_give_up_text))
         Buttons { ShkTonalButton(stringResource(R.string.sec_give_up_button), { asking = true }) }
     }
     if (asking) {
@@ -232,6 +227,43 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
             onDismissRequest = { asking = false },
             modifier = Modifier.shieldedLike(LocalView.current),
         )
+    }
+}
+
+/** The ways that bring a key file back: the 24 words, or the keys from an app that keeps them. */
+@Composable
+private fun WordsRepair(state: SecurityState, actions: SecurityActions) {
+    val isSetUp = state.recoveryKey == RecoveryKeyState.SET_UP
+    // The same words bring back a missing file, and one that cannot be read, beside a damaged one.
+    Paragraph(
+        stringResource(
+            when {
+                state.needsRepair -> R.string.sec_repair
+                state.keysAreMissing -> R.string.sec_missing
+                else -> R.string.sec_unreadable
+            },
+        ),
+    )
+    // An unfinished setup says these two in its own section.
+    if (isSetUp && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
+    val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && !state.canWriteUnreadableAgain &&
+        state.keepsNoUnseenWords && !state.keysAreInAnotherApp
+    if (startsOverOnceTheLockIsOff && state.appLock == AppLockState.ON) Paragraph(stringResource(R.string.sec_unfinished_app_lock))
+    Buttons {
+        when {
+            state.needsRepair -> ShkFilledButton(stringResource(R.string.sec_repair_button), actions.onEnter)
+            state.keysAreMissing -> ShkFilledButton(stringResource(R.string.sec_show_enter), actions.onEnter)
+            else -> {
+                // The file may be whole: nobody types 24 words before a second try.
+                ShkFilledButton(stringResource(R.string.sec_try_again), actions.onRetry)
+                ShkTonalButton(stringResource(R.string.sec_repair_button), actions.onEnter)
+            }
+        }
+        if (isSetUp) StartOverButton(state, actions)
+    }
+    if (state.getKeysKeepers.isNotEmpty()) {
+        Paragraph(stringResource(R.string.sec_keepers_repair))
+        GetKeysButtons(state.getKeysKeepers, actions.onGetKeys)
     }
 }
 

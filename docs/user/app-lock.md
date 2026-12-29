@@ -220,7 +220,8 @@ that the file is damaged. Then tap **Enter the words to repair** and
 enter your 24 words. The files open again, and the app lock is off. The
 app says so, and you can turn it on again.
 
-Sometimes the damage hides whether the app lock is on. The app then
+Sometimes the damage hides whether the app lock is on, or the phone
+cannot read the key file at all. The app then
 stays locked, also if you never turned the app lock on, and shows blank
 in the list of recent apps. Notifications hide their text. The app lock
 screen shows no setting, and the row **App lock** in **Settings** says

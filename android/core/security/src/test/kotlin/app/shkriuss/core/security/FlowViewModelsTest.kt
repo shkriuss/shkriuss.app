@@ -9,6 +9,7 @@ import app.shkriuss.core.crypto.RecoveryWordsResult
 import app.shkriuss.core.crypto.SecurityLevel
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import java.io.File
+import java.nio.file.Files
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -816,6 +817,8 @@ class FlowViewModelsTest {
     fun anAppWithoutARecoveryKeyWhoseKeyFileIsCutCanOnlyGiveUpItsFiles() {
         val (app, folder) = newApp()
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        // The app drops its keys from memory. One still there would repair the file.
+        app.crypto.onScreenOff()
         cut(File(folder, "file-key"))
         assertFalse(app.crypto.appLock.isStateCertain())
         assertEquals("no stored keyset can prove any words", FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), enter(app).state.value)
@@ -834,6 +837,8 @@ class FlowViewModelsTest {
     fun theSecurityScreenGivesUpFilesWhoseKeysAreDamaged() {
         val (app, folder) = newApp()
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        // The app drops its keys from memory. One still there would repair the file.
+        app.crypto.onScreenOff()
         damage(File(folder, "file-key"))
         val model = SecurityViewModel(app.crypto, inline)
         model.refresh()
@@ -869,6 +874,8 @@ class FlowViewModelsTest {
     fun aFirstRecoveryKeyThatADamagedKeyFileWouldStopShowsAndAsksForNoWords() {
         val (app, folder) = newApp()
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        // The app drops its keys from memory. One still there would repair the file.
+        app.crypto.onScreenOff()
         damage(File(folder, "file-key"))
 
         assertEquals(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), create(app).state.value)
@@ -938,6 +945,8 @@ class FlowViewModelsTest {
         // A file added after the setup stopped: the words of that setup bring its key back.
         val fileId = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
         val wrapped = app.crypto.files.wrap(fileId, app.crypto.files.newFileKey())
+        // The app drops its keys from memory. One still there would repair the file.
+        app.crypto.onScreenOff()
         damage(File(folder, "file-key"))
         val model = enter(app)
 
@@ -973,18 +982,31 @@ class FlowViewModelsTest {
 
     @Test
     fun whileTheRecordFileCannotBeReadNoScreenOffersANewRecoveryKey() {
-        val (app, _) = newApp()
+        val (app, folder) = newApp()
         app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
-        // Storage fails each read of the record file for a moment.
-        app.keysetReadFails = { name -> name == "record" }
         val model = SecurityViewModel(app.crypto, inline)
+
+        // Storage fails each read of the record file. Android still says that the file is there.
+        app.keysetReadFails = { name -> name == "record" }
+        model.refresh()
+        assertEquals(RecoveryKeyState.SET_UP, model.state.value.recoveryKey)
+        assertTrue("the screen asks to try again", model.state.value.canWriteUnreadableAgain)
+        assertEquals("no new words are shown", FlowFailed(SecurityProblem.ALREADY_SET_UP), create(app).state.value)
+
+        // Android cannot even say whether there is a record file.
+        val record = File(folder, "record")
+        val whole = record.readBytes()
+        hideStorageUnder(record)
         model.refresh()
         assertTrue("the keys could not be read now", model.state.value.failed)
         assertEquals("no new words are shown", FlowFailed(SecurityProblem.NOT_NOW), create(app).state.value)
 
         app.keysetReadFails = null
+        Files.delete(record.toPath())
+        record.writeBytes(whole)
         model.refresh()
         assertEquals(RecoveryKeyState.SET_UP, model.state.value.recoveryKey)
+        assertFalse(model.state.value.canWriteUnreadableAgain)
     }
 
     @Test

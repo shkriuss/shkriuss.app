@@ -114,6 +114,7 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     ShowOtherWords(R.string.sample_show_other_words),
     HandoverOtherKept(R.string.sample_handover_other_kept),
     SecurityOtherKept(R.string.sample_security_other_kept),
+    SecurityUnreadable(R.string.sample_security_unreadable),
 }
 
 /**
@@ -456,6 +457,22 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
                 canStartOver = true,
                 startingOverLosesFiles = true,
                 keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE), KeyRow(HardwareKeyKind.UNLOCKED, SecurityLevel.TEE)),
+            ),
+            false,
+            security,
+            modifier,
+        )
+        // The file of the app lock cannot be read, so nobody can tell whether it is on.
+        SecuritySample.SecurityUnreadable -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.SET_UP,
+                keyId = SAMPLE_KEY_ID,
+                kept = Kept.NOT_KEPT,
+                canWriteUnreadableAgain = true,
+                keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE), KeyRow(HardwareKeyKind.UNLOCKED, SecurityLevel.TEE)),
+                keysUnsure = true,
+                appLockUnsure = true,
             ),
             false,
             security,

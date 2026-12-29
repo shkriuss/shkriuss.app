@@ -46,6 +46,10 @@ specification is
   key file of the app lock, Tasks now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Tasks
   said so at once.
+- If a key file of Tasks is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Tasks now says that it could not open your tasks.
   Before, Tasks could close without a message.

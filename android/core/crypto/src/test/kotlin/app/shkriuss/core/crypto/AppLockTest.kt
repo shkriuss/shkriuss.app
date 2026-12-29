@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
+import java.nio.file.Files
 import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -391,6 +392,14 @@ class AppLockTest {
         assertFalse(files.isMissing(KeysetName.FILE_KEY))
         assertTrue(files.isMissing(KeysetName.FILE_KEY_OLD))
         assertTrue("no folder at all", KeysetFiles(File(temporary.newFolder(), "shk-keys")).isMissing(KeysetName.FILE_KEY))
+        assertTrue(files.isThere(KeysetName.FILE_KEY))
+        assertFalse(files.isThere(KeysetName.FILE_KEY_OLD))
+
+        // A link to itself: each look at it fails, so nobody can tell whether a file is there.
+        val hidden = File(fixture.app.folder, KeysetName.FILE_KEY_OLD.text).toPath()
+        Files.createSymbolicLink(hidden, hidden)
+        assertFalse("it may be there", files.isMissing(KeysetName.FILE_KEY_OLD))
+        assertFalse("it may be missing", files.isThere(KeysetName.FILE_KEY_OLD))
     }
 
     @Test

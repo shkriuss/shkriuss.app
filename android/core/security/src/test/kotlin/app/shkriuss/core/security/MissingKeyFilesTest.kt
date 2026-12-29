@@ -61,10 +61,11 @@ class MissingKeyFilesTest {
     private var enters = 0
     private var shows = 0
     private var startsOver = 0
+    private var retries = 0
 
     @Before
     fun showTheSecurityScreen() {
-        val actions = SecurityActions(onEnter = { enters++ }, onShow = { shows++ }, onStartOverCreate = { startsOver++ })
+        val actions = SecurityActions(onEnter = { enters++ }, onShow = { shows++ }, onStartOverCreate = { startsOver++ }, onRetry = { retries++ })
         compose.setContent { ShkTheme { SecurityContent(shown.value, previewBuild = false, actions = actions) } }
     }
 
@@ -95,6 +96,12 @@ class MissingKeyFilesTest {
             app.crypto.onScreenOff()
             missing.forEach { assertTrue(File(folder, it).delete()) }
         }
+
+        /** Breaks the storage under the key file [name]. */
+        fun breakStorage(name: String) = breakStorageUnder(File(folder, name))
+
+        /** Breaks the storage under the note of the recovery key. */
+        fun breakStorageUnderTheNote() = breakStorageUnder(File("${folder.path}-recovery-key-id"))
 
         /** Damages the key file [name]. */
         fun damage(name: String) = File(folder, name).let { file ->
@@ -310,6 +317,69 @@ class MissingKeyFilesTest {
             assertTrue(damaged, state.needsRepair && isThere(R.string.sec_repair_button))
             assertFalse(damaged, state.canStartOver || isThere(R.string.sec_start_over))
             assertEquals(damaged, FlowFailed(SecurityProblem.ALREADY_SET_UP), CreateViewModel(phone.app.crypto, startOver = true, inline).state.value)
+        }
+    }
+
+    /** The read can work again in a moment, so the screen asks to try again first. The words then write the file again. */
+    @Test
+    fun aKeyFileThatCannotBeReadIsTriedAgainAndThenWrittenAgainWithTheWords() {
+        for (unreadable in listOf("record", "backup", "file-key")) for (kept in listOf(true, false)) for (locked in listOf(true, false)) {
+            val phone = Phone(emptyList(), kept, locked)
+            phone.breakStorage(unreadable)
+            val case = "$unreadable, kept $kept, locked $locked"
+            val state = phone.look()
+            assertTrue(case, state.canWriteUnreadableAgain && isThere(R.string.sec_section_unreadable) && isThere(R.string.sec_unreadable))
+            assertEquals(case, kept, isThere(R.string.sec_words_kept_here))
+            assertFalse("$case: nothing is given up, and nobody starts over", state.filesCanBeGivenUp || state.canStartOver)
+            assertFalse("$case: turning the app lock off helps nothing", isThere(R.string.sec_unfinished_app_lock))
+            retries = 0
+            enters = 0
+            tap(R.string.sec_try_again)
+            tap(R.string.sec_repair_button)
+            assertEquals(case, listOf(1, 1), listOf(retries, enters))
+
+            enterTheWords(phone)
+
+            val after = phone.look()
+            assertEquals(case, phone.key.keyId.toString(), after.keyId)
+            assertFalse(case, after.wordsRepair || after.appLockUnsure || isThere(R.string.sec_section_unreadable))
+            assertTrue(case, phone.fileOpens())
+        }
+    }
+
+    /** Starting over needs every file, so turning the app lock off would not lead there. */
+    @Test
+    fun besideAKeyFileThatCannotBeReadNobodyStartsOver() {
+        for (locked in listOf(true, false)) {
+            val phone = Phone(listOf("backup"), kept = false, locked = locked)
+            phone.breakStorage("record")
+            val state = phone.look()
+            assertTrue(state.keysAreMissing && state.canWriteUnreadableAgain && isThere(R.string.sec_missing))
+            assertFalse(state.canStartOver || isThere(R.string.sec_start_over) || isThere(R.string.sec_unfinished_app_lock))
+            enterTheWords(phone)
+            assertFalse(phone.look().wordsRepair)
+        }
+    }
+
+    /** `backup` and the note of the recovery key each say whose words the app had. One of them is enough for the words, not for starting over. */
+    @Test
+    fun withoutARecordOneOfBackupAndTheNoteIsEnoughForTheWords() {
+        val breaks = mapOf<String, (Phone) -> Unit>("the note" to { it.breakStorageUnderTheNote() }, "backup" to { it.breakStorage("backup") })
+        for ((what, breakIt) in breaks) for (kept in listOf(true, false)) for (locked in listOf(true, false)) {
+            val phone = Phone(listOf("record"), kept, locked).also(breakIt)
+            val case = "$what, kept $kept, locked $locked"
+            val state = phone.look()
+            assertEquals(case, RecoveryKeyState.UNFINISHED, state.recoveryKey)
+            assertTrue(case, state.canWriteUnreadableAgain && isThere(R.string.sec_section_unreadable) && isThere(R.string.sec_try_again))
+            assertFalse("$case: nobody starts over", state.canStartOver || isThere(R.string.sec_start_over))
+            assertFalse("$case: turning the app lock off helps nothing", isThere(R.string.sec_unfinished_app_lock))
+
+            enterTheWords(phone)
+
+            val after = phone.look()
+            assertEquals(case, phone.key.keyId.toString(), after.keyId)
+            assertFalse(case, after.wordsRepair || isThere(R.string.sec_section_unreadable))
+            assertTrue(case, phone.fileOpens())
         }
     }
 

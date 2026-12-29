@@ -17,9 +17,10 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * A damaged keyset file (item 11 of "What the tests must cover" in
- * crypto-design.md): repaired with recovery words that another keyset
- * proves, or given up when no words can bring it back. A damaged file is
- * always copied to the set-aside folder first, and never deleted.
+ * crypto-design.md): repaired with recovery words that another keyset or
+ * the note proves, stored again from memory, or given up when nothing can
+ * bring it back. A damaged file is always copied to the set-aside folder
+ * first, and never deleted.
  */
 class RepairTest {
     @get:Rule
@@ -107,27 +108,29 @@ class RepairTest {
 
     @Test
     fun aDamagedFileThatCannotBeReadForTheCopyIsNotWrittenOver() {
-        val fixture = appWithKeys()
-        val app = fixture.app
-        val damaged = damage(File(app.folder, "backup"))
-        val before = app.snapshot()
+        // The first read of backup finds it damaged, or the first two. Every later one fails, as storage can.
+        for (goodReads in 1..2) {
+            val fixture = appWithKeys()
+            val app = fixture.app
+            val damaged = damage(File(app.folder, "backup"))
+            val before = app.snapshot()
 
-        // The first read of backup finds it damaged. The read for the copy fails, as storage can.
-        var backupReads = 0
-        val files = KeysetFiles(app.folder, readFile = { file ->
-            if (file.name == "backup" && ++backupReads > 1) throw IOException("The read stopped part way")
-            file.readBytes()
-        })
-        val crypto = ShkCrypto(KeyVault(TestKeys.water, files, app.hardware))
-        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
-        assertEquals("the copy read the file again", 2, backupReads)
-        assertEquals("nothing is copied", emptyMap<String, String>(), setAside(app))
-        assertEquals("the damaged file is not written over", before, app.snapshot())
+            var backupReads = 0
+            val files = KeysetFiles(app.folder, readFile = { file ->
+                if (file.name == "backup" && ++backupReads > goodReads) throw IOException("The read stopped part way")
+                file.readBytes()
+            })
+            val crypto = ShkCrypto(KeyVault(TestKeys.water, files, app.hardware))
+            assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+            assertEquals("two looks, and the read for the copy", 3, backupReads)
+            assertEquals("nothing is copied", emptyMap<String, String>(), setAside(app))
+            assertEquals("the damaged file is not written over", before, app.snapshot())
 
-        // Once the file can be read, the repair goes on as ever.
-        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
-        assertArrayEquals(damaged, File(app.setAsideFolder, "backup-1").readBytes())
-        assertEverythingWorks(app.open(), fixture)
+            // Once the file can be read, the repair goes on as ever.
+            assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            assertArrayEquals(damaged, File(app.setAsideFolder, "backup-1").readBytes())
+            assertEverythingWorks(app.open(), fixture)
+        }
     }
 
     @Test
@@ -146,8 +149,10 @@ class RepairTest {
 
     @Test
     fun withoutProofOrWithOtherWordsNothingIsSetAsideAndNothingIsWritten() {
+        // No key file opens, and the app has no note: a version before the note, whose files went bad before its first start.
         val proof = appWithKeys().app
         listOf("record", "backup", "file-key").forEach { damage(File(proof.folder, it)) }
+        assertTrue(proof.note.delete())
         val before = proof.snapshot()
         assertFalse("nothing could prove the words", proof.open().status().needsRepair)
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { proof.open().setup.storeDerivedKeys(recoveryKey) })
@@ -160,6 +165,97 @@ class RepairTest {
         assertEquals(KeySetupResult.DIFFERENT_RECOVERY_KEY, words.open().setup.storeDerivedKeys(other))
         assertEquals(unchanged, words.snapshot())
         assertEquals(emptyMap<String, String>(), setAside(words))
+    }
+
+    /** Storage that goes bad can hit all key files at once: they are small and lie side by side. */
+    @Test
+    fun theNoteProvesTheWordsWhenNoKeyFileOpens() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val damaged = listOf("record", "backup", "file-key").associate { "$it-1" to damage(File(app.folder, it)).toHex() }
+        val before = app.snapshot()
+        assertTrue(app.open().status().let { it.needsRepair && it.hasDerivedKeys && !it.canStartOver })
+
+        assertEquals(KeySetupResult.DIFFERENT_RECOVERY_KEY, app.open().setup.storeDerivedKeys(other))
+        assertEquals(before, app.snapshot())
+        assertEquals(emptyMap<String, String>(), setAside(app))
+
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertEquals(damaged, setAside(app))
+        assertFalse(app.open().status().needsRepair)
+        assertEverythingWorks(app.open(), fixture)
+    }
+
+    /** Nobody can tell what the note says, so no screen says that the words do not help. They are refused only for now. */
+    @Test
+    fun whileTheNoteCannotBeReadTheWordsAreStillAskedFor() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        listOf("record", "backup", "file-key").forEach { damage(File(app.folder, it)) }
+        val before = app.snapshot()
+        app.noteIsUnreadable = true
+        assertTrue(app.open().status().needsRepair)
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.open().setup.storeDerivedKeys(recoveryKey) })
+        assertEquals(before, app.snapshot())
+        app.noteIsUnreadable = false
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertEverythingWorks(app.open(), fixture)
+    }
+
+    /** Without the note, the `file-key` that the prompt opened says whose keys the app would take from another app. */
+    @Test
+    fun anUnlockedAppWithDamagedFilesKnowsWhoseKeysItWouldTake() {
+        val app = appWithKeys().app
+        app.open().let { it.appLock.beginTurnOn(it.setup.checkAllWords(recoveryKey)!!).finish() }
+        listOf("record", "backup").forEach { damage(File(app.folder, it)) }
+        assertTrue(app.note.delete())
+        val crypto = app.open()
+        crypto.appLock.beginUnlock().finish()
+        assertTrue(crypto.setup.mayTakeKeysOf(recoveryKey.keyId.toString()))
+        assertFalse(crypto.setup.mayTakeKeysOf(other.keyId.toString()))
+    }
+
+    /** Behind the app lock, `file-key` proves the words too, as long as the app is unlocked. It goes before the note. */
+    @Test
+    fun aFileKeyThatThePromptOpenedProvesTheWordsBeforeTheNoteDoes() {
+        for (noted in listOf(true, false)) for (unlocked in listOf(true, false)) {
+            val case = "noted $noted, unlocked $unlocked"
+            val fixture = appWithKeys()
+            val app = fixture.app
+            app.open().let { it.appLock.beginTurnOn(it.setup.checkAllWords(recoveryKey)!!).finish() }
+            listOf("record", "backup").forEach { damage(File(app.folder, it)) }
+            if (!noted) assertTrue(app.note.delete())
+            val crypto = app.open()
+            if (unlocked) crypto.appLock.beginUnlock().finish()
+            val before = app.snapshot()
+
+            assertEquals(case, noted || unlocked, crypto.status().needsRepair)
+            if (!noted && !unlocked) {
+                assertNotNull(case, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+                assertEquals(case, before, app.snapshot())
+                continue
+            }
+            assertEquals(case, KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+
+            val after = app.open()
+            assertEquals("$case: the app lock is not touched", AppLockState.ON, after.appLock.state())
+            after.appLock.beginUnlock().finish()
+            assertEverythingWorks(after, fixture)
+        }
+    }
+
+    /** A note of another recovery key never stands against a key file that opens. */
+    @Test
+    fun aWrongNoteProvesNothingBesideAKeyFileThatOpens() {
+        val app = appWithKeys().app
+        app.open()
+        damage(File(app.folder, "backup"))
+        app.note.writeBytes(other.keyId.toBytes())
+        val before = app.snapshot()
+
+        assertEquals(KeySetupResult.DIFFERENT_RECOVERY_KEY, app.open().setup.storeDerivedKeys(other))
+        assertEquals(before, app.snapshot())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
     }
 
     @Test
@@ -445,6 +541,34 @@ class RepairTest {
         }
     }
 
+    /** One of the two is damaged, and the user gives its files up. One wrong read of the good one must not take that along. */
+    @Test
+    fun givingUpOneKeyNeverTakesTheOtherAlongAfterOneWrongRead() {
+        val wrongReads = mapOf<String, (ByteArray) -> ByteArray>(
+            "only zeros" to { ByteArray(it.size) },
+            "another hardware key" to TestApp::namesAnotherHardwareKey,
+        )
+        val both = listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD)
+        for ((damaged, good) in listOf(both, both.reversed())) for ((what, wrong) in wrongReads) for (n in 1..8) {
+            val app = TestApp(temporary.newFolder())
+            app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+            assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            assertTrue(File(app.folder, "record").delete())
+            damage(File(app.folder, damaged.text))
+            val before = File(app.folder, good.text).readBytes()
+            val crypto = app.open()
+            assertTrue(crypto.status().filesCanBeGivenUp)
+
+            app.misreadOnce(good, n, wrong)
+            crypto.setup.giveUpDamagedFileKeys()
+            app.readsWrong = null
+
+            val case = "${good.text}, read $n gives $what"
+            assertFalse("$case: the damaged one is gone", File(app.folder, damaged.text).exists())
+            assertArrayEquals("$case: the good one stays", before, File(app.folder, good.text).readBytes())
+        }
+    }
+
     @Test
     fun aDamagedFileKeyOldCanBeGivenUpButNeverOneThatOpens() {
         val app = TestApp(temporary.newFolder())
@@ -613,9 +737,9 @@ class RepairTest {
     @Test
     fun aGiveUpThatFailsAfterTheFileIsGoneLeavesNoKeyThatSealsNewFiles() {
         val app = TestApp(temporary.newFolder())
-        val crypto = app.open()
-        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        app.open().files.wrap(randomFileId, app.open().files.newFileKey())
         damage(File(app.folder, "file-key"))
+        val crypto = app.open()
 
         app.flushFails = true
         assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
@@ -629,9 +753,9 @@ class RepairTest {
     @Test
     fun aGiveUpThatCannotRemoveTheFileIsNotDoneAndCanBeTriedAgain() {
         val app = TestApp(temporary.newFolder())
-        val crypto = app.open()
-        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        app.open().files.wrap(randomFileId, app.open().files.newFileKey())
         val damaged = damage(File(app.folder, "file-key"))
+        val crypto = app.open()
 
         app.cannotDelete = setOf("file-key")
         assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })

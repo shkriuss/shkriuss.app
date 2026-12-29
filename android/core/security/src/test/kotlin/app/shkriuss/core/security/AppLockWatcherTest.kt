@@ -502,6 +502,12 @@ class AppLockWatcherTest {
     /** Cuts the `file-key` keyset file after its first four bytes: no Lock key can be named, so nobody knows whether the app lock is on. */
     private fun cutTheFileKeyFile() = cut(File(app.filesDir, "shk-keys/file-key"))
 
+    /** The keys leave memory first. A running app would store them again over the damaged file. */
+    private fun cutTheFileKeyFileOfAnAppThatIsNotRunning() {
+        app.crypto.appLock.lock()
+        cutTheFileKeyFile()
+    }
+
     /** A watcher of an app that Android started again: nothing is read yet, and the file keys are not in memory. */
     private fun startedAgain(): AppLockWatcher {
         app.crypto.appLock.lock()
@@ -510,7 +516,7 @@ class AppLockWatcherTest {
 
     /** Cuts the key file, starts the app again, and checks that it is locked until a prompt, which opens it. */
     private fun assertStartsLockedUntilAPrompt() {
-        cutTheFileKeyFile()
+        cutTheFileKeyFileOfAnAppThatIsNotRunning()
         assertEquals("the state reads as off", AppLockState.OFF, app.crypto.appLock.state())
         val fresh = startedAgain()
 
@@ -538,7 +544,7 @@ class AppLockWatcherTest {
 
     /** Cuts the key file, starts the app again, and checks that the gate opens: the app lock cannot be on. */
     private fun assertStartsOpen() {
-        cutTheFileKeyFile()
+        cutTheFileKeyFileOfAnAppThatIsNotRunning()
         assertFalse("nobody can tell from the file", app.crypto.appLock.isStateCertain())
         val fresh = startedAgain()
 
@@ -570,6 +576,19 @@ class AppLockWatcherTest {
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
         // Its `record` keyset may only be lost or unreadable, so the app lock may be on. The prompt still opens it.
         assertStartsLockedUntilAPrompt()
+    }
+
+    @Test
+    fun aFileKeyFileThatGoesBadWhileAnAppWithoutARecoveryKeyRunsIsStoredAgainWhenItLeavesTheScreen() {
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        val screen = screen()
+        cutTheFileKeyFile()
+
+        leave(screen)
+        comeBack(screen)
+
+        assertTrue("the file is whole again", app.crypto.appLock.isStateCertain())
+        assertEquals(AppGate.OPEN, watcher.gate.value)
     }
 
     @Test

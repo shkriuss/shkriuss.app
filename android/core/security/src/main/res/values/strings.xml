@@ -31,7 +31,7 @@
     <string name="sec_show">Show the recovery key</string>
     <string name="sec_not_kept">This phone does not keep the recovery key. Your paper copy is the only copy. To keep it here, enter the words once.</string>
     <string name="sec_keep_here">Enter the words to keep it here</string>
-    <string name="sec_keeps_other">This phone keeps another recovery key, not the one of this app. Other apps on this phone and old backups may need its words, so show them and write them down first. The next recovery key that this phone keeps takes its place.</string>
+    <string name="sec_keeps_other">This phone keeps another recovery key, not the one of this app. Other apps on this phone and old backups may need its words, so show them and write them down first. It goes once this phone keeps the key of this app, or when you start over with a new one.</string>
     <string name="sec_show_other">Show the words of the other key</string>
     <string name="sec_kept_unsure">This app cannot tell now whether it keeps the recovery key. Try again in a moment.</string>
     <string name="sec_not_kept_no_lock">This phone cannot keep the recovery key, because it has no screen lock. Your paper copy is the only copy.</string>
@@ -56,7 +56,10 @@
     <string name="sec_repair_button">Enter the words to repair</string>
     <string name="sec_section_missing">Missing key files</string>
     <string name="sec_missing">A key file of this app is missing. Enter your 24 words to make it again. The right words delete nothing and bring back everything that they can open.</string>
+    <string name="sec_section_unreadable">Key files that cannot be read</string>
+    <string name="sec_unreadable">This app cannot read one of its key files now. Try again in a moment, or restart the phone. If that does not help, enter your 24 words to make the file again. If the words are right, nothing is lost.</string>
     <string name="sec_give_up_text">Some files of this app cannot be opened, because the key that opens them is damaged or gone. No recovery words can bring it back.</string>
+    <string name="sec_give_up_text_words">Some files of this app cannot be opened, because the key that opens them is damaged or gone. If you have your 24 words, enter them first: they may bring it back. If you do not have them, you can give up these files.</string>
     <string name="sec_give_up_button">Give up these files</string>
     <string name="sec_give_up_title">Give up these files?</string>
     <string name="sec_give_up_warning">These files can then never be opened again, on any device. Backup, sync and the app lock then work again.</string>
@@ -153,7 +156,7 @@
     <string name="sec_lock_unlock">Unlock</string>
     <string name="sec_lock_not_now">The app cannot be unlocked right now. Try again in a moment.</string>
     <string name="sec_lock_damaged">The key file of the app lock is damaged. Enter your 24 recovery words to repair it. The app lock is then off, and you can turn it on again.</string>
-    <string name="sec_lock_unsure">A key file of the app is damaged. The app cannot tell whether its app lock is on, so it stays locked until you unlock it. Enter your 24 recovery words to repair the file. If this app has no recovery key, unlock it, open its security screen and tap Give up these files.</string>
+    <string name="sec_lock_unsure">A key file of the app is damaged or cannot be read. The app cannot tell whether its app lock is on, so it stays locked until you unlock it. Enter your 24 recovery words to repair the file. If this app has no recovery key, unlock it and open its security screen. If the file is damaged, tap Give up these files there.</string>
     <string name="sec_prompt_unlock">Unlock the app</string>
 
     <!-- The app lock screen. -->

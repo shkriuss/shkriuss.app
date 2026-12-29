@@ -32,6 +32,10 @@ month against the limits you plan. Its specification is
   key file of the app lock, Budget now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Budget
   said so at once.
+- If a key file of Budget is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Budget now says that it could not open your
   budget. Before, Budget could close without a message.

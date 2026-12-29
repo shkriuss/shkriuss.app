@@ -254,6 +254,8 @@ data class SecurityState(
     val needsRepair: Boolean = false,
     /** True if a key file that the words bring back is missing, though the app has its keys. */
     val keysAreMissing: Boolean = false,
+    /** True if Android cannot read a key file now that the words can write again. It may pass in a moment. */
+    val canWriteUnreadableAgain: Boolean = false,
     val filesCanBeGivenUp: Boolean = false,
     /** Whether the app lock is on, off, or was reset because the screen lock was removed. */
     val appLock: AppLockState = AppLockState.OFF,
@@ -281,6 +283,9 @@ data class SecurityState(
      * start over: kept words may bring everything back.
      */
     val keepsNoUnseenWords: Boolean get() = kept != null && kept != Kept.KEPT && otherKey != OtherKeptKey.NOT_SHOWN
+
+    /** True if a key file is damaged, missing or cannot be read, and the 24 words can put that right. */
+    val wordsRepair: Boolean get() = needsRepair || keysAreMissing || canWriteUnreadableAgain
 
     /** True if any key is not protected by hardware. */
     val softwareOnly: Boolean get() = keys.any { it.level == SecurityLevel.SOFTWARE }
