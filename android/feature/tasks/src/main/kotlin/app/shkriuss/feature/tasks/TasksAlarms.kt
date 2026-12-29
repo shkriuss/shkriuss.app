@@ -80,11 +80,12 @@ class TasksAlarms(
     private var markOfUnknown: LocalDateTime? = time.reading().let { it.copy(millis = it.millis - MILLIS_PER_MINUTE).currentMinute }
 
     /**
-     * The tasks that got [markOfUnknown]. `core/notify` can ask for the
-     * alarms before the [review] of the start, which still has to know that
-     * this phone had no mark for their reminder numbers.
+     * The tasks that got [markOfUnknown], each with its entry as it was
+     * before, for another reminder number or empty. `core/notify` can ask
+     * for the alarms before the [review] of the start, which still has to
+     * know what this phone had of them.
      */
-    private var unknownAtTheStart: Set<String> = emptySet()
+    private var unknownAtTheStart: Map<String, TaskEntry> = emptyMap()
 
     // As the AlarmSource.
 
@@ -117,7 +118,9 @@ class TasksAlarms(
                     TaskBook.countingEntry(stored, number).copy(number = number, mark = marks.getValue(id))
                 }
             }
-            if (markOfUnknown != null) unknownAtTheStart = counted.filterValues { it.mark == null }.keys
+            if (markOfUnknown != null) {
+                unknownAtTheStart = counted.filterValues { it.mark == null }.mapValues { (id, _) -> entries[id] ?: TaskEntry() }
+            }
             markOfUnknown = null
             reminding.mapNotNull { (task, _) ->
                 val entry = counted.getValue(task.id)
@@ -365,11 +368,16 @@ class TasksAlarms(
 
     /**
      * True if this phone had no mark for the reminder number of [task] when
-     * Tasks started, so [stored] has none or [markOfUnknown], and [atMillis]
-     * is the task's reminder moment.
+     * Tasks started, so [counting], the entry for that number, has none or
+     * [markOfUnknown], and [atMillis] is the task's reminder moment. False
+     * if this phone wrote that very time for another number: the
+     * notification is of an old repeat. In the hidden form it has no
+     * **Done** that tells.
      */
-    private fun showedUnwritten(task: Task, stored: TaskEntry, atMillis: Long, now: ClockReading): Boolean =
-        (stored.mark == null || task.id in unknownAtTheStart) && TaskReminders.momentOf(task)?.let(now::millisOf) == atMillis
+    private fun showedUnwritten(task: Task, counting: TaskEntry, atMillis: Long, now: ClockReading): Boolean {
+        val before = unknownAtTheStart[task.id] ?: book.storedOf(task.id).takeIf { counting.mark == null } ?: return false
+        return before.showingMillis != atMillis && TaskReminders.momentOf(task)?.let(now::millisOf) == atMillis
+    }
 
     // For the screens.
 

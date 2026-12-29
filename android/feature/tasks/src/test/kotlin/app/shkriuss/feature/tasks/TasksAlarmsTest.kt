@@ -59,6 +59,13 @@ class TasksAlarmsTest {
 
     private fun shownOf(task: Task) = checkNotNull(setup.shown(task)) { "The notification of ${task.title} does not show" }
 
+    /** Sync stores [pills] with another repeat, the same day and the same time, and Tasks stops before it writes the entry. */
+    private fun storeAnotherRepeatOf(pills: Task) = runBlocking {
+        RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(pills.id) {
+            it.copy(repeat = Repeat.ONCE.code, repeatFrom = null, weekdays = 0)
+        }
+    }
+
     private fun numberOf(task: Task): Long = checkNotNull(setup.find(task)?.let(TaskReminders::numberOf))
 
     /** [MONDAY] plus [days], at [hour]:[minute]:[second]. */
@@ -735,6 +742,7 @@ class TasksAlarmsTest {
     @Test
     fun aNotificationOfAnotherTimeWithItsTextHiddenGoesAtTheNextStartAlsoWithNoMark() {
         setup.hidesText = true
+        setup.disk.refuse = true
         val bank = saveCallTheBank()
         setup.fireAt(monday(14))
         // A new time was stored, and Tasks stopped before the notification went. In the hidden form it has no Done with a number.
@@ -755,18 +763,61 @@ class TasksAlarmsTest {
         setup.fireAt(monday(9))
         setup.fireAt(monday(14))
         // A new time and a new repeat were stored, and Tasks stopped before the notifications went: the entries are for the old numbers.
-        val writer = RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource())
         runBlocking {
-            writer.update(bank.id) { it.copy(remindMinute = 18 * 60) }
-            writer.update(pills.id) { it.copy(repeat = Repeat.ONCE.code, repeatFrom = null, weekdays = 0) }
+            RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(bank.id) { it.copy(remindMinute = 18 * 60) }
         }
+        storeAnotherRepeatOf(pills)
 
         setup.startTheApp()
 
         assertNull("its time is not the task's any more", setup.shown(bank))
-        assertNull("its Done carries the number of the old repeat", setup.shown(pills))
+        assertNull("its showing is of the old repeat", setup.shown(pills))
         assertNull(setup.entryOf(pills).showingMillis)
         assertEquals(listOf(setup.millisOf(monday(18))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationOfAnotherRepeatWhoseWritesWereRefusedGoesAtTheNextStart() {
+        setup.disk.refuse = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        storeAnotherRepeatOf(pills)
+
+        setup.startTheApp()
+
+        assertNull("its Done carries the number of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
+    }
+
+    @Test
+    fun aNotificationOfAnotherRepeatWithItsTextHiddenGoesAtTheNextStart() {
+        setup.hidesText = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        storeAnotherRepeatOf(pills)
+
+        setup.startTheApp()
+
+        assertNull("its showing is of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
+    }
+
+    @Test
+    fun aHiddenNotificationOfAnotherRepeatGoesAlsoIfTasksWasAskedForItsAlarmsBeforeTheReview() {
+        setup.hidesText = true
+        val pills = savePills()
+        // core/notify still has 09:00 as fired: Tasks could not name its alarms right after it.
+        setup.asItShows = { setup.database.rename("task RENAME TO task_away") }
+        setup.fireAt(monday(9))
+        setup.asItShows = {}
+        setup.database.rename("task_away RENAME TO task")
+        storeAnotherRepeatOf(pills)
+
+        setup.setClock(monday(10))
+        setup.startTheApp()
+
+        assertNull("its showing was of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
     }
 
     @Test
