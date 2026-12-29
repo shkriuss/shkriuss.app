@@ -7,6 +7,7 @@ import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.notify.AlarmId
 import app.shkriuss.core.notify.ButtonPress
 import app.shkriuss.core.notify.ChannelImportance
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.notify.ShkNotification
@@ -81,16 +82,74 @@ class RemindersAlarmsTest {
     }
 
     @Test
-    fun aReminderTheSourceSeesFirstGetsTheCurrentMinuteAsItsMark() {
+    fun aReminderTheSourceSeesFirstAtAStartGetsTheMinuteBeforeAsItsMark() {
         val pills = savePills()
-        // This phone has no entry for it, as after a restore.
+        // This phone has no entry for it, as when Reminders stopped before it wrote one.
         ReminderBook.of(setup.app).remove(listOf(pills.id))
 
         setup.setClock(monday(9, 30, 20))
         setup.startTheApp()
 
-        assertEquals(monday(9, 30), setup.entryOf(pills).mark)
-        assertEquals("it counts from now", listOf(setup.millisOf(day(1, 9))), setup.waiting())
+        assertEquals(monday(9, 29), setup.entryOf(pills).mark)
+        assertEquals("09:00 does not show late", listOf(setup.millisOf(day(1, 9))), setup.waiting())
+    }
+
+    @Test
+    fun aReminderTheSourceSeesFirstLaterGetsTheCurrentMinuteAsItsMark() {
+        // Reminders runs, and at 09:30 there is a reminder with no entry, as one that sync brought, before the step after its page.
+        val pills = runBlocking { checkNotNull(setup.database.reminders().find(savePills().id)) }
+        setup.setClock(monday(9, 30, 20))
+        val brought = runBlocking {
+            RecordWriter(setup.database, setup.database.reminders(), setup.clock, IdSource.RandomUuid)
+                .create { fields, number -> pills.copy(record = fields, changeNumber = number) }
+        }
+
+        setup.app.notify.sync()
+
+        assertEquals(monday(9, 30), setup.repository.entries.value[brought.record.id]?.mark)
+    }
+
+    // The disk refuses the mark of a Save, and Android stops Reminders.
+
+    @Test
+    fun aReminderWhoseMarkWasRefusedShowsWhenItsOwnAlarmStartsReminders() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+
+        setup.setClock(monday(14, 0, 40))
+        setup.startTheApp()
+        setup.device.fireTheAlarm()
+
+        assertEquals("on time", null, shownOf(bank).text)
+        assertEquals(setup.millisOf(monday(14)), shownOf(bank).atMillis)
+        assertEquals("it shows once", emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun aRepeatWhoseMarkWasRefusedShowsWhenItsOwnAlarmStartsRemindersAndTheNextComesTomorrow() {
+        setup.disk.refuse = true
+        val pills = savePills()
+
+        setup.setClock(monday(9))
+        setup.startTheApp()
+        setup.device.fireTheAlarm()
+
+        assertEquals("Every day", shownOf(pills).text)
+        assertEquals(listOf(setup.millisOf(day(1, 9))), setup.waiting())
+    }
+
+    @Test
+    fun aReminderWhoseMarkWasRefusedShowsAlsoIfTheDatabaseCannotBeReadAtTheStart() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+
+        setup.database.hideTable(ReminderEntity.TABLE)
+        setup.setClock(monday(14))
+        setup.startTheApp()
+        setup.database.showTable(ReminderEntity.TABLE)
+        setup.device.fireTheAlarm()
+
+        assertEquals("Call the bank", shownOf(bank).title)
     }
 
     @Test
@@ -503,6 +562,136 @@ class RemindersAlarmsTest {
         val shown = shownOf(pills)
         assertEquals("Reminders", shown.title)
         assertEquals(setup.app.getString(NotifyR.string.notify_text_hidden), shown.text)
+    }
+
+    // The disk refuses the mark of a Save and what the handler writes, and Android stops Reminders.
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysAtTheNextStartWithItsButtons() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+
+        setup.disk.refuse = false
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertEquals("Call the bank", shownOf(bank).title)
+        assertEquals("it does not show again", emptyList<Long>(), setup.waiting())
+        setup.press(bank, SNOOZE, monday(15, 1))
+        assertNull("the press counts", setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(15, 11))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationWhoseWritesAreRefusedStaysAtEveryStart() {
+        setup.disk.refuse = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+
+        repeat(3) { hours ->
+            setup.setClock(monday(10 + hours))
+            setup.startTheApp()
+
+            assertEquals("Every day", shownOf(pills).text)
+            assertEquals(listOf(setup.millisOf(day(1, 9))), setup.waiting())
+        }
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedGivesWayToALaterTimeThatPassed() {
+        setup.disk.refuse = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+
+        setup.setClock(day(1, 9, 30))
+        setup.startTheApp()
+        setup.device.fireTheAlarm()
+
+        assertEquals("Missed: 09:00", shownOf(pills).text)
+        assertEquals("Tuesday's, which the phone was off for", setup.millisOf(day(1, 9)), shownOf(pills).atMillis)
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysWhenTheDatabaseCouldNotBeReadRightAfterIt() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        // core/notify then still has 14:00 as fired, and asks Reminders for its alarms before the review of the next start.
+        setup.asItShows = { setup.database.hideTable(ReminderEntity.TABLE) }
+        setup.fireAt(monday(14))
+        setup.asItShows = {}
+        setup.database.showTable(ReminderEntity.TABLE)
+
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertEquals("Call the bank", shownOf(bank).title)
+        assertEquals(setup.millisOf(monday(14)), setup.entryOf(bank).showingMillis)
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedDoesNotShowAgainAfterAStartInTheSameMinute() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14, 0, 5))
+
+        setup.setClock(monday(14, 0, 30))
+        setup.startTheApp()
+
+        assertEquals("Call the bank", shownOf(bank).title)
+        assertEquals(emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationThatNoLongerCountsGoesAlsoIfRemindersWasAskedForItsAlarmsBeforeTheReview() {
+        val bank = saveCallTheBank()
+        // core/notify still has 14:00 as fired: Reminders could not name its alarms right after it.
+        setup.asItShows = { setup.database.hideTable(ReminderEntity.TABLE) }
+        setup.fireAt(monday(14))
+        setup.asItShows = {}
+        setup.database.showTable(ReminderEntity.TABLE)
+        // A restore wrote the entry, and Reminders stopped before it removed the notification.
+        ReminderBook.of(setup.app).update(bank.id) { ReminderEntry(mark = monday(14, 30)) }
+
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertNull("this phone has a mark of it", setup.shown(bank))
+        assertEquals(ReminderEntry(mark = monday(14, 30)), setup.entryOf(bank))
+    }
+
+    @Test
+    fun aSnoozeStaysAfterAChangeOfTheClockAlsoIfRemindersStartedWithNoMark() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.disk.refuse = false
+        setup.setClock(monday(13))
+        setup.startTheApp()
+        setup.fireAt(monday(14))
+        val stillShowing = setup.device.stillShowing(bank.id)
+        setup.press(bank, SNOOZE, monday(14, 1))
+
+        // The clock changes before Android has removed the notification.
+        stillShowing()
+        setup.device.send(Intent.ACTION_TIME_CHANGED)
+
+        assertNull(setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(14, 11))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationOfATimeThatIsNotTheRemindersGoesAtTheNextStartAlsoWithNoMark() {
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+        // A new time was stored, and Reminders stopped before it removed the notification. This phone has no mark of it.
+        val writer = RecordWriter(setup.database, setup.database.reminders(), setup.clock, TestIdSource())
+        runBlocking { writer.update(bank.id) { it.copy(minuteOfDay = 18 * 60) } }
+        ReminderBook.of(setup.app).remove(listOf(bank.id))
+
+        setup.startTheApp()
+
+        assertNull(setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(18))), setup.waiting())
     }
 
     @Test

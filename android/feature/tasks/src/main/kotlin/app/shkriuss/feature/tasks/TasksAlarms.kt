@@ -70,6 +70,23 @@ class TasksAlarms(
     private val notify: () -> Notify,
     private val work: CoroutineContext = Dispatchers.IO,
 ) : AlarmSource, AlarmHandler, ButtonHandler, ShownReview {
+    /**
+     * What a task with no mark for its reminder number counts from: the
+     * minute before Tasks started. The disk may have refused its mark, and
+     * Android may have started Tasks for that very reminder (spec, "A write
+     * fails"). Null, which is now, once [alarms] has given every task with a
+     * reminder a mark. Read and written only while holding [turns].
+     */
+    private var markOfUnknown: LocalDateTime? = time.reading().let { it.copy(millis = it.millis - MILLIS_PER_MINUTE).currentMinute }
+
+    /**
+     * The tasks that got [markOfUnknown], each with its entry as it was
+     * before, for another reminder number or empty. `core/notify` can ask
+     * for the alarms before the [review] of the start, which still has to
+     * know what this phone had of them.
+     */
+    private var unknownAtTheStart: Map<String, TaskEntry> = emptyMap()
+
     // As the AlarmSource.
 
     /**
@@ -79,7 +96,8 @@ class TasksAlarms(
      * `AlarmSource`, rule 6).
      *
      * A task with no mark for its reminder number now gets the current
-     * minute, and so does one whose mark lies later than now: **the mark
+     * minute, or at a start the minute before it ([markOfUnknown]). One
+     * whose mark lies later than now gets the current minute too: **the mark
      * never stays later than now**. The entries of a task with no
      * reminder go: they count for nothing (spec, "Stopped between two
      * writes"). All of it is one write.
@@ -90,7 +108,7 @@ class TasksAlarms(
             val reminding = repository.liveTasks().mapNotNull { task -> TaskReminders.numberOf(task)?.let { task to it } }
             val entries = book.entries.value
             val counted = reminding.associate { (task, number) -> task.id to TaskBook.countingEntry(entries[task.id], number) }
-            val marks = counted.mapValues { (_, entry) -> TaskReminders.markNow(entry.mark, now) }
+            val marks = counted.mapValues { (_, entry) -> markOf(entry, now) }
             val numbers = reminding.associate { (task, number) -> task.id to number }
             val moved = marks.filter { (id, mark) -> counted.getValue(id).mark != mark }.keys
             val dropped = entries.keys - numbers.keys
@@ -100,6 +118,10 @@ class TasksAlarms(
                     TaskBook.countingEntry(stored, number).copy(number = number, mark = marks.getValue(id))
                 }
             }
+            if (markOfUnknown != null) {
+                unknownAtTheStart = counted.filterValues { it.mark == null }.mapValues { (id, _) -> entries[id] ?: TaskEntry() }
+            }
+            markOfUnknown = null
             reminding.mapNotNull { (task, _) ->
                 val entry = counted.getValue(task.id)
                 TaskReminders.alarmOf(checkNotNull(TaskReminders.momentOf(task)), marks.getValue(task.id), entry.snoozeMillis, now)
@@ -107,6 +129,9 @@ class TasksAlarms(
             }
         }
     }
+
+    /** The mark that [entry], which counts for the task's reminder number, gives the rule now, also when it has none. */
+    private fun markOf(entry: TaskEntry, now: ClockReading): LocalDateTime = TaskReminders.markNow(entry.mark ?: markOfUnknown, now)
 
     // As the AlarmHandler.
 
@@ -165,7 +190,7 @@ class TasksAlarms(
                 val number = TaskReminders.numberOf(task) ?: return@withLock
                 val moment = TaskReminders.momentOf(task) ?: return@withLock
                 val entry = book.entryOf(id, number)
-                val mark = TaskReminders.markNow(entry.mark, now)
+                val mark = markOf(entry, now)
                 val due = TaskReminders.alarmOf(moment, mark, entry.snoozeMillis, now)
                 if (due == null || due.atMillis != at) return@withLock
                 write(id, number) { it.copy(showingMillis = at) }
@@ -312,12 +337,22 @@ class TasksAlarms(
      * writes `showing` before it posts, and posting it again in the hidden
      * form keeps its time. The check takes its turn on [turns], as a press
      * does.
+     *
+     * With no mark for the task's reminder number on this phone, a time
+     * that is its reminder moment counts as `showing`: the disk may have
+     * refused the mark of its write and what the handler wrote
+     * ([showedUnwritten]). The entry then gets what the handler would have
+     * left in it, so the buttons work and the reminder does not show again.
      */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = runBlocking {
         turns.withLock {
+            val now = time.reading()
             onScreen.forEach { shown ->
-                val number = repository.findTask(shown.key)?.let(TaskReminders::numberOf)
-                val showing = book.entryOf(shown.key, number).showingMillis
+                val task = repository.findTask(shown.key)
+                val number = task?.let(TaskReminders::numberOf)
+                val stored = book.entryOf(shown.key, number)
+                val unwritten = !timeChanged && task != null && showedUnwritten(task, stored, shown.atMillis, now)
+                val showing = if (unwritten) shown.atMillis else stored.showingMillis
                 val doneValue = shown.buttonValues[DONE]
                 when {
                     number == null || (showing == shown.atMillis && doneValue != null && doneValue != number) -> {
@@ -325,9 +360,23 @@ class TasksAlarms(
                         book.update(listOf(shown.key)) { _, stored -> stored.copy(showingMillis = null) }
                     }
                     showing != shown.atMillis -> notifications.cancel(shown.key)
+                    unwritten -> write(shown.key, number) { it.copy(mark = minuteOf(shown.atMillis, now), showingMillis = shown.atMillis) }
                 }
             }
         }
+    }
+
+    /**
+     * True if this phone had no mark for the reminder number of [task] when
+     * Tasks started, so [counting], the entry for that number, has none or
+     * [markOfUnknown], and [atMillis] is the task's reminder moment. False
+     * if this phone wrote that very time for another number: the
+     * notification is of an old repeat. In the hidden form it has no
+     * **Done** that tells.
+     */
+    private fun showedUnwritten(task: Task, counting: TaskEntry, atMillis: Long, now: ClockReading): Boolean {
+        val before = unknownAtTheStart[task.id] ?: book.storedOf(task.id).takeIf { counting.mark == null } ?: return false
+        return before.showingMillis != atMillis && TaskReminders.momentOf(task)?.let(now::millisOf) == atMillis
     }
 
     // For the screens.

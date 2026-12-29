@@ -55,6 +55,9 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI, private val work: Corouti
     /** What the app lock answers about the text of notifications. */
     var hidesText = false
 
+    /** Runs as `core/notify` shows a notification: after the first write of the handler and before its last. */
+    var asItShows: () -> Unit = {}
+
     /** The screen a tap opens. A test can make it another app's, so that showing a notification fails. */
     var open: Intent = Intent().setComponent(ComponentName(app, "app.shkriuss.feature.tasks.TestScreen"))
 
@@ -93,7 +96,10 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI, private val work: Corouti
             built.alarms,
             built.alarms,
             clock,
-            hidesText = { hidesText },
+            hidesText = {
+                asItShows()
+                hidesText
+            },
             worker = Executor { it.run() },
             buttons = built.alarms,
             review = built.alarms,

@@ -228,7 +228,9 @@ rings at 03:30.
    to the current minute. So a daily 09:00 saved at 09:30 starts
    tomorrow.
 2. A reminder with no mark on this phone gets the current minute when
-   Reminders first sees it: after a restore, after **Undo**.
+   Reminders first sees it: after a restore, after **Undo**. At a start
+   it gets the minute before, because the storage may have refused its
+   mark, and Android may have started Reminders for that very reminder.
 3. **The mark never stays later than now.** When the `AlarmSource`
    finds the moment of the mark later than now, because the clock was
    set back or the phone moved to a zone further west, it writes the
@@ -359,7 +361,9 @@ As [Water does](../water/spec.md#how-water-uses-corenotify), except:
    a notification whose reminder is deleted, and one whose time is not
    the reminder's `showing`: Reminders may stop between the write of a
    delete, a new time, a restore or a press and the removal of the
-   notification.
+   notification. With no mark of the reminder on this phone, a time that
+   is one of its occurrences counts as `showing`: the storage may have
+   refused what was written as it showed.
 2. The `AlarmSource` names one alarm per upcoming reminder, at the time
    of [the rule](#the-rule), writes the mark of a reminder it sees
    first, and drops the entries of a reminder that is deleted or not

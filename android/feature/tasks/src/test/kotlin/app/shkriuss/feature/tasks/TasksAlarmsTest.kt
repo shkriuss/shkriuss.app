@@ -14,6 +14,7 @@ import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.ShkNotification
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.rename
 import app.shkriuss.feature.tasks.data.TaskEntity
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -58,6 +59,13 @@ class TasksAlarmsTest {
 
     private fun shownOf(task: Task) = checkNotNull(setup.shown(task)) { "The notification of ${task.title} does not show" }
 
+    /** Sync stores [pills] with another repeat, the same day and the same time, and Tasks stops before it writes the entry. */
+    private fun storeAnotherRepeatOf(pills: Task) = runBlocking {
+        RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(pills.id) {
+            it.copy(repeat = Repeat.ONCE.code, repeatFrom = null, weekdays = 0)
+        }
+    }
+
     private fun numberOf(task: Task): Long = checkNotNull(setup.find(task)?.let(TaskReminders::numberOf))
 
     /** [MONDAY] plus [days], at [hour]:[minute]:[second]. */
@@ -82,16 +90,76 @@ class TasksAlarmsTest {
     }
 
     @Test
-    fun aTaskTheSourceSeesFirstGetsTheCurrentMinuteAsItsMark() {
+    fun aTaskTheSourceSeesFirstAtAStartGetsTheMinuteBeforeAsItsMark() {
         val pills = savePills()
-        // This phone has no entry for it, as after a restore.
+        // This phone has no entry for it, as when Tasks stopped before it wrote one.
         TaskBook.of(setup.app).remove(listOf(pills.id))
 
         setup.setClock(monday(9, 30, 20))
         setup.startTheApp()
 
+        assertEquals(TaskEntry(numberOf(pills), mark = monday(9, 29)), setup.entryOf(pills))
+        assertEquals("09:00 does not show late", emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun aTaskTheSourceSeesFirstLaterGetsTheCurrentMinuteAsItsMark() {
+        // Tasks started at 08:00, and at 09:30 a task has a time that its entry was not written for, as from sync before the step after its page.
+        val pills = savePills()
+        setup.setClock(monday(9, 30, 20))
+        runBlocking {
+            RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(pills.id) { it.copy(remindMinute = 10 * 60) }
+        }
+
+        setup.app.notify.sync()
+
         assertEquals(TaskEntry(numberOf(pills), mark = monday(9, 30)), setup.entryOf(pills))
-        assertEquals("09:00 has passed, and the reminder counts from now", emptyList<Long>(), setup.waiting())
+        assertEquals(listOf(setup.millisOf(monday(10))), setup.waiting())
+    }
+
+    // The disk refuses the mark of a write, and Android stops Tasks.
+
+    @Test
+    fun aTaskWhoseMarkWasRefusedRemindsWhenItsOwnAlarmStartsTasks() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+
+        setup.setClock(monday(14, 0, 40))
+        setup.startTheApp()
+        setup.device.fireTheAlarm()
+
+        assertEquals("Due today", shownOf(bank).text)
+        assertEquals("it shows once", emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun theNextDateOfARepeatWhoseMarkWasRefusedRemindsWhenItsOwnAlarmStartsTasks() {
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        // The entry of Monday stays in the file: it was written for another reminder number.
+        setup.disk.refuse = true
+        setup.press(pills, DONE, monday(9, 5))
+
+        setup.setClock(day(1, 9))
+        setup.startTheApp()
+        setup.device.fireTheAlarm()
+
+        assertEquals("Due today · Every day", shownOf(pills).text)
+        assertEquals(setup.millisOf(day(1, 9)), shownOf(pills).atMillis)
+    }
+
+    @Test
+    fun aTaskWhoseMarkWasRefusedRemindsAlsoIfTheDatabaseCannotBeReadAtTheStart() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+
+        setup.database.rename("task RENAME TO task_away")
+        setup.setClock(monday(14))
+        setup.startTheApp()
+        setup.database.rename("task_away RENAME TO task")
+        setup.device.fireTheAlarm()
+
+        assertEquals("Call the bank", shownOf(bank).title)
     }
 
     @Test
@@ -106,7 +174,7 @@ class TasksAlarmsTest {
         setup.startTheApp()
 
         assertEquals("the snooze of the old number never fires", listOf(setup.millisOf(monday(14))), setup.waiting())
-        assertEquals(TaskEntry(numberOf(bank), mark = monday(9)), setup.entryOf(bank))
+        assertEquals(TaskEntry(numberOf(bank), mark = monday(8, 59)), setup.entryOf(bank))
     }
 
     @Test
@@ -564,6 +632,192 @@ class TasksAlarmsTest {
         assertEquals("Missed: Mon 16 Nov, 09:00", shownOf(pills).text)
         assertEquals(1, setup.device.shownCount())
         assertEquals("shown once", emptyList<Long>(), setup.waiting())
+    }
+
+    // The disk refuses the mark of a write and what the handler writes, and Android stops Tasks.
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysAtTheNextStartWithItsButtons() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+
+        setup.disk.refuse = false
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertEquals("Due today", shownOf(bank).text)
+        assertEquals("it does not show again", emptyList<Long>(), setup.waiting())
+        setup.press(bank, SNOOZE, monday(15, 1))
+        assertNull("the press counts", setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(15, 11))), setup.waiting())
+    }
+
+    @Test
+    fun doneOnANotificationWhoseWritesWereRefusedCountsAfterTheNextStart() {
+        setup.disk.refuse = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+
+        repeat(2) { hours ->
+            setup.setClock(monday(10 + hours))
+            setup.startTheApp()
+            assertEquals("Due today · Every day", shownOf(pills).text)
+        }
+        setup.press(pills, DONE, monday(12))
+
+        assertNull(setup.shown(pills))
+        assertEquals("due tomorrow", day(1), setup.find(pills)?.due?.day)
+        assertEquals(listOf(setup.millisOf(day(1, 9))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysWhenTheDatabaseCouldNotBeReadRightAfterIt() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        // core/notify then still has 14:00 as fired, and asks Tasks for its alarms before the review of the next start.
+        setup.asItShows = { setup.database.rename("task RENAME TO task_away") }
+        setup.fireAt(monday(14))
+        setup.asItShows = {}
+        setup.database.rename("task_away RENAME TO task")
+
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertEquals("Due today", shownOf(bank).text)
+        assertEquals(setup.millisOf(monday(14)), setup.entryOf(bank).showingMillis)
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedDoesNotShowAgainAfterAStartInTheSameMinute() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14, 0, 5))
+
+        setup.setClock(monday(14, 0, 30))
+        setup.startTheApp()
+
+        assertEquals("Due today", shownOf(bank).text)
+        assertEquals(emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationThatNoLongerCountsGoesAlsoIfTasksWasAskedForItsAlarmsBeforeTheReview() {
+        val bank = saveCallTheBank()
+        // core/notify still has 14:00 as fired: Tasks could not name its alarms right after it.
+        setup.asItShows = { setup.database.rename("task RENAME TO task_away") }
+        setup.fireAt(monday(14))
+        setup.asItShows = {}
+        setup.database.rename("task_away RENAME TO task")
+        // A restore wrote the entry, and Tasks stopped before it removed the notification.
+        val restored = TaskEntry(numberOf(bank), mark = monday(14, 30))
+        TaskBook.of(setup.app).update(listOf(bank.id)) { _, _ -> restored }
+
+        setup.setClock(monday(15))
+        setup.startTheApp()
+
+        assertNull("this phone has a mark of it", setup.shown(bank))
+        assertEquals(restored, setup.entryOf(bank))
+    }
+
+    @Test
+    fun aSnoozeStaysAfterAChangeOfTheClockAlsoIfTasksStartedWithNoMark() {
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.disk.refuse = false
+        setup.setClock(monday(13))
+        setup.startTheApp()
+        setup.fireAt(monday(14))
+        val stillShowing = setup.device.stillShowing(bank.id)
+        setup.press(bank, SNOOZE, monday(14, 1))
+
+        // The clock changes before Android has removed the notification.
+        stillShowing()
+        setup.device.send(Intent.ACTION_TIME_CHANGED)
+
+        assertNull(setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(14, 11))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationOfAnotherTimeWithItsTextHiddenGoesAtTheNextStartAlsoWithNoMark() {
+        setup.hidesText = true
+        setup.disk.refuse = true
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+        // A new time was stored, and Tasks stopped before the notification went. In the hidden form it has no Done with a number.
+        runBlocking {
+            RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(bank.id) { it.copy(remindMinute = 18 * 60) }
+        }
+
+        setup.startTheApp()
+
+        assertNull(setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(18))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationOfAnotherTimeOrRepeatGoesAtTheNextStartAlsoWithNoMark() {
+        val bank = saveCallTheBank()
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        setup.fireAt(monday(14))
+        // A new time and a new repeat were stored, and Tasks stopped before the notifications went: the entries are for the old numbers.
+        runBlocking {
+            RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).update(bank.id) { it.copy(remindMinute = 18 * 60) }
+        }
+        storeAnotherRepeatOf(pills)
+
+        setup.startTheApp()
+
+        assertNull("its time is not the task's any more", setup.shown(bank))
+        assertNull("its showing is of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
+        assertEquals(listOf(setup.millisOf(monday(18))), setup.waiting())
+    }
+
+    @Test
+    fun aNotificationOfAnotherRepeatWhoseWritesWereRefusedGoesAtTheNextStart() {
+        setup.disk.refuse = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        storeAnotherRepeatOf(pills)
+
+        setup.startTheApp()
+
+        assertNull("its Done carries the number of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
+    }
+
+    @Test
+    fun aNotificationOfAnotherRepeatWithItsTextHiddenGoesAtTheNextStart() {
+        setup.hidesText = true
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        storeAnotherRepeatOf(pills)
+
+        setup.startTheApp()
+
+        assertNull("its showing is of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
+    }
+
+    @Test
+    fun aHiddenNotificationOfAnotherRepeatGoesAlsoIfTasksWasAskedForItsAlarmsBeforeTheReview() {
+        setup.hidesText = true
+        val pills = savePills()
+        // core/notify still has 09:00 as fired: Tasks could not name its alarms right after it.
+        setup.asItShows = { setup.database.rename("task RENAME TO task_away") }
+        setup.fireAt(monday(9))
+        setup.asItShows = {}
+        setup.database.rename("task_away RENAME TO task")
+        storeAnotherRepeatOf(pills)
+
+        setup.setClock(monday(10))
+        setup.startTheApp()
+
+        assertNull("its showing was of the old repeat", setup.shown(pills))
+        assertNull(setup.entryOf(pills).showingMillis)
     }
 
     @Test
