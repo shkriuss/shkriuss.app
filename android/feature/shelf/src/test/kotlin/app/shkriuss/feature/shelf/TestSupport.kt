@@ -159,9 +159,10 @@ internal class HeldWork : CoroutineDispatcher() {
 
     fun hold() = synchronized(waiting) { isHeld = true }
 
-    fun release() = synchronized(waiting) {
+    /** With [newestFirst], what began last runs first, as threads of their own can do it. */
+    fun release(newestFirst: Boolean = false) = synchronized(waiting) {
         isHeld = false
-        waiting.toList().also { waiting.clear() }
+        (if (newestFirst) waiting.reversed() else waiting.toList()).also { waiting.clear() }
     }.forEach(Runnable::run)
 }
 

@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
 import app.shkriuss.core.testing.acceptReadsOfShown
 import app.shkriuss.core.testing.refuseReadsOfShown
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -51,17 +53,20 @@ class ItemFormViewModelTest(private val threads: Threads) {
 
     private fun ItemFormViewModel.awaitClosed() = state.await { it.form == null }
 
-    /** The form of a new item, open. */
-    private fun newItem(placeId: String = NO_PLACE): ItemFormViewModel = parts.form().also {
-        it.openNew(placeId)
-        it.awaitForm()
+    /** The form that [tap] opens, once that tap is over: for a moment after its form shows, another tap would still do nothing. */
+    private fun opened(tap: ItemFormViewModel.() -> Unit): ItemFormViewModel = parts.form().also { form ->
+        val jobs = form.viewModelScope.coroutineContext.job.children
+        val before = jobs.toSet()
+        form.tap()
+        form.awaitForm()
+        eventually { jobs.all { it in before } }
     }
 
+    /** The form of a new item, open. */
+    private fun newItem(placeId: String = NO_PLACE): ItemFormViewModel = opened { openNew(placeId) }
+
     /** The form of the item [id], open and with its photos read. */
-    private fun edit(id: String): ItemFormViewModel = parts.form().also {
-        it.openEdit(id)
-        it.awaitForm()
-    }
+    private fun edit(id: String): ItemFormViewModel = opened { openEdit(id) }
 
     /** Taps on the item [id] until its form opens: a tap right after another form showed finds that one still being opened. */
     private fun ItemFormViewModel.tapUntilOpen(id: String) = eventually {
