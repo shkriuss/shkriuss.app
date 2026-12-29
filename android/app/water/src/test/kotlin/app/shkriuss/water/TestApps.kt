@@ -24,6 +24,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 
 /** The name of the app in keys, as `WaterApp` has it. */
 private val WATER: AppName = WaterServices.APP_NAME
@@ -54,6 +58,8 @@ class TestWater(
     val syncApp: FakeSyncApp = FakeSyncApp(),
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
     databaseFile: DatabaseFile = WaterDatabase.file(app),
+    /** Where the services work off the main thread, such as the reads of the keys. */
+    work: CoroutineContext = Dispatchers.IO,
 ) {
     /** What the app class hands to the screens. */
     val services: WaterServices = WaterServices(
@@ -67,6 +73,7 @@ class TestWater(
         // The keys of the test's app class, as `WaterApp` passes its own.
         crypto = (app as SecurityHost).crypto,
         zone = { ZoneOffset.UTC },
+        work = work,
         syncApp = syncApp,
     )
 
@@ -123,6 +130,48 @@ class AppLockOnWaterApp : AppLockOnForTests(WATER), WaterTestApp {
 /** Water's app class with the app lock off, for screenshots and tests of the screens. */
 class UnlockedWaterApp : UnlockedAppForTests(WATER), WaterTestApp {
     override val test: TestWater by lazy { TestWater(this) }
+}
+
+/** Work off the main thread that a test can hold back, as on a phone whose hardware keys are slow. */
+class HeldWork : CoroutineDispatcher() {
+    private var isHeld = false
+    private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        synchronized(this) {
+            if (isHeld) {
+                held += context to block
+                return
+            }
+        }
+        Dispatchers.IO.dispatch(context, block)
+    }
+
+    /** From now on work waits for [goOn]. */
+    @Synchronized
+    fun hold() {
+        isHeld = true
+    }
+
+    /** Whether something waits. */
+    @Synchronized
+    fun isWaiting(): Boolean = held.isNotEmpty()
+
+    /** The work that waits runs, and so does all that comes later. */
+    fun goOn() {
+        val now = synchronized(this) {
+            isHeld = false
+            held.toList().also { held.clear() }
+        }
+        now.forEach { (context, block) -> Dispatchers.IO.dispatch(context, block) }
+    }
+}
+
+/** Water's app class with the app lock off, whose [work] a test can hold back. */
+class HeldWorkWaterApp : UnlockedAppForTests(WATER), WaterTestApp {
+    val work: HeldWork = HeldWork()
+
+    override val test: TestWater by lazy { TestWater(this, work = work) }
 }
 
 /**

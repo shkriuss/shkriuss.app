@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
@@ -72,7 +73,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
             }
         }
     }
-    BackupFlow(models.backup, models.sync, firstNeed)
+    BackupFlow(models.backup, firstNeed, WaterBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

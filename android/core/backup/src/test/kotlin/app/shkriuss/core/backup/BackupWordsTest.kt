@@ -1,0 +1,270 @@
+package app.shkriuss.core.backup
+
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.testing.tap
+import java.time.LocalDateTime
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+/**
+ * The words of each dialog of a backup and a restore, to the letter, in an
+ * app named "Lists" that counts lists, and what its buttons do. No screen,
+ * no key and no file is needed: a test gives the step. [BackupFlowTest]
+ * has the way from one step to the next.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BackupWordsTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(PlainActivity()).around(compose)
+
+    private var step by mutableStateOf<BackupStep?>(null)
+    private var restores = 0
+    private var closes = 0
+
+    /** Shows the dialog of [step], on a phone that shows times as in "14:05", or with [clock] "12" as in "2:05 PM". */
+    private fun show(clock: String = "24") {
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, clock)
+        compose.setContent { WithLists { BackupDialog(step, LISTS, onRestore = { restores++ }, onClose = { closes++ }) } }
+    }
+
+    private fun showStep(next: BackupStep?) {
+        step = next
+        compose.waitForIdle()
+    }
+
+    private fun assertDialogs(count: Int) = compose.onAllNodes(isDialog()).assertCountEquals(count)
+
+    private fun assertButtons(vararg buttons: String) {
+        compose.onAllNodes(hasClickAction()).assertCountEquals(buttons.size)
+        buttons.forEach { compose.onNode(hasText(it) and hasClickAction()).assertExists() }
+    }
+
+    private fun questionWith(lists: Long) = BackupStep.Question(
+        LocalDateTime.of(2026, 11, 13, 14, 5),
+        lists,
+        BackupSummary(dataVersion = 1, madeAt = 1, records = lists, files = 0, notDeleted = mapOf("list" to lists)),
+    )
+
+    @Test
+    fun withNothingToSayNoDialogShows() {
+        show()
+
+        assertDialogs(0)
+    }
+
+    @Test
+    fun eachEndHasItsTitleItsTextAndOneButtonThatClosesIt() {
+        show()
+        ENDS.forEachIndexed { index, (end, title, text) ->
+            showStep(end)
+
+            compose.onNode(hasText(title)).assert(isHeading())
+            compose.onNode(hasText(text)).assertExists()
+            assertButtons("OK")
+            compose.tap("OK")
+            assertEquals("OK closes: $end", index + 1, closes)
+            showStep(null)
+            assertDialogs(0)
+        }
+        assertEquals(0, restores)
+    }
+
+    @Test
+    fun whileTheAppWorksTheDialogHasNoButtonAndBackDoesNotCloseIt() {
+        show()
+        listOf(
+            BackupStep.Writing to "Writing the backup",
+            BackupStep.Checking to "Checking the backup",
+            BackupStep.Restoring to "Restoring the backup",
+        ).forEach { (work, words) ->
+            showStep(work)
+
+            compose.onNode(hasText(words)).assertExists()
+            assertButtons()
+            pressBack()
+            assertDialogs(1)
+        }
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun theQuestionSaysWhenTheBackupWasMadeAndHowManyRecordsItHolds() {
+        show()
+        // The test's phone is set to American English.
+        listOf(
+            0L to "Made on November 13, 2026, 14:05. It holds 0 lists.",
+            1L to "Made on November 13, 2026, 14:05. It holds 1 list.",
+            1_250L to "Made on November 13, 2026, 14:05. It holds 1,250 lists.",
+        ).forEach { (lists, facts) ->
+            showStep(questionWith(lists))
+
+            compose.onNode(hasText("Restore this backup?")).assert(isHeading())
+            compose.onNode(hasText("$facts A restore cannot undo a deletion or an edit you made after the backup.")).assertExists()
+            assertButtons("Cancel", "Restore")
+        }
+    }
+
+    @Test
+    fun restoreLeavesTheQuestionUntilTheNextStepShows() {
+        show()
+        showStep(questionWith(2))
+
+        compose.tap("Restore")
+
+        assertEquals(1, restores)
+        assertEquals("the restore closes it, not the button", 0, closes)
+        assertDialogs(1)
+        showStep(BackupStep.Restoring)
+        compose.onNode(hasText("Restore this backup?")).assertDoesNotExist()
+        compose.onNode(hasText("Restoring the backup")).assertExists()
+    }
+
+    @Test
+    fun cancelAndBackCloseTheQuestionAndRestoreNothing() {
+        show()
+        showStep(questionWith(2))
+        compose.tap("Cancel")
+        assertEquals(1, closes)
+
+        showStep(null)
+        showStep(questionWith(2))
+        pressBack()
+
+        assertEquals(2, closes)
+        assertEquals(0, restores)
+    }
+
+    /** Back while a dialog shows: it goes to the dialog's window. */
+    private fun pressBack() {
+        val window = ShadowDialog.getLatestDialog() as ComponentDialog
+        compose.runOnUiThread { window.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "de-rDE")
+    fun aDialogFollowsTheLanguageAndTheClockOfThePhone() {
+        show(clock = "12")
+
+        showStep(questionWith(1_250))
+
+        // Android may put a narrow space before "PM".
+        val text = compose.onNode(hasText("Made on", substring = true)).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        assertEquals("Made on 13. November 2026, 2:05 PM. It holds 1.250 lists.", text.replace('\u202f', ' ').substringBefore(" A restore"))
+    }
+
+    @Test
+    fun datesTimesAndNumbersFollowThePhone() {
+        val resources = ListsResources(RuntimeEnvironment.getApplication().resources)
+        val made = LocalDateTime.of(2026, 11, 13, 14, 5)
+        val uk = BackupWordsFormat(resources, Locale.UK, is24Hour = true)
+        val us = BackupWordsFormat(resources, Locale.US, is24Hour = false)
+
+        assertEquals("13 November 2026, 14:05", uk.madeAt(made))
+        assertEquals("November 13, 2026, 2:05 PM", us.madeAt(made).replace('\u202f', ' '))
+        assertEquals("1,250 lists", uk.counted(LISTS.counted, 1_250))
+        assertEquals("1.250 lists", BackupWordsFormat(resources, Locale.GERMANY, is24Hour = true).counted(LISTS.counted, 1_250))
+        assertEquals("more than the quantity of a plural can say", "4,294,967,297 lists", uk.counted(LISTS.counted, 4_294_967_297))
+    }
+
+    private companion object {
+        /** Each way a backup or a restore can end, with the title and the text of its dialog. */
+        val ENDS: List<Triple<BackupStep, String, String>> = listOf(
+            Triple(BackupStep.Written(1), "Backup written", "The backup is written and checked. It holds 1 list."),
+            Triple(BackupStep.Written(1_250), "Backup written", "The backup is written and checked. It holds 1,250 lists."),
+            Triple(
+                BackupStep.WrittenNotUsable,
+                "This backup cannot be used",
+                "Lists wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.",
+            ),
+            Triple(
+                BackupStep.WrittenNotChecked,
+                "Backup written, not checked",
+                "The backup is written. Lists could not read the file again to check it. To check it, choose Restore a backup, pick the file, " +
+                    "and cancel at the question.",
+            ),
+            Triple(
+                BackupStep.NotWritten,
+                "The backup could not be written",
+                "Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can " +
+                    "delete it. If you saved over an older backup, check that file with Restore a backup first.",
+            ),
+            Triple(
+                BackupStep.NoKeys,
+                "No backup was made",
+                "Lists cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, " +
+                    "and you can delete it. If you saved over an older backup, check that file with Restore a backup first.",
+            ),
+            Triple(BackupStep.Restored, "Backup restored", "For every record, the newest edit stays."),
+            Triple(
+                BackupStep.Refused(BackupAnswer.NotABackup),
+                "Not a backup",
+                "The file is something else, for example a photo. Pick the backup file. Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Refused(BackupAnswer.NewerVersion),
+                "Made by a newer version of Lists",
+                "The backup comes from a newer version of Lists than the one on this phone. Update Lists, then restore. Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Refused(BackupAnswer.OtherApp("notes")),
+                "Backup of another app",
+                "This is a backup of the app “notes”. Open the app the backup is from. Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Refused(BackupAnswer.OtherRecoveryKey(KeyId(0x0a1b2c3d))),
+                "Needs another recovery key",
+                "The backup was made with other recovery words than Lists has. The short name of the key it needs is 0a1b2c3d. Restore it in an " +
+                    "app that is set up with those words. Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Refused(BackupAnswer.NoKeysNow),
+                "No keys",
+                "Lists is not set up with a recovery key yet, or the phone was locked. Set up the recovery key, unlock the phone, and try again. " +
+                    "Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Refused(BackupAnswer.Damaged),
+                "Damaged or changed",
+                "The file is cut short or was changed. Use another copy of the backup. Nothing in Lists has changed.",
+            ),
+            Triple(BackupStep.NotRead, "The file could not be read", "Nothing in Lists has changed. Try again."),
+            Triple(
+                BackupStep.NoRoom,
+                "Not enough room on the phone",
+                "A restore needs free room for about the size of the backup. Nothing in Lists has changed.",
+            ),
+            Triple(
+                BackupStep.Unreadable,
+                "Lists cannot read this backup",
+                "It holds something this version of Lists cannot read. Nothing in Lists has changed.",
+            ),
+        )
+    }
+}

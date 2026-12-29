@@ -45,8 +45,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   `src/testFixtures/`, give the tests of other modules real keys
   ([Test fixtures](#test-fixtures)).
 - `android/core/backup/`: the backup file of an app: writing, checking
-  and restoring it. See
-  [backup-format.md](../architecture/backup-format.md).
+  and restoring it, with the section and the dialogs an app shows for
+  it. See [backup-format.md](../architecture/backup-format.md).
 - `android/core/security/`: the recovery key screens and the security
   screen that every app uses. See
   [security-screens.md](../architecture/security-screens.md).
@@ -224,7 +224,7 @@ too.
 |---|---|
 | `shkriuss.android.application` | Apps: SDK levels, build types, lint, warnings as errors, reproducible-build settings, the APK rules check and the graphics-path check. `check` also runs the [tests of the build checks](#tests-of-the-build-checks). |
 | `shkriuss.android.library` | Libraries: SDK levels, lint, warnings as errors. |
-| `shkriuss.android.compose` | Compose compiler, Compose BOM, Compose test library. |
+| `shkriuss.android.compose` | Compose compiler, Compose BOM, Compose test library. `core/backup` keeps the BOM out of what it brings to an app: its build file says why. |
 | `shkriuss.android.unit-test` | JUnit 4 and Robolectric, offline. In an app, it tells the tests where the app's merged manifest is, and the merged manifest of every variant ([Shared test helpers](#shared-test-helpers)). |
 | `shkriuss.android.screenshot-test` | Roborazzi. Applies the unit-test plugin too. |
 | `shkriuss.android.instrumented-test` | Tests on an emulator, in `src/androidTest/`: the project's own test runner, JUnit 4 and `core/testing`. Tests in `src/sharedTest/` run on the JVM and on the emulator ([emulator-tests.md](emulator-tests.md), [ADR 0028](../adr/0028-instrumented-tests-own-runner-and-shell-steps.md)). The [instrumented test suite check](#instrumented-test-suite-check). |
@@ -491,7 +491,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 15 test classes with 144 tests. They are the items of
+- `core/backup` has 17 test classes with 162 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -544,6 +544,18 @@ second build must write the same mapping file, or the release stops. See
     was picked last and not after **Cancel**, and what opens once the
     recovery key is there: only after the keys were read, and one screen
     at a time.
+  - `BackupWordsTest` shows each dialog of a backup and a restore in a
+    made-up app, "Lists", and compares every word, what each button
+    does, and the numbers, dates and times in the phone's language and
+    clock. The words of the app come from the test, because a library has
+    no resources of its own for its unit tests.
+  - `BackupFlowTest` shows the section "Backup" and the dialogs on one
+    screen of that app, and taps through a backup and a restore with the
+    documents of the test file picker, and through a backup without a
+    recovery key.
+    It checks the notes, that leaving the picker shows nothing, that the
+    app lock opens its screen, also over a dialog, and that sync goes on
+    through the function of the app.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other
@@ -805,7 +817,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 16 test classes with 309 tests: the units, the
+- `feature/water` has 17 test classes with 308 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -872,6 +884,8 @@ second build must write the same mapping file, or the release stops. See
     has a name, a
     notice and a licence text, and that each licence text has the
     SHA-256 that [third-party.md](third-party.md) records.
+    `BackupPartsTest` checks that the sections "Backup" and "Security" of
+    Settings show nothing until the keys were read.
 - `app/water` has eight test classes on the JVM, and one on the
   emulator. Most of their tests are screenshots.
   - `EveryScreenIsBehindTheAppLockTest` also locks the app over each
@@ -907,11 +921,11 @@ second build must write the same mapping file, or the release stops. See
     with the switch of sync, the pokes after each write and **Open Sync**.
   - `WaterBackupScreensTest`: the rows of Backup and Security and what
     each opens, the first-need dialog and "go on after", a backup and a
-    restore on the screen through `TestDocuments`, the answers, the
-    Licences screen, where a notice beside the list opens at its top,
-    TalkBack labels and touch targets. It reads the
-    intent of the file picker from Robolectric and hands the result
-    back as the picker would.
+    restore on the screen through `TestDocuments`, the answers, that the
+    file picker waits until the keys were read, the Licences screen,
+    where a notice beside the list opens at its top, TalkBack labels and
+    touch targets. It reads the intent of the file picker from
+    Robolectric and hands the result back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the

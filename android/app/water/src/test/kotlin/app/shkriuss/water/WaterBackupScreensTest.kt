@@ -1,6 +1,7 @@
 package app.shkriuss.water
 
 import android.content.Intent
+import android.os.Looper
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -80,7 +82,7 @@ class WaterBackupScreensTest {
         scenario = ActivityScenario.launch(WaterActivity::class.java)
         compose.waitForText(words(R.string.water_other_amount))
         compose.tap(R.string.water_settings)
-        compose.waitForText(words(R.string.water_make_backup))
+        compose.waitForText(words(BackupR.string.backup_make_backup))
     }
 
     private fun securityWords(id: Int): String = words(id)
@@ -103,14 +105,14 @@ class WaterBackupScreensTest {
     fun withARecoveryKeyThereIsNoNoteAndTheRowsSayTheirState() {
         openSettings()
 
-        assertNotShown(words(R.string.water_backup_note_no_key))
-        assertNotShown(words(R.string.water_backup_note_unfinished))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
         compose.onNode(hasContentDescription("Recovery key, Set up") and hasClickAction()).assertExists()
         compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
-        listOf(R.string.water_section_backup, R.string.water_section_security, R.string.water_section_about).forEach {
+        listOf(BackupR.string.backup_section, R.string.water_section_security, R.string.water_section_about).forEach {
             compose.onNode(hasText(words(it))).assert(isHeading())
         }
-        listOf(R.string.water_make_backup, R.string.water_restore_backup, R.string.water_licences).forEach {
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, R.string.water_licences).forEach {
             compose.onNode(hasText(words(it)) and hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         }
     }
@@ -120,12 +122,12 @@ class WaterBackupScreensTest {
     fun withNoRecoveryKeyTheNoteSaysWhenItIsSetUpAndTheRowsStayEnabled() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.water_backup_note_no_key))).assertExists()
-        assertTrue("the note is text, not a button", compose.onAllNodes(hasText(words(R.string.water_backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasText(words(BackupR.string.backup_note_no_key))).assertExists()
+        assertTrue("the note is text, not a button", compose.onAllNodes(hasText(words(BackupR.string.backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty())
         compose.onNode(hasContentDescription("Recovery key, Not set up")).assertExists()
         compose.onNode(hasContentDescription("App lock, Off")).assertExists()
-        compose.onNode(hasText(words(R.string.water_make_backup)) and hasClickAction()).assertExists()
-        compose.onNode(hasText(words(R.string.water_restore_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
     }
 
     @Test
@@ -133,10 +135,10 @@ class WaterBackupScreensTest {
     fun afterASetupThatStoppedTheNoteAndTheRowSaySo() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.water_backup_note_unfinished))).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_note_unfinished))).assertExists()
         compose.onNode(hasContentDescription("Recovery key, Setup not finished")).assertExists()
 
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_finish_title))
         compose.tap(securityWords(SecurityR.string.sec_first_need_open_security))
         assertEquals(SecurityActivity::class.java.name, openedScreen())
@@ -168,6 +170,27 @@ class WaterBackupScreensTest {
 
     // A backup.
 
+    /** Reading them also ends a pending move of the file keys, and while one is pending no backup is made. */
+    @Test
+    @Config(application = HeldWorkWaterApp::class)
+    fun theFilePickerOpensOnlyOnceTheKeysWereReadAgain() {
+        val work = (testApp as HeldWorkWaterApp).work
+        openSettings()
+        work.hold()
+
+        compose.tap(BackupR.string.backup_make_backup)
+        // The next work of Water off the main thread is the read of its keys.
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            work.isWaiting()
+        }
+        compose.waitForIdle()
+        assertNull("the file picker waits for the keys", scenario.openedForResult())
+
+        work.goOn()
+        compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
+    }
+
     @Test
     fun aBackupGoesToTheFilePickerWithTheSuggestedNameAndSaysHowManyDrinksItHolds() {
         seed {
@@ -178,7 +201,7 @@ class WaterBackupScreensTest {
         }
         openSettings()
 
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         assertEquals("application/octet-stream", picker.type)
@@ -186,23 +209,23 @@ class WaterBackupScreensTest {
 
         compose.theOpenedScreenCloses(scenario, picked = document)
 
-        compose.waitForText(words(R.string.water_backup_written_title))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         compose.onNode(hasText("The backup is written and checked. It holds 2 drinks.")).assertExists()
         assertTrue(TestDocuments.file(BACKUP_NAME).length() > 0)
-        compose.tap(R.string.water_ok)
-        assertNotShown(words(R.string.water_backup_written_title))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_written_title))
     }
 
     @Test
     fun leavingTheFilePickerWritesNothingAndShowsNothing() {
         openSettings()
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
 
         compose.theOpenedScreenCloses(scenario, picked = null)
 
-        assertNotShown(words(R.string.water_backup_writing))
-        assertNotShown(words(R.string.water_backup_written_title))
+        assertNotShown(words(BackupR.string.backup_writing))
+        assertNotShown(words(BackupR.string.backup_written_title))
         assertTrue(TestDocuments.file(BACKUP_NAME).length() == 0L)
     }
 
@@ -223,23 +246,23 @@ class WaterBackupScreensTest {
         writeABackup()
         openSettings()
 
-        compose.tap(R.string.water_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         assertEquals("every file is offered: storage apps name the type differently", "*/*", picker.type)
         compose.theOpenedScreenCloses(scenario, picked = document)
 
-        compose.waitForText(words(R.string.water_restore_question_title))
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         compose.onNode(
             // The date is in the phone's format; the test's phone is set to American English.
             hasText("Made on November 13, 2026, 14:05. It holds 2 drinks. A restore cannot undo a deletion or an edit you made after the backup."),
         ).assertExists()
-        compose.onNode(hasText(words(R.string.water_cancel)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_cancel)) and hasClickAction()).assertExists()
 
-        compose.tap(R.string.water_restore)
+        compose.tap(BackupR.string.backup_restore)
 
-        compose.waitForText(words(R.string.water_restored_title))
-        compose.tap(R.string.water_ok)
-        assertNotShown(words(R.string.water_restored_title))
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_restored_title))
         assertEquals(listOf(500, 250), drinks().map { it.amountMl })
         compose.waitUntil(5_000) { pokes.get() == 4 }
     }
@@ -253,14 +276,14 @@ class WaterBackupScreensTest {
         seed { deleteDrink(drink.id) }
         openSettings()
 
-        compose.tap(R.string.water_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         compose.theOpenedScreenCloses(scenario, picked = document)
-        compose.waitForText(words(R.string.water_restore_question_title))
-        compose.tap(R.string.water_cancel)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+        compose.tap(BackupR.string.backup_cancel)
 
-        assertNotShown(words(R.string.water_restore_question_title))
-        assertNotShown(words(R.string.water_restored_title))
+        assertNotShown(words(BackupR.string.backup_restore_question_title))
+        assertNotShown(words(BackupR.string.backup_restored_title))
         assertEquals(emptyList<Int>(), drinks().map { it.amountMl })
     }
 
@@ -269,14 +292,14 @@ class WaterBackupScreensTest {
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
 
-        compose.tap(R.string.water_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         compose.theOpenedScreenCloses(scenario, picked = TestDocuments.uri("photo.jpg"))
 
-        compose.waitForText(words(R.string.water_refused_not_a_backup_title))
-        compose.onNode(hasText(words(R.string.water_refused_not_a_backup_text))).assertExists()
-        compose.tap(R.string.water_ok)
-        assertNotShown(words(R.string.water_refused_not_a_backup_title))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
+        compose.onNode(hasText(words(BackupR.string.backup_refused_not_a_backup_text, "Water"))).assertExists()
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_refused_not_a_backup_title))
     }
 
     // The recovery key when first needed.
@@ -286,7 +309,7 @@ class WaterBackupScreensTest {
     fun aBackupWithNoRecoveryKeyAsksFirstAndGoesOnToTheFilePickerWithoutAnotherTap() {
         openSettings()
 
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_set_up_title))
         compose.onNode(hasText(securityWords(SecurityR.string.sec_first_need_backup_text))).assertExists()
         assertNull("nothing is opened before the user chooses", scenario.openedForResult())
@@ -300,14 +323,14 @@ class WaterBackupScreensTest {
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         compose.waitFor(hasContentDescription("Recovery key, Set up"))
-        assertNotShown(words(R.string.water_backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
     }
 
     @Test
     @Config(application = NewWaterApp::class)
     fun leavingTheFlowWithoutAKeyLeavesSettingsAsItWas() {
         openSettings()
-        compose.tap(R.string.water_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_set_up_title))
         compose.tap(securityWords(SecurityR.string.sec_first_need_have_one))
         assertEquals(EnterRecoveryKeyActivity::class.java.name, openedScreen())
@@ -324,7 +347,7 @@ class WaterBackupScreensTest {
     fun aRestoreWithNoRecoveryKeyAsksForTheWordsAndGoesOnToTheFilePicker() {
         openSettings()
 
-        compose.tap(R.string.water_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_enter_title))
         assertNotShown(securityWords(SecurityR.string.sec_first_need_create))
         compose.tap(securityWords(SecurityR.string.sec_first_need_enter))

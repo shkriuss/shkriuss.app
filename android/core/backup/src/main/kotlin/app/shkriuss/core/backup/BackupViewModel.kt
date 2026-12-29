@@ -37,7 +37,7 @@ data class BackupScreen(
 
 /**
  * The ViewModel of backup and restore, the same in every app that uses
- * [BackupRunner].
+ * [BackupRunner]. [BackupFlow] draws what it says.
  *
  * A backup, a restore and the app lock need the recovery key. Whether the
  * app has one is asked by the first-need dialog of `core/security`
@@ -49,8 +49,9 @@ data class BackupScreen(
  * about them, as each time the app's screen starts, and first ends a
  * pending move of the file keys or goes on with it
  * ([BackupRunner.finishPendingFileKeyMove]). While one is pending, no
- * backup is made. Keys that cannot be read now must not stop it: it
- * returns, and leaves what Settings shows.
+ * backup is made. So it returns only once the read has ended, and never
+ * just starts one: the next screen opens when it returns. Keys that cannot
+ * be read now must not stop it: it returns, and leaves what Settings shows.
  */
 class BackupViewModel(
     private val backups: BackupRunner,
@@ -83,7 +84,7 @@ class BackupViewModel(
      * of the first-need dialog is: so only one screen opens.
      */
     fun goOn(need: RecoveryKeyNeed) {
-        // Sync goes on in the Sync section, which the screen calls for it (SyncSectionViewModel.keysAreThere of core/sync-client).
+        // Sync goes on through a function of the app, which BackupFlow calls instead.
         if (need == RecoveryKeyNeed.SYNC || goingOn) return
         goingOn = true
         viewModelScope.launch(work) {

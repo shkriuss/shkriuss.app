@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of the section Backup in the Settings of an app, and of the
+    dialogs of a backup and a restore (docs/apps/water/spec.md, "Backup and
+    restore screens"), the same in every app that uses them. The app gives
+    its name, such as "Water", and how many records a backup holds, such as
+    "2 drinks" (BackupWords).
+
+    In a dialog that says how a backup or a restore ended, %1$s is always
+    the app's name, but for backup_written_text.
+-->
+<resources>
+    <!-- Backup, in Settings. The note is text, not a button; it shows only while the app has no recovery key. -->
+    <string name="backup_section">Backup</string>
+    <string name="backup_note_no_key">Backups are locked with a recovery key. You set it up when you make your first backup.</string>
+    <string name="backup_note_unfinished">Finish setting up your recovery key to make backups.</string>
+    <string name="backup_make_backup">Make a backup</string>
+    <string name="backup_restore_backup">Restore a backup</string>
+
+    <!-- The dialogs of a backup and a restore. While it works, a progress circle with one of these three. -->
+    <string name="backup_writing">Writing the backup</string>
+    <string name="backup_checking">Checking the backup</string>
+    <string name="backup_restoring">Restoring the backup</string>
+    <string name="backup_ok">OK</string>
+    <!-- A backup is read again and checked right after it is written (the owner's decision). -->
+    <string name="backup_written_title">Backup written</string>
+    <!-- %1$s is how many records the backup holds, such as "2 drinks". -->
+    <string name="backup_written_text">The backup is written and checked. It holds %1$s.</string>
+    <string name="backup_not_usable_title">This backup cannot be used</string>
+    <string name="backup_not_usable_text">%1$s wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.</string>
+    <string name="backup_not_checked_title">Backup written, not checked</string>
+    <string name="backup_not_checked_text">The backup is written. %1$s could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question.</string>
+    <string name="backup_not_written_title">The backup could not be written</string>
+    <string name="backup_not_written_text">Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <string name="backup_no_keys_title">No backup was made</string>
+    <string name="backup_no_keys_text">%1$s cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <!-- The question before a restore. %1$s is when the backup was made (backup_made_at), and %2$s how many records it holds. -->
+    <string name="backup_restore_question_title">Restore this backup?</string>
+    <string name="backup_restore_question_text">Made on %1$s. It holds %2$s. A restore cannot undo a deletion or an edit you made after the backup.</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_cancel">Cancel</string>
+    <!-- A date and a time in the phone's format: "13 November 2026, 14:05". -->
+    <string name="backup_made_at">%1$s, %2$s</string>
+    <string name="backup_restored_title">Backup restored</string>
+    <string name="backup_restored_text">For every record, the newest edit stays.</string>
+    <!-- When the app does not take a file: the answers of docs/user/backup.md. In each case nothing has changed. -->
+    <string name="backup_refused_not_a_backup_title">Not a backup</string>
+    <string name="backup_refused_not_a_backup_text">The file is something else, for example a photo. Pick the backup file. Nothing in %1$s has changed.</string>
+    <string name="backup_refused_newer_title">Made by a newer version of %1$s</string>
+    <string name="backup_refused_newer_text">The backup comes from a newer version of %1$s than the one on this phone. Update %1$s, then restore. Nothing in %1$s has changed.</string>
+    <string name="backup_refused_other_app_title">Backup of another app</string>
+    <!-- %2$s is the short name of that app, such as notes. -->
+    <string name="backup_refused_other_app_text">This is a backup of the app “%2$s”. Open the app the backup is from. Nothing in %1$s has changed.</string>
+    <string name="backup_refused_other_key_title">Needs another recovery key</string>
+    <!-- %2$s is the short name of a recovery key, eight digits from 0 to f. -->
+    <string name="backup_refused_other_key_text">The backup was made with other recovery words than %1$s has. The short name of the key it needs is %2$s. Restore it in an app that is set up with those words. Nothing in %1$s has changed.</string>
+    <string name="backup_refused_no_keys_title">No keys</string>
+    <string name="backup_refused_no_keys_text">%1$s is not set up with a recovery key yet, or the phone was locked. Set up the recovery key, unlock the phone, and try again. Nothing in %1$s has changed.</string>
+    <string name="backup_refused_damaged_title">Damaged or changed</string>
+    <string name="backup_refused_damaged_text">The file is cut short or was changed. Use another copy of the backup. Nothing in %1$s has changed.</string>
+    <string name="backup_not_read_title">The file could not be read</string>
+    <string name="backup_not_read_text">Nothing in %1$s has changed. Try again.</string>
+    <string name="backup_no_room_title">Not enough room on the phone</string>
+    <string name="backup_no_room_text">A restore needs free room for about the size of the backup. Nothing in %1$s has changed.</string>
+    <string name="backup_unreadable_title">%1$s cannot read this backup</string>
+    <string name="backup_unreadable_text">It holds something this version of %1$s cannot read. Nothing in %1$s has changed.</string>
+</resources>

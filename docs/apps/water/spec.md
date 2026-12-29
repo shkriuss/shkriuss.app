@@ -496,10 +496,12 @@ says.
 
 ### Backup and restore screens
 
-Built with `core/backup`: its `BackupRunner` gives each step, and its
-`BackupViewModel` says which one shows. Each step is one dialog.
-`WaterScreens` draws them once, after the destinations, so they do not
-depend on the destination that shows.
+Built with `core/backup`: its `BackupRunner` gives each step, its
+`BackupViewModel` says which one shows, and its `BackupFlow` draws it.
+Each step is one dialog. Water gives its name and the words "42 drinks";
+every other word is the same in each app. `WaterScreens` draws the
+dialogs once, after the destinations, so they do not depend on the
+destination that shows.
 
 Make a backup:
 

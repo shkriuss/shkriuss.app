@@ -98,7 +98,7 @@ internal fun SettingsContent(
         }
 
         // The three sections show together, so that none comes in above a row a finger is on.
-        if (syncSection.loaded) BackupAndSecuritySections(keysNow, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_sync_app_name)) }
+        if (syncSection.loaded) BackupAndSecuritySections(keysNow, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_app_name)) }
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)

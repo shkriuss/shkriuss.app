@@ -67,7 +67,7 @@ fun ComposeTestRule.tap(@StringRes id: Int) = tap(words(id))
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.water.R.string.water_version))
-    waitForText(words(app.shkriuss.feature.water.R.string.water_make_backup))
+    waitForText(words(app.shkriuss.core.backup.R.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
 }
