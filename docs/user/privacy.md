@@ -36,10 +36,12 @@ the app starts empty. So update the app.
 
 In Notes, Budget and Meals, what you delete is cleared from that file
 once its **Undo** ends. In rare cases an old copy of a few words can stay
-in the file: while the file is larger than 100 MB, while the phone is
-nearly full, while the file has a fault, or after the app stopped three
-times in a row while it cleared the file. The app shows that copy
-nowhere. It is in no backup and is not synced.
+in the file. The app shows that copy nowhere. It is in no backup and is
+not synced. Notes clears such copies too, from version 1.1.2 on, and
+Budget and Meals from their next version on. After that, one can stay
+only while the file is larger than 100 MB, while the phone is nearly
+full, while the file has a fault, or after the app stopped three times in
+a row while it cleared the file.
 
 ### Catalog
 

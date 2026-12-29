@@ -207,7 +207,9 @@ If the phone's screen lock is removed while the app lock is on:
 5. If you no longer have the words, open the app's **Settings**, tap
    **Recovery key**, and tap **I do not have those words**. You can then
    create a new recovery key, or enter other words. What you typed stays.
-   The app's files stay closed for good, so look for the words first
+   The app's files stay closed for good, so look for the words first.
+   Notes has this button from version 1.1.2 on, and the other apps from
+   their next version on
    ([If you no longer have the words](recovery-key.md#if-you-no-longer-have-the-words)).
 
 If the app was unlocked when the screen lock was removed, it keeps its
@@ -218,7 +220,9 @@ files open, and says that the app lock is off.
 The lock screen first asks you to try again. If that fails too, it says
 that the file is damaged. Then tap **Enter the words to repair** and
 enter your 24 words. The files open again, and the app lock is off. The
-app says so, and you can turn it on again.
+app says so, and you can turn it on again. Older versions do not ask you
+to try again first: Notes before version 1.1.2, and the other apps until
+their next version.
 
 Sometimes the damage hides whether the app lock is on, or the phone
 cannot read the key file at all. The app then

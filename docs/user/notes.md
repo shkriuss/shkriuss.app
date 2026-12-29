@@ -118,10 +118,9 @@ opens. Pick one file or several.
   1 GB of files. Notes tries at most 42 files of one pick. It says which
   files were not added, and why.
 - While a file is added, its row says "Adding ticket.jpg", with a bar.
-- From the next version on, Notes does not add a file that came
-  incomplete from the app you picked it in: "Could not read ticket.jpg.
-  Pick it again." If Notes says so each time, save the file on the phone
-  first, and add it from there.
+- Notes does not add a file that came incomplete from the app you picked
+  it in: "Could not read ticket.jpg. Pick it again." If Notes says so
+  each time, save the file on the phone first, and add it from there.
 - Each file shows under the text, under **Files**: a small picture for
   an image, its name and its size. Its **More** button has **Save a
   copy** and **Remove**. **Remove** says "File removed", with **Undo**.
@@ -144,10 +143,10 @@ A file that cannot be opened says why in its row:
 Before you remove a damaged file, try to get it back:
 
 1. Restore a backup that holds it, if you have one. That can bring the
-   file back. From the next version on, a restore replaces the damaged
-   copy while the file's row says "This file is damaged". After Notes was
-   closed, open the image, or tap **Save a copy**, once first, so that
-   Notes finds the damage again.
+   file back: a good copy in the backup replaces the damaged one while
+   the file's row says "This file is damaged". After Notes was closed,
+   open the image, or tap **Save a copy**, once first, so that Notes
+   finds the damage again.
 2. If it still says so and sync is on, tap **Save a copy** for it on
    your other phones. It may be whole there.
 3. Then tap **Remove** here, and add the file again, from that copy or
@@ -208,10 +207,9 @@ Make a backup:
    and enter the same 24 words. Otherwise tap **Create a recovery key**.
 3. Android's file picker opens, with a name such as
    `notes-2026-11-24.shkbackup`. Pick a place and tap **Save**.
-4. From the next version on, Notes first reads every file and checks
-   that it is whole: "Checking your files". If you leave Notes or it
-   locks meanwhile, it waits, and goes on when you are back and have
-   unlocked it.
+4. Notes first reads every file and checks that it is whole: "Checking
+   your files". If you leave Notes or it locks meanwhile, it waits, and
+   goes on when you are back and have unlocked it.
 5. Notes writes the backup, reads it again and checks it, with a bar and
    the percent. The screen stays on meanwhile. It says "Backup written",
    and how many notes and files the backup holds.
@@ -219,19 +217,17 @@ Make a backup:
 - Before a backup, Notes deletes for good what is still deleted, so a
   backup never holds a deleted note. If it cannot, no backup is made:
   "Notes could not finish deleting some notes first. Try again."
-- A file that is not on this phone, or whose stored copy has the wrong
-  length, is left out of the backup. The note keeps it, and the dialog
-  says how many files are not in the backup. A file that sync brought
-  before its note is in neither the backup nor that count until its
-  note is here: wait for the note before you rely on such a backup.
-- From the next version on, a file that is damaged in another way, or
-  that the phone cannot read, is left out and counted too. If you see
-  that count, keep your older backups: they may still hold the file. Save
-  the new backup beside them, not over one of them.
-- In version 1.1.1, a file damaged in another way goes into the backup as
-  it is, and a file that the phone cannot read stops every backup. Notes
-  finds such damage only when it opens the file. Keep the original of a
-  file you need.
+- A file that is not on this phone, that is damaged, or that the phone
+  cannot read, is left out of the backup. The note keeps it, and the
+  dialog says how many files are not in the backup. If you see that
+  count, keep your older backups: they may still hold the file. Save the
+  new backup beside them, not over one of them.
+- A file that sync brought before its note is in neither the backup nor
+  that count until its note is here: wait for the note before you rely on
+  such a backup.
+- Version 1.1.1 and older ones did not check the files first, so their
+  backups can hold a damaged file as a good one. Make a new backup after
+  the update.
 - A backup holds all your files, so it is about as large as they are:
   1 GB of files makes a backup of about 1 GB. Writing and checking it
   takes a while. Keep Notes open until it is done. If Android stops
@@ -337,6 +333,15 @@ cannot allow a phone to join a server: update Notes first. It works as
   that phone syncs.
 - If your phone is full while a file comes, the file waits. Sync goes
   on where it stopped at a later run, once there is room.
+- If the phone cannot read one of your files, only that file waits. Your
+  notes and other files sync all the same.
+- If two of your phones hold different copies of one file, the storage of
+  one of them has damaged it. Notes keeps the copy on this phone until it
+  has read it, while it is open and unlocked. A good copy stays. A
+  damaged one is replaced by the one on your server.
+- **Update Notes on all your phones.** A phone with version 1.1.1 or
+  1.1.0 does not check its copy first: there, sync can put a damaged copy
+  in the place of a good one.
 - When Notes has files to move and Sync waits for Wi-Fi, the line under
   the switch says "Files wait for Wi-Fi.". Turn on **Files on mobile
   data** in the Sync app to move them now.
@@ -432,9 +437,9 @@ was lost before that.
 ## If Notes cannot use its keys
 
 Notes keeps its keys in a few small files on this phone. A fault of the
-phone's storage can take them away, and in very rare cases Notes 1.1.0
-and 1.0.0 could delete one themselves. The text of your notes needs none
-of these keys. You notice it when:
+phone's storage can damage them or take them away, and in very rare cases
+Notes 1.1.0 and 1.0.0 could delete one themselves. The text of your notes
+needs none of these keys. You notice it when:
 
 - each file says "Notes cannot open its files now. Open Recovery key in
   Settings.", or
@@ -442,64 +447,52 @@ of these keys. You notice it when:
   its keys now."
 
 First restart the phone and open Notes again. If the fault passed,
-everything works as usual.
+everything works as usual. If not, update Notes if there is a newer
+version: version 1.1.1 and older ones do not always have a button for the
+24 words.
 
-If you had no recovery key before that, the files you had attached never
-open again. Set up your recovery key now. If another app of ours has
-one, use the same 24 words
-([One key for every app](recovery-key.md#one-key-for-every-app)). The
-old files then say "This file can no longer be opened". Remove them, and
-add them again from their originals. New files open as usual.
+If you had a recovery key, your 24 words bring the keys back:
 
-If you had a recovery key, your 24 words bring the keys back. Only files
-whose keys Notes was still moving to it can stay closed
+1. If the phone has no screen lock, set one first: without it, the button
+   for the words can be missing. Then, in **Settings**, tap **Recovery
+   key**.
+2. If the screen says that this phone still keeps the words, and you do
+   not find your paper, tap **Show the recovery key** and write them
+   down.
+3. Tap the button for the words, and type them. It is **Enter the
+   words**, **Enter the words to finish**, **Enter the words to repair**
+   or **Enter the words to keep it here**. If the screen has **Get the
+   keys from** another app, that works too, with no words to type.
+4. If the screen says that Notes has no recovery key yet, tap **I have a
+   recovery key**, and type your words. Do not tap **Create a recovery
+   key**: a new key does not open your old files.
+5. Your files open again, and backups work again. If the app lock is off,
+   turn it on again.
+
+Only files whose keys Notes was still moving to your recovery key can
+stay closed
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
 
-**First have your 24 words in front of you.** If you do not find them,
-an app of ours that keeps the same recovery key can show them
-([See the words again](recovery-key.md#see-the-words-again)). If no app
-can, stop here, and do not clear Notes' storage: no backup opens without
-the words, so you would lose everything. From the next version on, Notes
-can go on with a new recovery key instead. Your notes stay, but files
-that do not open now then stay closed for good
-([If you no longer have the words](recovery-key.md#if-you-no-longer-have-the-words)).
+If you do not find the words, look first whether another app of ours can
+show them ([See the words again](recovery-key.md#see-the-words-again)).
+If no app can, Notes can mostly go on with a new recovery key: tap **I
+do not have those words**. Your notes stay. Files that do not open now
+then stay closed for good.
+[If you no longer have the words](recovery-key.md#if-you-no-longer-have-the-words)
+says when that button is missing. Do not clear Notes' storage without the
+words: no backup opens without them, so you would lose everything.
 
-1. If the phone has no screen lock, set one: without it, the button for
-   the words can be missing. In **Settings**, tap **Recovery key**. If
-   the screen has one of these buttons, tap it and type your words:
-   **Enter the words to keep it here**, **Enter the words to repair**,
-   **Enter the words to finish**, **I have a recovery key** or, from the
-   next version on, **Enter the words**. If it has **Get the keys from**
-   another app, that works too, with no words to type. Do not tap
-   **Create a recovery key**: a new key does not open your old files.
-   After the words, your files open again, and you are done. If the app
-   lock is off, turn it on again.
-2. If the screen has only **Show the recovery key**, version 1.1.1 does
-   not take the words there. The next version does: if there is one,
-   update Notes and do step 1. If not, tap that button, and check that
-   the 24 words on your paper are the same. If the paper is lost, write
-   them down again. The next steps need them.
-3. Make a backup. Go on with step 4 only if all of this is so: Notes
-   says "The backup is written and checked.", it names no file that is
-   not in the backup, and Settings has no section **Damaged file**. If
-   Notes says "Backup written, not checked", save the backup in another
-   place and try again. If any of this still is not so, go to step 5.
-4. Clear Notes' storage ([Your data](#your-data)), and restore that
-   backup as on a new phone
-   ([Back up and restore](#back-up-and-restore)). Then turn on sync and
-   the app lock again if you used them. You are done.
-5. Do not clear Notes' storage. Your notes and files stay on the phone.
-   One last way is left: remove the phone's screen lock in Android's
-   settings, and set it again. **Enter the words to keep it here** then
-   shows: do step 1. This has a price. The app lock of all our apps is
-   off then, and none of them keeps the recovery key any more
-   ([The app lock](app-lock.md#if-the-screen-lock-was-removed)). If the
-   app lock of Meals was on, its photos stay closed until you enter its
-   24 words there: check first that you have them. Android removes your
-   fingerprints, and some other apps, such as banking, may ask you to
-   set them up again.
+If you had no recovery key, the files you had attached never open again.
+If the screen behind **Recovery key** has **Give up these files**, tap it
+first. Then set up your recovery key. If another app of ours has one, use
+the same 24 words
+([One key for every app](recovery-key.md#one-key-for-every-app)). The old
+files then say "This file can no longer be opened". Remove them, and add
+them again from their originals. New files open as usual.
 
-We tried steps 4 and 5 only in tests, not on a real phone.
+What the screen says in each case, and what to do if a key file is
+damaged or cannot be read, is in
+[If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing).
 
 ## TalkBack
 
@@ -583,7 +576,7 @@ backup, and that no photo in Meals says "Not on this phone".
 
 ## Known problems
 
-Version 1.1.1 has these known problems and limits.
+Version 1.1.2 has these known problems and limits.
 
 Not known yet:
 
@@ -636,46 +629,45 @@ Limits of backups:
 14. If Android stops Notes while it writes a large backup in the
     background, no backup was made, and Notes shows nothing about it.
     Make it again, with Notes on the screen.
-15. A file that is damaged but has the right length stays damaged after
-    a restore of a good copy of it: a restore brings no stored copy for
-    a file whose stored copy has the right length. The next version
-    replaces it ([Files](#files)): keep the file and the backup until
-    then, or go on with the next step for a damaged file. Removing it and
-    restoring again does not bring it back, because the removal is the
-    newer edit.
+15. A restore replaces a damaged file only if Notes has found the damage
+    since it was opened: when its row says "This file is damaged"
+    ([Files](#files)). Removing the file and restoring again does not
+    bring it back, because the removal is the newer edit.
+16. Notes reads each file once more while it writes a backup. If the
+    phone's storage hands over a wrong byte just then, a damaged copy
+    goes into the backup, and Notes does not notice.
 
 Limits of deleting:
 
-16. What a deletion clears can stay in blocks the phone's storage
+17. What a deletion clears can stay in blocks the phone's storage
     keeps, under Android's encryption, out of reach of apps.
 
 Other:
 
-17. When the phone's storage is completely full, a save or an added
+18. When the phone's storage is completely full, a save or an added
     file can fail. What was saved before stays. Free some room on the
     phone.
-18. Never type your real recovery words into a preview build of a pull
+19. Never type your real recovery words into a preview build of a pull
     request. Use test words.
-19. Two dialogs have no screenshot test, because a test cannot reach
+20. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" when Notes cannot use its keys, and the
     answer "No keys" of a restore. Their words were not checked at a
     large font size.
-20. Where the note has little room, as on a phone held sideways with the
+21. Where the note has little room, as on a phone held sideways with the
     keyboard open, "Could not save the note. Notes tries again." scrolls
     away with the title. So it is out of sight while you write at the end
     of a long note. "A note has at most 100,000 characters." scrolls
     there too: it stands under the end of the text.
-21. If you paste a text in which another app cut an emoji in half, the
+22. If you paste a text in which another app cut an emoji in half, the
     character after the half can change when Notes saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
-22. If the keys of Notes are gone from this phone, but the phone still
-    keeps your recovery key, the screen behind **Recovery key** has no
-    button to enter your 24 words. The next version has one. Until then
-    there is another way
-    ([If Notes cannot use its keys](#if-notes-cannot-use-its-keys)).
+23. If a damaged copy of a file reached your server before a good one,
+    sync can bring the damaged copy to a phone that has none. A phone
+    that has the good copy keeps it. [Files](#files) says how to get the
+    file back from there.
 
-Not in version 1.1.1:
+Not in version 1.1.2:
 
 - Folders, tags, colours, an order you choose, and a grid.
 - Links, tables, code, quotes, nested lists, more heading levels,
