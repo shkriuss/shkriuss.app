@@ -411,7 +411,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 35 test classes with 459 tests. They are the items 1
+- `core/crypto` has 35 test classes with 467 tests. They are the items 1
   to 8 and 10 to 18 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -1767,7 +1767,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 347 tests: the schema,
+- `feature/meals` has 15 test classes with 348 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of

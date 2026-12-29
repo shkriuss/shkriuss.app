@@ -199,9 +199,9 @@ class AppLockTest {
     }
 
     @Test
-    fun aStopRightAfterFileKeyIsUnderTheLockKeyLeavesTheOldKeyForTheNextStart() {
+    fun aStopRightAfterFileKeyIsUnderTheLockKeyLeavesTheOldKeyForAStartThatCanOpenTheFiles() {
         // The old no-prompt key is deleted last. If the app stops before that, no file
-        // names the old key any more, and the next start deletes it.
+        // names the old key any more, and a start deletes it once backup opens under another key.
         val fixture = appWithKeys()
         val app = fixture.app
         val failing = object : HardwareKeys by app.hardware {
@@ -211,6 +211,11 @@ class AppLockTest {
         AppLock(vault).beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
         assertTrue("shk.unlocked.1" in app.hardware.existing())
 
+        app.hardware.phoneLocked = true
+        app.open()
+        assertTrue("while the phone is locked, nothing shows which key backup needs", "shk.unlocked.1" in app.hardware.existing())
+
+        app.hardware.phoneLocked = false
         val later = app.open()
         assertEquals(AppLockState.ON, later.appLock.state())
         assertEquals(setOf("shk.background.1", "shk.unlocked.2", "shk.lock.1"), app.hardware.existing())
@@ -332,6 +337,23 @@ class AppLockTest {
         assertEquals(HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.BACKUP))
         assertFilesOpen(later, fixture)
         assertRecordsWork(later, fixture)
+    }
+
+    /** Its file cannot be under the old key, so it does not hold the app lock back, for good if its storage is broken. */
+    @Test
+    fun anUnreadableKeptRecoveryKeyDoesNotStopTheTurnOn() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        app.open().setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+        app.breakStorageUnder(KeysetName.RECOVERY)
+
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(crypto.setup.checkAllWords(recoveryKey)!!).finish()
+
+        assertEquals(AppLockState.ON, crypto.appLock.state())
+        assertEquals(setOf("shk.background.1", "shk.unlocked.2", "shk.lock.1", "shk.recovery.1"), app.hardware.existing())
+        assertFilesOpen(crypto, fixture)
+        assertRecordsWork(app.open(), fixture)
     }
 
     @Test

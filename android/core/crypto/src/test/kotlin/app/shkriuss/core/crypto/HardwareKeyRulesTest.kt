@@ -39,6 +39,19 @@ class HardwareKeyRulesTest {
             assertEquals(KeySetupResult.STORED, it.open().setup.storeDerivedKeys(recoveryKey))
         }
 
+    /** An app whose only keyset file is that of [name]. So no other file keeps the hardware key it is under. */
+    private fun appWithOnly(name: KeysetName): TestApp {
+        val app = appWithKeys()
+        app.open().setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+        listOf(KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY_KEPT).forEach { kept ->
+            app.vault.locked { app.vault.wrapAndStore(kept, TestKeys.derived(recoveryKey).fileKey, unlocked(1)) }
+        }
+        KeysetName.entries.filter { it != name }.forEach { assertTrue(File(app.folder, it.text).delete()) }
+        app.open()
+        assertEquals("$name", setOf(app.keyOf(name)!!.alias), app.hardware.existing())
+        return app
+    }
+
     private fun background(number: Int) = HardwareKeyRef(HardwareKeyKind.BACKGROUND, number)
 
     private fun unlocked(number: Int) = HardwareKeyRef(HardwareKeyKind.UNLOCKED, number)
@@ -273,6 +286,83 @@ class HardwareKeyRulesTest {
         assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
     }
 
+    /** A new key is made beside a file that no key of its kind may wrap. If the try then fails, that file must not keep the key for good. */
+    @Test
+    fun rule7AnUnreadableFileKeepsOnlyKeysOfTheKindsThatMayWrapIt() {
+        val app = appWithKeys()
+        for (name in KeysetName.entries) for (kind in HardwareKeyKind.entries) {
+            val unused = HardwareKeyRef(kind, 7)
+            app.hardware.put(unused, ByteArray(32))
+            app.unreadable = setOf(name)
+            app.open(start = false)
+            app.vault.deleteIfUnnamed(unused)
+            assertEquals("$name, $kind", kind.mayWrap(name), unused.alias in app.hardware.existing())
+        }
+    }
+
+    /** A wrong read gives a file that names another hardware key, or none. The key that the file really names is still in use. */
+    @Test
+    fun rules7And8OneWrongReadDeletesNoKey() {
+        val wrongReads = mapOf<String, (ByteArray) -> ByteArray>(
+            "another key" to TestApp::namesAnotherHardwareKey,
+            "only zeros" to { ByteArray(it.size) },
+        )
+        for ((what, wrong) in wrongReads) for (name in KeysetName.entries) for (n in 1..4) {
+            val app = appWithOnly(name)
+            val keys = app.hardware.existing()
+            val named = app.keyOf(name)!!
+
+            app.misreadOnce(name, n, wrong)
+            app.open()
+            assertEquals("$name, read $n gives $what, at start", keys, app.hardware.existing())
+
+            app.misreadOnce(name, n, wrong)
+            app.vault.deleteIfUnnamed(named)
+            assertEquals("$name, read $n gives $what", keys, app.hardware.existing())
+        }
+    }
+
+    /** A wrong copy of a file in the phone's memory: every read gives it, until the file is read from storage again. */
+    @Test
+    fun rule8AStartDeletesNoKeyForANameThatStaysWrong() {
+        for (name in KeysetName.entries) {
+            val app = appWithOnly(name)
+            val keys = app.hardware.existing()
+            app.hardware.put(app.keyOf(name)!!.copy(number = 9), ByteArray(32))
+
+            app.readsWrong = { read, bytes -> if (read == name) TestApp.namesAnotherHardwareKey(bytes) else bytes }
+            repeat(3) { app.open() }
+            assertTrue("$name: ${app.hardware.existing()}", app.hardware.existing().containsAll(keys))
+
+            app.readsWrong = null
+            app.open()
+            assertEquals("$name: with the file read well, only the key that nothing needs goes", keys, app.hardware.existing())
+        }
+    }
+
+    @Test
+    fun rule8AKeyStaysWhileAFileThatMayNeedItDoesNotOpen() {
+        val hurts = mapOf<String, (TestApp) -> Unit>(
+            "damaged" to { File(it.folder, "backup").run { writeBytes(readBytes().also { bytes -> bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte() }) } },
+            "without its key" to { it.hardware.lose(unlocked(1)) },
+            "under a key that Android refuses now" to { it.hardware.phoneLocked = true },
+        )
+        for ((what, hurt) in hurts) {
+            val app = appWithKeys()
+            app.hardware.put(unlocked(5), ByteArray(32))
+            app.hardware.put(background(5), ByteArray(32))
+            hurt(app)
+            app.open()
+            assertTrue("backup $what: it may need this key", "shk.unlocked.5" in app.hardware.existing())
+            assertFalse("backup $what: it never needs this one", "shk.background.5" in app.hardware.existing())
+
+            app.hardware.phoneLocked = false
+            assertEquals(what, KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            app.open()
+            assertFalse("backup $what, then whole again", "shk.unlocked.5" in app.hardware.existing())
+        }
+    }
+
     @Test
     fun rule4NoKeyIsMadeWhileAFileThatMayNameItsNumberCannotBeRead() {
         val app = appWithKeys()
@@ -292,6 +382,22 @@ class HardwareKeyRulesTest {
 
         app.readFails = null
         assertEquals(background(2), app.vault.newKey(HardwareKeyKind.BACKGROUND))
+    }
+
+    @Test
+    fun rule4AFileThatCannotBeReadStopsOnlyTheKindsThatItCouldName() {
+        val app = appWithKeys()
+        for (name in KeysetName.entries) for (kind in HardwareKeyKind.entries) {
+            app.unreadable = setOf(name)
+            app.open(start = false)
+            val answer = try {
+                app.hardware.lose(app.vault.newKey(kind))
+                null
+            } catch (refused: BlobException) {
+                refused.answer
+            }
+            assertEquals("$name, $kind", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW.takeIf { kind.mayWrap(name) }, answer)
+        }
     }
 
     @Test

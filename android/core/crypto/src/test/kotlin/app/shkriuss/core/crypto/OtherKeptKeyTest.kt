@@ -212,11 +212,11 @@ class OtherKeptKeyTest {
     /** The app has a kept key whose words nobody saw. One look at its file gives wrong bytes just when the user keeps the app's own key. */
     @Test
     fun oneWrongReadDoesNotReplaceAKeyWhoseWordsNobodySaw() {
-        for (n in 1..4) {
+        for (wrong in listOf<(ByteArray) -> ByteArray>({ ByteArray(it.size) }, TestApp::namesAnotherHardwareKey)) for (n in 1..4) {
             val app = appThatKeepsAnotherKey()
             val before = recoveryFile(app).readBytes()
             val crypto = app.open()
-            app.misreadOnce(KeysetName.RECOVERY, n)
+            app.misreadOnce(KeysetName.RECOVERY, n, wrong)
 
             val step = try {
                 crypto.setup.beginKeepRecoveryKey(own)

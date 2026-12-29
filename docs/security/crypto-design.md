@@ -461,13 +461,15 @@ destroying it.
    So the exact alias is asked for first, and the next number is taken
    if a key is there. If the Keystore cannot say, nothing is made. A
    number can come back after its key was deleted and no file names it.
-   - A keyset file that Android cannot read may name any number. So
-     nothing is made then, unless proven words are about to write over
-     that very file. The new number is then higher by 1,000 and a random
-     number below a million. The unreadable file may name a key that is
-     gone, also one that an earlier repair made this way. If a stop comes
-     in between and the file can be read again, it does not name the new
-     key.
+   - A keyset file that Android cannot read may name any number, but only
+     of the kinds of key that can wrap it. So no key of such a kind is
+     made then, unless proven words are about to write over that very
+     file. The new number is then higher by 1,000 and a random number
+     below a million. The unreadable file may name a key that is gone,
+     also one that an earlier repair made this way. If a stop comes in
+     between and the file can be read again, it does not name the new
+     key. An unreadable `recovery` stops only a new Recovery guard, and
+     holds no words back.
 5. Making, replacing and deleting hardware keys and keyset files happens
    one step at a time, under one lock in the app. A prompt that waits for
    the user does not hold that lock, so sync goes on behind it.
@@ -494,7 +496,12 @@ destroying it.
      that the phone may be full. The answer above would send the user to
      a recovery key that the app does not have.
 7. An old hardware key is deleted only after every keyset it wrapped is
-   safely stored under another key.
+   safely stored under another key. Right before, the app looks twice at
+   which keys the keyset files name, because one wrong read can show
+   another key than the file does. While Android cannot read a file that
+   this kind of key can wrap, the key stays. A file of another kind does
+   not count, as in rule 4: a key is made beside it, and each try that
+   failed would leave one behind.
 8. At start, the app deletes hardware keys of its own that no keyset
    file names. It does this only if it could read the header of every
    keyset file. It deletes only keys that the Keystore's list shows. A
@@ -505,6 +512,26 @@ destroying it.
      it is not there. The list of the folder does not count as proof:
      when Android cannot read the folder to its end, the list is short or
      empty, and nothing says so.
+   - The header is not enough. A wrong copy of a file in the phone's
+     memory names the same wrong key at every read, and the key that the
+     file needs would go. So the contents must show it too, for each file
+     that such a key can wrap: it opens under another key, or it is
+     missing for certain. Nobody can open a file under a Lock key or a
+     Recovery guard without the prompt, so there the key that the file
+     names must exist. While one of these files is damaged, has lost its
+     key or cannot be opened now, the unused key stays for a later start.
+     Rule 7 does without this. The app has just written a file there, and
+     an old Unlocked key must go when the app lock is turned on.
+   - So if the app stopped right before the last step of turning the app
+     lock on, or the Keystore did not delete the old Unlocked key there,
+     this key stays until a start finds the phone unlocked and the other
+     files whole, such as `backup`. The owner chose that. To use this
+     key, somebody needs an old copy of `file-key` from the phone's
+     storage. A key that is deleted by mistake can close files for good.
+   - While the header of one file cannot be read, a try that fails can
+     leave its new key behind, as when the phone is too full to store a
+     keyset. Such keys open nothing. They go by this rule once every
+     header can be read, and stay if that file is never readable again.
    - A `.tmp` file that a stopped or failed write left behind does not
      count, also when it cannot be deleted now
      ([Where keys are stored](#where-keys-are-stored)). A hardware key
@@ -1485,10 +1512,12 @@ good, because nothing records that the last step is still due. In this
 order a stop at any point is harmless:
 
 - Before step 5 the app lock is off and every keyset opens. A key that
-  was made and that no file names yet is deleted at the next start
+  was made and that no file names yet is deleted at a later start
   (rule 8).
-- After step 5 no file names the old key. If step 6 did not happen, the
-  next start deletes it (rule 8). That is so too if storage goes on
+- After step 5 no file names the old key. If step 6 did not happen, a
+  later start deletes it, as soon as the header of every keyset file can
+  be read, and every other file that the key could wrap opens under
+  another key or is missing (rule 8). That is so too if storage goes on
   failing at the end of step 5, with the new file in place (rule 6): the
   app lock is on, and a power loss could still bring the old file back,
   which only the old key opens (rule 7).
@@ -2146,6 +2175,8 @@ a finished one lost. A user who cannot give them can start over:
      held, and start over is offered, or will be once the user has looked
      at the words that this phone keeps. The new words would close those
      files for good without a word, and start over warns first (point 3).
+     While Android cannot read that kept key, the answer is "not usable
+     now", unless the note names the new words already.
 
    Other words answer "a different recovery key", or that a file is
    damaged or cannot be read now. Where start over is not offered again,
@@ -2310,7 +2341,7 @@ But the 24 words can write the file again.
      words bring back. It is never written over then, and the answer
      stays "not usable now".
 4. A new hardware key gets a number that the unreadable file cannot name
-   (rule 4). The hardware key of that file is deleted at the next start
+   (rule 4). The hardware key of that file is deleted at a later start
    (rule 8).
 5. `file-key` is stored under the Unlocked key, also if it was under a
    Lock key: nobody could tell. The app lock is off then, and the end of
@@ -2421,7 +2452,7 @@ There is no rotation by calendar. Keys change on these events.
 | Key | Changes when | How |
 |---|---|---|
 | Lock key | The app lock is turned on. A new key each time. | See "Turning it on". It is deleted when the lock is turned off. |
-| Unlocked key | The app lock is turned on, so that the old no-prompt copy of `file-key` can never be opened | Make the key with the next number. Wrap its other keysets with it. Replace their files. Delete the old key last, after `file-key` is under the Lock key. A stop in the middle leaves the old key in use, or named by no file and deleted at the next start. See "Turning it on". |
+| Unlocked key | The app lock is turned on, so that the old no-prompt copy of `file-key` can never be opened | Make the key with the next number. Wrap its other keysets with it. Replace their files. Delete the old key last, after `file-key` is under the Lock key. A stop in the middle leaves the old key in use, or named by no file. Then a start deletes it, once the other files show that none needs it (rule 8). See "Turning it on". |
 | Any hardware key | It was lost | A new key with the next number. There is nothing to wrap again: the keysets it held are gone and are derived again from the words, or handed over again. See "When things change". |
 | File key | The file's content changes | A new key and a new stream. The old stream and key are dropped with the old content. |
 | Random `file-key` key | The app gets a recovery key | See "The file-key keyset without a recovery key" |
@@ -2886,10 +2917,14 @@ constructor, and the tests pass a software one with the same byte layout.
     the app lock on or off, and after one read that fails it stays as it
     is; other words and words without a proof change nothing; a
     `file-key` without a `record` file is never written over; the number
-    of a new hardware key; a stop at each step, after which the old file
-    can be read again; and every mix of whole, damaged, missing and
-    unreadable files among the four, with the note and without; a note
-    that cannot be read, whatever became of `record`. In
+    of a new hardware key, and which files stop one or keep an unused
+    one; an unreadable `recovery` beside each loss, which holds no words
+    back, and uses of a `file-key` that only memory holds beside it,
+    which leave no key behind when they fail; a stop at each step, after
+    which the old file can be read again; and
+    every mix of whole, damaged, missing and unreadable files among the
+    four, with the note and without; a note that cannot be read, whatever
+    became of `record`. In
     `UnreadableKeysetsTest` and `HardwareKeyRulesTest`, and for the
     screens in `MissingKeyFilesTest` of `core/security`.
 18. A `file-key` or `file-key-old` in memory whose file is damaged. It is
@@ -3076,7 +3111,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | Sealing file keys again in the database | Its own `RecordWriter` function, `sealFileKeyAgain`, built with Notes, the first app that stores files. |
 | How the code asks whether a hardware key exists, and how it lists keys | Two more direct calls: `KeyStore.getKey` for "exists" and `KeyStore.aliases` for the list. Tink's `hasKey` is not used. A list is never proof that a key is gone, a key is made only after its exact alias was asked for, and rule 8 deletes only keys the list shows. The emulator tests check it. |
 | A setup that stopped half way, then a different recovery key | Nothing is stored unless every derived keyset that is stored already, and the note of the recovery key, fit the given recovery key. A `backup` that opens, and a `file-key` that is exactly the derived one, go before the note, the second only if that closes no older files that start over would warn of. A user who cannot give the same words can start over (open question 11, below). |
-| The order of steps when the app lock is turned on | Move first: the new key and the other keysets first, then the Lock key and the prompt, then `file-key`, and the old key is deleted last. |
+| The order of steps when the app lock is turned on | Move first: the new key and the other keysets first, then the Lock key and the prompt, then `file-key`, and the old key is deleted last. If the app stops before that, the old key waits until the files show that none needs it (rule 8). |
 | How a user starts over after a setup that stopped half way (open question 11) | An explicit start over. The old file keys join `file-key-old`, and the `backup` of the unfinished setup is copied aside and written over. It is an exception to rule 2, and the page says why it is safe ([Starting over without the words](#starting-over-without-the-words)). |
 | A user who lost key files and the 24 words (open question 11) | May start over with a new recovery key, after a warning that the app's files can then never be opened again. Without the words nothing brings them back, and without start over the app could never make a backup or take a file again. The apps offer it whichever of `record`, `backup` and `file-key` is gone, or only their hardware keys ([Starting over without the words](#starting-over-without-the-words), step 1). |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset or, if none opens, the key ID in the note of the recovery key. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |

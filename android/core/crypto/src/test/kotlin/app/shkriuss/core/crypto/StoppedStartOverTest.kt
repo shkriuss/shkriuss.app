@@ -202,11 +202,33 @@ class StoppedStartOverTest {
         assertEquals(KeySetupResult.STORED, keeps.app.open().setup.storeDerivedKeys(keeps.app.open().setup.beginShowRecoveryKey().finish()))
         listOf(2, 3).forEach { assertTrue("a kept key: file $it", opens(keeps.app.open(), it, keeps.wrapped.getValue(it))) }
 
+        assertTheNewWordsWaitForAKeptKeyThatCannotBeRead()
+
         val stuck = stoppedBeforeBackup(setOf(KeysetName.RECORD)).app
         assertTrue(File(stuck.folder, "file-key-old").delete())
         stuck.breakStorageUnder(KeysetName.BACKUP)
         assertEquals("no start over beside an unreadable backup", false, stuck.open().status().canStartOver)
         assertEquals(KeySetupResult.STORED, stuck.open().setup.storeDerivedKeys(new))
+    }
+
+    /** The kept key may hold the old words, so nothing is closed while Android cannot read it. New words that the note names need no answer. */
+    private fun assertTheNewWordsWaitForAKeptKeyThatCannotBeRead() {
+        val app = stoppedBeforeBackup(setOf(KeysetName.BACKUP), kept = true).app
+        assertTrue(File(app.folder, "file-key-old").delete())
+        val readAgain = app.breakStorageUnder(KeysetName.RECOVERY)
+        val before = app.snapshot()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.open().setup.storeDerivedKeys(new) })
+        assertEquals(before, app.snapshot())
+        assertTrue("a keeper of the new key may still try", app.open().setup.mayTakeKeysOf(new.keyId.toString()))
+        readAgain()
+        assertEquals(KeySetupResult.DIFFERENT_RECOVERY_KEY, app.open().setup.storeDerivedKeys(new))
+
+        val noted = (1..12).firstNotNullOf { stop ->
+            stoppedStartOver(setOf(KeysetName.BACKUP), stop, kept = true)?.app?.takeIf { it.vault.notedKeyId() == new.keyId }
+        }
+        listOf("file-key-old", "backup").forEach { assertTrue(File(noted.folder, it).delete()) }
+        noted.breakStorageUnder(KeysetName.RECOVERY)
+        assertEquals(KeySetupResult.STORED, noted.open().setup.storeDerivedKeys(new))
     }
 
     private fun ByteArray.changed(at: Int): ByteArray = copyOf().also { it[at] = (it[at].toInt() xor 0x40).toByte() }
