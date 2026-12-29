@@ -79,9 +79,10 @@ with no meal are left out.
 - **Save** stores the meal and says "Meal added" for a new one. A meal
   needs only its kind, date and time. **Cancel** closes the form and
   stores nothing.
-- If you changed something, or a new meal could not be saved, **Back**,
-  a swipe down or a tap outside the form asks "Discard your changes?",
-  with **Discard** and **Keep editing**.
+- If you changed something, if a photo is still being added, or if a new
+  meal could not be saved, **Back**, a swipe down or a tap outside the
+  form asks "Discard your changes?", with **Discard** and **Keep
+  editing**.
 - **Delete**, on a meal you edit, closes the form and says "Meal
   deleted", with **Undo**. Its photos go with it.
 - If a save fails, the form stays as it is and says "Could not save the
