@@ -523,11 +523,15 @@ destroying it.
      Rule 7 does without this. The app has just written a file there, and
      an old Unlocked key must go when the app lock is turned on.
    - So if the app stopped right before the last step of turning the app
-     lock on, the old Unlocked key stays until a start finds the phone
-     unlocked and the other files whole, such as `backup`. The owner
-     chose that. To use this key, somebody needs an old copy of
-     `file-key` from the phone's storage. A key that is deleted by
-     mistake can close files for good.
+     lock on, or the Keystore did not delete the old Unlocked key there,
+     this key stays until a start finds the phone unlocked and the other
+     files whole, such as `backup`. The owner chose that. To use this
+     key, somebody needs an old copy of `file-key` from the phone's
+     storage. A key that is deleted by mistake can close files for good.
+   - While the header of one file cannot be read, a try that fails can
+     leave its new key behind, as when the phone is too full to store a
+     keyset. Such keys open nothing. They go by this rule once every
+     header can be read, and stay if that file is never readable again.
    - A `.tmp` file that a stopped or failed write left behind does not
      count, also when it cannot be deleted now
      ([Where keys are stored](#where-keys-are-stored)). A hardware key
@@ -1511,11 +1515,12 @@ order a stop at any point is harmless:
   was made and that no file names yet is deleted at a later start
   (rule 8).
 - After step 5 no file names the old key. If step 6 did not happen, a
-  later start deletes it, as soon as every other file that it could wrap
-  opens under another key or is missing (rule 8). That is so too if
-  storage goes on failing at the end of step 5, with the new file in
-  place (rule 6): the app lock is on, and a power loss could still bring
-  the old file back, which only the old key opens (rule 7).
+  later start deletes it, as soon as the header of every keyset file can
+  be read, and every other file that the key could wrap opens under
+  another key or is missing (rule 8). That is so too if storage goes on
+  failing at the end of step 5, with the new file in place (rule 6): the
+  app lock is on, and a power loss could still bring the old file back,
+  which only the old key opens (rule 7).
 - If the prompt is cancelled, the app lock stays off and the new Lock
   key is deleted. The other keysets already sit under the new key of
   step 2. The next try has nothing to move.
@@ -2914,8 +2919,9 @@ constructor, and the tests pass a software one with the same byte layout.
     `file-key` without a `record` file is never written over; the number
     of a new hardware key, and which files stop one or keep an unused
     one; an unreadable `recovery` beside each loss, which holds no words
-    back, and tries that fail beside it, which leave no key behind; a
-    stop at each step, after which the old file can be read again; and
+    back, and uses of a `file-key` that only memory holds beside it,
+    which leave no key behind when they fail; a stop at each step, after
+    which the old file can be read again; and
     every mix of whole, damaged, missing and unreadable files among the
     four, with the note and without; a note that cannot be read, whatever
     became of `record`. In

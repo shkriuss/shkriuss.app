@@ -1234,12 +1234,13 @@ What it does not protect:
     had found Meals open. The owner accepted this case
     ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet),
     point 1).
-12. **An old copy of `file-key`, if the app stopped while the app lock
-    was turned on.** After a stop right before the last step, the old
-    key, which needs no prompt, stays until a start finds the phone
-    unlocked and the app's other key files whole. Until then, somebody
-    who reads such a copy from the phone's storage and can act as the
-    app could open it. The owner accepted this case
+12. **An old copy of `file-key`, if the last step of turning the app
+    lock on did not happen.** If the app stopped right before it, or the
+    Keystore did not delete the old key, that key, which needs no prompt,
+    stays until a start finds the phone unlocked and the app's other key
+    files whole. Until then, somebody who reads such a copy from the
+    phone's storage and can act as the app could open it. The owner
+    accepted this case
     ([crypto-design.md](crypto-design.md#turning-it-on-unlocking-turning-it-off)).
 
 Also:
