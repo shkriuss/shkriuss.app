@@ -6,6 +6,7 @@ import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
 import app.shkriuss.feature.repairs.data.PhotoEntity
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -84,8 +85,12 @@ class PhotoFilesTest {
     fun theCleanUpKeepsAPhotoThatIsStoredMeanwhile() = runBlocking {
         val photo = repairs.newPhoto()
         val work = StoppableWork().also { it.stop() }
-        val cleanUp = async(work, start = CoroutineStart.UNDISPATCHED) { files.removeUnneeded() }
-        waitUntil { work.isHolding }
+        var cleanUp: Deferred<Boolean>
+        do {
+            // One that has its answer from the database before it waits goes on at once. Then another one follows.
+            cleanUp = async(work, start = CoroutineStart.UNDISPATCHED) { files.removeUnneeded() }
+            waitUntil { work.isHolding || cleanUp.isCompleted }
+        } while (cleanUp.isCompleted)
         repairs.add(photos = listOf(photo))
         work.go()
         assertTrue(cleanUp.await())
