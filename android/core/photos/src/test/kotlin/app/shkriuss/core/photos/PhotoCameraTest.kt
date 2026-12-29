@@ -92,6 +92,8 @@ class PhotoCameraTest {
         // Another run of the app knows nothing of those cameras: the files are ones that were left.
         val nextRun = PhotoCamera(folder, AUTHORITY)
         val now = List(2) { nextRun.newCapture() }
+        // One camera is back, and its photo is not made yet.
+        now.first().end()
 
         FileInputStream(ofAnOldVersion).use { open ->
             assertTrue(nextRun.removeLeftCaptures())
@@ -100,7 +102,8 @@ class PhotoCameraTest {
 
         assertEquals(emptyList<File>(), earlier.filter { it.exists() })
         assertEquals(now.map { it.file.name }.sorted(), namesInTheFolder())
-        assertTrue(now.all { it.isWaiting && it.remove() })
+        assertTrue("The app still waits for the other camera", now.last().isWaiting)
+        assertTrue(now.all { it.remove() })
         assertTrue("Nothing to remove is done", nextRun.removeLeftCaptures())
     }
 

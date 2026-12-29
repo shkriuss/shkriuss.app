@@ -1228,7 +1228,8 @@ class ViewModelsTest {
         model.onNameChange("Soup")
         phone.database.refuseWritesTo("meal")
         model.save()
-        model.state.await { it.form?.saveFailed == true }
+        // The photos of the form open again a moment after its words. A Save before that does nothing.
+        model.state.await { it.form?.saveFailed == true && it.canAddPhotos }
 
         model.dismissSheet()
 
