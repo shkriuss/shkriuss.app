@@ -111,19 +111,22 @@ internal fun ShelfDatabase.sql(vararg statements: String) = runBlocking {
 internal fun CoroutineScope.end() {
     // Read here: in the blocks below, `coroutineContext` is their own.
     val job = coroutineContext.job
-    runBlocking { checkNotNull(withTimeoutOrNull(5_000) { job.cancelAndJoin() }) { "It did not end" } }
+    runBlocking { checkNotNull(withTimeoutOrNull(WAIT) { job.cancelAndJoin() }) { "It did not end" } }
 }
 
-/** Waits up to five seconds for a value that [isRight] accepts, while the main thread does its work. */
+/** Waits up to [WAIT] for a value that [isRight] accepts, while the main thread does its work. */
 internal fun <T> StateFlow<T>.await(isRight: (T) -> Boolean): T {
     var seen = value
     eventually({ "The last value was $seen" }) { isRight(value.also { seen = it }) }
     return seen
 }
 
-/** Waits up to five seconds until [condition] is true, while the main thread does its work. */
+/** Only a fault takes this long. One flush of a file can take seconds while other programs write to the disk, and a photo takes several. */
+private const val WAIT = 30_000L
+
+/** Waits up to [WAIT] until [condition] is true, while the main thread does its work. */
 internal fun eventually(message: () -> String = { "It did not happen" }, condition: () -> Boolean) {
-    val end = System.nanoTime() + 5_000_000_000
+    val end = System.nanoTime() + WAIT * 1_000_000
     while (true) {
         shadowOf(Looper.getMainLooper()).idle()
         if (condition()) return
