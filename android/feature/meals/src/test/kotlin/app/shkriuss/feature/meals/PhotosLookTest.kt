@@ -246,7 +246,7 @@ class PhotosLookTest {
             // In the middle of the second read of the photo, the last one of the look, sync moves in the stream it fetched.
             if (id == bad.record.id && ++reads == 4) {
                 phone.storage.failing.clear()
-                runBlocking { phone.repository.moveFetchedStreamIn(id, whole) }
+                runBlocking { phone.repository.moveFetchedStreamIn(id, whole) { true } }
             }
         }
 
@@ -270,7 +270,7 @@ class PhotosLookTest {
         val ending = CompletableFuture.supplyAsync { backUp(phone) }
 
         eventually { !gateOpen.value && phone.storage.open.get() == 0 }
-        runBlocking { phone.repository.moveFetchedStreamIn(bad.record.id, fetched) }
+        runBlocking { phone.repository.moveFetchedStreamIn(bad.record.id, fetched) { true } }
         gateOpen.value = true
 
         assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))

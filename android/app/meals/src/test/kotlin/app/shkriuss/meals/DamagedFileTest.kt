@@ -128,8 +128,8 @@ abstract class FaultyMealsApp : UnlockedAppForTests(MealsServices.APP_NAME), Mea
         val before = jobs.children.toSet()
         // Held until the jobs of the start are known: a job that they start, such as a later try of a checkpoint, is not waited for.
         gate.close()
-        test.services.start()
-        val ofTheStart = jobs.children.toSet() - before
+        val withoutEnd = test.services.start()
+        val ofTheStart = jobs.children.toSet() - before - withoutEnd
         check(ofTheStart.isNotEmpty()) { "The start has no work" }
         gate.open()
         runBlocking { withTimeout(START_MILLIS) { ofTheStart.joinAll() } }

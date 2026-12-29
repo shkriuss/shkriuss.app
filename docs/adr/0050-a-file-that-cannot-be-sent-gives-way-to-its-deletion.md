@@ -4,7 +4,8 @@
 - Date: 2026-12-15
 - Source: the owner's choice "Deletion wins", for the case that
   [pull request 222](https://github.com/shkriuss/shkriuss.app/pull/222)
-  left open
+  left open. For a file whose bytes here do not match (point 2 of the
+  decision), the owner's later choice "Keep it until read"
 
 ## Context
 
@@ -42,6 +43,11 @@
    hashes them itself before its version gives way, and bytes that
    cannot be read are kept. So a Sync app that was taken over cannot
    make a phone remove a file that it holds.
+   A file whose bytes do not match is also kept while the app has not
+   yet read it with the file's key. Only a file that the app found
+   damaged gives way to the deletion. The bytes here can be the good
+   ones, when another phone sent a damaged stream first
+   ([sync-protocol.md](../architecture/sync-protocol.md#a-stream-that-does-not-fit)).
 3. A phone that holds the stream keeps its version, as before. It sends
    the stream again and then the record, so the file comes back on every
    phone, also on one that took the deletion: its version is later than
@@ -93,7 +99,9 @@
    bytes brought it back, and then every phone ends with the file. The
    line "Has changes to send." clears, but for the case of point 7,
    which clears with **Compare everything** or the user's **Remove**,
-   and for a version that a restore brings back (consequence 3).
+   for a version that a restore brings back (consequence 3), and for one
+   whose bytes the app found damaged only after the deletion came. That
+   one waits as the version of point 7 does.
 2. A file that a phone without its bytes brought back is removed again
    on that phone, even if a third phone with the bytes had brought it
    back too and had not synced yet. Once that third phone syncs, the

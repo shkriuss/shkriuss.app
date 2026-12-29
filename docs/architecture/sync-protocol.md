@@ -1366,7 +1366,7 @@ synced.
 | To send | The IDs of records that must go to the server. Each is marked "ordinary" or "comparison". |
 | Skipped | The lowest number of a record that was skipped and may open later, the counts by reason, and the IDs of records whose damaged version was answered |
 | Comparison | Its state: none, fetching or sending. While it fetches: the IDs it has seen on the server. |
-| Streams | For each file: its stream's hash, whether the server is known to have it, whether it is to be deleted there and the number its deleted record was stored under, and how many bytes of a fetch are here |
+| Streams | For each file: its stream's hash, whether the server is known to have it, whether it is to be deleted there and the number its deleted record was stored under, whether the stream here is another one, the mark of a damaged one, and how many bytes of a fetch are here |
 | Stopped | Why the app sends nothing now, if so |
 
 They are in the same database as the records, so that a cursor and
@@ -1650,9 +1650,12 @@ Rules that keep every device ending the same:
 14. A deleted file's record that came wins over the stored version of
     that file when the stored version is not deleted, would win, and
     this device does not hold the file's stream: the stream is not on
-    this device, or does not fit the record. A stream that counts as one
-    that does not fit is hashed again first, by the data app itself, and
-    is sent again if it does fit. A stream that cannot be looked at or
+    this device, or is damaged. A stream that counts as one that does not
+    fit is hashed again first, by the data app itself, and is sent again
+    if it does fit. One that does not fit is held until the app has read
+    it with the file's key and found it damaged
+    ([A stream that does not fit](#a-stream-that-does-not-fit)): until
+    then it may be the good one. A stream that cannot be looked at or
     read now counts as held, and so does one that a restore is moving
     in, whatever the app knew of the one it replaces. A version without
     its stream could never go if it waits in **To send**: the deletion
@@ -1741,9 +1744,10 @@ cursor still moves past it.
    named, it sends nothing of that stream and says so in `streamSent`.
    The data app then hashes the stored stream itself. If that hash is
    another one too, the stored file changed after its hash was taken:
-   the app counts the stream as not on this phone, and wants it fetched
-   ([Fetching a file](#fetching-a-file)). So damaged bytes never go to
-   the server under the name of the good stream. If that hash fits, or
+   the app counts the stream as one that does not fit
+   ([A stream that does not fit](#a-stream-that-does-not-fit)). So
+   damaged bytes never go to the server under the name of the good
+   stream. If that hash fits, or
    if the file is deleted or cannot be read now, nothing changes: the
    Sync app gets no bytes of a file that the user removes meanwhile, and
    **Undo** can bring that file back. Bytes that end before the length
@@ -1752,9 +1756,16 @@ cursor still moves past it.
    nothing about it. In each of these cases the app's other files go on.
    A restore can put a whole stream in the place of a damaged one
    ([backup-format.md](backup-format.md#the-restore-rule), point 5). So
-   after a restore, an app that does this hashes again each stream that
-   did not fit. One that fits now is on this phone again: it is not
-   fetched, and it goes to the server if the server may not have it.
+   in the transaction in which it takes the records, an app that does
+   this writes down that each stream that the restore brings does not
+   fit, without a mark, and that it is not on this phone yet. After the
+   streams have moved in, it hashes again each stream that did not fit.
+   One that fits now is on this phone again: it is not fetched, and it
+   goes to the server if the server may not have it. If the app stops in
+   between, the next look at the streams settles them. While a restore
+   moves a stream in, the bytes that are still here tell nothing about
+   it: the app sends nothing of them, and a page with the file's record
+   does not make the stream count as here or as on the server.
 4. When every chunk of a stream is on the server, the Sync app calls
    `streamSent`. Only then does the file's record go into a batch.
    So an honest server never has a record whose file is missing.
@@ -1838,6 +1849,53 @@ cursor still moves past it.
    ([Notes' spec](../apps/notes/spec.md#files-that-cannot-be-opened)).
 6. The stream is still checked segment by segment when the file is
    opened, as every stream is.
+
+### A stream that does not fit
+
+The stream on a phone can be another one than the file's record names:
+right in its length, with another hash. Each of two phones that were
+restored from one backup hashes its own stream, and the storage of one
+of them may have changed a byte before. A stream can also be damaged
+later. The hash does not say which of the two streams is the good one.
+Only the file's key does, and the app may use it only while it is on the
+screen and unlocked
+([crypto-design.md](../security/crypto-design.md#keys-in-memory), point
+5). So:
+
+1. Sync never replaces a stream of the right length because of its hash
+   alone. The one here stays, is not sent, and nothing is fetched for it.
+   In the app it is the file it was. The stream that the record names
+   counts as on the server, so later versions of the record go, unless
+   the server is not known to have it.
+2. While the app is on the screen and unlocked, it reads such a stream to
+   its end with the file's key (`SyncClient.lookAtStreams`): when that
+   begins, and each time sync finds another one. Only a stream that two
+   reads find damaged is damaged. What cannot be told, because the key
+   cannot be used or the storage cannot be read, waits for the next time.
+3. A damaged stream is fetched. The app keeps a mark of its bytes, the
+   first 8 bytes of their hash, and replaces just those bytes: if others
+   are here once the fetched stream is checked, as after a restore, they
+   stay, and are read again. The mark counts only for bytes that sync
+   read just now: when the storage fails to read them, they may be
+   others, and wait for the app again.
+4. A whole one stays for good, under its own hash. It goes to the server,
+   and the phone's next version of the record names it. The version that
+   is on the server is sent again with that hash only if it wins over the
+   same version with the other hash
+   ([Conflict rules](#conflict-rules), step 2.4). Every phone follows
+   that order, so two phones that each hold a whole stream do not answer
+   each other for ever.
+5. A phone that never told anyone a hash of its stream takes the hash
+   that comes with another version of the record, also for the order of
+   conflicts. So the hash of a stream that was damaged before the first
+   sync does not win over that of the good one, if the good one was on
+   the server first.
+
+Known limits. If the damaged stream was on the server first and its hash
+is the larger one, the other phones keep it until the file's record
+changes on the phone with the good one. An app of an older version
+replaces its stream as soon as the hash is another one: Notes 1.1.1 and
+Meals 1.0.0 do.
 
 ### Removing a file
 
@@ -2331,7 +2389,12 @@ The server:
    the deletion goes out, before and after its chunks go, and when the
    user removes it again and takes that back before its bytes came. A
    stream that is missing here, which a comparison fetches. A damaged
-   stream that a restore replaced, which is sent and not fetched.
+   stream that a restore replaced, which is sent and not fetched. Two
+   phones with different streams of one file, in either order, with and
+   without a later edit: a good stream is never replaced, a damaged one
+   is once the app read it, and two good ones do not go back and forth.
+   A stream that the app cannot judge. Bytes that change between the
+   app's look and the end of a fetch.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 
@@ -2510,7 +2573,7 @@ A Sync app that was taken over, for example by a harmful library:
 | Feeds data apps bad pages. | A page is checked as if it came from a hostile server. |
 | Asks a keeper to sign an attacker's device. | The keeper's own screen names the server and asks the user, and the system prompt follows. If the user allows it: **does not fully fail**, the attacker's device is in. It gets ciphertext, and can close the server or remove devices. |
 | Closes the server, or removes every device. | Nothing on a phone is lost. The user joins again, or deploys a new server, and the devices fill it. |
-| Says that a file's bytes on a phone do not fit their hash, then gives that phone an old deletion of the file. | Before the phone's version gives way to the deletion ([Conflict rules](#conflict-rules), point 14), the data app hashes its bytes itself. Bytes that fit, or that cannot be read, are kept, and so is the version. |
+| Says that a file's bytes on a phone do not fit their hash, then gives that phone an old deletion of the file. | Before the phone's version gives way to the deletion ([Conflict rules](#conflict-rules), point 14), the data app hashes its bytes itself. Bytes that fit, or that cannot be read, are kept, and so is the version. Bytes that do not fit are kept until the app has read them with the file's key and found them damaged ([A stream that does not fit](#a-stream-that-does-not-fit)). |
 | Deletes the chunks of a file that is not deleted, with the number a page gave it. | **Does not fully fail.** The server checks only that its copy has that number, not that it is deleted. Every phone keeps its own copy of the file. A phone without it sees "Not on this phone" until a phone that has it sends it again, at the file's next change or a comparison of everything. |
 | Stores records under 256 app names or more. | **Does not fully fail.** `heads` names at most 255 apps, so it fails from then on, and sync stops on every phone, as after a close. Nothing on a phone is lost. The user deploys a new server, and the devices fill it. A server that has had more than 1,000 devices, removed ones included, stops sync in the same way: a phone takes no list of more than 1,000 devices. |
 

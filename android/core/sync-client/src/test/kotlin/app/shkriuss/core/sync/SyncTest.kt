@@ -4,8 +4,11 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.testing.TestClock
+import java.io.File
+import java.nio.file.Files
 import kotlin.random.Random
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 
@@ -70,6 +73,16 @@ abstract class SyncTest {
         if (on) device.client.setOn(true)
         if (on && join) device.run()
         return device
+    }
+
+    /** While [block] runs, every look at the stored stream of [id] fails, and never says that it is not there, as when a read of the storage fails. */
+    suspend fun TestDevice.whileItsStorageFails(id: String, block: suspend () -> Unit) {
+        val stream = content.streamFile(id)
+        val away = File(temporary.newFolder(), id)
+        assertTrue(stream.renameTo(away))
+        Files.createSymbolicLink(stream.toPath(), stream.toPath())
+        block()
+        assertTrue(stream.delete() && away.renameTo(stream))
     }
 
     /** The same phone after an update of Lists to [dataVersion]: its database, keys and files stay. */

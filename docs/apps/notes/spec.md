@@ -983,6 +983,12 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
    next start of Notes, also while sync is off.
 4. Every stream is still checked segment by segment when it is read, as
    [Files that cannot be opened](#files-that-cannot-be-opened) says.
+5. If the stream here is another one than the file's record names, one
+   of the two is damaged. Notes keeps it, and the file stays as it was in
+   its note. While Notes is on the screen and unlocked, it reads that
+   stream to its end with the file's key. A whole one stays for good. One
+   that two reads find damaged is replaced by the one from the server
+   ([sync-protocol.md](../../architecture/sync-protocol.md#a-stream-that-does-not-fit)).
 
 ### Backups
 
@@ -993,10 +999,13 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
    again.
 2. A restore while sync is on: as in Water. Then
    [the sweep](#removing-a-file-and-the-wipe) deletes, with the note's
-   time, the files of notes that are deleted and wiped. After it, sync
-   hashes again each stream that did not fit what this phone knew of it:
-   the restore may have put a whole one in the place of a damaged one
-   (`SyncClient.lookAgainAfterRestore`).
+   time, the files of notes that are deleted and wiped. A stream that
+   the restore brings may take the place of a damaged one. So sync writes
+   down which ones come, together with the restored records
+   (`SyncClient.restoreBrings`). After the sweep it hashes them again,
+   and each other stream that did not fit what this phone knew of it
+   (`SyncClient.lookAgainAfterRestore`). If Notes stops in between, sync
+   does so the next time Notes looks at its files.
 
 ### If something goes wrong
 
@@ -1203,8 +1212,9 @@ For the app lock, one more:
     ([Settings screen](../water/spec.md#settings-screen) of Water).
 26. **A file that cannot be sent, and its deletion**: a phone whose own
     version of a file cannot go, because the file is not on that phone,
-    takes the file's deletion from another phone. The file is removed
-    there too, and Sync no longer shows "Has changes to send." for it
+    or was found damaged there, takes the file's deletion from another
+    phone. The file is removed there too, and Sync no longer shows "Has
+    changes to send." for it
     ([What syncs](#what-syncs), point 3,
     [ADR 0050](../../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 

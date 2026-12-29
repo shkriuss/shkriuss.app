@@ -20,6 +20,10 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.util.Collections
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -163,6 +167,17 @@ class SyncClient(
     @Volatile
     private var streamsToMove: Boolean? = null
 
+    private val looksAskedFor = MutableStateFlow(0L)
+
+    /**
+     * Goes up each time sync finds a stream here that is not the one its
+     * file's record names, or cannot tell, and each time sync is turned on.
+     * An app with files calls [lookAtStreams] then, once it may use its
+     * file keys. Kept in memory only: the app also looks each time it may
+     * use them again.
+     */
+    val streamsToLookAt: StateFlow<Long> = looksAskedFor.asStateFlow()
+
     /** Whether sync is on in this app on this phone. */
     suspend fun isOn(): Boolean = oneAtATime.withLock {
         database.withReadTransaction { SyncStore(this).stored()?.isOn == true }
@@ -178,6 +193,7 @@ class SyncClient(
             val store = SyncStore(this)
             store.save(store.state(content.dataVersion).copy(isOn = on))
         }
+        if (on) looksAskedFor.update { it + 1 }
     }
 
     /**
@@ -199,11 +215,32 @@ class SyncClient(
     }
 
     /**
-     * Call after a restore, which can put a whole stream in the place of a
-     * damaged one. Each stream that counts as one that does not fit its
-     * hash is hashed again: one that fits now is on this phone again. Its
-     * file would else wait for a fetch, and if the server never got the
-     * stream, the file would never be sent.
+     * Call in the transaction in which a restore takes its records, with the
+     * live [fileIds] whose stream it moves in next: with files, an app must.
+     * A stream that comes can be another one than sync knows, which may know
+     * only the hash of the damaged one that was here before. So from now on
+     * each counts as one that does not fit its hash, until sync or the app
+     * has looked at it ([lookAgainAfterRestore], [lookAtStreams]). It is
+     * written here, not after the streams moved, so that a stop of the app
+     * in between loses nothing. It takes no lock of this class: a call that
+     * holds it may be waiting for the transaction.
+     */
+    suspend fun restoreBrings(fileIds: Set<String>) = database.withWriteTransaction {
+        val store = SyncStore(this)
+        fileIds.forEach { id ->
+            // One that sync never hashed is hashed when it is first sent.
+            val stream = store.stream(id)?.takeIf { it.hash != null } ?: return@forEach
+            store.putStream(stream.copy(here = false, doesNotFit = true, damaged = null, recordDeleted = false))
+        }
+    }
+
+    /**
+     * Call after a restore, once its streams have moved in ([restoreBrings]):
+     * each stream that counts as one that does not fit its hash is hashed
+     * again. One that fits is on this phone again. Its file would else wait
+     * for a fetch, and if the server never got the stream, the file would
+     * never be sent. One that does not fit waits until the app reads it
+     * ([lookAtStreams]).
      */
     suspend fun lookAgainAfterRestore() = oneAtATime.withLock {
         var afterId = ""
@@ -211,11 +248,72 @@ class SyncClient(
             val page = database.withReadTransaction { SyncStore(this).streamPage(afterId, STREAM_PAGE) }
             if (page.isEmpty()) break
             afterId = page.last().fileId
-            page.filter { it.doesNotFit }.forEach { stream ->
-                database.withWriteTransaction {
-                    val file = content.find(stream.fileId)?.takeUnless { it.isDeleted }
-                    if (file != null) SyncStore(this).holdsStream(file)
+            page.filter { it.doesNotFit }.forEach { hashAgain(it.fileId) }
+        }
+    }
+
+    /** Keeps what the stream of the live file [fileId] here shows now against the hash that sync knows of it ([compared]). */
+    private suspend fun hashAgain(fileId: String) = database.withWriteTransaction {
+        val store = SyncStore(this)
+        val stream = store.stream(fileId)?.takeIf { it.hash != null } ?: return@withWriteTransaction
+        if (content.find(fileId)?.takeUnless { it.isDeleted }?.streamLength != stream.length) return@withWriteTransaction
+        store.keepLook(stream, compared(stream))
+    }
+
+    /**
+     * Call while the app may use its file keys, when that begins and each
+     * time [streamsToLookAt] goes up: with files, an app must, or a damaged
+     * file here is never replaced, and one that sync cannot place is never
+     * sent.
+     *
+     * A stream here can be another one than its file's record names. Then
+     * one of the two is damaged, and a hash does not say which. Only the
+     * file's key does. So sync keeps the stream here, and asks [isWhole],
+     * which reads all of it with its key: true if it is whole, false if it
+     * is damaged, and null if that cannot be told now. The answer counts
+     * only if the stream is the same before and after it.
+     *
+     * - A whole one stays for good. Its own hash counts from now on, and it
+     *   goes to the server. If the file's record with that hash wins over
+     *   the same record with the other one, it goes too. If not, the other
+     *   phones get it with the next change of the record: one that lost
+     *   and went all the same would go back and forth for ever.
+     * - A damaged one, found twice, may be replaced: the stream that the
+     *   record names is fetched.
+     *
+     * Returns true if sync has something to do now.
+     */
+    suspend fun lookAtStreams(isWhole: suspend (fileId: String) -> Boolean?): Boolean {
+        var found = false
+        var afterId = ""
+        while (true) {
+            val page = oneAtATime.withLock {
+                database.withReadTransaction {
+                    val store = SyncStore(this)
+                    if (store.stored()?.isOn == true) store.streamPage(afterId, STREAM_PAGE) else emptyList()
                 }
+            }
+            if (page.isEmpty()) return found
+            for (stream in page) {
+                afterId = stream.fileId
+                if (stream.waitsForALook && lookAt(stream.fileId, isWhole)) found = true
+            }
+        }
+    }
+
+    /** Looks at the one stream of the file [fileId], for [lookAtStreams]. The app reads it while no lock is held: that can take long. */
+    private suspend fun lookAt(fileId: String, isWhole: suspend (fileId: String) -> Boolean?): Boolean {
+        val before = oneAtATime.withLock { database.withWriteTransaction<String?> { SyncStore(this).hashOfOneToLookAt(fileId) } } ?: return false
+        // A fault of the storage can pass: only what two reads find damaged is.
+        val first = isWhole(fileId)
+        val whole = (if (first == false) isWhole(fileId) else first) ?: return false
+        return oneAtATime.withLock {
+            database.withWriteTransaction {
+                val store = SyncStore(this)
+                if (store.hashOfOneToLookAt(fileId) != before) return@withWriteTransaction false
+                val stream = checkNotNull(store.stream(fileId))
+                if (whole) store.keepOwnStream(stream, before) else store.putStream(stream.copy(damaged = StreamState.markOf(before)))
+                true
             }
         }
     }
@@ -522,7 +620,8 @@ class SyncClient(
      * `streamSent`: every chunk of the stream [fileId] with [hash] is on
      * the server, or, when [fits] is false, the stream on this phone did
      * not fit its hash, and nothing of it was sent. If the app finds the
-     * same ([doesNotFitHere]), it then wants the stream fetched.
+     * same ([doesNotFitHere]), the stream waits until the app has read it
+     * with its key ([lookAtStreams]).
      */
     suspend fun streamSent(call: CourierCall, fileId: String, hash: ByteArray, fits: Boolean) = oneAtATime.withLock {
         val named = Hex.of(hash)
@@ -536,8 +635,9 @@ class SyncClient(
         if (fits || file == null || !doesNotFitHere(file, named)) return@withLock
         database.withWriteTransaction {
             val store = SyncStore(this)
-            store.stream(fileId)?.takeIf { it.hash == named }?.let { store.putStream(it.copy(onServer = false, here = false, doesNotFit = true)) }
+            store.stream(fileId)?.takeIf { it.hash == named }?.let { store.putStream(it.copy(onServer = false, here = false, doesNotFit = true, damaged = null)) }
         }
+        looksAskedFor.update { it + 1 }
     }
 
     /**
@@ -551,11 +651,9 @@ class SyncClient(
      */
     private fun doesNotFitHere(file: SyncRecord, hash: String): Boolean {
         val length = file.streamLength?.takeUnless { file.isDeleted } ?: return false
-        return try {
-            content.hasStream(file.id, length) && content.openStream(file.id).use(::sha256) != hash
-        } catch (_: IOException) {
-            false
-        }
+        if (!content.hasStream(file.id, length)) return false
+        val found = hashHere(file.id)
+        return found != null && found != hash
     }
 
     /**
@@ -610,8 +708,17 @@ class SyncClient(
                 return@withLock StreamFinish.NOT_WANTED
             }
             // The app moves it in only if the record is still live under its own lock. Else the bytes are gone, and the
-            // stream is not here: it is fetched again if the record comes back.
-            if (!content.moveStreamIn(fileId, part)) return@withLock StreamFinish.NOT_WANTED
+            // stream is not here: it is fetched again if the record comes back. It replaces no bytes of the right length
+            // but those it found damaged itself: others may have come since, as from a restore.
+            val movedIn = if (stream.damaged == null) {
+                content.moveStreamIn(fileId, part)
+            } else {
+                content.replaceStream(fileId, part) { hashHere(fileId)?.let(StreamState::markOf) == stream.damaged }
+            }
+            if (!movedIn) {
+                hashAgain(fileId)
+                return@withLock StreamFinish.NOT_WANTED
+            }
         } else {
             part.delete()
         }
@@ -619,7 +726,7 @@ class SyncClient(
             val store = SyncStore(this)
             val now = store.stream(fileId) ?: return@withWriteTransaction
             if (fits) {
-                store.putStream(now.copy(onServer = true, here = true, doesNotFit = false, wrongAt = null))
+                store.putStream(now.copy(onServer = true, here = true, doesNotFit = false, damaged = null, wrongAt = null))
             } else {
                 store.putStream(now.copy(wrongAt = clock.nowMillis()))
                 val state = store.state(content.dataVersion)
@@ -976,7 +1083,7 @@ class SyncClient(
         if (record.entry.fields != fields || !streamFits) return Step(notValid(state, came), false)
 
         val stored = content.find(came.id)
-        val storedHash = stored?.let { storedStreamHash(it) }
+        val storedHash = stored?.let { storedStreamHash(it, stream) }
         // Conflict rules, point 14: this phone's live version of a file whose stream it does not have can never go, as
         // the deletion may have deleted the stream from the server and from every phone. That version gives way.
         val unsendable = stored?.takeIf { record.isFile && record.isDeleted && it.isFile && !it.isDeleted && !holdsStream(it) }
@@ -1088,40 +1195,104 @@ class SyncClient(
     /**
      * Keeps the hash that came with [part] if this phone does not know the
      * hash of the stream of [fileId]: a file's stream is the same in every
-     * version of its record.
+     * version of its record. The stream here may still be another one, as
+     * when either of the two is damaged.
      */
     private suspend fun SyncStore.keepHash(fileId: String, part: StreamPart) {
-        val known = stream(fileId) ?: StreamState.of(fileId, part.length, here = content.hasStream(fileId, part.length))
-        if (known.hash == null) putStream(known.copy(hash = Hex.of(part.hash)))
+        val known = stream(fileId) ?: StreamState.of(fileId, part.length, here = false)
+        if (known.hash == null) putStream(compared(known.copy(hash = Hex.of(part.hash))))
+    }
+
+    /**
+     * [stream], whose hash is known, as the bytes here show it: they are the
+     * ones that the hash names, or others. Others, and bytes that cannot be
+     * read now, count as ones that do not fit, and wait until the app has
+     * read them with the file's key ([lookAtStreams]), unless it found just
+     * these damaged before. Bytes that cannot be read now may be others
+     * than those, as after a restore. A stream that is certainly not here
+     * is only missing: it is fetched. While a restore moves a stream in,
+     * the bytes here tell nothing: others are about to take their place
+     * ([restoreBrings]).
+     */
+    private fun compared(stream: StreamState): StreamState {
+        if (content.isMovingIn(stream.fileId)) return stream.copy(here = false, doesNotFit = true, damaged = null)
+        if (!content.mayHaveStream(stream.fileId, stream.length)) return stream.copy(here = false, doesNotFit = false, damaged = null)
+        val found = if (content.hasStream(stream.fileId, stream.length)) hashHere(stream.fileId) else null
+        if (found != null && found == stream.hash) return stream.copy(here = true, doesNotFit = false, damaged = null, wrongAt = null)
+        val damaged = stream.damaged?.takeIf { found != null && it == StreamState.markOf(found) }
+        if (damaged == null) looksAskedFor.update { it + 1 }
+        return stream.copy(here = false, doesNotFit = true, damaged = damaged)
+    }
+
+    /** Stores [now] in the place of [before], the row of the same stream, if a look changed it. */
+    private suspend fun SyncStore.keepLook(before: StreamState, now: StreamState) {
+        if (now != before) putStream(now)
+    }
+
+    /** The hash of the bytes stored for the file [fileId], or null if they cannot be read now. */
+    private fun hashHere(fileId: String): String? = try {
+        content.openStream(fileId).use(::sha256)
+    } catch (_: IOException) {
+        null
+    }
+
+    /**
+     * The hash of the stream here of the live file [fileId], if only the
+     * app can tell whether it is whole ([lookAtStreams]). Null if nothing
+     * is to be told, or not now: also while a restore moves a stream in.
+     * If the bytes fit by now, the row says so.
+     */
+    private suspend fun SyncStore.hashOfOneToLookAt(fileId: String): String? {
+        val stream = stream(fileId)?.takeIf { it.waitsForALook } ?: return null
+        if (content.find(fileId)?.takeUnless { it.isDeleted }?.streamLength != stream.length) return null
+        if (content.isMovingIn(fileId) || !content.hasStream(fileId, stream.length)) return null
+        val found = hashHere(fileId) ?: return null
+        if (found != stream.hash) return found
+        putStream(stream.copy(here = true, doesNotFit = false, wrongAt = null))
+        return null
+    }
+
+    /**
+     * The app found the stream of [stream]'s file here whole, and its hash
+     * is [hash]: it stays, under its own hash, and goes to the server. The
+     * file's record goes too if it wins with that hash over the same record
+     * with the one that sync knew. Each phone follows the same order
+     * ([SyncOrder]), so of two whole streams the same one wins everywhere,
+     * and a phone answers another one's record at most once.
+     */
+    private suspend fun SyncStore.keepOwnStream(stream: StreamState, hash: String) {
+        // The bytes of a fetch of the other stream that stopped part way.
+        partFile(stream.fileId).delete()
+        putStream(stream.copy(hash = hash, onServer = false, here = true, doesNotFit = false, damaged = null, wrongAt = null))
+        val record = content.find(stream.fileId) ?: return
+        val withOther = plaintextOf(record, stream.hash?.let(Hex::parse))
+        val withOwn = plaintextOf(record, Hex.parse(hash))
+        if (SyncOrder.tie(record, record, state(content.dataVersion).syncKeyId?.let(::KeyId), withOther, withOwn) > 0) sendOrdinary(record.id, record.changeNumber)
     }
 
     /** True if the stream of [stream]'s file is on this phone and fits its record: only such a stream can this phone send. */
     private fun isHere(stream: StreamState): Boolean = !stream.doesNotFit && content.hasStream(stream.fileId, stream.length)
 
     /**
-     * True if the stream of [file], a file's record, is on this phone and
-     * fits it, or if it has no stream: only then can this phone send its
-     * live version. A version that does not hold its stream gives way to
-     * a deletion, which removes the bytes here. So when the row says that
-     * the bytes do not fit, this phone hashes them again. If they do fit,
-     * the row says so from now on, and the stream goes to the server again.
-     * Bytes that cannot be looked at or read now are kept, and so are those
-     * that a restore moves in now, in the place of those the row is about.
-     * It may still leave damaged bytes of the right length here, so their
-     * row stays as it is until [lookAgainAfterRestore].
+     * True unless it is certain that this phone can never send the live
+     * version [file] of a file's record, as its stream is not here, or as
+     * the app read the one here and found it damaged. A version that does
+     * not hold its stream gives way to a deletion, which removes the bytes
+     * here. So when the row says that the bytes do not fit, this phone
+     * hashes them again. If they do fit, the row says so from now on, and
+     * the stream goes to the server again. Bytes that cannot be looked at or
+     * read now are kept, and so are those that the app has not read with
+     * their key yet ([lookAtStreams]), and those that a restore moves in
+     * now, in the place of those the row is about.
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
         if (!content.mayHaveStream(file.id, length)) return false
         val stream = stream(file.id)?.takeIf { it.doesNotFit } ?: return true
         if (content.isMovingIn(file.id) && content.hasStream(file.id, length)) return true
-        val mayFit = try {
-            !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
-        } catch (_: IOException) {
-            return true
-        }
-        if (mayFit) putStream(stream.copy(doesNotFit = false, wrongAt = null))
-        return mayFit
+        val now = compared(stream)
+        keepLook(stream, now)
+        return now.damaged == null
     }
 
     /**
@@ -1132,10 +1303,16 @@ class SyncClient(
      * stream, does not hold them back ("Sending a file", point 7). The row
      * no longer says that it is here: one that is missing since the last
      * look would else never be fetched, as no look sees a stream that is
-     * both here and on the server.
+     * both here and on the server. One that a restore moves in now is here
+     * soon, and this phone may have to send it: nothing changes for it.
      */
     private suspend fun SyncStore.countOnServerIfNotHere(fileId: String) {
-        stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true, here = false)) }
+        if (content.isMovingIn(fileId)) return
+        val before = stream(fileId)?.takeUnless { it.onServer } ?: return
+        // A row that says that the bytes do not fit can be older than the bytes, as when the app stopped after a restore.
+        val now = if (before.doesNotFit) compared(before) else before
+        keepLook(before, now)
+        if (!isHere(now)) putStream(now.copy(onServer = true, here = false))
     }
 
     /**
@@ -1164,33 +1341,22 @@ class SyncClient(
         }
         if (part != null) {
             val hash = Hex.of(part.hash)
-            val doesNotFit = (stream?.hash != null && stream.hash != hash) || (stream?.doesNotFit == true && stream.hash == hash)
-            val here = !doesNotFit && content.hasStream(record.id, part.length)
+            val known = StreamState.of(record.id, part.length, here = content.hasStream(record.id, part.length))
+                .copy(hash = hash, damaged = stream?.damaged, wrongAt = stream?.wrongAt)
+            // The stream here was the one that the record names. Else it may be another one, or never was hashed.
+            val row = if (stream != null && stream.hash == hash && !stream.doesNotFit) known else compared(known)
             val onServer = when {
-                // This phone cannot send a stream that is not here, so it counts as on the server, as the version that
-                // came says: its own versions of the record are not held back for it.
-                !here -> true
+                // This phone cannot send a stream that is not here, or that is not the one the version that came names.
+                // So that one counts as on the server, as the version says: this phone's own versions of the record are
+                // not held back for it. One that a restore moves in now is here soon.
+                !row.here && !content.isMovingIn(record.id) -> true
                 // What the app knows of the same stream stays: a comparison checks it, and an answer may have said that
                 // the server lacks it.
                 stream != null && stream.hash == hash -> stream.onServer
                 // A stream new to the app counts as on the server, unless a comparison fetches.
                 else -> !fetching
             }
-            putStream(
-                StreamState(
-                    fileId = record.id,
-                    length = part.length,
-                    hash = hash,
-                    onServer = onServer,
-                    here = here,
-                    doesNotFit = doesNotFit,
-                    toDelete = false,
-                    deletedNumber = null,
-                    wrongAt = stream?.wrongAt,
-                    toRemove = false,
-                    recordDeleted = false,
-                ),
-            )
+            putStream(row.copy(onServer = onServer))
         }
     }
 
@@ -1240,21 +1406,21 @@ class SyncClient(
 
     /**
      * The hash of a stored file's stream, for the order of ties: the one
-     * sync keeps, or computed from the stored stream and then kept. Null
-     * for a record without a stream, or one that was never hashed and
-     * whose stream is not here or cannot be read now.
+     * sync keeps. If it was never hashed, this phone told no other phone a
+     * hash of it, so it takes the one that [came] with another version: a
+     * hash of its own could name damaged bytes, and win. With none, it is
+     * computed from the stored stream and then kept. Null for a record
+     * without a stream, or one that was never hashed and whose stream is
+     * not here or cannot be read now.
      */
-    private suspend fun SyncStore.storedStreamHash(record: SyncRecord): ByteArray? {
+    private suspend fun SyncStore.storedStreamHash(record: SyncRecord, came: StreamPart? = null): ByteArray? {
         val length = record.streamLength ?: return null
         val stream = stream(record.id)
         stream?.hash?.let { return Hex.parse(it) }
+        if (came != null && came.length == length) return came.hash
         if (!content.hasStream(record.id, length)) return null
-        val hash = try {
-            content.openStream(record.id).use(::sha256)
-        } catch (_: IOException) {
-            // One file that cannot be read holds up nothing else of the app.
-            return null
-        }
+        // One file that cannot be read holds up nothing else of the app.
+        val hash = hashHere(record.id) ?: return null
         putStream((stream ?: StreamState.of(record.id, length, here = true)).copy(hash = hash))
         return Hex.parse(hash)
     }
@@ -1288,7 +1454,11 @@ class SyncClient(
             return null
         }
         val row = lookedAt(stream, length)
+        // Another stream is about to take the place of the one here, which may be a damaged one that was never hashed.
+        if (content.isMovingIn(row.fileId)) return null
         if (row.here) return if (row.onServer) null else StreamWork.SEND
+        // What is here may be the good one of the two: it stays until the app has read it with its key.
+        if (row.waitsForALook && content.mayHaveStream(row.fileId, length)) return null
         val wrongToday = row.wrongAt != null && clock.nowMillis() - row.wrongAt < DAY_MILLIS
         if (row.hash == null || wrongToday) return null
         // A file that the app does not want now, such as one whose note has not come, or one past the app's room for files,
@@ -1364,11 +1534,7 @@ class SyncClient(
 
     /** Hashes a stored stream outside any transaction, and keeps the hash. */
     private suspend fun hashAndKeep(stream: StreamState): String? {
-        val hash = try {
-            content.openStream(stream.fileId).use(::sha256)
-        } catch (_: IOException) {
-            return null
-        }
+        val hash = hashHere(stream.fileId) ?: return null
         database.withWriteTransaction {
             val store = SyncStore(this)
             store.stream(stream.fileId)?.takeIf { it.hash == null }?.let { store.putStream(it.copy(hash = hash)) }

@@ -162,6 +162,9 @@ class NotesSyncContent(
 
     override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean = repository.moveFetchedStreamIn(fileId, fetched)
 
+    override suspend fun replaceStream(fileId: String, fetched: File, isTheDamagedOne: () -> Boolean): Boolean =
+        repository.moveFetchedStreamIn(fileId, fetched, isTheDamagedOne)
+
     override suspend fun removeStream(fileId: String) = repository.removeStreamOfDeleted(fileId)
 
     /**
