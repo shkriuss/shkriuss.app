@@ -31,22 +31,16 @@ internal class AlarmSync(
     /** What the handler gets for an alarm that fired before: [Notifications.show] of it shows nothing. */
     private val showingNothing = notifications.showingNothing()
 
-    /**
-     * The alarms whose handler ran in this process, for as long as the app
-     * names them. It knows of these, also if the disk refused what it
-     * wrote. An alarm that it names again after a later time is not among
-     * them: its own mark went back, as after a trip to a zone further west
-     * and back, so it needs that alarm once more to go on.
-     */
+    /** Every alarm whose handler ran in this process. The app knows of these, also if the disk refused what it wrote. */
     private val handledHere = mutableSetOf<Alarm>()
 
     /**
      * The alarms that this object handed to the app again ([handOverAgain]).
-     * Their "fired" stays in the file while this process runs: the disk may
-     * refuse the app's own note once more, and the next process must know
-     * then that they showed.
+     * Each has the time that it fired at last, and once the app has gone on
+     * from there, the time that the app named next, or null for none.
+     * [staysFired] needs it.
      */
-    private val handedOverAgain = mutableSetOf<AlarmId>()
+    private val handedOverAgain = mutableMapOf<AlarmId, Long?>()
 
     /**
      * Registers what the app wants now, and removes what it no longer
@@ -88,14 +82,10 @@ internal class AlarmSync(
         }
         require(wanted.map { it.id }.toSet().size == wanted.size) { "An AlarmSource names each alarm id once" }
         require(wanted.none { it.id == ASK_AGAIN }) { "This alarm id belongs to core/notify" }
-        val wantedNow = wanted.toSet()
-        handledHere.retainAll(wantedNow)
+        val named = wanted.associate { it.id to it.atMillis }
         val before = registry.read()
 
-        // An alarm that fired stays done for as long as the app names it
-        // with the same time. A fired time that lies ahead means the clock
-        // was set back: that alarm is due again.
-        val fired = before.fired.filter { (id, at) -> at <= now && (Alarm(id, at) in wantedNow || id in handedOverAgain) }
+        val fired = before.fired.filter { (id, at) -> staysFired(id, at, named[id], now) }
         // The soonest ones are enough. Every alarm that fires ends in a
         // sync, which registers the ones after it.
         val next = wanted.filter { fired[it.id] != it.atMillis }.sortedBy { it.atMillis }.take(MOST_ALARMS)
@@ -109,6 +99,29 @@ internal class AlarmSync(
             scheduler.cancel(ASK_AGAIN)
             asksAgain = false
         }
+    }
+
+    /**
+     * Whether the alarm [id], which fired at [at], stays written down as
+     * fired, now that the app names [named] for it. It stays done for as
+     * long as the app names it with the same time. A fired time that lies
+     * ahead means the clock was set back: that alarm is due again.
+     *
+     * One that was handed to the app again stays also when the app has gone
+     * on to its next time, or names none any more: the disk may refuse the
+     * app's own note once more, and the next process must know then that it
+     * showed. That ends when the app names yet another time for it, as after
+     * a snooze or in another time zone. The app may then name the old time
+     * once more, because its own mark went back with the clock, as after a
+     * trip to a zone further west and back. It shows then, also in a later
+     * process, as it does without the fault. Handed over in silence, it
+     * would be lost, and a snooze with it. The same holds each time that
+     * alarm fires again in this process.
+     */
+    private fun staysFired(id: AlarmId, at: Long, named: Long?, now: Long): Boolean {
+        if (id !in handedOverAgain) return at <= now && named == at
+        val namedLast = handedOverAgain.put(id, named)
+        return at <= now && (namedLast == at || namedLast == named)
     }
 
     /**
@@ -156,7 +169,7 @@ internal class AlarmSync(
      */
     private fun handOverAgain(alarm: Alarm) {
         handledHere += alarm
-        handedOverAgain += alarm.id
+        handedOverAgain[alarm.id] = alarm.atMillis
         try {
             handler.onAlarm(alarm, showingNothing)
         } catch (_: Exception) {
@@ -196,6 +209,8 @@ internal class AlarmSync(
         if (at != null && due) {
             val alarm = Alarm(id, at)
             handledHere += alarm
+            // [staysFired] notes what the app names only while the file lists "fired", so the time it has can be an old one.
+            if (id in handedOverAgain) handedOverAgain[id] = at
             try {
                 handler.onAlarm(alarm, notifications)
             } catch (_: Exception) {
