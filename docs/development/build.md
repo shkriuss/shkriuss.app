@@ -102,8 +102,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   `core/photos`. See [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
-  photos, its rules, its lists and totals, and its ViewModels. Its money
-  is on `core/money`, its photos are on `core/photos`. See
+  photos, its rules, its lists and totals, its reminders, and its
+  ViewModels. Its money is on `core/money`, its photos are on
+  `core/photos`, its reminders on `core/notify`. See
   [apps/repairs/spec.md](../apps/repairs/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -2087,7 +2088,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 10 test classes with 393 tests: the schema,
+- `feature/repairs` has 15 test classes with 482 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2108,10 +2109,17 @@ second build must write the same mapping file, or the release stops. See
   (`EntryFormViewModelTest`); and its photos, with the camera, the
   picker, the limits, the photo view and **Save a copy**
   (`EntryFormPhotosTest`). The last three each run once with all work on
-  the thread of the press, and once on others. The tests use a database in
-  memory, but for `RepairsDatabaseTest`. Each waits for the state it
-  expects.
-- `app/repairs` has six test classes:
+  the thread of the press, and once on others. For the reminders: the
+  rule of when one shows (`ReminderRuleTest`); the file of what this
+  phone remembers, on a disk that can be full (`ReminderFileTest`); the
+  words of a notification in some languages (`ReminderTextTest`); the
+  reminders on Android's alarms and notifications, from every write to
+  every press, with a stop between any two of their steps
+  (`RepairsRemindersTest`); and the line about notifications, the question
+  for them and a tap on one (`RemindersViewModelTest`). The tests use a
+  database in memory, but for `RepairsDatabaseTest`. Each waits for the
+  state it expects.
+- `app/repairs` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
     lock screen while the app is locked.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
@@ -2123,13 +2131,21 @@ second build must write the same mapping file, or the release stops. See
     Repairs' manifest and app class connect it: it opens the capture file
     only while Repairs waits for the camera, never to read alone, and no
     other file.
+  - `WhoSeesAReminderTest`: with the app lock off, a reminder shows the
+    entry and its thing; with it on, open and locked, nothing of them, and
+    no button.
+  - `RemindersOfRepairsAppTest`: the real app class, with its own threads
+    and database, connects its reminders with `core/notify`: the alarm,
+    the button, a tap, which opens Repairs with the ID alone, the channel,
+    what a start removes, and the text that goes when nobody can tell
+    whether the app lock is on.
   - `RepairsManifestTest` names everything Repairs' merged manifest lets
-    another app reach: two permissions and none that it defines, no
-    receiver, Repairs' screen, with the launcher's intent filter and no
-    other, and the eight of `core/security`, and as the only exported
-    parts Repairs' screen, the two parts of the handover and the courier
-    provider, with the queries for the Sync app's courier. The camera
-    provider is not exported.
+    another app reach: five permissions and none that it defines, the
+    three receivers of `core/notify`, not exported, Repairs' screen, with
+    the launcher's intent filter and no other, and the eight of
+    `core/security`, and as the only exported parts Repairs' screen, the
+    two parts of the handover and the courier provider, with the queries
+    for the Sync app's courier. The camera provider is not exported.
   - `RepairsAppTest`: the start of the real app class wipes a thing that a
     stop left deleted, with its entry, and nothing else. With a damaged or
     lost database it deletes no photo, and after **Start empty** the
@@ -2165,8 +2181,9 @@ Test helpers that the tests of other modules may use
    `core/testing` compiles against them
    ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
-   `feature/tasks`, `app/tasks`, `feature/calendar` and `app/calendar`
-   use those of `core/notify` in their tests.
+   `feature/tasks`, `app/tasks`, `feature/calendar`, `app/calendar`,
+   `feature/repairs` and `app/repairs` use those of `core/notify` in
+   their tests.
 2. Code there sees the `internal` declarations of its module. The
    module's own unit tests and emulator tests see what is in the
    fixtures, also what is `internal` there.

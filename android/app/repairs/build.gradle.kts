@@ -27,6 +27,10 @@ dependencies {
     // each checks the calling app first (ADR 0041,
     // docs/security/permissions.md).
     implementation(project(":core:security"))
+    // Notify, which the app class makes. The module adds three permissions
+    // and three receivers, none of them exported
+    // (docs/security/permissions.md).
+    implementation(project(":core:notify"))
     // The camera provider, which the manifest declares: the app class is a
     // CameraHost.
     implementation(project(":core:photos"))
@@ -38,4 +42,5 @@ dependencies {
     // for the Keystore (ADR 0029). Test fixtures are never part of an app.
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:crypto")))
+    testImplementation(testFixtures(project(":core:notify")))
 }

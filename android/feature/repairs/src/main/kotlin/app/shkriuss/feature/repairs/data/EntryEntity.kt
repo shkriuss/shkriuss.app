@@ -83,6 +83,28 @@ data class EntryHead(
     val nextMinute: Int?,
 )
 
+/** When one shown entry reminds. */
+data class ReminderTime(
+    /** The `id` of the entry. */
+    val id: String,
+    /** The day of its next one. */
+    val nextDay: Int,
+    /** The time of its next one. */
+    val nextMinute: Int,
+)
+
+/** What the reminder of one shown entry says, and when. */
+data class RemindingEntry(
+    /** What was done. */
+    val title: String,
+    /** The name of its thing, or null if it shows in Other. */
+    val thing: String?,
+    /** The day of its next one. */
+    val nextDay: Int,
+    /** The time of its next one. */
+    val nextMinute: Int,
+)
+
 /** How many shown entries name one thing. */
 data class ThingCount(
     /** The `id` of the thing as the entries name it, or empty for none. */
@@ -119,6 +141,18 @@ interface EntryDao : RecordDao<EntryEntity> {
     /** The shown entries with a next one, the soonest first (docs/apps/repairs/spec.md, "Next", point 2). */
     @Query(HEAD + "AND nextDay IS NOT NULL ORDER BY nextDay, nextMinute, createdAt, id")
     suspend fun shownWithNext(): List<EntryHead>
+
+    /** Each shown entry with a next one, in no order: without its words, which no alarm needs. */
+    @Query("SELECT id, nextDay, nextMinute FROM entry WHERE deletedAt IS NULL AND nextDay IS NOT NULL")
+    suspend fun reminderTimes(): List<ReminderTime>
+
+    /** The entry [id] with the name of its thing, or null if it is deleted, not stored or without a next one. */
+    @Query(
+        "SELECT entry.title, thing.name AS thing, entry.nextDay, entry.nextMinute " +
+            "FROM entry LEFT JOIN thing ON thing.id = entry.thingId AND thing.deletedAt IS NULL " +
+            "WHERE entry.id = :id AND entry.deletedAt IS NULL AND entry.nextDay IS NOT NULL",
+    )
+    suspend fun reminding(id: String): RemindingEntry?
 
     /** For each thing that a shown entry names, how many do. */
     @Query("SELECT thingId, COUNT(*) AS count FROM entry WHERE deletedAt IS NULL GROUP BY thingId")

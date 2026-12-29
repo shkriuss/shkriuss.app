@@ -17,10 +17,10 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
-  Calendar, Trades, Shelf and Repairs are not released yet. Calendar has
-  its data and logic, with its reminders, and Trades, Shelf and Repairs
-  their data and logic. None of the four has its screens, its backup or
-  sync yet.
+  Calendar, Trades, Shelf and Repairs are not released yet. Calendar and
+  Repairs have their data and logic, with their reminders, and Trades and
+  Shelf their data and logic. None of the four has its screens, its
+  backup or sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -322,8 +322,10 @@ What stops it:
      cannot see the screen
      ([permissions.md](permissions.md#tasks-appshkriusstasks)).
    - A tap on a reminder of Calendar carries the random ID of its event
-     in the same way. Calendar's launcher screen does not read it yet
-     ([permissions.md](permissions.md#calendar-appshkriusscalendar)).
+     in the same way, and one of Repairs the random ID of its entry. The
+     launcher screens of the two do not read it yet
+     ([Calendar](permissions.md#calendar-appshkriusscalendar),
+     [Repairs](permissions.md#repairs-appshkriussrepairs)).
    - One exception, in Catalog only: the receiver of
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
@@ -451,7 +453,8 @@ What does not:
      Reminders' buttons mark the reminder done or snooze it for 10
      minutes. Tasks' buttons mark the task done, or move a task that
      repeats to its next date, or snooze its reminder for 10 minutes.
-     None does anything else.
+     Calendar's button snoozes the reminder for 10 minutes, and Repairs'
+     puts it off to the next day. None does anything else.
    - A button that such an app kept from an older reminder keeps the
      time of that reminder, and the app refuses it.
    - A button that such an app kept does nothing while the app lock
@@ -459,18 +462,20 @@ What does not:
      removed by the app or by Android.
 
    A reminder of Reminders or of Tasks shows its title, which is the
-   user's own text. With the app lock on, a reminder shows its hidden
-   form, without Water's amounts, the title or the time and place of an
-   event, and without buttons,
-   unless "Show the text in notifications" is on. Marking a reminder
+   user's own text. So does one of Repairs, with the name of the thing.
+   With the app lock on, a reminder shows its hidden form, without
+   Water's amounts, the title, the name of a thing or the time and place
+   of an event, and without buttons, unless "Show the text in
+   notifications" is on. Marking a reminder
    "local only" would not change what an app with notification access
    gets. It only asks apps that pass notifications to a watch not to
-   pass that one. Water, Reminders, Tasks and Calendar do not mark their
-   reminders so. Whether they should, or offer a setting, is Open
+   pass that one. Water, Reminders, Tasks, Calendar and Repairs do not
+   mark their reminders so. Whether they should, or offer a setting, is Open
    ([Water's spec](../apps/water/spec.md#open), item 9;
    [Reminders' spec](../apps/reminders/spec.md#open), item 1;
    [Tasks' spec](../apps/tasks/spec.md#open), item 3;
-   [Calendar's spec](../apps/calendar/spec.md#open), item 7).
+   [Calendar's spec](../apps/calendar/spec.md#open), item 7;
+   [Repairs' spec](../apps/repairs/spec.md#open), item 7).
 3. An app that the user lets record the screen captures every screen
    except the word screens, unless the user turns on "Hide in recent apps
    and block screenshots"

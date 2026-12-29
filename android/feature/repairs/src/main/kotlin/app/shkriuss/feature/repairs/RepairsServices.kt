@@ -2,11 +2,13 @@ package app.shkriuss.feature.repairs
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.files.FileKeyMove
@@ -18,9 +20,11 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 
 /**
  * Everything of Repairs that lives as long as the app: the records, the
- * photos and their keys, the snackbar and the phone's clock. The app class
+ * reminders, the photos and their keys, the snackbar and the phone's clock. The app class
  * makes one, calls [start] when the app starts, and gives it to the screens
  * through [RepairsHost].
  */
@@ -48,6 +52,10 @@ class RepairsServices(
     private val crypto: ShkCrypto,
     /** True while the gate of the app lock is open. */
     gateIsOpen: Flow<Boolean>,
+    /** The screen that a tap on a reminder opens, anew and behind the app lock. */
+    open: Intent,
+    /** The one `Notify` of the app. It is made with [reminders], so it is asked for only once it is needed. */
+    notify: () -> Notify,
     /** Where reads and writes run, off the main thread. Tests pass their own, as they do for what follows. */
     val work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
@@ -74,8 +82,12 @@ class RepairsServices(
     /** Held while a new photo gets its key and its stream, and while the move of the file keys ends. */
     private val fileKeys = Mutex()
 
+    /** The reminders. The app class gives them to its `Notify`. */
+    val reminders: RepairsReminders =
+        RepairsReminders(context, database.entries(), ReminderFile.of(context), { PhoneReading(clock.nowMillis(), zone(), Locale.getDefault()) }, open, notify)
+
     /** The things, the entries and their photos. */
-    val repository: RepairsRepository = RepairsRepository(database, clock, ids, StreamStore(databaseFile), background = scope)
+    val repository: RepairsRepository = RepairsRepository(database, clock, ids, StreamStore(databaseFile), reminders, background = scope)
 
     /** The one snackbar. */
     val snackbars: RepairsSnackbars = RepairsSnackbars(repository, scope, work) { keyMove.run() }
@@ -106,14 +118,15 @@ class RepairsServices(
      * the streams that no photo needs go. If the database refuses that, the
      * next start tries again. Then the file keys go that only a damaged
      * database needed which is gone, and the move of the file keys goes on.
+     * What a stop left of the reminders, the start of `Notify` mends.
+     *
+     * Gives this work, for whoever has to know when it is done.
      */
-    fun start() {
-        scope.launch {
-            camera.removeLeftCapture()
-            snackbars.sweep(repository::sweep)
-            deleteUnneededFileKeys(databaseFile, crypto)
-            keyMove.run()
-        }
+    fun start(): Job = scope.launch {
+        camera.removeLeftCapture()
+        snackbars.sweep(repository::sweep)
+        deleteUnneededFileKeys(databaseFile, crypto)
+        keyMove.run()
     }
 
     /** Call with true from the `onStart` of each activity, and with false from its `onStop`. */

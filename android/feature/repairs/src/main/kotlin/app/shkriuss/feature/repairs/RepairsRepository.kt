@@ -70,13 +70,17 @@ class StoredThing(
  * - **A write that began runs to its end**, also when its caller is
  *   cancelled. One that the database refuses throws an [SQLException], and
  *   nothing of the action is written.
+ * - **The reminders follow each write that moves a next one**, before
+ *   anything else does ([NextOneWrites]).
  */
 class RepairsRepository(
     private val database: RepairsDatabase,
-    clock: Clock,
+    private val clock: Clock,
     ids: IdSource,
     /** The streams of the photos. */
     store: StreamStore,
+    /** What follows the writes that move a next one. */
+    private val reminders: NextOneWrites,
     /** Where a checkpoint that could not finish is tried again, so that nothing waits for it. Null: the next one tries it. */
     background: CoroutineScope? = null,
     checkpoint: suspend () -> Boolean = { database.checkpoint() },
@@ -135,6 +139,15 @@ class RepairsRepository(
     /** The entry [id] now, or null if it is deleted or not stored. */
     suspend fun findEntry(id: String): Entry? = database.withReadTransaction { shownEntry(id) }
 
+    /**
+     * The thing that shows the entry [id]: its own, or [OTHER] if that one is
+     * deleted or not here. Null if the entry is deleted or not stored.
+     */
+    suspend fun placeOf(id: String): String? = database.withReadTransaction {
+        val thingId = entries.find(id)?.takeUnless { it.record.isDeleted }?.thingId
+        if (thingId == null || shownThing(thingId) != null) thingId else OTHER
+    }
+
     /** True if the thing [id] is shown now, or for [OTHER], which always is. */
     suspend fun isThing(id: String): Boolean = id == OTHER || shownThing(id) != null
 
@@ -184,18 +197,19 @@ class RepairsRepository(
      *
      * False, and nothing written, if [RepairsLimits.MOST_ENTRIES] are shown.
      * The [id] is given up then, and the photos stay with the form.
+     *
+     * [pressed] is the moment for which the form found that its next one is
+     * still to come. If that is over by now, it still reminds.
      */
-    suspend fun addEntry(id: String, content: EntryContent, new: List<NewFile> = emptyList(), logged: LoggedEntry? = null): Boolean {
+    suspend fun addEntry(
+        id: String,
+        content: EntryContent,
+        new: List<NewFile> = emptyList(),
+        logged: LoggedEntry? = null,
+        pressed: Long = clock.nowMillis(),
+    ): Boolean {
         val isAdded = try {
-            inTransaction {
-                if (isFull()) return@inTransaction false
-                val entry = entryWriter.create(id) { fields, number ->
-                    checked(rowOf(content, fields, number, photoChanges = if (new.isEmpty()) 0 else 1))
-                }
-                addPhotos(entry, new)
-                logged?.let { takeNextOne(it) }
-                true
-            }
+            reminders.following(began = pressed) { moved -> inTransaction { writeNew(id, content, new, logged, moved) } }
         } finally {
             entryWriter.release(id)
             pendingEntries.update { it - id }
@@ -208,11 +222,24 @@ class RepairsRepository(
         return isAdded
     }
 
+    /** The transaction of [addEntry]. */
+    private suspend fun writeNew(id: String, content: EntryContent, new: List<NewFile>, logged: LoggedEntry?, moved: MovedNextOnes): Boolean {
+        if (isFull()) return false
+        val entry = entryWriter.create(id) { fields, number ->
+            checked(rowOf(content, fields, number, photoChanges = if (new.isEmpty()) 0 else 1))
+        }
+        if (content.next != null) moved[id] = content.next
+        addPhotos(entry, new)
+        logged?.let { takeNextOne(it, moved) }
+        return true
+    }
+
     /** Takes the next one from the entry that [logged] names, if it still has that one. */
-    private suspend fun takeNextOne(logged: LoggedEntry) {
+    private suspend fun takeNextOne(logged: LoggedEntry, moved: MovedNextOnes) {
         val old = entries.find(logged.id) ?: return
-        if (old.record.isDeleted || nextOneOf(old.nextDay, old.nextMinute) != logged.next) return
+        if (old.record.isDeleted || nextOneOf(old) != logged.next) return
         entryWriter.update(logged.id) { checked(it.copy(nextDay = null, nextMinute = null)) }
+        moved[logged.id] = null
     }
 
     /**
@@ -226,12 +253,20 @@ class RepairsRepository(
      *
      * A Save with new photos ends with a checkpoint: only that flushes their
      * records to storage, and the user may delete the originals next.
+     *
+     * [pressed] is as in [addEntry]: a next one can become due also while
+     * this waits for its turn.
      */
-    suspend fun changeEntry(id: String, changes: EntryChanges, turns: UndoTurns): Written = withContext(NonCancellable) {
+    suspend fun changeEntry(
+        id: String,
+        changes: EntryChanges,
+        turns: UndoTurns,
+        pressed: Long = clock.nowMillis(),
+    ): Written = withContext(NonCancellable) {
         var wiped = emptyList<String>()
         val written = turns.inTurn {
             val removed = mutableListOf<String>()
-            val written = inTransaction { writeChanges(id, changes, removed) }
+            val written = reminders.following(began = pressed) { moved -> inTransaction { writeChanges(id, changes, removed, moved) } }
             if (written == Written.WRITTEN) {
                 files.recordsWritten(changes.photos.new)
                 changed()
@@ -248,13 +283,14 @@ class RepairsRepository(
     }
 
     /** The transaction of [changeEntry]. [removed] gets the `id` of each photo that it marked deleted. */
-    private suspend fun writeChanges(id: String, changes: EntryChanges, removed: MutableList<String>): Written {
+    private suspend fun writeChanges(id: String, changes: EntryChanges, removed: MutableList<String>, moved: MovedNextOnes): Written {
         val stored = entries.find(id)?.takeUnless { it.record.isDeleted } ?: return Written.GONE
         val going = photos.timesOfEntry(id).filter { it.id in changes.photos.removed }
         val hasOtherPhotos = going.isNotEmpty() || changes.photos.new.isNotEmpty()
         val next = changes.applyTo(stored).let { if (hasOtherPhotos) it.withPhotoChange() else it }
         if (next == stored) return Written.NOTHING
         val entry = checkNotNull(entryWriter.update(id, notBefore = after(going)) { checked(next) })
+        if (nextOneOf(next) != nextOneOf(stored)) moved[id] = nextOneOf(next)
         going.forEach { photo -> photoWriter.markDeleted(photo.id, at = entry.record.updatedAt)?.let { removed += photo.id } }
         addPhotos(entry, changes.photos.new)
         return Written.WRITTEN
@@ -275,8 +311,8 @@ class RepairsRepository(
     }
 
     /** **Delete** in the form: the entry [id], and its shown photos with its time. Null if it is deleted already. */
-    suspend fun deleteEntry(id: String): Undo? = inTransaction {
-        markDeleted(id, photos.timesOfEntry(id))?.let { Undo(thing = null, listOf(it)) }
+    suspend fun deleteEntry(id: String): Undo? = reminders.following(began = clock.nowMillis()) { moved ->
+        inTransaction { markDeleted(id, photos.timesOfEntry(id), moved)?.let { Undo(thing = null, listOf(it)) } }
     }.also { if (it != null) changed() }
 
     /**
@@ -286,15 +322,18 @@ class RepairsRepository(
      * (docs/apps/repairs/spec.md, "A thing", point 7). Null if the thing is
      * deleted already: then nothing is deleted.
      */
-    suspend fun deleteThing(id: String, counted: Set<String>): Undo? = inTransaction {
-        val times = photos.timesOfThing(id).groupBy { it.entryId }
-        val thing = thingWriter.markDeleted(id) ?: return@inTransaction null
-        val own = entries.shownOf(id).filter { it.id in counted }
-        Undo(Undo.Step(id, thing.changeNumber), own.mapNotNull { markDeleted(it.id, times[it.id].orEmpty()) })
+    suspend fun deleteThing(id: String, counted: Set<String>): Undo? = reminders.following(began = clock.nowMillis()) { moved ->
+        inTransaction {
+            val times = photos.timesOfThing(id).groupBy { it.entryId }
+            val thing = thingWriter.markDeleted(id) ?: return@inTransaction null
+            val own = entries.shownOf(id).filter { it.id in counted }
+            Undo(Undo.Step(id, thing.changeNumber), own.mapNotNull { markDeleted(it.id, times[it.id].orEmpty(), moved) })
+        }
     }.also { if (it != null) changed() }
 
-    private suspend fun markDeleted(id: String, own: List<PhotoTime>): Undo.DeletedEntry? {
+    private suspend fun markDeleted(id: String, own: List<PhotoTime>, moved: MovedNextOnes): Undo.DeletedEntry? {
         val entry = entryWriter.markDeleted(id, notBefore = after(own)) ?: return null
+        if (nextOneOf(entry) != null) moved[id] = null
         val steps = own.mapNotNull { photo ->
             photoWriter.markDeleted(photo.id, at = entry.record.updatedAt)?.let { Undo.Step(photo.id, it.changeNumber) }
         }
@@ -305,17 +344,26 @@ class RepairsRepository(
      * **Undo**: brings back each record of [undo] that is still as its delete
      * left it, an entry before its photos, and the photos with the entry's
      * new time. A photo comes back only to a shown entry, also to one that
-     * sync brought back meanwhile.
+     * sync brought back meanwhile. A next one reminds only if it is still to
+     * come now.
      */
     suspend fun undo(undo: Undo) {
-        val hasWritten = inTransaction {
-            val isThingBack = undo.thing?.let { isUntouched(it) && thingWriter.restore(it.id) != null } ?: false
-            undo.entries.count { bringBack(it) } > 0 || isThingBack
+        val hasWritten = reminders.following(began = clock.nowMillis(), comingBack = { nextOnesOf(undo) }) {
+            inTransaction {
+                val isThingBack = undo.thing?.let { isUntouched(it) && thingWriter.restore(it.id) != null } ?: false
+                undo.entries.count { bringBack(it) } > 0 || isThingBack
+            }
         }
         if (hasWritten) changed()
     }
 
     private suspend fun isUntouched(step: Undo.Step): Boolean = things.find(step.id)?.changeNumber == step.change
+
+    /** The next ones of the entries that [undo] brings back. */
+    private suspend fun nextOnesOf(undo: Undo): Map<String, NextOne> = undo.entries.mapNotNull { deleted ->
+        val (id, change) = deleted.step.id to deleted.step.change
+        entries.find(id)?.takeIf { it.changeNumber == change }?.let(::nextOneOf)?.let { id to it }
+    }.toMap()
 
     private suspend fun bringBack(deleted: Undo.DeletedEntry): Boolean {
         val stored = entries.find(deleted.step.id) ?: return false
@@ -412,8 +460,10 @@ class RepairsRepository(
             day = dateOf(row.day),
             cost = costOf(row.costMinor, row.currency),
             note = row.note,
-            next = nextOneOf(row.nextDay, row.nextMinute),
+            next = nextOneOf(row),
         )
+
+        fun nextOneOf(row: EntryEntity): NextOne? = nextOneOf(row.nextDay, row.nextMinute)
 
         fun rowOf(content: EntryContent, fields: RecordFields, number: Long, photoChanges: Int) = EntryEntity(
             fields,

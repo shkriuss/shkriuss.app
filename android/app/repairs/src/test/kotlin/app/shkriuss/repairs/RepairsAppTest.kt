@@ -6,6 +6,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.testing.loseDatabase
@@ -33,13 +35,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** What Android calls the app in [RepairsAppTest], where one test starts [RepairsApp] more than once. */
+class PhoneWithRepairs : Application(), NotifyHost {
+    /** The [RepairsApp] that runs. */
+    lateinit var app: RepairsApp
+
+    override val notify: Notify
+        get() = app.notify
+}
+
 /**
  * The app class that ships, on a database file, a folder and threads of
  * its own: its start connects them, and no fault of the database costs a
  * photo (docs/apps/repairs/spec.md, "Stopped between two writes").
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@Config(application = PhoneWithRepairs::class)
 class RepairsAppTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -50,6 +61,7 @@ class RepairsAppTest {
     fun stop() {
         val services = running ?: return
         running = null
+        waitForTheRemindersOf(context.applicationContext as Application)
         runBlocking { services.scope.coroutineContext.job.cancelAndJoin() }
         services.database.close()
     }
@@ -57,15 +69,12 @@ class RepairsAppTest {
     /** Android starts Repairs. What the start does off the main thread is done when this returns. */
     private fun start(): RepairsServices {
         val app = instrumentation.newApplication(javaClass.classLoader, RepairsApp::class.java.name, context) as RepairsApp
+        (context.applicationContext as PhoneWithRepairs).app = app
         val services = app.repairs.also { running = it }
-        val job = services.scope.coroutineContext.job
-        // The watcher of the key move stays for as long as the app runs. It is there already, and nobody waits for it.
-        val lasting = job.children.toList()
         instrumentation.callApplicationOnCreate(app)
-        // The work of the start comes first. With a damaged or lost database it leaves another job behind: the
-        // write-ahead file is to be cut again after 1, 5 and 30 seconds. If only that one is left, this waits for it.
-        val atStart = (job.children.toList() - lasting).firstOrNull()
-        runBlocking { withTimeout(60_000) { atStart?.join() } }
+        // Only this work. With a damaged or lost database it leaves another job behind, which nobody waits for: the
+        // write-ahead file is to be cut again after 1, 5 and 30 seconds.
+        runBlocking { withTimeout(60_000) { app.starting.join() } }
         return services
     }
 
@@ -75,7 +84,7 @@ class RepairsAppTest {
         val database = RepairsDatabase.open(file)
         return runBlocking {
             coroutineScope {
-                run(RepairsRepository(database, Clock.System, IdSource.RandomUuid, StreamStore(file), background = this))
+                run(RepairsRepository(database, Clock.System, IdSource.RandomUuid, StreamStore(file), NoReminders, background = this))
             }
         }.also { database.close() }
     }

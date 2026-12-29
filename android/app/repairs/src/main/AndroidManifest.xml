@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Repairs (app.shkriuss.repairs). Its permissions are listed in
-    docs/security/permissions.md. It declares none of its own. It has the two
-    of core/security, for the system prompt (ADR 0031) and for hiding other
-    apps' windows (ADR 0033), which that module adds with its eight screens
-    and its status provider. The three of core/notify come with the reminders
-    (docs/apps/repairs/spec.md, "Permissions"). Its allow list in the APK
-    rules check holds these five and no other: no network and no storage.
+    docs/security/permissions.md. It declares none of its own. It has the
+    three of core/notify, for the reminders, which that module adds with its
+    three receivers. And it has the two of core/security, for the system
+    prompt (ADR 0031) and for hiding other apps' windows (ADR 0033), which
+    that module adds with its eight screens and its status provider. Its allow
+    list in the APK rules check holds these five and no other: no network and
+    no storage.
 
     It must never declare the camera permission: Android then refuses it the
     system camera while the permission is not given. The camera app takes the

@@ -93,8 +93,17 @@ internal fun gel(minor: Long) = Money(minor, "GEL")
  * folder of the test. Its clock stands still at [NOON] until a test moves
  * it, and its `id`s are counted. [close] ends it.
  */
-internal class TestRepairs(val database: RepairsDatabase = memoryDatabase(), private val ids: TestIdSource = TestIdSource()) {
-    val clock = TestClock(NOON)
+internal class TestRepairs(
+    val database: RepairsDatabase = memoryDatabase(),
+    private val ids: TestIdSource = TestIdSource(),
+    val clock: TestClock = TestClock(NOON),
+    reminders: NextOneWrites? = null,
+) {
+    /** The next ones that each write moved, unless real reminders follow the writes. */
+    val moves = LinkedBlockingQueue<Map<String, NextOne?>>()
+
+    /** From when the reminders of each of [moves] count. */
+    val movesBegan = LinkedBlockingQueue<Long>()
     val store = StreamStore(RepairsDatabase.file(context))
 
     /** What was done around the records, in order: `changed` and `cut`. */
@@ -109,6 +118,10 @@ internal class TestRepairs(val database: RepairsDatabase = memoryDatabase(), pri
         clock,
         ids,
         store,
+        reminders ?: NotedMoves { began, moved ->
+            movesBegan += began
+            moves += moved
+        },
         checkpoint = {
             done += "cut"
             canCut
@@ -181,12 +194,20 @@ internal class TestRepairs(val database: RepairsDatabase = memoryDatabase(), pri
         store.folder.deleteRecursively()
     }
 
-    private companion object {
-        val WRITES = listOf("INSERT", "UPDATE")
+    companion object {
+        private val WRITES = listOf("INSERT", "UPDATE")
 
         /** It is open before anything uses it: a first user that is cancelled would leave the next one without tables. */
         fun memoryDatabase(): RepairsDatabase = inMemoryTestDatabaseBuilder<RepairsDatabase>(context).addCallback(SecureDelete).build()
             .also { runBlocking { it.entries().tryTables() } }
+    }
+}
+
+/** No reminders. [note] gets what each write moved, and from when that counts. */
+internal class NotedMoves(private val note: (began: Long, moved: Map<String, NextOne?>) -> Unit = { _, _ -> }) : NextOneWrites {
+    override suspend fun <T> following(began: Long, comingBack: suspend () -> Map<String, NextOne>, write: suspend (MovedNextOnes) -> T): T {
+        val moved = comingBack().toMutableMap<String, NextOne?>()
+        return write(moved).also { if (moved.isNotEmpty()) note(began, moved) }
     }
 }
 
@@ -295,10 +316,17 @@ internal class TestScreens(
 
     fun thingDialog() = started(ThingDialogViewModel(repository, scope, work))
 
+    private val asked = AtomicInteger()
+
+    /** How often a Save left an entry with a next one, which asks for notifications. */
+    val asks: Int get() = asked.get()
+
     fun form(saved: SavedStateHandle = SavedStateHandle()): EntryFormViewModel {
         val unlocked = isUnlocked.onStart { whenPhotoLooks() }
         val adds = PhotoAdds(repository.files, keys.crypto.files, unlocked, Mutex(), work, mostBytes) { maker(it) }
-        return started(EntryFormViewModel(repository, adds, camera, reader, snackbars, now, saved, scope, work, isUnlocked) { ended.incrementAndGet() })
+        return started(
+            EntryFormViewModel(repository, adds, camera, reader, snackbars, now, saved, scope, work, isUnlocked, { asked.incrementAndGet() }) { ended.incrementAndGet() },
+        )
     }
 
     /** The screens end for good, as after a swipe out of Recents. */
