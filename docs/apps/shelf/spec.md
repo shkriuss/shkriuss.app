@@ -638,12 +638,13 @@ What `core/photos` holds, and what stays in each app:
 
 1. It holds the camera provider and the capture file, the starts of the
    camera and the photo picker and the checks of their answers, the
-   making of the stored photo, the folder of the streams, the reading
-   and decoding of a photo with its states, **Save a copy**, the file
-   key move, and the photo view.
-2. Each app keeps its own `photo` table and every write to it, its form,
-   its counts, its words, its backup and sync contents, and the
-   authority of its camera provider.
+   making of the stored photo, the photos of an open form until its
+   Save writes them, with their part of the form, the folder of the
+   streams, the reading and decoding of a photo with its states, **Save
+   a copy**, the file key move, and the photo view.
+2. Each app keeps its own `photo` table and every write to it, its form
+   with its other fields and its Save, its limits, its words, its backup
+   and sync contents, and the authority of its camera provider.
 3. It adds no permission and no dependency from outside. It is a `core`
    module, so it knows no app
    ([modules.md](../../architecture/modules.md)).
