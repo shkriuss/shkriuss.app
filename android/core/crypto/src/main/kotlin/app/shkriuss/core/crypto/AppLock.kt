@@ -110,8 +110,9 @@ class AppLock internal constructor(private val vault: KeyVault) {
      *    opened without the prompt.
      *
      * After a stop, the old key is either still in use or named by no
-     * file, and then it is deleted at the next start. If the prompt is
-     * cancelled, the app lock stays off.
+     * file. Then a start deletes it, as soon as every file that it could
+     * wrap opens under another key or is missing ([KeyVault.start]). If
+     * the prompt is cancelled, the app lock stays off.
      */
     fun beginTurnOn(proof: WordsProof): PromptStep<Unit> = vault.locked {
         check(canTurnOn()) { "The app lock cannot be turned on now" }
@@ -147,14 +148,15 @@ class AppLock internal constructor(private val vault: KeyVault) {
      * Moves every keyset but `file-key` from [oldKey] to a new key of the
      * same kind. Each file is judged from one read. A keyset file that
      * Android cannot read now may be one of them and could not move, so
-     * then nothing moves.
+     * then nothing moves. Only a file that [oldKey] may wrap can be one.
      *
      * A damaged `file-key-kept` opens nothing any more, and no words
      * repair it. It is copied to the set-aside folder and removed: it must
      * neither hold the app lock back nor go on naming [oldKey].
      */
     private fun moveOtherKeysetsOff(oldKey: HardwareKeyRef) {
-        val named = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyIfReadable(it) == oldKey }
+        val mayBeUnder = KeysetName.entries.filter { it != KeysetName.FILE_KEY && oldKey.kind.mayWrap(it) }
+        val named = mayBeUnder.filter { vault.namedKeyIfReadable(it) == oldKey }
         val looks = named.associateWith { vault.look(it) }
         val keptIsDamaged = looks[KeysetName.FILE_KEY_KEPT] is Stored.Damaged
         val opened = looks.filterKeys { it != KeysetName.FILE_KEY_KEPT || !keptIsDamaged }.mapValues { (_, stored) ->

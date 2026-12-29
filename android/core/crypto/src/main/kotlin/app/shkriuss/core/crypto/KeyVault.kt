@@ -515,8 +515,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * read can name another key. A keyset file that Android cannot read now
      * may be there and name it, so then nothing is deleted (rule 7 of
      * "Rules for making, replacing and losing a hardware key" in
-     * crypto-design.md). A failure, and a key kept for that reason, is left
-     * for the next start.
+     * crypto-design.md). A file that no key of this kind may wrap does not
+     * count: [newKey] goes on beside it, so each try that fails would leave
+     * a key behind. A failure, and a key kept because of a file, is left
+     * for a later start.
      */
     fun deleteIfUnnamed(key: HardwareKeyRef) {
         if (mayBeNamed(key) || mayBeNamed(key)) return
@@ -528,7 +530,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     private fun mayBeNamed(key: HardwareKeyRef): Boolean = try {
-        KeysetName.entries.any { namedKeyIfReadable(it) == key }
+        KeysetName.entries.any { key.kind.mayWrap(it) && namedKeyIfReadable(it) == key }
     } catch (_: BlobException) {
         true
     }
