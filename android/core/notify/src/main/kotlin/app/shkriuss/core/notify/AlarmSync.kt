@@ -31,7 +31,13 @@ internal class AlarmSync(
     /** What the handler gets for an alarm that fired before: [Notifications.show] of it shows nothing. */
     private val showingNothing = notifications.showingNothing()
 
-    /** Every alarm whose handler ran in this process. The app knows of these, also if the disk refused what it wrote. */
+    /**
+     * The alarms whose handler ran in this process, for as long as the app
+     * names them. It knows of these, also if the disk refused what it
+     * wrote. An alarm that it names again after a later time is not among
+     * them: its own mark went back, as after a trip to a zone further west
+     * and back, so it needs that alarm once more to go on.
+     */
     private val handledHere = mutableSetOf<Alarm>()
 
     /**
@@ -83,6 +89,7 @@ internal class AlarmSync(
         require(wanted.map { it.id }.toSet().size == wanted.size) { "An AlarmSource names each alarm id once" }
         require(wanted.none { it.id == ASK_AGAIN }) { "This alarm id belongs to core/notify" }
         val wantedNow = wanted.toSet()
+        handledHere.retainAll(wantedNow)
         val before = registry.read()
 
         // An alarm that fired stays done for as long as the app names it
@@ -129,8 +136,8 @@ internal class AlarmSync(
      * is among it, with the same time, the app does not know that it fired:
      * the disk refused what its handler wrote, and then the app stopped.
      * Until it knows, it names no later time of that alarm. So it gets that
-     * alarm again, once in this process, and is asked once more. One that it
-     * names even then stays done, as it was.
+     * alarm again, and is asked once more. One that it names even then
+     * stays done, as it was, and does not go to it again ([handledHere]).
      */
     private fun alarmsOfTheApp(now: Long): List<Alarm> {
         val wanted = source.alarms()

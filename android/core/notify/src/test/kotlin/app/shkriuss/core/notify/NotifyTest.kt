@@ -790,7 +790,7 @@ class NotifyTest {
         }
         context.notify.start()
         advanceBy(9 * HOUR)
-        app.stopsAndForgets(a)
+        app.forgets(a)
         showing.clear()
     }
 

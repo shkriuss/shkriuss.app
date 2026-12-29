@@ -540,7 +540,7 @@ class AlarmSyncTest {
         advanceBy(at - clock.nowMillis())
         assertEquals(listOf(Alarm(a, at)), app.handled)
         app.duringHandler = {}
-        app.stopsAndForgets(a)
+        app.forgets(a)
     }
 
     @Test
@@ -589,7 +589,7 @@ class AlarmSyncTest {
                 appStarts()
                 appChanged()
                 advanceBy(MINUTE)
-                app.stopsAndForgets(a)
+                app.forgets(a)
             }
 
             assertEquals(listOf(Alarm(a, at)), app.handled)
@@ -647,6 +647,22 @@ class AlarmSyncTest {
     }
 
     @Test
+    fun anAlarmTheAppNamesAgainAfterALaterTimeIsHandedToItOnceMore() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        assertEquals(mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
+
+        // A trip to a zone further west and back, while the app runs: its own mark went back with the clock.
+        app.forgets(a)
+        androidMayHaveDroppedTheAlarms()
+
+        assertEquals("the next one still comes", mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
+        assertEquals(List(2) { Alarm(a, start + 9 * HOUR) }, app.handledAgain)
+        assertEquals("nothing shows twice", 1, app.handled.size)
+    }
+
+    @Test
     fun anAlarmThatIsDueAgainAfterTheClockWasSetBackIsHandedToTheAppAsNew() {
         firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
         app.alarmsFailure = null
@@ -682,7 +698,7 @@ class AlarmSyncTest {
         app.reminders += TestReminder.Daily(b, LocalTime.of(10, 0))
         firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
         advanceBy(HOUR)
-        app.stopsAndForgets(b)
+        app.forgets(b)
         assertEquals(setOf(a, b), stored().fired.keys)
 
         // At the next start the database still cannot be read. A quarter of an hour later one sync does it all.

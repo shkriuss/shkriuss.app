@@ -168,10 +168,11 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
     }
 
     /**
-     * The app stops, and what its handler wrote for [id] is gone: the disk
-     * refused it. The app names the alarm that fired last again.
+     * What the handler wrote for [id] is gone, as when the disk refused it
+     * and the app then stopped. The app names the alarm that fired last
+     * again.
      */
-    fun stopsAndForgets(id: AlarmId) {
+    fun forgets(id: AlarmId) {
         done -= id
         lastHandled -= id
     }

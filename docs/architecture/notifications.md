@@ -253,10 +253,13 @@ Five more rules:
   - `Notifications.show` shows nothing in that handler, and a handler
     that fails brings no notice. The user had the reminder, or the
     notice in its place.
-  - It happens once for each alarm each time the app runs, and never for
-    an alarm that fired while the app has been running since: the app
-    knows of that one, also if the disk refused what it wrote. An alarm
-    that the app names even then stays done.
+  - It never happens for an alarm that fired while the app has been
+    running since: the app knows of that one, also if the disk refused
+    what it wrote. An alarm that the app names even then stays done, and
+    does not go to the handler again while the app runs. Only if the app
+    went on to a later time and then names the old one again, it gets it
+    once more. That happens after a trip to a zone further west and back:
+    the app's own mark went back with the clock.
   - The alarm stays written down as fired until the app runs the next
     time. The disk may refuse the app's write once more, and nothing may
     show twice then.
@@ -537,7 +540,7 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 
 | Test class | What it checks |
 |---|---|
-| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, before the alarm counts as fired, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), an alarm that fired and that the app forgot (it goes to the handler again, once in each process, shows nothing and gets its next time, also while the disk still refuses the app and when that handler fails), and that a change in the app does not set the other alarms again. |
+| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, before the alarm counts as fired, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), an alarm that fired and that the app forgot (it goes to the handler again, once in each process, shows nothing and gets its next time, also while the disk still refuses the app, when that handler fails, and when the app comes back to the old time), and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
 | `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden, or once its notification was swiped away. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. A reminder that fired and that the app forgot, and its notice: it stays on screen at the next start, does not come back if it was swiped away, and the next one comes at its time. |
 | `PermissionQuestionTest` | `PermissionQuestion` on a real `Notify`: the dialog opens only while Android has not asked, again after "Not now", and never again after an answer, also at the next start. It asks by what Android allows at that moment, a refresh opens and closes nothing, and each question is about its own channel. |
