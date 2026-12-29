@@ -7,6 +7,11 @@ Its specification is
 
 ## Unreleased
 
+- If you go back while Meals is still adding a photo that you have just
+  taken or chosen, it now asks "Discard your changes?" first. Before, a
+  form in which you had changed nothing else closed at once, and that
+  photo was gone.
+
 ## 1.0.1 (2026-12-29)
 
 Released as `meals-v1.0.1`.

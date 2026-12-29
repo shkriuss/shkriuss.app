@@ -81,7 +81,10 @@ with no meal are left out.
   stores nothing.
 - If you changed something, or a new meal could not be saved, **Back**,
   a swipe down or a tap outside the form asks "Discard your changes?",
-  with **Discard** and **Keep editing**.
+  with **Discard** and **Keep editing**. From its next version on, Meals
+  asks also while a photo is still being added. Until then, wait for the
+  photo before you go back: a form with no other change closes at once,
+  and the photo is not kept.
 - **Delete**, on a meal you edit, closes the form and says "Meal
   deleted", with **Undo**. Its photos go with it.
 - If a save fails, the form stays as it is and says "Could not save the

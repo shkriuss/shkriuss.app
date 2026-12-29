@@ -487,10 +487,11 @@ class MealFormViewModel(
 
     /**
      * Back, a swipe down or a tap outside: with no change the form closes as
-     * with **Cancel**; with a change it asks "Discard your changes?". A new
-     * meal whose Save the database refused counts as one, also with nothing
-     * typed: it was to be saved. While Save writes, nothing happens: the
-     * form closes when the write ends. Returns true if the form closed.
+     * with **Cancel**; with a change it asks "Discard your changes?". A photo
+     * on the way counts as one, because it goes with the form. So does a new
+     * meal whose Save the database refused, also with nothing typed: it was
+     * to be saved. While Save writes, nothing happens: the form closes when
+     * the write ends. Returns true if the form closed.
      */
     fun requestClose(): Boolean {
         val open = form.value ?: return true
@@ -634,13 +635,13 @@ class MealFormViewModel(
     /** The photos of [open], or null once it closed. */
     private fun photosOf(open: MealForm): PhotosInForm? = queue.state.value.form?.takeIf { it.opening == open.opening }
 
-    /** True if [open] differs from what it opened with: a field, a removed photo or a new one. */
+    /** True if [open] differs from what it opened with: a field, a removed photo, or a new one, also while that one is on the way. */
     private fun hasChange(open: MealForm): Boolean =
         open.kind != open.start.kind ||
             MealText.savedName(open.name) != open.start.name ||
             open.dayTime != open.start.dayTime ||
             MealText.savedNote(open.note) != open.start.note ||
-            photosOf(open)?.isChanged == true
+            photosOf(open)?.let { it.isChanged || it.isAdding } == true
 
     /** The meal [id] is deleted. A form open on it closes and its new photos go. One that is saving ends by its write. */
     private fun closeIfOpenOn(id: String) {

@@ -623,6 +623,30 @@ class ViewModelsTest {
         assertEquals("Nothing was saved", listOf(stored), runBlocking { repository.shownPhotosOf(soup) }.map { it.id })
     }
 
+    /** It goes with the form, and the user has just taken it. */
+    @Test
+    fun aFormWithOnlyAPhotoOnTheWayAsksBeforeItCloses() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+        assertFalse("The camera is open", model.requestClose())
+        model.state.await { it.askDiscard }
+        model.keepEditing()
+
+        canStart.value = false
+        camera.capture.writeBytes(jpeg())
+        model.cameraReturned(true)
+        assertFalse("The photo is being made", model.requestClose())
+        model.state.await { it.askDiscard && it.making }
+        canStart.value = true
+        model.state.await { it.photos.size == 1 && !it.making }
+        model.keepEditing()
+
+        assertFalse("The photo is in the form", model.requestClose())
+        model.discard()
+        model.state.await { it.form == null }
+        eventually { !repository.hasNewFiles() && phone.store.list().isNullOrEmpty() }
+    }
+
     @Test
     fun deleteClosesTheFormAndOffersUndo() {
         val id = phone.meal("Soup")
