@@ -92,6 +92,14 @@ class EventReminders internal constructor(
      */
     private var newOnesCountFrom: Long? = now().millis - A_MINUTE
 
+    /**
+     * What this phone remembered when Calendar started. Null until [follow]
+     * writes for the first time: [memory] still holds it then. `core/notify`
+     * can ask for the alarms before the [review] of the start, which has to
+     * know what the disk held.
+     */
+    private var rememberedAtTheStart: Map<String, Remembered>? = null
+
     private val toCome = MutableStateFlow(false)
 
     /** True while a reminder is to come. Month and Upcoming then say so if notifications cannot show. */
@@ -161,6 +169,7 @@ class EventReminders internal constructor(
     private suspend fun follow(): List<Alarm> {
         val clock = now()
         val remembered = memory.all()
+        if (rememberedAtTheStart == null) rememberedAtTheStart = remembered
         val items = reads.all(clock.local.toLocalDate(), remembered.keys)
 
         val alarms = ArrayList<Alarm>()
@@ -248,17 +257,38 @@ class EventReminders internal constructor(
      * (spec, "The notification", point 4). Android removes them all when
      * the phone restarts, and the user can swipe one away: at a start, what
      * is not on screen any more is forgotten.
+     *
+     * With no mark of the item on this phone, a time that is one of its
+     * reminders counts as the one it shows: the disk may have refused the
+     * values of its save and what [onAlarm] wrote. They are then written
+     * ([unwrittenOf]), so the button works and that time does not show again.
      */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = inTurn {
         val clock = now()
         for (shown in onScreen) {
             val item = reads.find(shown.key)
             val counting = item?.let { countingFor(it, memory.of(shown.key), clock) }
-            if (counting?.showing != shown.atMillis) notifications.cancel(shown.key)
+            if (counting?.showing == shown.atMillis) continue
+            val unwritten = if (item == null || timeChanged) null else unwrittenOf(item, shown.atMillis, clock)
+            if (unwritten == null) notifications.cancel(shown.key) else memory.keep(mapOf(shown.key to unwritten))
         }
         if (timeChanged) return@inTurn
         val stillThere = onScreen.mapTo(HashSet()) { it.key }
         memory.keep(memory.all().filter { (id, item) -> item.showing != null && id !in stillThere }.mapValues { (_, item) -> item.copy(showing = null) })
+    }
+
+    /**
+     * What [onAlarm] had to leave of [item] for its notification of
+     * [atMillis]: if this phone had no mark for its timing key when Calendar
+     * started, and that is the moment of one of its reminders. Null for any
+     * other notification, also for one that this phone remembered under an
+     * older timing key.
+     */
+    private fun unwrittenOf(item: RemindingItem, atMillis: Long, clock: CalendarClock): Remembered? {
+        val before = (rememberedAtTheStart ?: memory.all())[item.id]
+        if (before?.showing == atMillis || (before?.writtenFor == item.timingKey && before.mark != null)) return null
+        val reminder = item.latest(after = atMillis - 1, upTo = atMillis, clock.zone) ?: return null
+        return Counting(mark = atMillis, showing = atMillis, about = reminder.day).asRemembered(item)
     }
 
     /**

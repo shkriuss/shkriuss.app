@@ -821,6 +821,120 @@ class RepairsRemindersTest {
         assertFalse("Nothing is still to come", phone.reminders.isAnyToCome.value)
     }
 
+    /** The reminder of [time] shows. Right after it the entries cannot be read, so `core/notify` asks for the alarms at the next start again, before the review. */
+    private fun showWithNoAlarmsAfterIt(time: String) {
+        phone.clock.nowMillis = phone.millis(time)
+        phone.asItShows = { repairs.hide("entry") }
+        device.fireTheAlarm()
+        phone.asItShows = {}
+        repairs.bringBack("entry")
+        assertEquals(1, device.shownCount())
+    }
+
+    /** Repairs stopped, and starts again at [time] with what is on the disk. No alarm fired in between. */
+    private fun startAgainAt(time: String) {
+        phone.clock.nowMillis = phone.millis(time)
+        phone.start()
+    }
+
+    /** The disk refuses the mark of the Save and what the alarm writes. Then Android stops Repairs. */
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysAtTheNextStartWithItsButton() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        phone.passTo("2027-12-24T09:00:20")
+        // Also while the disk is still full, and also in the same minute.
+        for (time in listOf("2027-12-24T09:00:40", "2027-12-24T10:00", "2027-12-25T10:00")) {
+            startAgainAt(time)
+            assertEquals("It stays, and does not show again", "Due today" to emptyList<String>(), phone.textOf(id) to phone.alarms())
+        }
+        phone.disk.isFull = false
+        startAgainAt("2027-12-25T10:00")
+        phone.putOff(id)
+        assertEquals("The press counts", null to listOf("2027-12-26T09:00"), phone.textOf(id) to phone.alarms())
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysWhenTheEntriesCouldNotBeReadRightAfterIt() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        showWithNoAlarmsAfterIt("2027-12-24T09:00")
+        phone.disk.isFull = false
+        startAgainAt("2027-12-24T10:00")
+        assertEquals("Due today" to phone.millis("2027-12-24T09:00"), phone.textOf(id) to values(id)["showing"])
+    }
+
+    /** What the disk has is of the next one before the last Save, or its mark cannot be read. */
+    @Test
+    fun aNotificationStaysIfThisPhoneHasAMarkOnlyForAnotherNextOne() {
+        val changed = addOilChange(next = next("2027-12-30", 9))
+        val unreadable = addOilChange()
+        phone.disk.isFull = true
+        repairs.change(changed, moveTo(FRIDAY_AT_NINE))
+        phone.passTo("2027-12-24T09:20")
+        assertNotNull(values(changed)["mark"])
+        phone.disk.restart(phone.disk.lines - "mark.$unreadable")
+        startAgainAt("2027-12-24T10:00")
+        assertEquals(List(2) { "Due today" } to emptyList<String>(), listOf(changed, unreadable).map(phone::textOf) to phone.alarms())
+    }
+
+    @Test
+    fun aNoticeWhoseWritesWereRefusedStaysAtTheNextStart() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        repairs.hide("entry")
+        phone.passTo("2027-12-24T09:00")
+        repairs.bringBack("entry")
+        startAgainAt("2027-12-24T10:00")
+        assertEquals(phone.app.getString(NotifyR.string.notify_reminder_failed), phone.textOf(id))
+    }
+
+    @Test
+    fun aNotificationThatNoLongerCountsGoesAlsoIfRepairsWasAskedForItsAlarmsBeforeTheReview() {
+        val id = addOilChange()
+        showWithNoAlarmsAfterIt("2027-12-24T09:00")
+        // Repairs stopped after the write of a restore, before the notification went.
+        phone.disk.restart(phone.disk.lines - "showing.$id" + ("mark.$id" to phone.millis("2027-12-24T09:30") / 60_000))
+        startAgainAt("2027-12-24T10:00")
+        assertNull("This phone has a mark of it", phone.textOf(id))
+    }
+
+    @Test
+    fun aNotificationOfAnotherNextOneGoesAtTheNextStartAlsoWithNoMark() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        phone.passTo("2027-12-24T09:20")
+        phone.unfollowed.change(id, moveTo(next("2027-12-24", 18)))
+        phone.start()
+        assertEquals(null to listOf("2027-12-24T18:00"), phone.textOf(id) to phone.alarms())
+    }
+
+    /** The clock in London jumps from 01:00 to 02:00 on Sunday 26 March 2028, so both next ones are at one moment. */
+    @Test
+    fun aNotificationOfAnotherNextOneOfTheSameMomentGoesAtTheNextStart() {
+        val id = addOilChange(next = next("2028-03-26", 1, 30))
+        phone.passTo("2028-03-26T02:45")
+        assertEquals("Due today", phone.textOf(id))
+        phone.unfollowed.change(id, moveTo(next("2028-03-26", 2, 30)))
+        phone.start()
+        assertEquals(null to emptyList<String>(), phone.textOf(id) to phone.alarms())
+    }
+
+    @Test
+    fun aReminderThatWasPutOffStaysSoAfterAChangeOfTheClockAlsoIfRepairsStartedWithNoMark() {
+        phone.disk.isFull = true
+        val id = addOilChange()
+        phone.disk.isFull = false
+        phone.start()
+        phone.passTo("2027-12-24T09:20")
+        val stillThere = device.stillShowing(id)
+        phone.putOff(id)
+        // The clock changes before Android has removed the notification.
+        stillThere()
+        device.send(Intent.ACTION_TIME_CHANGED)
+        assertEquals(null to listOf("2027-12-25T09:00"), phone.textOf(id) to phone.alarms())
+    }
+
     /** Only the first look after a start goes back: later, what nothing followed counts from now. */
     @Test
     fun whatNothingFollowedWhileRepairsRunsCountsFromTheLookThatFindsIt() {

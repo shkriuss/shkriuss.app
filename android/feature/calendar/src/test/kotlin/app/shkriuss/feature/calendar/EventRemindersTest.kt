@@ -861,6 +861,191 @@ class EventRemindersTest {
         assertEquals(listOf("Thu 19 Nov 13:45"), phone.alarms())
     }
 
+    // The disk refuses the values of a save and what the alarm writes, and Android stops Calendar.
+
+    /** Runs [block] while the disk takes no write. */
+    private fun <T> onAFullDisk(block: () -> T): T {
+        val disk = FullDisk().apply { isFull = true }
+        return block().also { disk.isFull = false }
+    }
+
+    /**
+     * The [count] reminders of [time] show. Right after the last one the
+     * database cannot be read, so `core/notify` learns of no next one. At
+     * the next start it asks for the alarms before the review then.
+     */
+    private fun showWithNoAlarmsAfterIt(time: String, count: Int = 1) {
+        phone.setClock(time)
+        repeat(count - 1) { device.fireTheAlarm() }
+        phone.beforeTheNextOneShows = { phone.database.refuseReadsOfShown("event") }
+        device.fireTheAlarm()
+        phone.database.acceptReadsOfShown("event")
+    }
+
+    /** Calendar stopped, and starts again at [time] with what is on the disk. Gives what shows then. */
+    private fun startAgainAt(time: String): List<String> {
+        phone.setClock(time)
+        phone.start(onDisk())
+        return phone.passTo(time)
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysAtTheNextStartWithItsButton() {
+        val id = onAFullDisk { phone.addDentist().also { phone.passTo("2026-11-16T13:46") } }
+
+        assertEquals("It does not show again", emptyList<String>(), startAgainAt("2026-11-16T14:30"))
+        assertEquals("14:00", textOf(id))
+        assertEquals(NOV_16, phone.tapOpens(id))
+        snooze(id)
+        assertNull("The press counts", device.shown(id))
+        assertEquals(listOf("Mon 16 Nov 14:40 Dentist: Started at 14:00"), phone.passTo("2026-11-16T15:00"))
+    }
+
+    @Test
+    fun aNotificationWhoseWritesAreRefusedStaysAtEveryStart() = onAFullDisk {
+        val id = phone.addStandup()
+        phone.passTo("2026-11-16T13:45:20")
+
+        for (time in listOf("2026-11-16T13:45:40", "2026-11-16T14:30", "2026-11-17T09:00")) {
+            assertEquals(emptyList<String>(), startAgainAt(time))
+            assertEquals("14:00 · Room 2", textOf(id))
+            assertEquals(NOV_16, phone.tapOpens(id))
+            assertEquals(listOf("Wed 18 Nov 14:00"), phone.alarms())
+        }
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedGivesWayToALaterOneThatPassed() {
+        val id = onAFullDisk { phone.addStandup().also { phone.passTo("2026-11-16T13:46") } }
+        device.forgetTheAlarms()
+
+        assertEquals(listOf("Wed 18 Nov 16:00 Standup: Tomorrow, 14:00 · Room 2"), startAgainAt("2026-11-18T16:00"))
+        assertEquals(phone.millis("2026-11-18T14:00"), device.shown(id)?.atMillis)
+    }
+
+    @Test
+    fun aNotificationWhoseWritesWereRefusedStaysWhenTheDatabaseCouldNotBeReadRightAfterIt() {
+        // The dentist's is over days before the start, the standup goes on, and one of its dates was changed alone.
+        val shown = onAFullDisk {
+            val standup = phone.addStandup(reminders = listOf(15))
+            val changed = phone.changeDate(standup, "2026-11-30", movedTo(timed(NOV_16, "14:00", "15:00")))
+            listOf(phone.addDentist(), standup, changed).also { showWithNoAlarmsAfterIt("2026-11-16T13:45", count = 3) }
+        }
+
+        startAgainAt("2026-11-18T10:00")
+
+        assertEquals(List(3) { phone.millis("2026-11-16T13:45") }, shown.map { device.shown(it)?.atMillis })
+        assertEquals(listOf(NOV_16, NOV_16, day("2026-11-30")), shown.map(phone::tapOpens))
+    }
+
+    /** At the start Calendar names the later one again. It gets that alarm in silence, and is asked for its alarms once more. */
+    @Test
+    fun anOlderNotificationStaysTooIfCalendarIsAskedForItsAlarmsTwiceBeforeTheReview() {
+        val shown = onAFullDisk {
+            listOf(phone.addStandup(reminders = listOf(25)), phone.addDentist()).also {
+                phone.passTo("2026-11-16T13:36")
+                showWithNoAlarmsAfterIt("2026-11-16T13:45")
+            }
+        }
+
+        startAgainAt("2026-11-16T13:45:30")
+
+        assertEquals(listOf("2026-11-16T13:35", "2026-11-16T13:45").map(phone::millis), shown.map { device.shown(it)?.atMillis })
+    }
+
+    /** What the disk has is of the timing before the last save, or its mark cannot be read. */
+    @Test
+    fun aNotificationStaysIfThisPhoneHasAMarkOnlyForTheOldTiming() {
+        val changed = phone.add(newEvent("Changed", once(timed(day("2026-11-17"), "10:00", "11:00")), reminders = listOf(15)))
+        val unreadable = phone.addDentist()
+        val stored = onAFullDisk {
+            phone.change(changed, movedTo(timed(NOV_16, "14:00", "15:00")))
+            phone.passTo("2026-11-16T13:46")
+            onDisk()
+        }
+        stored.keep(mapOf(unreadable to checkNotNull(stored.of(unreadable)).copy(mark = null)))
+        assertEquals(phone.millis("2026-11-16T09:30"), stored.of(changed)?.mark)
+
+        phone.setClock("2026-11-16T14:30")
+        phone.start(stored)
+
+        assertEquals(List(2) { "14:00" }, listOf(changed, unreadable).map(::textOf))
+        assertEquals(emptyList<String>(), phone.alarms())
+    }
+
+    @Test
+    fun aNoticeWhoseWritesWereRefusedStaysAtTheNextStart() {
+        val id = onAFullDisk {
+            phone.addDentist().also {
+                phone.setClock("2026-11-16T13:45")
+                phone.database.refuseReadsOfShown("event")
+                device.fireTheAlarm()
+                phone.database.acceptReadsOfShown("event")
+            }
+        }
+        assertEquals(listOf("Mon 16 Nov 13:45 Event reminders: $NOTICE"), phone.newOnScreen())
+
+        assertEquals(emptyList<String>(), startAgainAt("2026-11-16T14:30"))
+        assertEquals(NOTICE, textOf(id))
+    }
+
+    @Test
+    fun aNotificationThatNoLongerCountsGoesAlsoIfCalendarWasAskedForItsAlarmsBeforeTheReview() {
+        val id = phone.addStandup(reminders = listOf(15))
+        showWithNoAlarmsAfterIt("2026-11-16T13:45")
+        // Calendar stopped after the write of a restore, before the notification went.
+        val memory = ReminderMemory.of(phone.app)
+        memory.keep(mapOf(id to checkNotNull(memory.of(id)).copy(mark = phone.millis("2026-11-16T13:50"), showing = null, about = null)))
+
+        startAgainAt("2026-11-16T14:30")
+
+        assertNull("This phone has a mark of it", device.shown(id))
+    }
+
+    @Test
+    fun aNotificationOfAnotherTimeOrOfADateThatIsGoneGoesAtTheNextStartAlsoWithNoMark() {
+        val (moved, silenced, cancelled) = onAFullDisk {
+            listOf(phone.addDentist(), phone.addDentist(), phone.addStandup(reminders = listOf(15))).also { phone.passTo("2026-11-16T13:46") }
+        }
+        phone.change(silenced, reminding(), phone.unfollowed)
+        phone.deleteDate(cancelled, "2026-11-16", phone.unfollowed)
+        // Calendar stopped each time before the notifications went. The new reminder is before the old one, after it, or still to come.
+        for (start in listOf("13:30", "14:15", "18:00")) {
+            val stillThere = device.stillShowing(moved)
+            phone.change(moved, movedTo(timed(NOV_16, start, "19:00")), phone.unfollowed)
+            assertEquals(emptyList<String>(), startAgainAt("2026-11-16T14:30"))
+            assertEquals(start, 0, device.shownCount())
+            stillThere()
+        }
+        assertEquals(listOf("Mon 16 Nov 17:45", "Thu 19 Nov 13:45"), phone.alarms())
+    }
+
+    /** The new reminders still have the time of the one on screen. This phone wrote it for the old ones. */
+    @Test
+    fun aNotificationOfAnOldTimingGoesAlsoIfCalendarWasAskedForItsAlarmsBeforeTheReview() {
+        val ids = listOf(phone.addDentist(), phone.addStandup(reminders = listOf(15)))
+        showWithNoAlarmsAfterIt("2026-11-16T13:45", count = 2)
+        ids.forEach { phone.change(it, reminding(15, 60), phone.unfollowed) }
+
+        startAgainAt("2026-11-16T15:00")
+
+        assertEquals(0, device.shownCount())
+    }
+
+    @Test
+    fun aSnoozeStaysAfterAChangeOfTheClockAlsoIfCalendarStartedWithNoMark() {
+        val id = onAFullDisk { phone.addDentist() }
+        startAgainAt("2026-11-16T13:00")
+        phone.passTo("2026-11-16T13:46")
+        val stillThere = device.stillShowing(id)
+        snooze(id)
+        // The clock changes before Android has removed the notification.
+        stillThere()
+        device.send(Intent.ACTION_TIME_CHANGED)
+        assertNull(device.shown(id))
+        assertEquals(listOf("Mon 16 Nov 13:56"), phone.alarms())
+    }
+
     // For the screens.
 
     @Test

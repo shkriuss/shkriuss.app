@@ -452,10 +452,12 @@ more: the sync still runs.
   ([spec.md](../apps/tasks/spec.md#the-notification), point 5).
 - Calendar removes one whose event is deleted, not stored or has no
   reminder, whose time is not the one Calendar stored as showing, or
-  whose date was changed or cancelled alone
+  whose date was changed or cancelled alone. One of its own reminders
+  stays if the storage refused to store it
   ([spec.md](../apps/calendar/spec.md#the-notification), point 4).
 - Repairs removes one whose entry is deleted, not stored or has no next
-  one, or whose time is not the one Repairs stored as showing
+  one, or whose time is not the one Repairs stored as showing. The
+  reminder of its next one stays if the storage refused to store it
   ([spec.md](../apps/repairs/spec.md#the-notification), point 4).
 - Water removes its reminder when it is from an earlier day, when it is
   not the reminder Water stored as showing, or when reminders are off,

@@ -144,7 +144,7 @@ class RepairsReminders internal constructor(
         } catch (failed: Exception) {
             // The file does not know the entry if the disk refused its values. Then this is the alarm of its next one.
             val state = file.stored(id) ?: ReminderState(now.minuteAt(alarm.atMillis))
-            file.write(mapOf(id to shownIn(state, alarm, now)))
+            file.write(mapOf(id to shownIn(state, alarm.atMillis, now)))
             throw failed
         } ?: return@inTurn
         val state = stateOf(id, entry.next)
@@ -154,13 +154,13 @@ class RepairsReminders internal constructor(
         try {
             notifications.show(notificationOf(id, entry, due, now))
         } finally {
-            file.write(mapOf(id to shownIn(state, alarm, now)))
+            file.write(mapOf(id to shownIn(state, alarm.atMillis, now)))
         }
     }
 
-    /** [state] after [alarm]: dealt with, and only its notification counts. */
-    private fun shownIn(state: ReminderState, alarm: Alarm, now: PhoneReading): ReminderState =
-        ReminderRule.dealtWith(now, state, alarm.atMillis).copy(showing = alarm.atMillis)
+    /** [state] after the alarm of [atMillis]: dealt with, and only its notification counts. */
+    private fun shownIn(state: ReminderState, atMillis: Long, now: PhoneReading): ReminderState =
+        ReminderRule.dealtWith(now, state, atMillis).copy(showing = atMillis)
 
     private fun notificationOf(id: String, entry: RemindingEntry, due: ReminderAlarm, now: PhoneReading) = ShkNotification(
         key = id,
@@ -198,12 +198,39 @@ class RepairsReminders internal constructor(
         if (isPutOff) notify().sync()
     }
 
-    /** Removes each notification whose entry is deleted, not stored or without a next one, or whose time is not the one that counts. */
+    /**
+     * Removes each notification whose entry is deleted, not stored or
+     * without a next one, or whose time is not the one that counts.
+     *
+     * With no mark of the next one on this phone, its moment counts: the
+     * disk may have refused the mark of its Save and what [onAlarm] wrote
+     * ([showedUnwritten]). That is then written, so the button works and the
+     * reminder does not show again.
+     */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = inTurn {
+        val now = phone()
         onScreen.forEach { shown ->
             val next = entries.reminding(shown.key)?.next
-            if (next == null || file.stateOf(shown.key, next.localMinute).showing != shown.atMillis) notifications.cancel(shown.key)
+            val state = next?.let { file.stateOf(shown.key, it.localMinute) }
+            when {
+                state?.showing == shown.atMillis -> Unit
+                state != null && !timeChanged && showedUnwritten(shown, state.number, now) ->
+                    file.write(mapOf(shown.key to shownIn(state, shown.atMillis, now)))
+                else -> notifications.cancel(shown.key)
+            }
         }
+    }
+
+    /**
+     * True if [shown] is of the next one [number], and this phone had no
+     * mark of it when Repairs started. False for one that this phone wrote
+     * for an older next one of the same moment, as in an hour that the clock
+     * jumps over.
+     */
+    private fun showedUnwritten(shown: OnScreen, number: Long, now: PhoneReading): Boolean {
+        val before = file.storedAtTheStart(shown.key)
+        val hadAMark = before?.number == number && before.mark != null
+        return !hadAMark && before?.showing != shown.atMillis && now.momentOf(number) == shown.atMillis
     }
 
     override suspend fun <T> following(

@@ -45,6 +45,8 @@ Not released yet.
   - While the app lock is on, a notification shows nothing of the event,
     unless **Show the text in notifications** is on.
   - If a reminder cannot be shown, a notice says so in its place.
+  - A reminder on screen stays until you answer it, also if the phone's
+    storage was full and Android stopped Calendar meanwhile.
 - Every screen of Calendar is behind the app lock, and a test checks it
   for every screen, from now on.
 - Permissions: the three for reminders and the two of the app lock's
