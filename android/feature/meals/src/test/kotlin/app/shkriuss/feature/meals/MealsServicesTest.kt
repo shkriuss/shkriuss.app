@@ -65,7 +65,7 @@ class MealsServicesTest {
         runBlocking { earlier.repository.deleteMeal(soup) }
         earlier.store.part("made").writeBytes(ByteArray(10))
         earlier.store.stream("nobody").writeBytes(ByteArray(10))
-        val capture = earlier.camera.newCapture()
+        val capture = earlier.camera.newCapture().file
         capture.writeBytes(jpeg())
         stays { nameOf(soup) == "Soup" }
 
@@ -79,7 +79,7 @@ class MealsServicesTest {
     /** A start does its work beside the first screen: the camera can be open before it comes to the capture file. */
     @Test
     fun aStartLeavesTheCaptureFileThatTheCameraHasNow() {
-        val capture = services.camera.newCapture()
+        val capture = services.camera.newCapture().file
 
         services.start()
 
@@ -101,7 +101,9 @@ class MealsServicesTest {
         val added = runBlocking { services.adds.make(TestSource()) { MealLimits.MOST_ALL_PHOTO_BYTES } }
 
         assertEquals(PhotoProblem.AllFull, (added as PhotoAdded.Refused).problem)
-        assertEquals("content://${context.packageName}.camera/capture.jpg", services.camera.captureUri.toString())
+        val capture = services.camera.newCapture()
+        assertEquals("content://${context.packageName}.camera/${capture.file.name}", capture.uri.toString())
+        assertEquals("An update that named another folder would leave a photo there", File(context.noBackupFilesDir, "camera"), capture.file.parentFile)
     }
 
     @Test

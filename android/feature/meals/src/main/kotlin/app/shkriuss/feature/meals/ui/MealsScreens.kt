@@ -75,7 +75,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     val snackbar = rememberShkSnackbarHostState()
     MealsSnackbar(models.snackbars, snackbar)
     val form by models.form.state.collectAsState()
-    val actions = rememberPhotoActions(models.form, models.capture, MealLimits.MOST_PHOTOS_PER_MEAL)
+    val actions = rememberPhotoActions(models.form, MealLimits.MOST_PHOTOS_PER_MEAL)
     val viewing = form.viewing?.let { index -> form.photos.getOrNull(index)?.let { index to it } }?.takeIf { form.form != null }
     val sheetShows = form.form != null && viewing == null && !form.askDiscard
     // One place at a time, so TalkBack announces each snackbar once.

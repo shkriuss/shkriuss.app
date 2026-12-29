@@ -21,6 +21,8 @@ import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.TestSource
 import app.shkriuss.core.testing.TestTarget
+import app.shkriuss.core.testing.capture
+import app.shkriuss.core.testing.isWaiting
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
@@ -648,6 +650,20 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aFormWithOnlyAChosenPhotoOnTheWayAsksBeforeItCloses() {
+        val model = openNew()
+        checkNotNull(model.choosePhotos())
+        assertFalse("The picker is open", model.requestClose())
+        model.keepEditing()
+
+        canStart.value = false
+        model.photosPicked(listOf(TestSource()))
+        assertFalse("The photo is being made", model.requestClose())
+        canStart.value = true
+        model.state.await { it.askDiscard && it.photos.size == 1 && !it.making }
+    }
+
+    @Test
     fun deleteClosesTheFormAndOffersUndo() {
         val id = phone.meal("Soup")
         val model = openEdit(id)
@@ -858,7 +874,7 @@ class ViewModelsTest {
         model.state.await { it.canAddPhotos }
     }
 
-    /** The camera's file is one: a removal that comes late would take the file of the next photo away. */
+    /** A form has at most one capture file, which is not encrypted. */
     @Test
     fun afterAPhotoNotTakenTheNextWaitsUntilTheCaptureFileIsGone() {
         val lasting = Gate()
@@ -874,6 +890,8 @@ class ViewModelsTest {
 
             assertFalse("The removal has not run yet", model.takePhoto())
             assertTrue(camera.capture.exists())
+            // The screen follows a moment later: without this, what it said before the press can count below.
+            model.state.awaitOnMain { !it.canAddPhotos }
             lasting.open()
             model.state.awaitOnMain { it.canAddPhotos }
             assertFalse(camera.capture.exists())
@@ -1049,7 +1067,7 @@ class ViewModelsTest {
         eventually { !camera.capture.exists() }
         model.openNew(null)
         val next = model.state.await { it.form != null && it.opening == 2 }
-        assertFalse("The camera's file is one", next.canAddPhotos)
+        assertFalse("The photo before is not made yet", next.canAddPhotos)
         assertFalse(model.takePhoto())
         assertNull(model.choosePhotos())
         canStart.value = true
@@ -1210,7 +1228,8 @@ class ViewModelsTest {
         model.onNameChange("Soup")
         phone.database.refuseWritesTo("meal")
         model.save()
-        model.state.await { it.form?.saveFailed == true }
+        // The photos of the form open again a moment after its words. A Save before that does nothing.
+        model.state.await { it.form?.saveFailed == true && it.canAddPhotos }
 
         model.dismissSheet()
 

@@ -111,9 +111,9 @@ class MealsServices(
     private val fileKeys = Mutex()
 
     /**
-     * The capture file, and whether this run waits for the camera: only
-     * then does the camera provider open the file. The authority of the
-     * provider is that of the manifest.
+     * The capture files, one for each open camera, and whether this run
+     * waits for that camera: only then does the camera provider open the
+     * file. The authority of the provider is that of the manifest.
      */
     val camera: PhotoCamera = PhotoCamera(File(context.noBackupFilesDir, CAMERA_FOLDER), authority = context.packageName + CAMERA_AUTHORITY_END)
 
@@ -244,7 +244,7 @@ class MealsServices(
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
      * empties what a restore left behind when the app stopped in the middle
-     * of it (`MealsBackups.start`). It removes the capture file of an
+     * of it (`MealsBackups.start`). It removes the capture files of an
      * earlier run, then sweeps (`MealsRepository.sweep`): deleted records
      * are wiped, the photos of deleted and wiped meals go with their meal's
      * time, streams that no record needs and every part go, and the
@@ -260,7 +260,7 @@ class MealsServices(
     fun start(): Job {
         backups.start(scope)
         scope.launch {
-            camera.removeLeftCapture()
+            camera.removeLeftCaptures()
             sweep()
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
@@ -342,7 +342,7 @@ class MealsServices(
         /** The folder of the streams, in the no-backup files folder. */
         const val PHOTOS_FOLDER: String = "photos"
 
-        /** The folder of the capture file, in the no-backup files folder. */
+        /** The folder of the capture files, in the no-backup files folder. */
         const val CAMERA_FOLDER: String = "camera"
 
         /** What follows the package name in the authority of the camera provider, `app.shkriuss.meals.camera`, as in the manifest. */

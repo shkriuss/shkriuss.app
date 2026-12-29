@@ -61,10 +61,10 @@
             The camera provider of core/photos, whose own manifest declares
             nothing (docs/apps/meals/spec.md, "Taking a photo", point 2). It is
             not exported: only the camera app that the item form starts reaches
-            it, through a grant of the one address of the capture file, which
+            it, through a grant of the one address of its capture file, which
             Shelf revokes when the camera returns. It opens that file alone,
             only to write or to read and write, and only while this run of
-            Shelf waits for the camera.
+            Shelf waits for that camera.
         -->
         <provider
             android:name="app.shkriuss.core.photos.CameraProvider"

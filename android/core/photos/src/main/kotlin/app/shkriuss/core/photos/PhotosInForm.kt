@@ -25,10 +25,6 @@ enum class PhotoStep {
     /** True while a photo is being made. */
     val isMaking: Boolean
         get() = this == MAKING_TAKEN || this == MAKING_CHOSEN
-
-    /** True while the capture file is for this form: the camera has it, or a photo is being made from it. */
-    val hasCapture: Boolean
-        get() = this == CAMERA || this == MAKING_TAKEN
 }
 
 /** One photo of an open form. */
@@ -67,6 +63,8 @@ data class PhotosInForm(
     val isFrozen: Boolean = false,
     /** The `id` of the photo that the photo view shows, or null while it is closed. */
     val viewed: String? = null,
+    /** The capture file of this form, while its camera has it or a photo is being made from it. [PhotoQueue] sets it. */
+    internal val capture: CaptureFile? = null,
 ) {
     /**
      * The photos that the form shows: the stored ones without those removed,
@@ -125,10 +123,11 @@ data class PhotoQueueState(
         get() = jobs > 0 || form?.isAdding == true
 
     /**
-     * True while the camera or the picker may open. The capture file of the
-     * camera is one: so none opens before each photo that is being made is
-     * done, also one of a form that closed, and before each capture file
-     * that nothing needs is gone.
+     * True while the camera or the picker may open: one at a time, so that
+     * at most one capture file, which is not encrypted, is there for this
+     * window. None opens before each photo that is being made is done, also
+     * one of a form that closed, and before each capture file that nothing
+     * needs is gone.
      */
     val canAdd: Boolean
         get() = form != null && !form.isFrozen && !isBusy && freePlaces > 0

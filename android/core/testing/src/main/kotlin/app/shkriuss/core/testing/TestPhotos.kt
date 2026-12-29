@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import androidx.core.graphics.createBitmap
+import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoSource
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 
@@ -41,3 +43,19 @@ class TestSource(
         return ImageDecoder.createSource(ByteBuffer.wrap(bytes))
     }
 }
+
+/**
+ * The capture file of the one camera that a test opened, or a file that is
+ * not there when none is left. A test with two cameras names the file it
+ * means ([PhotoCamera.captures]).
+ */
+val PhotoCamera.capture: File
+    get() {
+        val files = folder.listFiles().orEmpty()
+        check(files.size <= 1) { "There are ${files.size} capture files" }
+        return files.singleOrNull() ?: File(folder, "none.jpg")
+    }
+
+/** True while the app waits for a camera: the camera provider opens its file. */
+val PhotoCamera.isWaiting: Boolean
+    get() = captures.any { it.isWaiting }

@@ -1,5 +1,6 @@
 package app.shkriuss.core.photos
 
+import android.net.Uri
 import app.shkriuss.core.photos.files.FileSize
 import app.shkriuss.core.photos.files.NewFile
 import java.io.IOException
@@ -47,7 +48,11 @@ interface FormPhotoRecords {
  * belongs to its form until the Save of that form is written. When the user
  * removes it, or its form closes without a Save, its stream goes at once.
  * So does a photo that is made after its form closed. Until it is made, no
- * other photo is added, also not in the next form: the camera has one file.
+ * other photo is added, also not in the next form.
+ *
+ * A second window of the app has its own queue, and can have a camera open
+ * at the same time. Each camera has a file of its own ([PhotoCamera]), and
+ * a queue removes only the files of its own forms.
  *
  * What it starts runs in [lasting], which must live as long as the app, so
  * that the end of a screen never leaves a stream or a capture file behind.
@@ -72,6 +77,10 @@ class PhotoQueue(
     /** The photos of the open form, and the work that is not done. */
     val state: StateFlow<PhotoQueueState> = all.asStateFlow()
 
+    /** The address of the capture file of the open form, or null while it has none. The camera that [takePhoto] lets start writes into it. */
+    val captureUri: Uri?
+        get() = all.value.form?.capture?.uri
+
     /**
      * A form opens with [photos], and with its photo view closed. An app
      * opens one form at a time. If another one is open all the same, that
@@ -92,9 +101,9 @@ class PhotoQueue(
 
     /**
      * The form [opening] closed, and no Save writes it, or its Save found
-     * the owner deleted. Its new photos go, and so does the capture file, if
-     * it was for this form, also while a photo is being made from it. That
-     * photo goes when it is made.
+     * the owner deleted. Its new photos go, and so does its capture file,
+     * also while a photo is being made from it. That photo goes when it is
+     * made.
      */
     fun close(opening: Int) {
         val before = all.getAndUpdate { now -> if (now.form?.opening == opening) now.copy(form = null, jobs = now.jobs + 1) else now }.form
@@ -104,10 +113,10 @@ class PhotoQueue(
     /** Removes what [closed] held. The work is counted already. */
     private fun clearUp(closed: PhotosInForm) {
         // First, so that the camera app can write no more.
-        if (closed.step == PhotoStep.CAMERA) camera.end()
+        closed.capture?.end()
         lasting.launch(work) {
             countedJob {
-                if (closed.step.hasCapture) camera.removeCapture()
+                closed.capture?.remove()
                 records.dropNew(closed.new)
             }
             afterClose()
@@ -161,20 +170,21 @@ class PhotoQueue(
      */
     fun takePhoto(): Boolean {
         val form = begin(PhotoStep.CAMERA)?.form ?: return false
-        return try {
+        val capture = try {
             camera.newCapture()
-            camera.start()
-            true
         } catch (_: IOException) {
             change(form.opening) { it.copy(step = PhotoStep.NONE) }
             notAdded(PhotoProblem.CameraNotStarted)
-            false
+            return false
         }
+        if (change(form.opening) { it.copy(capture = capture) } != null) return true
+        // The form closed in this moment, and knew nothing of the file.
+        capture.remove()
+        return false
     }
 
     /** The camera could not start: no camera app takes the photo. The capture file goes. */
     fun noCameraApp() {
-        camera.end()
         dropCapture()
         notAdded(PhotoProblem.NoCameraApp)
     }
@@ -185,31 +195,34 @@ class PhotoQueue(
      * too, so what the file holds is added whatever the answer. An empty
      * file goes, and only if the camera said that it took a photo, the app
      * says that it gave none. When this run of the app did not start the
-     * camera, or when the form that started it closed, the capture file
-     * goes and nothing is added.
+     * camera, or when the form that started it closed, nothing is added,
+     * and a capture file that is left goes.
      */
     fun cameraReturned(tookPhoto: Boolean) {
-        // The provider opens the capture file no more, also for a camera app that writes after it returned.
-        camera.end()
-        val step = all.value.form?.step
+        val form = all.value.form
         // The photo that the camera gave is being made already: its file goes after that.
-        if (step == PhotoStep.MAKING_TAKEN) return
-        val photo = CapturedPhoto(camera.capture)
-        val gaveNothing = !tookPhoto && photo.isEmpty()
-        if (step != PhotoStep.CAMERA || gaveNothing) dropCapture() else make(PhotoStep.CAMERA, PhotoStep.MAKING_TAKEN, listOf(photo))
+        if (form?.step == PhotoStep.MAKING_TAKEN) return
+        val capture = form?.capture
+        // The provider opens the capture file no more, also for a camera app that writes after it returned.
+        capture?.end()
+        val photo = capture?.let(::CapturedPhoto)
+        if (photo == null || (!tookPhoto && photo.isEmpty())) dropCapture() else make(PhotoStep.CAMERA, PhotoStep.MAKING_TAKEN, listOf(photo))
     }
 
     /**
      * The camera gave no photo that is used: its capture file goes. Until
-     * it is gone no photo is added: the next photo of the camera has the
-     * same file, and a late removal would take that photo away.
+     * it is gone no photo is added, so that a form has at most one. If the
+     * form has none, an earlier run of the app, or a form that closed,
+     * started the camera: what that left goes, if it is still there.
      */
     private fun dropCapture() {
-        all.update { now ->
-            val form = now.form?.let { if (it.step == PhotoStep.CAMERA) it.copy(step = PhotoStep.NONE) else it }
+        val capture = all.getAndUpdate { now ->
+            val form = now.form?.let { if (it.step == PhotoStep.CAMERA) it.copy(step = PhotoStep.NONE, capture = null) else it }
             now.copy(form = form, jobs = now.jobs + 1)
-        }
-        lasting.launch(work) { countedJob { camera.removeCapture() } }
+        }.form?.capture
+        // First, so that the camera app can write no more.
+        capture?.end()
+        lasting.launch(work) { countedJob { if (capture == null) camera.removeLeftCaptures() else capture.remove() } }
     }
 
     /**
@@ -252,7 +265,7 @@ class PhotoQueue(
                 makeAll(form.opening, sources)
             } finally {
                 all.update { now ->
-                    val open = now.form?.let { if (it.opening == form.opening) it.copy(step = PhotoStep.NONE) else it }
+                    val open = now.form?.let { if (it.opening == form.opening) it.copy(step = PhotoStep.NONE, capture = null) else it }
                     now.copy(form = open, jobs = now.jobs - 1)
                 }
             }
@@ -269,7 +282,7 @@ class PhotoQueue(
                 // A database that refuses, or anything else: the photo is not added, and those after it still can be.
                 refused(opening, PhotoProblem.CouldNotAdd)
             } finally {
-                if (source.fromCamera) camera.removeCapture()
+                if (source is CapturedPhoto) source.capture.remove()
             }
             if (!goesOn) return
         }

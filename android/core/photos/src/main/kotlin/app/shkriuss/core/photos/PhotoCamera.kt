@@ -5,99 +5,122 @@ import app.shkriuss.core.photos.files.flushFolder
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.UUID
 
 /**
- * The one capture file of an app, which the system camera writes a photo
- * into until the app has made the stored photo from it, and whether this
- * run of the app waits for the camera (docs/apps/meals/spec.md, "Taking a
- * photo").
+ * The capture files of an app, which the system camera writes photos into
+ * until the app has made the stored photos from them
+ * (docs/apps/meals/spec.md, "Taking a photo").
  *
- * The app waits from the moment its form made the empty capture file and
- * the camera may start, until the camera returned, could not start, or
- * the form closed. Only then does [CameraProvider] open the capture file.
- * That lives in memory only, so a new run of the app, after Android
- * stopped it while the camera was open, refuses the camera.
+ * Each camera that a form starts gets a file of its own, with a new random
+ * name. Two windows of an app can each have a camera open, and a photo can
+ * still wait to be made after its form closed: with one file for all, one
+ * camera would write over the photo of the other.
+ *
+ * Which files are in use lives in memory only. So a new run of the app,
+ * after Android stopped it while a camera was open, refuses that camera,
+ * and removes its file ([removeLeftCaptures]).
  */
 class PhotoCamera(
-    /** The folder of the capture file, in the app's no-backup files folder. It is made when the camera first starts. */
-    private val folder: File,
+    /** The folder of the capture files, in the app's no-backup files folder. Nothing else is in it. It is made when the camera first starts. */
+    val folder: File,
     /** The authority of the app's camera provider, as its manifest declares it. */
     val authority: String,
 ) {
-    /** Held while the capture file is made or removed. */
+    /** Held while a capture file is made or removed, and while [inUse] is read. */
     private val lock = Any()
 
-    /** True from [newCapture] to [removeCapture]: this run of the app waits for the camera, or makes a photo from its file. */
-    private var inUse = false
+    private val inUse = mutableListOf<CaptureFile>()
 
-    /** True while this run waits for the camera. */
-    @Volatile
-    var isWaiting: Boolean = false
-        private set
-
-    /** The capture file, `capture.jpg`. It is not encrypted, and it is there only while the camera has it. */
-    val capture: File
-        get() = File(folder, CAPTURE)
-
-    /** The `content:` address of the capture file, which the camera writes into. */
-    val captureUri: Uri
-        get() = Uri.Builder().scheme("content").authority(authority).path(CAPTURE).build()
-
-    /** The camera may start now. */
-    fun start() {
-        isWaiting = true
-    }
-
-    /** The camera returned, could not start, or its form closed. */
-    fun end() {
-        isWaiting = false
-    }
+    /** The capture files that this run of the app made and did not remove yet. */
+    val captures: List<CaptureFile>
+        get() = synchronized(lock) { inUse.toList() }
 
     /**
-     * Makes an empty capture file for the camera to write into, cutting
-     * an old one to zero first: there is one at a time
-     * (docs/apps/meals/spec.md, "Taking a photo", point 1). Throws
-     * [IOException] if it cannot be made, as on a full phone.
+     * Makes an empty capture file for one start of the camera
+     * (docs/apps/meals/spec.md, "Taking a photo", point 1). The app waits
+     * for that camera from now on. Throws [IOException] if the file cannot
+     * be made, as on a full phone. Nothing of it stays then.
      */
-    fun newCapture(): File = synchronized(lock) {
+    fun newCapture(): CaptureFile = synchronized(lock) {
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No folder for the camera")
-        // Opened to write, which cuts an old capture file to zero or makes a new, empty one.
-        FileOutputStream(capture).use { it.fd.sync() }
-        flushFolder(folder)
-        inUse = true
-        capture
+        val name = "${UUID.randomUUID()}.jpg"
+        val file = File(folder, name)
+        try {
+            FileOutputStream(file).use { it.fd.sync() }
+            flushFolder(folder)
+        } catch (notMade: IOException) {
+            file.delete()
+            throw notMade
+        }
+        val uri = Uri.Builder().scheme("content").authority(authority).path(name).build()
+        CaptureFile(file, uri, ::remove).also { inUse += it }
+    }
+
+    private fun remove(capture: CaptureFile): Boolean = synchronized(lock) {
+        inUse -= capture
+        clear(capture.file)
     }
 
     /**
-     * Removes the capture file: it is cut to zero first, so that a file
-     * that cannot be deleted holds nothing of the photo
-     * (docs/apps/meals/spec.md, "A write fails"). False if it is there and
-     * could not be removed: the next start and the next backup try again
-     * ([removeLeftCapture]).
+     * Removes every capture file that nothing needs any more: those of an
+     * earlier run of the app, and those that [CaptureFile.remove] could not
+     * remove. It leaves alone the files that are in use now. An app calls
+     * it at each start and before each backup. False if one is there and
+     * could not be removed, or if the folder cannot be read.
      */
-    fun removeCapture(): Boolean = synchronized(lock) {
-        inUse = false
-        val file = capture
+    fun removeLeftCaptures(): Boolean = synchronized(lock) {
+        if (!folder.exists()) return true
+        val left = folder.listFiles() ?: return false
+        val needed = inUse.map { it.file }
+        left.fold(true) { removed, file -> (file in needed || clear(file)) && removed }
+    }
+
+    /** Cuts [file] to zero, so that it holds nothing of the photo if it cannot be deleted, and deletes it. False if it is still there. */
+    private fun clear(file: File): Boolean {
         if (!file.exists()) return true
         try {
             FileOutputStream(file).use { it.fd.sync() }
         } catch (_: IOException) {
             // The delete may still work.
         }
-        file.delete()
+        return file.delete()
+    }
+}
+
+/**
+ * The file that one camera writes its photo into. It is not encrypted, so
+ * it is there only from the start of that camera until its photo is made,
+ * the camera gave none, or the form closed ([PhotoCamera.newCapture] makes
+ * it).
+ */
+class CaptureFile internal constructor(
+    /** Where it is. */
+    val file: File,
+    /** Its `content:` address, which the camera writes into through [CameraProvider]. */
+    val uri: Uri,
+    private val removeFile: (CaptureFile) -> Boolean,
+) {
+    /** True while the app waits for this camera. Only then does [CameraProvider] open the file. */
+    @Volatile
+    var isWaiting: Boolean = true
+        private set
+
+    /** The camera returned, could not start, or its form closed: it can write no more. */
+    fun end() {
+        isWaiting = false
     }
 
     /**
-     * Removes a capture file that nothing needs any more: one of an earlier
-     * run of the app, or one that [removeCapture] could not remove. It
-     * leaves alone the file that the camera has now. An app calls it at
-     * each start and before each backup. False if it is there and could not
-     * be removed.
+     * Ends the wait for the camera and removes the file: it is cut to zero
+     * first, so that a file that cannot be deleted holds nothing of the
+     * photo (docs/apps/meals/spec.md, "A write fails"). False if it is still
+     * there: the next start and the next backup try again
+     * ([PhotoCamera.removeLeftCaptures]). Once it is gone, this does nothing.
      */
-    fun removeLeftCapture(): Boolean = synchronized(lock) { inUse || removeCapture() }
-
-    private companion object {
-        const val CAPTURE = "capture.jpg"
+    fun remove(): Boolean {
+        end()
+        return removeFile(this)
     }
 }
 

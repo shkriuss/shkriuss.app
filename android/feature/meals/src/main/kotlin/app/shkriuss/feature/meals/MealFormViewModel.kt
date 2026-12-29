@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import android.database.SQLException
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -169,10 +170,10 @@ data class MealFormScreen(
  * [fileKeysUsable] is true while Meals is on the screen and its gate is
  * open: the states of the photos are read only then, as in Notes.
  *
- * [camera] holds the capture file, and says when this run waits for the
- * camera: from **Take a photo** until the camera returns, cannot start,
- * or the form closes. The camera provider opens the capture file only
- * then.
+ * [camera] makes a capture file for each camera of the form. This run
+ * waits for that camera from **Take a photo** until it returns, cannot
+ * start, or the form closes. The camera provider opens the capture file
+ * only then.
  */
 class MealFormViewModel(
     private val repository: MealsRepository,
@@ -555,6 +556,10 @@ class MealFormViewModel(
      * or a picker is open, Save writes, or the meal is full.
      */
     override fun takePhoto(): Boolean = queue.takePhoto()
+
+    /** The address of the capture file of the form's camera, which [takePhoto] made, or null if it has none. */
+    override val captureUri: Uri?
+        get() = queue.captureUri
 
     /** The camera could not start: no camera app takes the photo. The capture file goes. */
     override fun noCameraApp() = queue.noCameraApp()

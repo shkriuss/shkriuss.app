@@ -95,7 +95,7 @@ class RepairsServices(
     /** The phone's clock and language for the screens. */
     val now: PhoneNow = PhoneNow(clock, scope, zone)
 
-    /** The capture file of the camera, and the provider that gives it to the camera app. */
+    /** The capture files of the camera, and the provider that gives each to its camera app. */
     val camera: PhotoCamera = PhotoCamera(File(context.noBackupFilesDir, "camera"), authority = "${context.packageName}.camera")
 
     /** Makes the photos. */
@@ -114,7 +114,7 @@ class RepairsServices(
     /**
      * Call once, in the `onCreate` of the app class. It mends what a stop
      * left, off the main thread (docs/apps/repairs/spec.md, "Stopped between
-     * two writes"): the capture file goes, deleted records are wiped, and
+     * two writes"): the capture files go, deleted records are wiped, and
      * the streams that no photo needs go. If the database refuses that, the
      * next start tries again. Then the file keys go that only a damaged
      * database needed which is gone, and the move of the file keys goes on.
@@ -123,7 +123,7 @@ class RepairsServices(
      * Gives this work, for whoever has to know when it is done.
      */
     fun start(): Job = scope.launch {
-        camera.removeLeftCapture()
+        camera.removeLeftCaptures()
         snackbars.sweep(repository::sweep)
         deleteUnneededFileKeys(databaseFile, crypto)
         keyMove.run()

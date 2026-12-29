@@ -11,6 +11,8 @@ import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
 import app.shkriuss.core.testing.TestSource
 import app.shkriuss.core.testing.TestTarget
+import app.shkriuss.core.testing.capture
+import app.shkriuss.core.testing.isWaiting
 import app.shkriuss.feature.repairs.data.PhotoEntity
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -64,17 +66,17 @@ class EntryFormPhotosTest(onThreads: Boolean) {
     }
 
     /** Waits until the form shows [count] photos, and nothing is on the way. */
-    private fun waitForPhotos(count: Int): List<FormPhoto> =
-        model.screen.waitFor { screen -> screen.photos.run { photos.size == count && !isAdding && photos.all { it.state != null } } }.photos.photos
+    private fun waitForPhotos(count: Int, of: EntryFormViewModel = model): List<FormPhoto> =
+        of.screen.waitFor { screen -> screen.photos.run { photos.size == count && !isAdding && photos.all { it.state != null } } }.photos.photos
 
     private fun waitForProblem(problem: PhotoProblem) {
         screens.snackbars.current.waitFor { it == RepairsMessage.PhotoNotAdded(problem) }
     }
 
     /** Waits until the form closed, and left the screen, which follows a moment later: the next form must not be taken for it. */
-    private fun waitUntilClosed() {
-        model.form.waitFor { it == null }
-        model.screen.waitFor { it == EntryFormScreen() }
+    private fun waitUntilClosed(form: EntryFormViewModel = model) {
+        form.form.waitFor { it == null }
+        form.screen.waitFor { it == EntryFormScreen() }
     }
 
     private fun save(): List<Photo> {
@@ -136,6 +138,60 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         assertEquals(setOf(photo.id), repairs.streams())
     }
 
+    /** The capture file of the camera that the form [of] opened. */
+    private fun captureOf(of: EntryFormViewModel): File = camera.captures.single { it.uri == of.captureUri }.file
+
+    /** Another app can open a second screen of Repairs over the first. */
+    @Test
+    fun twoOpenCamerasEachGiveTheirPhotoToTheirOwnForm() {
+        // Each photo is as large as its file, so that one is not taken for the other.
+        screens.maker = { Made.Photo(ByteArray((it as CapturedPhoto).capture.file.length().toInt())) }
+        val other = screens.form()
+        openNew()
+        openNew(of = other)
+        assertTrue(model.takePhoto() && other.takePhoto())
+        captureOf(model).writeBytes(ByteArray(1_001))
+        model.cameraReturned(true)
+        assertEquals(1_001L, waitForPhotos(1).single().size)
+        captureOf(other).writeBytes(ByteArray(1_002))
+        other.cameraReturned(true)
+        assertEquals(1_002L, waitForPhotos(1, of = other).single().size)
+        waitUntil { camera.folder.list().isNullOrEmpty() }
+    }
+
+    @Test
+    fun whatAFormLeavesNeverTakesTheFileOfAnotherCamera() {
+        val other = screens.form()
+        openNew()
+        openNew(of = other)
+        // The photo of a form that closed waits until Repairs is unlocked, and its file goes at once.
+        assertTrue(model.takePhoto())
+        val waiting = captureOf(model).apply { writeBytes(byteArrayOf(1)) }
+        screens.isUnlocked.value = false
+        model.cameraReturned(true)
+        assertTrue(other.takePhoto())
+        model.cancel()
+        waitUntilClosed()
+        waitUntil { !waiting.exists() }
+        screens.isUnlocked.value = true
+        openNew()
+        // So do a camera that is left, one that cannot start, one whose form closes, and one of an earlier run.
+        openTheCamera()
+        model.cameraReturned(false)
+        openTheCamera()
+        model.noCameraApp()
+        openTheCamera()
+        model.cancel()
+        waitUntilClosed()
+        model.cameraReturned(true)
+        waitUntil { camera.folder.list().orEmpty().size == 1 }
+        assertTrue(camera.captures.single().isWaiting)
+        captureOf(other).writeBytes(byteArrayOf(1))
+        other.cameraReturned(true)
+        waitForPhotos(1, of = other)
+        waitUntil { camera.folder.list().isNullOrEmpty() }
+    }
+
     @Test
     fun theFileOfTheCameraDecidesNotItsAnswer() {
         openNew()
@@ -180,7 +236,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
     @Test
     fun aCameraThatCannotStartSaysSo() {
         openNew()
-        val folder = checkNotNull(camera.capture.parentFile)
+        val folder = camera.folder
         folder.writeText("A file where the folder of the camera belongs")
         assertFalse(model.takePhoto())
         waitForProblem(PhotoProblem.CameraNotStarted)
@@ -546,7 +602,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         assertEquals(setOf(made.id), repairs.streams())
     }
 
-    /** The camera has one file for all forms: opened now, it would lose its photo to the form that follows. */
+    /** Opened now, the camera would lose its photo, because its form closes. */
     @Test
     fun whileLogItOpensTheNextFormNoPressOnPhotosCounts() {
         val id = entryWith(1)
@@ -731,7 +787,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         waitUntil { saved.keptForm?.photos?.areLost == true }
         startAgain { again, form, _ ->
             assertTrue(form.screen.waitFor { it.photos.canAdd }.photos.areLost)
-            again.camera.removeLeftCapture()
+            again.camera.removeLeftCaptures()
             form.cameraReturned(true)
             staysSo { form.screen.value.photos.photos.isEmpty() }
         }
@@ -943,7 +999,6 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         takeWith()
         waitForPhotos(1)
         assertTrue(seen is CapturedPhoto && checkNotNull(seen).fromCamera)
-        assertEquals(File(context.noBackupFilesDir, "camera/capture.jpg"), camera.capture)
     }
 
     companion object {

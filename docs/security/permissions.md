@@ -492,15 +492,16 @@ Meals' camera provider, `app.shkriuss.core.photos.CameraProvider`,
 authority `app.shkriuss.meals.camera`, is not exported and has
 `grantUriPermissions`:
 
-- It is how Android's camera writes the photo it takes into Meals'
-  capture file, `camera/capture.jpg`, with no storage permission on
-  either side ([spec.md](../apps/meals/spec.md#taking-a-photo)).
+- It is how Android's camera writes the photo it takes into a file of
+  Meals, with no storage permission on either side. Each **Take a photo**
+  has a capture file of its own, with a random name, in Meals' folder
+  `camera/` ([spec.md](../apps/meals/spec.md#taking-a-photo)).
 - **Take a photo** grants the camera app read and write access to that
   one address, for that one start. Meals revokes the grant when the
   camera returns.
-- It opens nothing but the capture file, and only while this run of
-  Meals waits for the camera: from **Take a photo** until the camera
-  returns, cannot start, or the form closes. It opens the file to
+- It opens nothing but a capture file, and only while this run of Meals
+  waits for the camera of that file: from **Take a photo** until the
+  camera returns, cannot start, or the form closes. It opens the file to
   write, or to read and write, never to read alone, and never makes it.
   It answers no query, and no insert, update or delete. A refusal names
   no file.
@@ -737,7 +738,7 @@ Shelf's camera provider, `app.shkriuss.core.photos.CameraProvider`,
 authority `app.shkriuss.shelf.camera`, is not exported and has
 `grantUriPermissions`. It is the one of
 [Meals](#meals-appshkriussmeals), with the same code: it opens nothing
-but Shelf's capture file, only for the camera app that Shelf started, and
+but Shelf's capture files, only for the camera app that Shelf started, and
 only while this run of Shelf waits for it. No screen of Shelf starts the
 camera yet, so it opens nothing today. `ShelfManifestTest` checks that it
 is not exported, grants addresses, and has no intent filter and no
@@ -821,7 +822,7 @@ Repairs' camera provider, `app.shkriuss.core.photos.CameraProvider`,
 authority `app.shkriuss.repairs.camera`, is not exported and has
 `grantUriPermissions`. It is the one of
 [Meals](#meals-appshkriussmeals), with the same code: it opens nothing
-but Repairs' capture file, only for the camera app that Repairs started,
+but Repairs' capture files, only for the camera app that Repairs started,
 and only while this run of Repairs waits for it. No screen of Repairs
 starts the camera yet, so it opens nothing today. `RepairsManifestTest`
 checks that it is not exported, grants addresses, and has no intent filter

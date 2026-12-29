@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf
 
 import android.database.SQLException
+import android.net.Uri
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -353,6 +354,9 @@ class ItemFormViewModel(
     fun checkPhotos() = views.check()
 
     override fun takePhoto(): Boolean = photos.takePhoto()
+
+    override val captureUri: Uri?
+        get() = photos.captureUri
 
     override fun noCameraApp() = photos.noCameraApp()
 

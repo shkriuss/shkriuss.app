@@ -678,7 +678,9 @@ Other:
     then tap **Take a photo** in a form on each, both cameras write into
     the same file. A photo can get lost, or show in the other form. Meals
     says "The camera gave no photo. Take it again." Use one camera at a
-    time. Photos that a form or a meal already shows are safe.
+    time. Photos that a form or a meal already shows are safe. From its
+    next version on, Meals gives each camera a file of its own, and each
+    form gets its own photo.
 27. If a damaged copy of a photo reached your server before a good one,
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Photos](#photos) says how to get

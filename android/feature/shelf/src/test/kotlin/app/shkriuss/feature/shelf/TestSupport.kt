@@ -251,7 +251,15 @@ internal class ShelfParts(private val work: CoroutineDispatcher = HeldWork()) {
 
     /** Whether Shelf is on the screen and unlocked. */
     val isUsable = MutableStateFlow(true)
-    val camera = PhotoCamera(File(context.noBackupFilesDir, "camera"), "app.shkriuss.shelf.camera")
+    var camera = newCamera()
+        private set
+
+    private fun newCamera() = PhotoCamera(File(context.noBackupFilesDir, "camera"), "app.shkriuss.shelf.camera")
+
+    /** After a stop, Shelf knows nothing of the camera that was open. */
+    fun forgetTheCamera() {
+        camera = newCamera()
+    }
 
     /** What becomes of a photo. */
     @Volatile

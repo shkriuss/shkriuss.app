@@ -23,13 +23,9 @@ import org.robolectric.annotation.Config
 class CameraProviderTest {
     private val app = ApplicationProvider.getApplicationContext<UnlockedShelfApp>()
     private val resolver = app.contentResolver
-    private val camera = app.shelf.camera
 
     /** The form made the empty capture file and starts the camera, as **Take a photo** does. */
-    private fun theCameraStarts() {
-        camera.newCapture()
-        camera.start()
-    }
+    private val capture = app.shelf.camera.newCapture()
 
     private fun refused(open: () -> Any?) {
         assertThrows(FileNotFoundException::class.java) { open() }
@@ -37,27 +33,22 @@ class CameraProviderTest {
 
     @Test
     fun whileShelfWaitsTheCameraWritesThePhotoIntoTheCaptureFile() {
-        theCameraStarts()
-        checkNotNull(resolver.openOutputStream(camera.captureUri, "w")).use { it.write(byteArrayOf(1, 2, 3)) }
-        assertArrayEquals(byteArrayOf(1, 2, 3), camera.capture.readBytes())
-        refused { resolver.openInputStream(camera.captureUri) }
+        checkNotNull(resolver.openOutputStream(capture.uri, "w")).use { it.write(byteArrayOf(1, 2, 3)) }
+        assertArrayEquals(byteArrayOf(1, 2, 3), capture.file.readBytes())
+        refused { resolver.openInputStream(capture.uri) }
     }
 
     @Test
-    fun nothingIsOpenedBeforeAndAfter() {
-        camera.newCapture()
-        refused { resolver.openOutputStream(camera.captureUri, "w") }
-        camera.start()
-        camera.end()
-        refused { resolver.openOutputStream(camera.captureUri, "w") }
+    fun nothingIsOpenedOnceTheCameraIsBack() {
+        capture.end()
+        refused { resolver.openOutputStream(capture.uri, "w") }
     }
 
     @Test
     fun noOtherFileIsOpenedAndNoneIsMade() {
-        theCameraStarts()
-        refused { resolver.openOutputStream(Uri.parse("content://${camera.captureUri.authority}/photos/other"), "w") }
-        camera.removeCapture()
-        refused { resolver.openOutputStream(camera.captureUri, "w") }
-        assertFalse(camera.capture.exists())
+        refused { resolver.openOutputStream(Uri.parse("content://${capture.uri.authority}/photos/other"), "w") }
+        capture.remove()
+        refused { resolver.openOutputStream(capture.uri, "w") }
+        assertFalse(capture.file.exists())
     }
 }

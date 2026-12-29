@@ -62,9 +62,9 @@
             The camera provider of core/photos (docs/apps/meals/spec.md,
             "Taking a photo", point 2). It is not exported. The camera app that
             the entry form starts reaches it only through a grant for the one
-            address of the capture file, and Repairs takes the grant back when
+            address of its capture file, and Repairs takes the grant back when
             the camera returns. It opens that one file, to write or to read and
-            write, while this run of Repairs waits for the camera, and nothing
+            write, while this run of Repairs waits for that camera, and nothing
             else at any time.
         -->
         <provider

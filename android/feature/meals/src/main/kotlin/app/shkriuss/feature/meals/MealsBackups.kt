@@ -313,14 +313,14 @@ class MealsBackups(
     /**
      * Wipes every deleted record that is not wiped yet, removes the
      * streams no record needs and checkpoints the write-ahead file, as at
-     * every start, and removes a capture file that was left. False if any
+     * every start, and removes the capture files that were left. False if any
      * of it could not be done now: then no backup is made (spec, "A write
      * fails").
      */
     private suspend fun wipedFirst(): Boolean = withContext(work) {
         try {
             val swept = repository.sweep(turns)
-            camera.removeLeftCapture() && swept
+            camera.removeLeftCaptures() && swept
         } catch (_: SQLException) {
             false
         }
