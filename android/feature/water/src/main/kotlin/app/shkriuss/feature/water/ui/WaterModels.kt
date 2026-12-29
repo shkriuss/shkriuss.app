@@ -4,17 +4,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.HistoryViewModel
+import app.shkriuss.feature.water.KeysViewModel
 import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsViewModel
 import app.shkriuss.feature.water.WaterServices
 
 /**
- * The seven ViewModels of Water's screens, made once for the activity
+ * The eight ViewModels of Water's screens, made once for the activity
  * [owner] and kept while the phone is turned. Water has no navigation
  * library (ADR 0003, point 2): the three destinations and the open day
  * are these ViewModels and the screen's saved state.
@@ -33,7 +34,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
             initializer { HistoryViewModel(services.repository, date) }
             initializer { SettingsViewModel(services.repository, date) }
             initializer { RemindersViewModel(services.repository, services.reminders, date) }
-            initializer { BackupViewModel(services.backups, services.keys) }
+            initializer { KeysViewModel(services.keys) }
             initializer { SyncSectionViewModel(services.sync) }
         },
     )
@@ -43,6 +44,17 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
         owner,
         viewModelFactory {
             initializer { DayViewModel(services.repository, services.time, date, fixedDay = date.date.value) }
+        },
+    )
+
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    // Backup has a factory of its own too: it reads the keys through the ViewModel above, so that the rows follow.
+    private val backupProvider = ViewModelProvider(
+        owner,
+        viewModelFactory {
+            initializer { BackupViewModel(services.backups, keys::read) }
         },
     )
 
@@ -61,8 +73,8 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
     /** The reminder line of Today and Settings, and the question for notifications. */
     val reminders: RemindersViewModel = provider[RemindersViewModel::class.java]
 
-    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
-    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+    /** Backup and restore, and the ways on after the recovery key was first needed. */
+    val backup: BackupViewModel = backupProvider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
     val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
@@ -81,7 +93,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
     fun checkTheDay() {
         date.check()
         reminders.refresh()
-        backup.refresh()
+        keys.refresh()
         sync.refresh()
     }
 

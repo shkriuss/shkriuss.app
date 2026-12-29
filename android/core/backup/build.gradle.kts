@@ -12,6 +12,10 @@ dependencies {
     // RecordFields and Clock of core/data, to the modules that use it.
     api(project(":core:crypto"))
     api(project(":core:data"))
+    // BackupViewModel goes on with what the user started, once the
+    // recovery key is there: core/security names it (RecoveryKeyNeed).
+    implementation(project(":core:security"))
+    implementation(libs.lifecycle.viewmodel)
 
     testImplementation(project(":core:testing"))
     // Real keys for the unit tests, where no Android Keystore exists

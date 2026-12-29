@@ -1,10 +1,8 @@
-package app.shkriuss.feature.water
+package app.shkriuss.core.backup
 
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.shkriuss.core.backup.BackupRunner
-import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.security.RecoveryKeyNeed
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -27,17 +25,10 @@ sealed interface BackupOpen {
 }
 
 /**
- * What the sections "Backup" and "Security" of Settings show, and where a
- * backup or a restore stands (docs/apps/water/spec.md, "Settings screen"
- * and "Backup and restore screens").
+ * Where a backup or a restore stands (docs/apps/water/spec.md, "Backup and
+ * restore screens"), and what the screen must open next.
  */
 data class BackupScreen(
-    /** False until the keys were read for the first time. The two sections show nothing until then. */
-    val loaded: Boolean = false,
-    /** Where the recovery key stands: the row "Recovery key", and the note at the top of "Backup". */
-    val recoveryKey: RecoveryKeyLine = RecoveryKeyLine.NOT_SET_UP,
-    /** What the row "App lock" says: "Off", "On" or "Needs repair". */
-    val appLock: AppLockLine = AppLockLine.OFF,
     /** The dialog of a backup or a restore that shows now, or null. */
     val step: BackupStep? = null,
     /** A screen to open once. The screen opens it and calls [BackupViewModel.opened]. */
@@ -45,8 +36,8 @@ data class BackupScreen(
 )
 
 /**
- * The ViewModel of backup and restore, and of the rows about the recovery
- * key and the app lock.
+ * The ViewModel of backup and restore, the same in every app that uses
+ * [BackupRunner].
  *
  * A backup, a restore and the app lock need the recovery key. Whether the
  * app has one is asked by the first-need dialog of `core/security`
@@ -54,17 +45,21 @@ data class BackupScreen(
  * asks the screen to open what the user started, through
  * [BackupScreen.open].
  *
- * The screen calls [refresh] each time it starts, which is also the way
- * back from a screen of `core/security`: the keys may have changed there.
+ * [readKeys] is the app's: it reads the keys again for what Settings shows
+ * about them, as each time the app's screen starts, and first ends a
+ * pending move of the file keys or goes on with it
+ * ([BackupRunner.finishPendingFileKeyMove]). While one is pending, no
+ * backup is made. Keys that cannot be read now must not stop it: it
+ * returns, and leaves what Settings shows.
  */
 class BackupViewModel(
     private val backups: BackupRunner,
-    private val keys: WaterKeys,
+    private val readKeys: suspend () -> Unit,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val screen = MutableStateFlow(BackupScreen())
 
-    /** The one state of the two sections and of the dialogs. */
+    /** The one state of the dialogs and of the screen to open. */
     val state: StateFlow<BackupScreen> = screen.asStateFlow()
 
     /** The file picked for a restore, between the question and the restore. It is never shown. */
@@ -76,22 +71,12 @@ class BackupViewModel(
      */
     private var goingOn = false
 
-    /** Reads the keys again. A pending move of the file keys is finished first (spec, "Files"). */
-    fun refresh() {
-        viewModelScope.launch(work) { readKeys() }
-    }
-
-    private suspend fun readKeys() {
-        val now = keys.now() ?: return
-        screen.update { it.copy(loaded = true, recoveryKey = now.recoveryKey, appLock = now.appLock) }
-    }
-
     /**
      * The app has its keys from a recovery key, and the user started
-     * [need]. Water goes on with it, without another tap (spec, "After the
-     * flow"): the "create document" screen, the "open document" screen, or
-     * the app lock screen. Before that, the keys are read again, which
-     * finishes a pending move of the file keys.
+     * [need]. The app goes on with it, without another tap (Water's spec,
+     * "After the flow"): the "create document" screen, the "open document"
+     * screen, or the app lock screen. Before that, the keys are read again,
+     * which finishes a pending move of the file keys.
      *
      * Settings can be tapped while the keys are read. A second [goOn]
      * before the screen has opened the first is ignored, as a second start

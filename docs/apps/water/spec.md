@@ -496,8 +496,8 @@ says.
 
 ### Backup and restore screens
 
-Built with `core/backup`, whose `BackupRunner` gives each step, and with
-`BackupViewModel` in `android/feature/water`. Each step is one dialog.
+Built with `core/backup`: its `BackupRunner` gives each step, and its
+`BackupViewModel` says which one shows. Each step is one dialog.
 `WaterScreens` draws them once, after the destinations, so they do not
 depend on the destination that shows.
 

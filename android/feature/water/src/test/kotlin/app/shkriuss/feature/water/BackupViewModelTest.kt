@@ -1,10 +1,15 @@
 package app.shkriuss.feature.water
 
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupAnswer
+import app.shkriuss.core.backup.BackupOpen
+import app.shkriuss.core.backup.BackupScreen
 import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
@@ -19,6 +24,7 @@ import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.IntakeEntity
+import app.shkriuss.feature.water.ui.WaterModels
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -41,6 +47,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Backup and restore as Settings drives them (docs/apps/water/spec.md,
@@ -65,8 +72,10 @@ class BackupViewModelTest {
     private val water = RemindersSetup(clock)
     private val crypto get() = water.keys.crypto
     private val repository get() = water.repository
-    private val model = BackupViewModel(water.services.backups, water.services.keys, Dispatchers.Unconfined)
+    private val keys = KeysViewModel(water.services.keys, Dispatchers.Unconfined)
+    private val model = BackupViewModel(water.services.backups, keys::read, Dispatchers.Unconfined)
     private val state get() = model.state.value
+    private val rows get() = keys.state.value
     private val document = TestDocuments.uri("water-2026-11-13.shkbackup")
 
     @Before
@@ -135,14 +144,14 @@ class BackupViewModelTest {
     @Test
     fun beforeTheFirstReadNothingIsShown() {
         assertEquals(BackupScreen(), state)
-        assertFalse(state.loaded)
+        assertNull(rows)
     }
 
     @Test
     fun anAppWithNoRecoveryKeySaysNotSetUpAndTheAppLockIsOff() {
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), rows)
     }
 
     @Test
@@ -150,23 +159,23 @@ class BackupViewModelTest {
         giveKeys()
         assertTrue(keyFile("record").delete())
 
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(RecoveryKeyLine.UNFINISHED, state.recoveryKey)
-        assertEquals(AppLockLine.OFF, state.appLock)
+        assertEquals(RecoveryKeyLine.UNFINISHED, rows?.recoveryKey)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
     }
 
     @Test
     fun withARecoveryKeyItSaysSetUpAndTheAppLockFollowsTheKeys() {
         val key = giveKeys()
-        model.refresh()
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), state)
+        keys.refresh()
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), rows)
 
         // As on the way back from the app lock screen, where the user turned it on.
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(AppLockLine.ON, state.appLock)
+        assertEquals(AppLockLine.ON, rows?.appLock)
         assertFalse("reading the keys never locks the app", crypto.appLock.isLocked())
     }
 
@@ -174,15 +183,15 @@ class BackupViewModelTest {
     fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
         val key = giveKeys()
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
-        assertEquals(AppLockLine.ON, state.appLock)
+        keys.refresh()
+        assertEquals(AppLockLine.ON, rows?.appLock)
 
         // Android can no longer read the first bytes of the file that says whether the app lock is on.
         cutShort(keyFile("file-key"))
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
-        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals(AppLockLine.NEEDS_REPAIR, rows?.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 
     @Test
@@ -192,9 +201,9 @@ class BackupViewModelTest {
         // Storage fails each read of the file that says whether the app lock is on.
         water.keys.keysetReadFails = { name -> name == "file-key" }
 
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.UNFINISHED, appLock = AppLockLine.NEEDS_REPAIR), state)
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.UNFINISHED, appLock = AppLockLine.NEEDS_REPAIR), rows)
     }
 
     @Test
@@ -202,27 +211,27 @@ class BackupViewModelTest {
         giveKeys()
         cutShort(keyFile("file-key"))
         water.keys.screenLock = false
-        model.refresh()
+        keys.refresh()
 
         // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
-        assertEquals(AppLockLine.OFF, state.appLock)
-        assertTrue(state.loaded)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
+        assertNotNull(rows)
     }
 
     @Test
     fun afterAResetTheAppLockSaysOff() {
         val key = giveKeys()
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
-        assertEquals(AppLockLine.ON, state.appLock)
+        keys.refresh()
+        assertEquals(AppLockLine.ON, rows?.appLock)
 
         // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
         crypto.appLock.lock()
         water.keys.screenLock = false
-        model.refresh()
+        keys.refresh()
 
         assertEquals(AppLockState.RESET, crypto.appLock.state())
-        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, state.appLock)
+        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, rows?.appLock)
     }
 
     // Going on, once the recovery key is there.
@@ -234,7 +243,7 @@ class BackupViewModelTest {
         model.goOn(RecoveryKeyNeed.BACKUP)
 
         assertEquals(BackupOpen.NewDocument("water-2026-11-13.shkbackup"), state.open)
-        assertEquals("the rows are read on the way", RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals("the rows are read on the way", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
         model.opened()
         assertNull(state.open)
     }
@@ -725,11 +734,11 @@ class BackupViewModelTest {
     fun aPendingFileKeyMoveIsFinishedWhenTheKeysAreRead() {
         aFileKeyFromBeforeTheRecoveryKey()
 
-        model.refresh()
+        keys.refresh()
 
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertTrue("a backup can be made", crypto.backups.mayMakeBackup())
-        assertEquals(RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals(RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 
     @Test
@@ -744,14 +753,54 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun theScreensOfWaterReadTheKeysOnTheWayOnToo() {
+        val screens = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+        val models = WaterModels(screens, water.services)
+        aFileKeyFromBeforeTheRecoveryKey()
+
+        try {
+            models.backup.goOn(RecoveryKeyNeed.BACKUP)
+
+            assertFalse("the pending move is finished", crypto.setup.fileKeyMoveIsPending())
+            assertEquals("the rows follow", RecoveryKeyLine.SET_UP, models.keys.state.value?.recoveryKey)
+            assertEquals(BackupOpen.NewDocument("water-2026-11-13.shkbackup"), models.backup.state.value.open)
+        } finally {
+            // The reads of all screens end before the database closes.
+            screens.viewModelStore.clear()
+            ShadowLooper.idleMainLooper()
+        }
+    }
+
+    @Test
     fun withoutTheKeysOfARecoveryKeyThePendingMoveIsLeftAlone() {
         aFileKeyFromBeforeTheRecoveryKey()
         // The setup stopped: the old keyset is there, the keys of the recovery key are not.
         assertTrue(keyFile("record").delete())
 
-        model.refresh()
+        keys.refresh()
 
         assertTrue("the old keyset stays", crypto.setup.fileKeyMoveIsPending())
-        assertEquals(RecoveryKeyLine.UNFINISHED, state.recoveryKey)
+        assertEquals(RecoveryKeyLine.UNFINISHED, rows?.recoveryKey)
+    }
+
+    @Test
+    fun keysThatCannotBeReadNowLeaveTheRowsAsTheyAreAndDoNotStopTheWayOn() {
+        keys.refresh()
+        val before = rows
+        assertEquals(RecoveryKeyLine.NOT_SET_UP, before?.recoveryKey)
+        aFileKeyFromBeforeTheRecoveryKey()
+        water.keys.keysetReadFails = { name -> name == "file-key-old" }
+
+        keys.refresh()
+        assertEquals(before, rows)
+        model.goOn(RecoveryKeyNeed.RESTORE)
+        assertEquals(before, rows)
+        assertEquals("the open document screen opens all the same", BackupOpen.Document, state.open)
+
+        water.keys.keysetReadFails = null
+        keys.refresh()
+        assertEquals("the next read shows them", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 }

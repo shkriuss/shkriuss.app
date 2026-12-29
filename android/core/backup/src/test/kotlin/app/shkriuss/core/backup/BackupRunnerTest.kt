@@ -79,13 +79,6 @@ class BackupRunnerTest {
         }
     }
 
-    /** An app that counts its notes, stores no files and wipes nothing. */
-    private object CountsNotes : AppBackup {
-        override val countedType: String = "note"
-        override val files: BackupFiles = BackupFiles.None
-        override val wipe: BackupWipe = BackupWipe.None
-    }
-
     @Before
     fun anAppWithKeysAndAPlaceForDocuments() {
         PickerDocuments.folder = temporary.newFolder()

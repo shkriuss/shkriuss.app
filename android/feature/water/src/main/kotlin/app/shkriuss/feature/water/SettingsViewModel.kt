@@ -18,8 +18,8 @@ import kotlinx.coroutines.plus
 /**
  * What the sections "Drinking" and "Reminders" of Settings show
  * (docs/apps/water/spec.md, "Settings screen"). The reminder line under
- * the hours is [RemindersViewModel]'s, shared with Today. The sections
- * "Backup" and "Security" are [BackupViewModel]'s.
+ * the hours is [RemindersViewModel]'s, shared with Today. What "Backup"
+ * and "Security" show is [KeysViewModel]'s.
  */
 data class SettingsScreen(
     /** False until a read of the database worked. */

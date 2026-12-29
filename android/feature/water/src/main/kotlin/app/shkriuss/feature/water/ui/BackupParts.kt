@@ -14,7 +14,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupAnswer
 import app.shkriuss.core.backup.BackupDocuments
+import app.shkriuss.core.backup.BackupOpen
 import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkListItem
@@ -29,9 +31,7 @@ import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.AppLockLine
-import app.shkriuss.feature.water.BackupOpen
-import app.shkriuss.feature.water.BackupScreen
-import app.shkriuss.feature.water.BackupViewModel
+import app.shkriuss.feature.water.KeysNow
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RecoveryKeyLine
 
@@ -49,17 +49,17 @@ import app.shkriuss.feature.water.RecoveryKeyLine
  */
 @Composable
 internal fun ColumnScope.BackupAndSecuritySections(
-    screen: BackupScreen,
+    keys: KeysNow?,
     firstNeed: RecoveryKeyFirstNeedState,
     /** What shows between the two: the section "Sync". */
     between: @Composable ColumnScope.() -> Unit = {},
 ) {
-    if (!screen.loaded) return
+    if (keys == null) return
     val context = LocalContext.current
 
     ShkSectionHeader(stringResource(R.string.water_section_backup))
     // A note, not a button, and only while the app has no recovery key (spec, "What Settings shows before it").
-    val note = when (screen.recoveryKey) {
+    val note = when (keys.recoveryKey) {
         RecoveryKeyLine.NOT_SET_UP -> R.string.water_backup_note_no_key
         RecoveryKeyLine.UNFINISHED -> R.string.water_backup_note_unfinished
         RecoveryKeyLine.SET_UP -> null
@@ -76,7 +76,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
     SettingItem(
         name = stringResource(R.string.water_recovery_key),
         value = stringResource(
-            when (screen.recoveryKey) {
+            when (keys.recoveryKey) {
                 RecoveryKeyLine.NOT_SET_UP -> R.string.water_recovery_key_not_set_up
                 RecoveryKeyLine.UNFINISHED -> R.string.water_recovery_key_unfinished
                 RecoveryKeyLine.SET_UP -> R.string.water_recovery_key_set_up
@@ -87,7 +87,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
     SettingItem(
         name = stringResource(R.string.water_app_lock),
         value = stringResource(
-            when (screen.appLock) {
+            when (keys.appLock) {
                 AppLockLine.OFF -> R.string.water_app_lock_off
                 AppLockLine.ON -> R.string.water_app_lock_on
                 AppLockLine.NEEDS_REPAIR -> R.string.water_app_lock_needs_repair
