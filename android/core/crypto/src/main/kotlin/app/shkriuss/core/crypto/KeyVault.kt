@@ -512,9 +512,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
 
     /**
      * Deletes [key] if no keyset file names it, in two looks: one wrong
-     * read can name another key ([start]). A keyset file that Android
-     * cannot read now may be there and name it, so then nothing is deleted
-     * (rule 7 of "Rules for making, replacing and losing a hardware key" in
+     * read can name another key. A keyset file that Android cannot read now
+     * may be there and name it, so then nothing is deleted (rule 7 of
+     * "Rules for making, replacing and losing a hardware key" in
      * crypto-design.md). A failure, and a key kept for that reason, is left
      * for the next start.
      */
@@ -562,10 +562,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * 1. Removes what a stopped file replacement left behind.
      * 2. Deletes hardware keys of its own that no keyset file names, but
      *    only if it could list the keyset files, and read the first bytes
-     *    of each one or knows for certain that it is not there. It looks
-     *    twice, because one wrong read can name another key than the file
-     *    does. It deletes only keys the Keystore's list shows, so a list
-     *    that failed deletes nothing.
+     *    of each one or knows for certain that it is not there. The
+     *    contents of the files must show it too ([noFileNeeds]). It deletes
+     *    only keys the Keystore's list shows, so a list that failed
+     *    deletes nothing.
      * 3. Writes the note of the recovery key, if there is none and
      *    `record` opens: an app that got its keys before it wrote notes.
      *    Never in the Sync app: its `record` is a name key, which the words
@@ -578,9 +578,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     private fun deleteUnnamedKeys() {
-        val unnamed = keysNoFileNames()
-        if (unnamed.isEmpty()) return
-        unnamed.intersect(keysNoFileNames()).forEach { key ->
+        keysNoFileNames().filter { noFileNeeds(it) }.forEach { key ->
             try {
                 hardware.delete(key)
             } catch (_: HardwareKeyFailure) {
@@ -601,6 +599,22 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             return emptySet()
         }
         return hardware.aliases().mapNotNull { HardwareKeyRef.ofAlias(it) }.toSet() - named.toSet()
+    }
+
+    /**
+     * True if each keyset file that [key] may wrap is missing for certain,
+     * opens under another key, or asks for the prompt of another key that
+     * exists. The name in a file is not enough to delete a key that the
+     * file may need: a wrong copy of the file in the phone's memory gives
+     * the same wrong name at every read. But no wrong key opens the file.
+     */
+    private fun noFileNeeds(key: HardwareKeyRef): Boolean = KeysetName.entries.filter { key.kind.mayWrap(it) }.all { name ->
+        when (val stored = look(name)) {
+            is Stored.Missing -> true
+            is Stored.Open -> stored.key != key
+            is Stored.NeedsPrompt -> stored.key != key
+            is Stored.KeyGone, is Stored.Damaged, is Stored.NotUsableNow -> false
+        }
     }
 
     private fun noteKeyOfRecord() {

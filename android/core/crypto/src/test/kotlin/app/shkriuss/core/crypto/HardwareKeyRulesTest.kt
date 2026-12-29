@@ -296,6 +296,48 @@ class HardwareKeyRulesTest {
         }
     }
 
+    /** A wrong copy of a file in the phone's memory: every read gives it, until the file is read from storage again. */
+    @Test
+    fun rule8AStartDeletesNoKeyForANameThatStaysWrong() {
+        for (name in listOf(KeysetName.RECORD, KeysetName.RECOVERY)) {
+            val app = appWithKeys()
+            app.open().setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+            val keys = app.hardware.existing()
+            app.hardware.put(app.keyOf(name)!!.copy(number = 9), ByteArray(32))
+
+            app.readsWrong = { read, bytes -> if (read == name) TestApp.namesAnotherHardwareKey(bytes) else bytes }
+            repeat(3) { app.open() }
+            assertTrue("$name: ${app.hardware.existing()}", app.hardware.existing().containsAll(keys))
+
+            app.readsWrong = null
+            app.open()
+            assertEquals("$name: with the file read well, only the key that nothing needs goes", keys, app.hardware.existing())
+        }
+    }
+
+    @Test
+    fun rule8AKeyStaysWhileAFileThatMayNeedItDoesNotOpen() {
+        val hurts = mapOf<String, (TestApp) -> Unit>(
+            "damaged" to { File(it.folder, "backup").run { writeBytes(readBytes().also { bytes -> bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte() }) } },
+            "without its key" to { it.hardware.lose(unlocked(1)) },
+            "under a key that Android refuses now" to { it.hardware.phoneLocked = true },
+        )
+        for ((what, hurt) in hurts) {
+            val app = appWithKeys()
+            app.hardware.put(unlocked(5), ByteArray(32))
+            app.hardware.put(background(5), ByteArray(32))
+            hurt(app)
+            app.open()
+            assertTrue("backup $what: it may need this key", "shk.unlocked.5" in app.hardware.existing())
+            assertFalse("backup $what: it never needs this one", "shk.background.5" in app.hardware.existing())
+
+            app.hardware.phoneLocked = false
+            assertEquals(what, KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            app.open()
+            assertFalse("backup $what, then whole again", "shk.unlocked.5" in app.hardware.existing())
+        }
+    }
+
     @Test
     fun rule4NoKeyIsMadeWhileAFileThatMayNameItsNumberCannotBeRead() {
         val app = appWithKeys()

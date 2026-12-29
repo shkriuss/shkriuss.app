@@ -496,10 +496,9 @@ destroying it.
      that the phone may be full. The answer above would send the user to
      a recovery key that the app does not have.
 7. An old hardware key is deleted only after every keyset it wrapped is
-   safely stored under another key. The app looks at the keyset files
-   twice before it deletes one, here and in rule 8. One wrong read can
-   show another key than the file names, and the key that the file really
-   names must not go for it.
+   safely stored under another key. Right before, the app looks twice at
+   which keys the keyset files name, because one wrong read can show
+   another key than the file does.
 8. At start, the app deletes hardware keys of its own that no keyset
    file names. It does this only if it could read the header of every
    keyset file. It deletes only keys that the Keystore's list shows. A
@@ -510,6 +509,16 @@ destroying it.
      it is not there. The list of the folder does not count as proof:
      when Android cannot read the folder to its end, the list is short or
      empty, and nothing says so.
+   - The header is not enough. A wrong copy of a file in the phone's
+     memory names the same wrong key at every read, and the key that the
+     file needs would go. So the contents must show it too, for each file
+     that such a key can wrap: it opens under another key, or it is
+     missing for certain. Nobody can open a file under a Lock key or a
+     Recovery guard without the prompt, so there the key that the file
+     names must exist. While one of these files is damaged, has lost its
+     key or cannot be opened now, the unused key stays for a later start.
+     Rule 7 does without this. The app has just written a file there, and
+     an old Unlocked key must go when the app lock is turned on.
    - A `.tmp` file that a stopped or failed write left behind does not
      count, also when it cannot be deleted now
      ([Where keys are stored](#where-keys-are-stored)). A hardware key
