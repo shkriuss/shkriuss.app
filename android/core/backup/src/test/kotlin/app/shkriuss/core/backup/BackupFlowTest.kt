@@ -2,6 +2,7 @@ package app.shkriuss.core.backup
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import app.shkriuss.core.testing.theOpenedScreenCloses
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
+import java.io.File
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -222,6 +224,27 @@ class BackupFlowTest {
         }
     }
 
+    /**
+     * The picker's answer comes from another app. A file of the app's own
+     * would be opened as the app itself: a backup would be written over it.
+     * [BackupDocuments.uriOf] refuses it, for both pickers.
+     */
+    @Test
+    fun aPickerThatAnswersWithAFileOfTheAppIsTakenAsLeft() {
+        show()
+        val own = File(RuntimeEnvironment.getApplication().filesDir, "own.db").apply { writeText(OWN) }
+        listOf("Make a backup" to Intent.ACTION_CREATE_DOCUMENT, "Restore a backup" to Intent.ACTION_OPEN_DOCUMENT).forEach { (row, action) ->
+            compose.tap(row)
+            compose.waitForOpened(scenario) { it.action == action }
+
+            compose.theOpenedScreenCloses(scenario, picked = Uri.fromFile(own))
+
+            assertNoDialog()
+            assertEquals(row, BackupScreen(), model.state.value)
+            assertEquals(row, OWN, own.readText())
+        }
+    }
+
     // The ways on that are no backup.
 
     @Test
@@ -287,5 +310,8 @@ class BackupFlowTest {
     private companion object {
         const val NO_KEY = "Backups are locked with a recovery key. You set it up when you make your first backup."
         const val UNFINISHED = "Finish setting up your recovery key to make backups."
+
+        /** What the app's own file holds. */
+        const val OWN = "a file of the app"
     }
 }

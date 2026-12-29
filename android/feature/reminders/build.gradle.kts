@@ -13,10 +13,9 @@ dependencies {
     // The app class builds RemindersServices with the Clock and the IdSource
     // of core/data, so the module shows core/data to the app.
     api(project(":core:data"))
-    // Backup and restore: Reminders' records in a backup
-    // (RemindersBackupContent), and Backups, which writes, checks and
-    // restores the file the user picks. It also brings AppName of
-    // core/crypto, the name of the app in keys and backups
+    // Backup and restore: the shared steps, dialogs and words, which
+    // Reminders gives its records (RemindersBackupContent). It also brings
+    // AppName of core/crypto, the name of the app in keys and backups
     // (RemindersServices.APP_NAME).
     implementation(project(":core:backup"))
     // The notifications: Reminders' AlarmSource, AlarmHandler and

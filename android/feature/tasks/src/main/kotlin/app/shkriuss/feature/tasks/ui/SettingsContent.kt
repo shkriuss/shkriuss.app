@@ -16,7 +16,7 @@ import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.tasks.BackupViewModel
+import app.shkriuss.feature.tasks.KeysViewModel
 import app.shkriuss.feature.tasks.R
 
 /**
@@ -31,20 +31,20 @@ import app.shkriuss.feature.tasks.R
 @Composable
 internal fun SettingsContent(
     databaseFile: DatabaseFile,
-    backup: BackupViewModel,
+    keys: KeysViewModel,
     sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     onLicences: () -> Unit,
 ) {
-    val keys by backup.state.collectAsState()
+    val keysNow by keys.state.collectAsState()
     val syncSection by sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.tasks_settings)) }, scrollable = true) {
         DamagedFileSection(databaseFile, TasksDamagedFile)
         // The three sections show together, so that none comes in above a row a finger is on.
         if (syncSection.loaded) {
-            BackupAndSecuritySections(keys, firstNeed) {
-                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.tasks_sync_app_name))
+            BackupAndSecuritySections(keysNow, firstNeed) {
+                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.tasks_app_name))
             }
         }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -83,7 +84,7 @@ class TasksBackupScreensTest {
         scenario = ActivityScenario.launch(TasksActivity::class.java)
         compose.waitFor(hasText(words(R.string.tasks_add)) or hasContentDescription(words(R.string.tasks_add)))
         compose.tap(R.string.tasks_settings)
-        compose.waitForText(words(R.string.tasks_make_backup))
+        compose.waitForText(words(BackupR.string.backup_make_backup))
     }
 
     private fun securityWords(id: Int): String = words(id)
@@ -106,14 +107,14 @@ class TasksBackupScreensTest {
     fun withARecoveryKeyThereIsNoNoteAndTheRowsSayTheirState() {
         openSettings()
 
-        assertNotShown(words(R.string.tasks_backup_note_no_key))
-        assertNotShown(words(R.string.tasks_backup_note_unfinished))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
         compose.onNode(hasContentDescription("Recovery key, Set up") and hasClickAction()).assertExists()
         compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
-        listOf(R.string.tasks_section_backup, R.string.tasks_section_security, R.string.tasks_section_about).forEach {
+        listOf(BackupR.string.backup_section, R.string.tasks_section_security, R.string.tasks_section_about).forEach {
             compose.onNode(hasText(words(it))).assert(isHeading())
         }
-        listOf(R.string.tasks_make_backup, R.string.tasks_restore_backup, R.string.tasks_licences).forEach {
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, R.string.tasks_licences).forEach {
             compose.onNode(hasText(words(it)) and hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         }
     }
@@ -123,15 +124,15 @@ class TasksBackupScreensTest {
     fun withNoRecoveryKeyTheNoteSaysWhenItIsSetUpAndTheRowsStayEnabled() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.tasks_backup_note_no_key))).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_note_no_key))).assertExists()
         assertTrue(
             "the note is text, not a button",
-            compose.onAllNodes(hasText(words(R.string.tasks_backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty(),
+            compose.onAllNodes(hasText(words(BackupR.string.backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty(),
         )
         compose.onNode(hasContentDescription("Recovery key, Not set up")).assertExists()
         compose.onNode(hasContentDescription("App lock, Off")).assertExists()
-        compose.onNode(hasText(words(R.string.tasks_make_backup)) and hasClickAction()).assertExists()
-        compose.onNode(hasText(words(R.string.tasks_restore_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
     }
 
     @Test
@@ -139,10 +140,10 @@ class TasksBackupScreensTest {
     fun afterASetupThatStoppedTheNoteAndTheRowSaySo() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.tasks_backup_note_unfinished))).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_note_unfinished))).assertExists()
         compose.onNode(hasContentDescription("Recovery key, Setup not finished")).assertExists()
 
-        compose.tap(R.string.tasks_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_finish_title))
         compose.tap(securityWords(SecurityR.string.sec_first_need_open_security))
         assertEquals(SecurityActivity::class.java.name, openedScreen())
@@ -185,7 +186,7 @@ class TasksBackupScreensTest {
         }
         openSettings()
 
-        compose.tap(R.string.tasks_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         assertEquals("application/octet-stream", picker.type)
@@ -193,23 +194,23 @@ class TasksBackupScreensTest {
 
         compose.theOpenedScreenCloses(scenario, picked = document)
 
-        compose.waitForText(words(R.string.tasks_backup_written_title))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         compose.onNode(hasText("The backup is written and checked. It holds 2 tasks.")).assertExists()
         assertTrue(TestDocuments.file(BACKUP_NAME).length() > 0)
-        compose.tap(R.string.tasks_ok)
-        assertNotShown(words(R.string.tasks_backup_written_title))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_written_title))
     }
 
     @Test
     fun leavingTheFilePickerWritesNothingAndShowsNothing() {
         openSettings()
-        compose.tap(R.string.tasks_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
 
         compose.theOpenedScreenCloses(scenario, picked = null)
 
-        assertNotShown(words(R.string.tasks_backup_writing))
-        assertNotShown(words(R.string.tasks_backup_written_title))
+        assertNotShown(words(BackupR.string.backup_writing))
+        assertNotShown(words(BackupR.string.backup_written_title))
         assertTrue(TestDocuments.file(BACKUP_NAME).length() == 0L)
     }
 
@@ -232,23 +233,23 @@ class TasksBackupScreensTest {
         val pokes = testApp.test.syncApp.pokes
         openSettings()
 
-        compose.tap(R.string.tasks_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         assertEquals("every file is offered: storage apps name the type differently", "*/*", picker.type)
         compose.theOpenedScreenCloses(scenario, picked = document)
 
-        compose.waitForText(words(R.string.tasks_restore_question_title))
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         compose.onNode(
             // The date is in the phone's format; the test's phone is set to American English.
             hasText("Made on November 16, 2026, 09:30. It holds 2 tasks. A restore cannot undo a deletion or an edit you made after the backup."),
         ).assertExists()
-        compose.onNode(hasText(words(R.string.tasks_cancel)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_cancel)) and hasClickAction()).assertExists()
 
-        compose.tap(R.string.tasks_restore)
+        compose.tap(BackupR.string.backup_restore)
 
-        compose.waitForText(words(R.string.tasks_restored_title))
-        compose.tap(R.string.tasks_ok)
-        assertNotShown(words(R.string.tasks_restored_title))
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_restored_title))
         assertEquals(listOf("Gym", "Pills"), titles())
         assertEquals(listOf("Home"), storedLists().map { it.name })
         compose.waitUntil(5_000) { pokes.get() == 2 }
@@ -269,14 +270,15 @@ class TasksBackupScreensTest {
         seed { deleteTask(pills.id) }
         openSettings()
 
-        compose.tap(R.string.tasks_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         compose.theOpenedScreenCloses(scenario, picked = document)
-        compose.waitForText(words(R.string.tasks_restore_question_title))
-        compose.tap(R.string.tasks_cancel)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+        compose.onNode(hasText("It holds 1 task.", substring = true)).assertExists()
+        compose.tap(BackupR.string.backup_cancel)
 
-        assertNotShown(words(R.string.tasks_restore_question_title))
-        assertNotShown(words(R.string.tasks_restored_title))
+        assertNotShown(words(BackupR.string.backup_restore_question_title))
+        assertNotShown(words(BackupR.string.backup_restored_title))
         assertEquals(emptyList<String>(), titles())
     }
 
@@ -285,14 +287,14 @@ class TasksBackupScreensTest {
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
 
-        compose.tap(R.string.tasks_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         compose.theOpenedScreenCloses(scenario, picked = TestDocuments.uri("photo.jpg"))
 
-        compose.waitForText(words(R.string.tasks_refused_not_a_backup_title))
-        compose.onNode(hasText(words(R.string.tasks_refused_not_a_backup_text))).assertExists()
-        compose.tap(R.string.tasks_ok)
-        assertNotShown(words(R.string.tasks_refused_not_a_backup_title))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
+        compose.onNode(hasText(words(BackupR.string.backup_refused_not_a_backup_text, "Tasks"))).assertExists()
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_refused_not_a_backup_title))
     }
 
     // The recovery key when first needed.
@@ -302,7 +304,7 @@ class TasksBackupScreensTest {
     fun aBackupWithNoRecoveryKeyAsksFirstAndGoesOnToTheFilePickerWithoutAnotherTap() {
         openSettings()
 
-        compose.tap(R.string.tasks_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_set_up_title))
         compose.onNode(hasText(securityWords(SecurityR.string.sec_first_need_backup_text))).assertExists()
         // The owner's sentence: a key made in another app, such as Water, is entered with "I already have one".
@@ -318,14 +320,14 @@ class TasksBackupScreensTest {
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         compose.waitFor(hasContentDescription("Recovery key, Set up"))
-        assertNotShown(words(R.string.tasks_backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
     }
 
     @Test
     @Config(application = NewTasksApp::class)
     fun aKeyOfAnotherAppIsEnteredWithIAlreadyHaveOneAndLeavingTheFlowLeavesSettingsAsItWas() {
         openSettings()
-        compose.tap(R.string.tasks_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_set_up_title))
         compose.tap(securityWords(SecurityR.string.sec_first_need_have_one))
         assertEquals(EnterRecoveryKeyActivity::class.java.name, openedScreen())
@@ -342,7 +344,7 @@ class TasksBackupScreensTest {
     fun aRestoreWithNoRecoveryKeyAsksForTheWordsAndGoesOnToTheFilePicker() {
         openSettings()
 
-        compose.tap(R.string.tasks_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_enter_title))
         assertNotShown(securityWords(SecurityR.string.sec_first_need_create))
         assertNotShown(securityWords(SecurityR.string.sec_first_need_other_app))

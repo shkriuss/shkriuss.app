@@ -13,10 +13,10 @@ dependencies {
     // The app class builds TasksServices with the Clock and the IdSource of
     // core/data, so the module shows core/data to the app.
     api(project(":core:data"))
-    // Backup and restore: Tasks' records in a backup (TasksBackupContent),
-    // and Backups, which writes, checks and restores the file the user
-    // picks. It also brings AppName of core/crypto, the name of the app in
-    // keys and backups (TasksServices.APP_NAME).
+    // Backup and restore: the shared steps, dialogs and words, which Tasks
+    // gives its records (TasksBackupContent). It also brings AppName of
+    // core/crypto, the name of the app in keys and backups
+    // (TasksServices.APP_NAME).
     implementation(project(":core:backup"))
     // The reminders: Tasks' AlarmSource, AlarmHandler, ButtonHandler and
     // ShownReview, and the state of the notification permission. Alarms

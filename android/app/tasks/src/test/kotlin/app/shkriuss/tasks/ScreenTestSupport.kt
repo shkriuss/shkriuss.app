@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.security.SecurityHost
@@ -21,7 +23,6 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
-import app.shkriuss.feature.tasks.BackupStep
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.INBOX
 import app.shkriuss.feature.tasks.NewTask
@@ -113,7 +114,7 @@ fun ComposeTestRule.tick(title: String, @StringRes action: Int) {
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.tasks.R.string.tasks_version))
-    waitForText(words(app.shkriuss.feature.tasks.R.string.tasks_make_backup))
+    waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
 }

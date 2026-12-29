@@ -2,11 +2,15 @@ package app.shkriuss.feature.reminders
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -18,6 +22,22 @@ import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+
+/** What Reminders says about its backups, beside its records (docs/apps/reminders/spec.md, "As in Water" and "Backup contents"). */
+object RemindersBackup : AppBackup {
+    /** The dialogs count the reminders. */
+    override val countedType: String = ReminderEntity.TABLE
+
+    /**
+     * Reminders stores no files. A later version of Reminders that does MUST
+     * CHANGE THIS FIRST: until then, a pending move of the file keys deletes
+     * the key that its files need (Water's spec, "Files", point 4).
+     */
+    override val files: BackupFiles = BackupFiles.None
+
+    /** Reminders wipes nothing: a deleted reminder keeps its title and its times. */
+    override val wipe: BackupWipe = BackupWipe.None
+}
 
 /**
  * Reminders' records in a backup and out of one
@@ -117,18 +137,6 @@ internal class RemindersBackupChecks(dataVersion: Int) : BackupChecker {
 
     override fun end() = Unit
 }
-
-/**
- * Thrown by [RemindersBackupContent.restore], and by the check of a backup
- * through [RemindersBackupChecks], when a backup holds something this
- * version of Reminders cannot read: another record type, a record ID
- * that is not a version 4 UUID, a content of another length, a title that
- * is not UTF-8 or breaks its limits, a value or a record time outside its
- * limits, a record ID that is there twice, or a file. It is the third failure of
- * docs/architecture/backup-format.md, "The answers". The message names
- * what was wrong, never what a record holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Reminders cannot read this backup: $reason")
 
 /**
  * The content of a `reminder` record, as docs/apps/reminders/spec.md fixes

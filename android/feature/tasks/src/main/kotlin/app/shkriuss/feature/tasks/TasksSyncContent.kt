@@ -1,6 +1,7 @@
 package app.shkriuss.feature.tasks
 
 import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordWriter

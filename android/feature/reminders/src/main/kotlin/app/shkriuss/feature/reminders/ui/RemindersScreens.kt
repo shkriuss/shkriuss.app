@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
@@ -78,13 +79,13 @@ fun RemindersScreens(models: RemindersModels, versionName: String) {
                 RemindersDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.databaseFile, models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
+                    SettingsContent(models.databaseFile, models.keys, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     NotificationQuestion(models.notifications)
-    BackupFlow(models.backup, models.sync, firstNeed)
+    BackupFlow(models.backup, firstNeed, RemindersBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */
