@@ -100,6 +100,11 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   with the committed schemas in `schemas/`, the records of its photos,
   its rules, its lists and search, and its ViewModels. Its photos are on
   `core/photos`. See [apps/shelf/spec.md](../apps/shelf/spec.md).
+- `android/feature/repairs/`: the data and logic of Repairs: its
+  database, with the committed schemas in `schemas/`, the records of its
+  photos, its rules, its lists and totals, and its ViewModels. Its money
+  is on `core/money`, its photos are on `core/photos`. See
+  [apps/repairs/spec.md](../apps/repairs/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -111,6 +116,7 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/app/calendar/`: the Calendar app, `app.shkriuss.calendar`.
 - `android/app/trades/`: the Trades app, `app.shkriuss.trades`.
 - `android/app/shelf/`: the Shelf app, `app.shkriuss.shelf`.
+- `android/app/repairs/`: the Repairs app, `app.shkriuss.repairs`.
 
 How the modules depend on each other is in
 [architecture/modules.md](../architecture/modules.md).
@@ -2048,6 +2054,55 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
+- `feature/repairs` has 10 test classes with 393 tests: the schema,
+  `secure_delete` on the connection that writes, the folder of the
+  photos, and that nothing of a wiped thing, entry or photo stays in any
+  file of the database (`RepairsDatabaseTest`); the limits of every
+  column, of those that belong together, the texts and the wiped forms
+  (`RepairsRulesTest`); the days of an entry, the next one that is filled
+  in, and when it has passed or is overdue (`PhoneNowTest`); the rows of
+  the lists, their order and the totals (`RowsTest`); the repository, with
+  **Log it**, the time that a photo shares with its entry, new photos
+  flushed to storage before their Save ends, Undo, the wipe, the sweep,
+  and writes that the database refuses (`RepairsRepositoryTest`); photos
+  that are really made and encrypted, and the move of the file keys
+  (`PhotoFilesTest`); what every start does, the one snackbar with its
+  Undo, and when the file keys may be used (`RepairsServicesTest`);
+  Things, Next, an open thing with its question, the thing dialog and
+  Settings, also while the database cannot be read for a moment
+  (`RepairsScreensTest`); the fields of the entry form, with its Save,
+  Delete, **Log it** and what Android keeps of it
+  (`EntryFormViewModelTest`); and its photos, with the camera, the
+  picker, the limits, the photo view and **Save a copy**
+  (`EntryFormPhotosTest`). The last three each run once with all work on
+  the thread of the press, and once on others. The tests use a database in
+  memory, but for `RepairsDatabaseTest`. Each waits for the state it
+  expects.
+- `app/repairs` has six test classes:
+  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
+    lock screen while the app is locked.
+  - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
+    leaves the screen, and the deleted entry is wiped, but a turn of the
+    phone keeps it; the file keys may be used only while Repairs is on the
+    screen; and the day and the phone's language are right when Repairs
+    comes back.
+  - `CameraProviderTest`: the camera provider of `core/photos`, as
+    Repairs' manifest and app class connect it: it opens the capture file
+    only while Repairs waits for the camera, never to read alone, and no
+    other file.
+  - `RepairsManifestTest` names everything Repairs' merged manifest lets
+    another app reach: two permissions and none that it defines, no
+    receiver, Repairs' screen, with the launcher's intent filter and no
+    other, and the eight of `core/security`, and as the only exported
+    parts Repairs' screen, the two parts of the handover and the courier
+    provider, with the queries for the Sync app's courier. The camera
+    provider is not exported.
+  - `RepairsAppTest`: the start of the real app class wipes a thing that a
+    stop left deleted, with its entry, and nothing else. With a damaged or
+    lost database it deletes no photo, and after **Start empty** the
+    photos go aside with the database.
+  - `RepairsPlaceholderScreenshotTest`: the screenshots of the one line
+    that Repairs shows until its screens come.
 
 ### Instrumented tests
 
@@ -2072,8 +2127,9 @@ Test helpers that the tests of other modules may use
    `app/water`, `feature/reminders`, `app/reminders`, `feature/tasks`,
    `app/tasks`, `feature/notes`, `app/notes`, `feature/budget`,
    `app/budget`, `feature/meals`, `app/meals`, `app/calendar`,
-   `app/trades`, `feature/shelf` and `app/shelf` use those of
-   `core/crypto` in their tests, and `core/testing` compiles against them
+   `app/trades`, `feature/shelf`, `app/shelf`, `feature/repairs` and
+   `app/repairs` use those of `core/crypto` in their tests, and
+   `core/testing` compiles against them
    ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
    `feature/tasks`, `app/tasks`, `feature/calendar` and `app/calendar`
@@ -2200,8 +2256,8 @@ The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
 them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget,
-Meals, Calendar, Trades, Shelf and Sync runs every test once for each
-variant.
+Meals, Calendar, Trades, Shelf, Repairs and Sync runs every test once for
+each variant.
 A manifest test reads
 `MergedManifest.byVariant()`, never the debug manifest alone, and the
 name of the debug manifest's property is private to `MergedManifest`.
@@ -2244,7 +2300,7 @@ Why the helper lives in `core/testing`:
 Every app has one test that calls the check: Water's
 `EveryScreenIsBehindTheAppLockTest`, which every later app copies, with
 its own locked app class. Reminders, Tasks, Notes, Budget, Meals,
-Calendar, Trades and Shelf have theirs.
+Calendar, Trades, Shelf and Repairs have theirs.
 
 `TestDocuments` stands for the documents of the system file picker in
 unit tests. It is a content provider that keeps each
@@ -2636,7 +2692,7 @@ does not. The owner asked for them.
 | `BackupRulesTest` | Catalog's settings pass. Each way to turn backup or transfer on fails and is named: `allowBackup` true, missing or from a resource, a backup agent, no rules, a rules file that is missing, an `<include>`, each of the nine domains missing in each section, `<cross-platform-transfer>`, a missing or doubled section, a wrong root, and a wrong second copy. |
 | `WebViewAndCodeLoadingRulesTest` | Each WebView class and each class loader fails as a class and as text. Each of the four calls fails. What today's APKs hold passes: `MimeTypeMap`, `URLUtil`, `loadLibrary`, D8's stub. Every dex file of an APK is read. An APK without a dex file, or with one the reader cannot read, fails. In a compiled XML file, an element named `WebView` or after each WebView class fails, so does a `class` attribute with such a name, and an `android:name` with one. A layout without them passes. Every compiled XML file of an APK is found by its content, also under a short name, and one the reader cannot read fails. Each WebView class as a value in `resources.arsc` fails, and so does a `<fragment>` that names `android.webkit.WebViewFragment` through a string resource. Values without one pass. A resource table the reader cannot read fails. |
 | `DaoRulesSqlTest` | The DAO rules check reads comments and quoted text in one pass. A marked purge whose `OR` hides behind `--` or `/*` inside `'...'`, `"..."`, `` `...` `` or `[...]` fails, and so does one behind a quote inside a comment, or behind an escaped quote. A `DELETE` behind `'--'` in a read fails. A purge of deleted rows passes, with quoted names, comments and text. |
-| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks and of Calendar pass, the two of Notes, of Budget, of Meals, of Trades and of Shelf, and the three of Sync. `INTERNET` fails in all nine data apps, the three of `core/notify` fail in Notes, Budget, Meals, Trades and Shelf, `CAMERA` fails in Meals and Shelf, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. Also rule 12 (owner's request): a shared user ID fails in an app whose permissions are all allowed, with an empty value, with a last Android version, under another prefix and in aapt2's private namespace. Other attributes of `<manifest>` pass. |
+| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks, of Calendar and of Repairs pass, the two of Notes, of Budget, of Meals, of Trades and of Shelf, and the three of Sync. `INTERNET` fails in all ten data apps, the three of `core/notify` fail in Notes, Budget, Meals, Trades and Shelf, `CAMERA` fails in Meals, Shelf and Repairs, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. Also rule 12 (owner's request): a shared user ID fails in an app whose permissions are all allowed, with an empty value, with a last Android version, under another prefix and in aapt2's private namespace. Other attributes of `<manifest>` pass. |
 | `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one with `android:maxSdkVersion` (at 35, 36 or 37), `minSdkVersion`, `requiredFeature` or `requiredNotFeature`, or with a `<required-feature>` or `<required-not-feature>` inside, unless a full request is there too. A screen or a permission with a namespace prefix counts as Android counts it. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
 | `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
 | `InstrumentedTestSuiteCheckTest` | The instrumented test suite check. A suite that lists every test class, in `src/androidTest` and `src/sharedTest`, passes. A module with no tests and no suite fails, and so does one whose suite lists nothing; a `@Test` in a comment does not count. A suite in `src/sharedTest`, tests without a suite, a test class the suite does not list, and a listed class without tests each fail. The source folders are an input with their full paths. |
@@ -2970,8 +3026,8 @@ and fails the build if:
 2. its manifest declares any permission, or requests one that is not on
    the app's allow list (hard rule 4). The list is per app, by module
    name, the same for every build type. The lists of Water, Reminders,
-   Tasks and Calendar hold the same five: the three permissions of `core/notify`, and
-   the two of `core/security`, `USE_BIOMETRIC` and
+   Tasks, Calendar and Repairs hold the same five: the three permissions of
+   `core/notify`, and the two of `core/security`, `USE_BIOMETRIC` and
    `HIDE_OVERLAY_WINDOWS`. The lists of Notes, Budget, Meals, Trades and
    Shelf hold the two of `core/security` only. Every other app's list is empty.
    Only the owner changes it ([permissions.md](../security/permissions.md)).

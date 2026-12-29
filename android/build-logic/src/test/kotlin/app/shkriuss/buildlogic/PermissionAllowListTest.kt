@@ -73,6 +73,9 @@ class PermissionAllowListTest {
         "android.permission.HIDE_OVERLAY_WINDOWS",
     )
 
+    /** Repairs' allow list: the same five as Water's (docs/apps/repairs/spec.md, "Permissions"). */
+    private val repairs = water
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -108,7 +111,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfRepairsAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -120,6 +123,7 @@ class PermissionAllowListTest {
                 "calendar" to calendar.toSet(),
                 "trades" to trades.toSet(),
                 "shelf" to shelf.toSet(),
+                "repairs" to repairs.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -266,6 +270,21 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of shelf)",
                 CheckApkRulesTask.permissionProblems(requests(*(shelf + name).toTypedArray()), "shelf"),
+            )
+        }
+    }
+
+    @Test
+    fun repairsFivePermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*repairs.toTypedArray()), "repairs"))
+    }
+
+    @Test
+    fun theCameraAndTheNetworkFailInRepairs() {
+        listOf("android.permission.CAMERA", "android.permission.INTERNET").forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of repairs)",
+                CheckApkRulesTask.permissionProblems(requests(*(repairs + name).toTypedArray()), "repairs"),
             )
         }
     }

@@ -12,14 +12,15 @@ does not. It ends with the OWASP MASVS controls and every open question.
   nothing is decided, it says **Open**. Every open point is listed at
   the [end](#open-questions).
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
-  Meals, Calendar, Trades, Shelf, and the core modules
+  Meals, Calendar, Trades, Shelf, Repairs, and the core modules
   ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
-  seventh, Trades the eighth and Shelf the ninth. Calendar, Trades and
-  Shelf are not released yet. Calendar has its data and logic, with its
-  reminders, and Trades and Shelf their data and logic. None of the three
-  has its screens, its backup or sync yet.
+  seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
+  Calendar, Trades, Shelf and Repairs are not released yet. Calendar has
+  its data and logic, with its reminders, and Trades, Shelf and Repairs
+  their data and logic. None of the four has its screens, its backup or
+  sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -204,8 +205,8 @@ What stops it:
    on or off.
 6. Android's own backup and device transfer are off. crypto-design.md
    asks this of every app ("Where keys are stored", point 1). Catalog,
-   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades and
-   Shelf turn both off.
+   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf
+   and Repairs turn both off.
 
 What does not:
 
@@ -261,7 +262,13 @@ What does not:
    a deleted place, once the **Undo** has ended, and of a photo removed in
    the form right after the save: the names, the spot, the number, the
    note and the wrapped keys are cleared, and the streams are removed
-   ([its spec](../apps/shelf/spec.md#deleting-and-the-wipe)).
+   ([its spec](../apps/shelf/spec.md#deleting-and-the-wipe)). Repairs
+   wipes the same way the content of a deleted entry and its photos, or of
+   a deleted thing with its entries and their photos, once the **Undo**
+   has ended, and of a photo removed in the form right after the save: the
+   names, the words, the days and times, the cost, the note and the
+   wrapped keys are cleared, and the streams are removed
+   ([its spec](../apps/repairs/spec.md#deleting-and-the-wipe)).
    After a wipe, SQLite writes the database file anew, so that no old copy
    of a wiped row stays in it. In rare cases it cannot, such as for a file
    larger than 100 MB, and then the old copy can stay
@@ -288,8 +295,8 @@ What stops it:
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
    app (today Water, Reminders, Tasks, Notes, Budget and Meals, and
-   Calendar, Trades and Shelf, whose providers answer nothing until they
-   sync)
+   Calendar, Trades, Shelf and Repairs, whose providers answer nothing
+   until they sync)
    and, in the
    Sync app, its courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
@@ -321,7 +328,7 @@ What stops it:
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
      shell hold. Water, Reminders, Tasks, Notes, Budget, Meals, Calendar,
-     Trades, Shelf and Sync remove it
+     Trades, Shelf, Repairs and Sync remove it
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
@@ -361,8 +368,9 @@ What stops it:
      any picked photo, through Android's image decoder, with the same
      limits
      ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). Shelf
-     has the same provider, authority `app.shkriuss.shelf.camera`. No
-     screen of Shelf starts the camera yet, so it opens nothing.
+     and Repairs have the same provider, authorities
+     `app.shkriuss.shelf.camera` and `app.shkriuss.repairs.camera`. No
+     screen of the two starts the camera yet, so it opens nothing there.
 
    The status provider and Sync's courier provider hold no data. None
    of the first three opens a file for another app, and none of the
@@ -370,7 +378,7 @@ What stops it:
    `FileProvider` and no deep link.
 5. Files enter and leave only through the system pickers. A photo may
    also come from the system camera, through the app's camera provider
-   (Meals and Shelf). No app of the suite has a storage permission
+   (Meals, Shelf and Repairs). No app of the suite has a storage permission
    ([permissions.md](permissions.md#rules)).
 6. The screens that show or take the words block screenshots, screen
    recording and the recent-apps picture. They turn off autofill and
@@ -507,9 +515,10 @@ What stops it:
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)). The
    APK rules check fails the build of an app that asks for a permission
    it is not allowed. Today only Water, Reminders, Tasks, Notes, Budget,
-   Meals, Calendar, Trades and Shelf are allowed any: the same five each
-   for the first three and Calendar, the two of `core/security` for Notes,
-   Budget, Meals, Trades and Shelf, none of them a network permission
+   Meals, Calendar, Trades, Shelf and Repairs are allowed any: the same
+   five each for the first three, Calendar and Repairs, the two of
+   `core/security` for Notes, Budget, Meals, Trades and Shelf, none of
+   them a network permission
    ([permissions.md](permissions.md#rules)). The check also fails an app
    with a shared user ID, through which it would have the permissions of
    another app. So a data app sends nothing.
@@ -1484,9 +1493,10 @@ Status: **Met for what is built.**
   join.
 - MASWE-0018, components: met for what is built. Nothing is exported
   except the launcher screen, the two parts of the handover and, in
-  Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades and
-  Shelf, the courier provider of `core/sync-client`, which answers only
-  the Sync app, and in Calendar, Trades and Shelf nothing yet. The two parts
+  Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf
+  and Repairs, the courier provider of `core/sync-client`, which answers
+  only the Sync app, and in Calendar, Trades, Shelf and Repairs nothing
+  yet. The two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
   nothing. The Sync app exports its screen,
@@ -1495,7 +1505,7 @@ Status: **Met for what is built.**
   ([permissions.md](permissions.md#sync-appshkriusssync)). Open: Catalog still exports the receiver of
   `androidx.profileinstaller` to callers with `android.permission.DUMP`,
   until its next change. Water, Reminders, Tasks, Notes, Budget, Meals,
-  Calendar, Trades and Shelf remove it
+  Calendar, Trades, Shelf and Repairs remove it
   ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
 - MASWE-0019, autofill for credential managers: does not apply. There
   are no passwords. The word field turns autofill off on purpose.
@@ -1587,9 +1597,10 @@ Status: **Met for what is built.**
 - MASWE-0018 and 0032, components and intents: met. Only the launcher
   screen, the two parts of the handover, the courier provider of each
   app and, in the Sync app, its job service are exported. Water,
-  Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades and Shelf each
-  have the courier provider of `core/sync-client`, which answers only the
-  Sync app, and in Calendar, Trades and Shelf nothing yet. The handover
+  Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf and
+  Repairs each have the courier provider of `core/sync-client`, which
+  answers only the Sync app, and in Calendar, Trades, Shelf and Repairs
+  nothing yet. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
   asking app's name only from Android, and read the request only after
@@ -1919,7 +1930,8 @@ Status: **Partly met.**
   and its server will see, and that nothing tracks the user.
 - MASWE-0073, declared data: met for what is built. The
   [data inventory](data-inventory.md) lists what Catalog, Water,
-  Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades and Shelf store,
+  Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf and
+  Repairs store,
   where, and what leaves the phone and how. It is written from the
   code. Each later app adds its part before its first release.
 - MASWE-0074, tracking domains: met. Data apps connect nowhere. The hub
