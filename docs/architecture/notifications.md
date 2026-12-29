@@ -184,8 +184,10 @@ When Android fires an alarm:
    sets the next time of a reminder that repeats.
    - If the broadcast was dropped, that sync sets all alarms again.
      Android's alarms and the file may differ then.
-3. "Fired" is written after the handler. If the app stops inside the
-   handler, the alarm fires again at the next sync.
+3. "Fired" is written after the handler, and after the notice of a
+   handler that fails (point 5). If the app stops before, the alarm fires
+   again at the next sync. So the user had the reminder or the notice
+   whenever an alarm counts as fired.
 4. "Fired" is written also when the handler fails. A reminder that
    cannot be read fails once, and not at every start of the app.
 5. **When the handler fails**, the user sees a notice in place of the
@@ -535,7 +537,7 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 
 | Test class | What it checks |
 |---|---|
-| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), an alarm that fired and that the app forgot (it goes to the handler again, once in each process, shows nothing and gets its next time, also while the disk still refuses the app and when that handler fails), and that a change in the app does not set the other alarms again. |
+| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, before the alarm counts as fired, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), an alarm that fired and that the app forgot (it goes to the handler again, once in each process, shows nothing and gets its next time, also while the disk still refuses the app and when that handler fails), and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
 | `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden, or once its notification was swiped away. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. A reminder that fired and that the app forgot, and its notice: it stays on screen at the next start, does not come back if it was swiped away, and the next one comes at its time. |
 | `PermissionQuestionTest` | `PermissionQuestion` on a real `Notify`: the dialog opens only while Android has not asked, again after "Not now", and never again after an answer, also at the next start. It asks by what Android allows at that moment, a refresh opens and closes nothing, and each question is about its own channel. |

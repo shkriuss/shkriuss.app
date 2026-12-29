@@ -180,7 +180,7 @@ internal class AlarmSync(
      * the next reminder still comes (the owner's decision). A write of
      * "fired" that the disk refuses stops neither. The alarm may then
      * fire again at the next start of the app, as after a stop inside
-     * the handler.
+     * the handler or its notice.
      */
     fun fired(id: AlarmId) {
         val state = registry.read()
@@ -189,20 +189,19 @@ internal class AlarmSync(
         if (at != null && due) {
             val alarm = Alarm(id, at)
             handledHere += alarm
-            var handlerFailed = false
             try {
                 handler.onAlarm(alarm, notifications)
             } catch (_: Exception) {
-                handlerFailed = true
+                tellTheUser(alarm)
             } finally {
-                // Written after the handler: if the app stops inside the
-                // handler, the alarm fires again. Written also when the
-                // handler fails, so that a broken reminder cannot fail at
-                // every start of the app. A write that the disk refuses
-                // stops neither the notice nor the sync.
+                // Written after the handler and its notice: if the app
+                // stops before, the alarm fires again, so the user had one
+                // of the two whenever an alarm counts as fired. Written
+                // also when the handler fails, so that a broken reminder
+                // cannot fail at every start of the app. A write that the
+                // disk refuses does not stop the sync.
                 registry.write(state.copy(registered = state.registered - id, fired = state.fired + (id to at)))
             }
-            if (handlerFailed) tellTheUser(alarm)
         }
         // A broadcast that was dropped can mean that Android's alarms and
         // the file differ, for example after the clock was set back. Then

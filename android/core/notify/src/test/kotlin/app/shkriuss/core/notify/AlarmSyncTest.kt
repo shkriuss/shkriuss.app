@@ -33,6 +33,9 @@ class AlarmSyncTest {
     /** Every alarm whose handler failed, for which the user was shown the notice. */
     private val failures = mutableListOf<Alarm>()
 
+    /** Runs once the user has the notice of a handler that failed: where a stop of the app would come. */
+    private var afterTheNotice: () -> Unit = {}
+
     private val start = TestClock.START_MILLIS
     private val a = AlarmId("a")
     private val b = AlarmId("b")
@@ -47,6 +50,7 @@ class AlarmSyncTest {
         val context = RuntimeEnvironment.getApplication()
         return AlarmSync(app, app, Notifications(context, hidesText = { false }, clock, later = { _, step -> step() }), android, AlarmRegistry(store), clock) {
             failures += it
+            afterTheNotice()
         }
     }
 
@@ -378,6 +382,21 @@ class AlarmSyncTest {
         advanceBy(HOUR)
         assertEquals(listOf(Alarm(a, start + HOUR), Alarm(b, start + 2 * HOUR)), app.handled)
         assertEquals(1, failures.size)
+    }
+
+    @Test
+    fun theUserHasTheNoticeBeforeTheAlarmCountsAsFired() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        appChanged()
+        app.failure = IllegalStateException("the record cannot be read")
+        val stored = mutableListOf<AlarmState>()
+        afterTheNotice = { stored += stored() }
+
+        advanceBy(HOUR)
+
+        assertEquals("a stop here fires it again", listOf(AlarmState(registered = mapOf(a to start + HOUR))), stored)
+        assertEquals(1, failures.size)
+        assertEquals(mapOf(a to start + HOUR), stored().fired)
     }
 
     @Test
