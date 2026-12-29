@@ -482,7 +482,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 14 test classes with 127 tests. They are the items of
+- `core/backup` has 15 test classes with 144 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -529,6 +529,12 @@ second build must write the same mapping file, or the release stops. See
     an app without files never takes a backup that holds one, and that a
     pending move of the file keys ends only once the app has its keys
     from a recovery key.
+  - `BackupViewModelTest` checks which dialog shows while a backup, a
+    look and a restore work and once they have ended, that no tap
+    changes anything meanwhile, that a restore takes only the file that
+    was picked last and not after **Cancel**, and what opens once the
+    recovery key is there: only after the keys were read, and one screen
+    at a time.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other
@@ -787,7 +793,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 16 test classes with 307 tests: the units, the
+- `feature/water` has 16 test classes with 309 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -833,9 +839,10 @@ second build must write the same mapping file, or the release stops. See
     the check of a backup refuse too, and every restore it takes passes
     them first.
   - `BackupViewModelTest` runs a backup and a restore
-    through `BackupViewModel`, with real keys from `SoftwareKeysApp` and
-    documents behind `TestDocuments`. It checks the rows of Settings
-    with no key, a setup that stopped and a key; the count of drinks,
+    through `BackupViewModel` of `core/backup`, with real keys from
+    `SoftwareKeysApp` and documents behind `TestDocuments`. It checks the
+    rows of Settings (`KeysViewModel`) with no key, a setup that stopped,
+    a key, and keys that cannot be read now; the count of drinks,
     without deleted drinks, goals and settings; a file that fails its
     check, one that holds something Water cannot read, and one that
     cannot be read again; each of the six answers and

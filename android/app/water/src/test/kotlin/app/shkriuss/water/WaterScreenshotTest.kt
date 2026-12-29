@@ -46,7 +46,7 @@ import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeTo
-import app.shkriuss.feature.water.BackupViewModel
+import app.shkriuss.feature.water.KeysViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.WaterReminders
@@ -542,7 +542,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
-        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
         compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }

@@ -167,6 +167,13 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
     }
 }
 
+/** An app that counts its notes, stores no files and wipes nothing. */
+internal object CountsNotes : AppBackup {
+    override val countedType: String = "note"
+    override val files: BackupFiles = BackupFiles.None
+    override val wipe: BackupWipe = BackupWipe.None
+}
+
 /** What the checks of [FakeApp] throw for a record the app cannot read. */
 internal class CannotReadException : Exception("The app cannot read a record")
 

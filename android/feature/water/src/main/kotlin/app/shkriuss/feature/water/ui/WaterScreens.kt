@@ -62,7 +62,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
                         databaseFile = models.databaseFile,
                         model = models.settings,
                         reminders = models.reminders,
-                        backup = models.backup,
+                        keys = models.keys,
                         sync = models.sync,
                         firstNeed = firstNeed,
                         versionName = versionName,

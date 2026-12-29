@@ -41,7 +41,7 @@ import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.AmountInput
-import app.shkriuss.feature.water.BackupViewModel
+import app.shkriuss.feature.water.KeysViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsRules
@@ -69,14 +69,14 @@ internal fun SettingsContent(
     databaseFile: DatabaseFile,
     model: SettingsViewModel,
     reminders: RemindersViewModel,
-    backup: BackupViewModel,
+    keys: KeysViewModel,
     sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     onLicences: () -> Unit,
 ) {
     val screen by model.state.collectAsState()
-    val keys by backup.state.collectAsState()
+    val keysNow by keys.state.collectAsState()
     val syncSection by sync.state.collectAsState()
     val format = rememberWaterFormat()
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -98,7 +98,7 @@ internal fun SettingsContent(
         }
 
         // The three sections show together, so that none comes in above a row a finger is on.
-        if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_sync_app_name)) }
+        if (syncSection.loaded) BackupAndSecuritySections(keysNow, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_sync_app_name)) }
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)
