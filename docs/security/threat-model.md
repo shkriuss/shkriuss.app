@@ -909,7 +909,11 @@ What stops it:
 4. The owner publishes only the draft that a release run of their own
    just made. Before that, the owner compares the SHA-256 that GitHub
    computed from the APK in the draft, and the commit the tag will point
-   at, with the summary of that run, which no account can change
+   at, with the summary of that run, which no account can change. GitHub
+   shows only the first 7 characters of that commit. So this finds
+   mistakes only: someone can make another commit that begins with the
+   same 7. After publishing, the owner opens a link in the same summary
+   that compares the whole commit with the tag
    ([release.md](../development/release.md#check-and-publish-the-draft)).
 
 What does not:
@@ -918,12 +922,17 @@ What does not:
    secrets, but with a token that can write if the file asks for it
    ([working-with-claude.md](../development/working-with-claude.md#what-the-machine-account-can-still-do)).
 2. It can start workflows on `main`, create draft releases, and change a
-   draft until the owner publishes it. A change in the moment between
-   the owner's comparison and the tap on **Publish release** is not
-   noticed. Such an APK is signed with another key, or is one that was
-   released before. No phone takes either as an update. A new user
-   notices another key only by checking the fingerprint
-   ([verify.md](../user/verify.md)).
+   draft until the owner publishes it. Two changes can get past the
+   owner's comparison:
+   - Another APK, put into the draft in the moment between the comparison
+     and the tap on **Publish release**, is not noticed. Such an APK is
+     signed with another key, or is one that was released before. No
+     phone takes either as an update. A new user notices another key only
+     by checking the fingerprint ([verify.md](../user/verify.md)).
+   - Another commit for the tag is noticed only after publishing, if it
+     begins with the same 7 characters or is set in that moment. The tag
+     then points at the wrong source for good. The APK does not change
+     with it. The version is released again with a higher number.
 3. It can remove the protected-paths label, and edit or delete its
    comment ([protected-paths.md](protected-paths.md#what-it-does-not-protect-against)).
 4. Preview APKs are built from code that nobody has reviewed. The safety
