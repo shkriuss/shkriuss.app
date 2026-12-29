@@ -380,7 +380,7 @@ internal fun CoroutineScope.finish() {
     runBlocking { withTimeout(WAIT) { job.cancelAndJoin() } }
 }
 
-/** Lets the main thread and the others work until [holds], for five seconds at most. */
+/** Lets the main thread and the others work until [holds], for [WAIT] at most. */
 internal fun waitUntil(what: () -> String = { "It did not come" }, holds: () -> Boolean) {
     val end = System.nanoTime() + WAIT * 1_000_000
     while (true) {
@@ -411,4 +411,5 @@ internal fun staysSo(holds: () -> Boolean) {
 /** The value that shows. */
 internal val <T> Loaded<T>.shown: T get() = (this as Loaded.Ready<T>).value
 
-private const val WAIT = 5_000L
+/** Only a fault takes this long. One flush of a file can take seconds while other programs write to the disk, and a photo takes several. */
+private const val WAIT = 30_000L

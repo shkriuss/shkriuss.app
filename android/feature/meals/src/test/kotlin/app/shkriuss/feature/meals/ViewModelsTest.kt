@@ -1770,6 +1770,8 @@ class ViewModelsTest {
 
         eventuallyOnMain { kept.get<String>("meal_form_name") == "Bread" }
         assertEquals("Bread", form(keptNow(kept)).state.awaitOnMain { it.form != null }.form?.name)
+        // What the form shows follows what it keeps a moment later.
+        back.state.awaitOnMain { it.form?.name == "Bread" }
         gate.open()
         eventually { shownMeals().size == 1 }
         staysOnMain { back.state.value.form?.name == "Bread" }

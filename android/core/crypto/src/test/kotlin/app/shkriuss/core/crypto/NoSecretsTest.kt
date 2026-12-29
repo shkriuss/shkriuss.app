@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import android.os.Bundle
+import android.util.Log
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import com.google.crypto.tink.InsecureSecretKeyAccess
 import java.io.ByteArrayInputStream
@@ -73,7 +74,7 @@ class NoSecretsTest {
             System.setErr(standardErr)
         }
         shown += output.toString()
-        ShadowLog.getLogs().forEach { item -> shown += listOf(item.tag.orEmpty(), item.msg.orEmpty(), item.throwable.toString()) }
+        ShadowLog.getLogs().forEach { item -> shown += listOf(item.tag.orEmpty(), item.msg.orEmpty(), Log.getStackTraceString(item.throwable)) }
 
         assertTrue("the flows must have shown something to search", shown.size > 60)
         val everything = shown.joinToString("\n")

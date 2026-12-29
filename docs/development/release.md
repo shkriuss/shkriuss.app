@@ -95,7 +95,7 @@ with another certificate.
 3. CI is green on the newest commit of `main`.
 4. The newest run of Dependency graph on `main` is green, and no
    Dependabot alert is open ([ci.md](ci.md#dependency-graph)).
-5. Run the release, check the draft and publish it
+5. Run the release, check the draft, publish it and check the tag
    ([Run a release](#run-a-release),
    [Check and publish the draft](#check-and-publish-the-draft)).
 6. Update the app with Obtainium on your phone and open it. Settings
@@ -161,8 +161,9 @@ Then:
 
 Until you publish it, a draft can be changed by every account with write
 access: yours and Claude's machine account. Nobody can change the summary
-of your run. So take the values to compare from the page of the run you
-started, never from the notes of the draft or through a link in them.
+of your run. So take the values to compare, and the link of step 7, from
+the page of the run you started, never from the notes of the draft or
+through a link in them.
 
 1. Open `github.com/shkriuss/shkriuss.app/releases` in another tab.
    Drafts show only to accounts with write access.
@@ -182,14 +183,25 @@ started, never from the notes of the draft or through a link in them.
      run's page.
    - It says "Pre-release" only if the version has a hyphen.
 4. Tap the pencil next to the draft.
-5. Check that the target is the commit in the run's summary. If GitHub
-   shortens it, compare what it shows. Do not change the tag or the
-   target. The tag is new and points at the commit that was built.
+5. Check that the target is the commit in the run's summary. GitHub shows
+   only its first 7 characters. So this finds mistakes only: someone can
+   make another commit that begins with the same 7. Step 7 checks the
+   whole commit. Do not change the tag or the target. The tag is new:
+   publishing creates it at the target.
 6. Tap **Publish release**. This creates the tag. From now on the files and
    the tag cannot be changed.
+7. Go back to the run's summary and tap the link in its point 7. The page
+   compares the commit that was built with the new tag. It must say that
+   both "are identical". Anything else, such as "is up to date with all
+   commits from" or a list of commits, means that the tag is not at that
+   commit.
 
-If a value does not match, or GitHub does not show it, do not publish.
-Leave the draft as it is and tell Claude in a session.
+If a value in steps 1 to 5 does not match, or GitHub does not show it, do
+not publish. Leave the draft as it is and tell Claude in a session.
+
+If the page of step 7 does not say "are identical", tell Claude in a
+session. A published release cannot be corrected, so the version is
+released again with a higher number.
 
 Publish only a draft that this workflow made in a run you started. The
 machine account can create drafts too, so a draft alone proves nothing
