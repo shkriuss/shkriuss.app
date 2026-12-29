@@ -104,7 +104,7 @@ internal fun ShelfDatabase.sql(vararg statements: String) = runBlocking {
 }
 
 /**
- * Stops what runs in this scope and waits up to five seconds until it
+ * Stops what runs in this scope and waits up to [WAIT] until it
  * ended: a wipe that began runs to its end, also in a scope that is over,
  * and must not find the database closed.
  */
