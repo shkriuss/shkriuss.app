@@ -1,6 +1,7 @@
 package app.shkriuss.feature.repairs
 
 import android.database.SQLException
+import android.net.Uri
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -473,6 +474,9 @@ class EntryFormViewModel(
         get() = open.value?.takesPresses == true
 
     override fun takePhoto(): Boolean = takesPresses && queue.takePhoto()
+
+    override val captureUri: Uri?
+        get() = queue.captureUri
 
     override fun noCameraApp() = queue.noCameraApp()
 

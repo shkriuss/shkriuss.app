@@ -63,7 +63,7 @@ class PhotoActionsTest {
                 revoked += uri
             }
         }
-        CompositionLocalProvider(LocalContext provides (watched as Context)) { actions = rememberPhotoActions(form, CAPTURE, mostPhotos = 4) }
+        CompositionLocalProvider(LocalContext provides (watched as Context)) { actions = rememberPhotoActions(form, mostPhotos = 4) }
     }
 
     private val scenario get() = compose.activityRule.scenario
@@ -76,19 +76,49 @@ class PhotoActionsTest {
     private fun noAppAnswers() = shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
 
     @Test
-    fun theGrantOfTheCameraEndsWhenItReturnsWhateverItAnswers() {
+    fun eachCameraGetsTheAddressOfItsFileAndItsGrantEndsWhenItReturnsWhateverItAnswers() {
         show()
         listOf(true, false).forEach { ok ->
             press { takePhoto() }
-            assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, opened())
+            val camera = checkNotNull(scenario.openedForResult())
+            assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, camera.action)
+            @Suppress("DEPRECATION")
+            assertEquals(form.captureUri, camera.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT))
             revoked.clear()
 
             compose.theOpenedScreenCloses(scenario, answer = null, ok = ok)
 
-            assertEquals(listOf(CAPTURE), revoked)
+            assertEquals(listOf(form.captureUri), revoked)
             assertEquals(ok, form.returned.last())
         }
         assertEquals(2, form.returned.size)
+    }
+
+    /** The next run of the app knows nothing of the file. The address is in the saved state of the screen. */
+    @Test
+    fun theGrantOfTheCameraEndsAlsoOnceAndroidMadeTheScreenAnew() {
+        show()
+        press { takePhoto() }
+        val given = form.captureUri
+        form.captureUri = null
+
+        screen.emulateSavedInstanceStateRestore()
+        compose.theOpenedScreenCloses(scenario, answer = null, ok = true)
+
+        assertEquals(listOf(given), revoked)
+        assertEquals(listOf(true), form.returned)
+    }
+
+    /** The file goes with the form: a camera would have nothing to write into. */
+    @Test
+    fun noCameraStartsForAFormThatClosedInThatMoment() {
+        show()
+        form.closesAtOnce = true
+
+        press { takePhoto() }
+
+        assertNull(opened())
+        assertEquals(0, form.noCamera)
     }
 
     @Test
@@ -109,7 +139,7 @@ class PhotoActionsTest {
 
         press { takePhoto() }
 
-        assertEquals(listOf(CAPTURE), revoked)
+        assertEquals(listOf(form.captureUri), revoked)
         assertEquals(1, form.noCamera)
     }
 
@@ -189,12 +219,19 @@ class PhotoActionsTest {
     /** A form that notes what it hears. */
     private class TestForm : PhotoForm {
         var mayTake = true
+        var closesAtOnce = false
+        var cameras = 0
         var noCamera = 0
         val returned = mutableListOf<Boolean>()
         val picked = mutableListOf<Int>()
         val copies = mutableListOf<Pair<String, CopyTarget>>()
 
-        override fun takePhoto(): Boolean = mayTake
+        override var captureUri: Uri? = null
+
+        override fun takePhoto(): Boolean {
+            if (mayTake) captureUri = if (closesAtOnce) null else Uri.parse("content://app.shkriuss.test.camera/${++cameras}.jpg")
+            return mayTake
+        }
 
         override fun noCameraApp() {
             noCamera++
@@ -217,9 +254,5 @@ class PhotoActionsTest {
         override fun saveCopyOf(photoId: String, target: CopyTarget) {
             copies += photoId to target
         }
-    }
-
-    private companion object {
-        val CAPTURE: Uri = Uri.parse("content://app.shkriuss.test.camera/capture.jpg")
     }
 }

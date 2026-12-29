@@ -1,6 +1,8 @@
 package app.shkriuss.feature.repairs
 
 import android.database.SQLException
+import android.net.Uri
+import app.shkriuss.core.photos.CaptureFile
 import app.shkriuss.core.photos.CapturedPhoto
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.PhotoAdds
@@ -54,6 +56,8 @@ internal data class PhotosInForm(
     val isFrozen: Boolean = false,
     /** The photo that the photo view shows, or null while it is closed. */
     val viewed: String? = null,
+    /** The capture file of this form, while its camera has it or a photo is being made from it. */
+    val capture: CaptureFile? = null,
 ) {
     /** What the form shows: the stored photos, then the new ones. As a Save ends, a photo can be both, and shows once. */
     val shown: List<Photo> by lazy { (stored.orEmpty().filter { it.id !in removed } + new.map { Photo(it.id, it.size) }).distinctBy { it.id } }
@@ -89,8 +93,9 @@ internal data class PhotoQueueState(
     val jobs: Int = 0,
 ) {
     /**
-     * True while the camera or the picker may open. The camera has one file,
-     * so none opens before every earlier photo and its file are done with.
+     * True while the camera or the picker may open. None opens before every
+     * earlier photo and its file are done with, so this screen has at most
+     * one capture file.
      */
     val canAdd: Boolean
         get() = form != null && jobs == 0 && !form.isFrozen && !form.isAdding && form.freePlaces > 0
@@ -128,10 +133,14 @@ internal class PhotoQueue(
     /** What it holds now. */
     val state: StateFlow<PhotoQueueState> = all.asStateFlow()
 
+    /** Where the camera that [takePhoto] lets start writes its photo, or null while the form has none. */
+    val captureUri: Uri?
+        get() = all.value.form?.capture?.uri
+
     /** A form opens with [photos]. */
     fun open(photos: PhotosInForm) = replaceForm({ true }, photos)
 
-    /** The form [opening] closed without a Save: its new photos go, and the capture file if the camera had it. */
+    /** The form [opening] closed without a Save: its new photos go, and its capture file. */
     fun close(opening: Long) = replaceForm({ it.opening == opening }, null)
 
     /** Puts [next] in the place of the form that [isMeant], or of none, and clears up after that one. */
@@ -144,10 +153,10 @@ internal class PhotoQueue(
             }
         }.form
         if (before == null || !isMeant(before)) return
-        val hadCamera = before.step == PhotoStep.CAMERA
-        if (hadCamera) camera.end()
+        // First, so that the camera app can write no more.
+        before.capture?.end()
         runJob {
-            if (hadCamera) camera.removeCapture()
+            before.capture?.remove()
             repository.files.drop(before.new)
             afterClose()
         }
@@ -183,20 +192,21 @@ internal class PhotoQueue(
     /** **Take a photo**: makes the empty capture file. True if the camera may start. */
     fun takePhoto(): Boolean {
         val form = begin(PhotoStep.CAMERA) ?: return false
-        try {
+        val capture = try {
             camera.newCapture()
         } catch (_: IOException) {
             change(form.opening) { it.copy(step = PhotoStep.NONE) }
             tell(PhotoProblem.CameraNotStarted)
             return false
         }
-        camera.start()
-        return true
+        if (change(form.opening) { it.copy(capture = capture) } != null) return true
+        // The form closed in this moment, and knew nothing of the file.
+        capture.remove()
+        return false
     }
 
     /** No camera app takes the photo. */
     fun noCameraApp() {
-        camera.end()
         dropCapture()
         tell(PhotoProblem.NoCameraApp)
     }
@@ -207,13 +217,13 @@ internal class PhotoQueue(
      * too. Only a camera that this form opened adds a photo.
      */
     fun cameraReturned(tookPhoto: Boolean) {
-        // First of all, so that the camera app can write no more.
-        camera.end()
-        val step = all.value.form?.step
+        val form = all.value.form
         // The photo that the camera gave is being made already.
-        if (step == PhotoStep.MAKING) return
-        val photo = CapturedPhoto(camera.capture)
-        if (step == PhotoStep.CAMERA && (tookPhoto || !photo.isEmpty())) make(PhotoStep.CAMERA, listOf(photo)) else dropCapture()
+        if (form?.step == PhotoStep.MAKING) return
+        // First of all, so that the camera app can write no more.
+        form?.capture?.end()
+        val photo = form?.capture?.let(::CapturedPhoto)
+        if (photo != null && (tookPhoto || !photo.isEmpty())) make(PhotoStep.CAMERA, listOf(photo)) else dropCapture()
     }
 
     /** **Choose photos**: how many the picker may give, or null if it may not open now. */
@@ -228,13 +238,18 @@ internal class PhotoQueue(
         return before.form.takeIf { before.canAdd }
     }
 
-    /** The camera gave nothing that counts. No camera starts before its file is gone. */
+    /**
+     * The camera gave nothing that counts. No camera starts before its file
+     * is gone. If this form opened no camera, what an earlier run of Repairs
+     * left goes, if it is still there.
+     */
     private fun dropCapture() {
-        all.update { now ->
-            val form = now.form?.let { if (it.step == PhotoStep.CAMERA) it.copy(step = PhotoStep.NONE) else it }
+        val capture = all.getAndUpdate { now ->
+            val form = now.form?.let { if (it.step == PhotoStep.CAMERA) it.copy(step = PhotoStep.NONE, capture = null) else it }
             PhotoQueueState(form, now.jobs + 1)
-        }
-        runJob { camera.removeCapture() }
+        }.form?.capture
+        capture?.end()
+        runJob { if (capture == null) camera.removeLeftCaptures() else capture.remove() }
     }
 
     /** Makes photos of [sources], which the camera or the picker, [from], gave the form that opened it. */
@@ -255,8 +270,8 @@ internal class PhotoQueue(
                 if (!makeOne(opening, source, left = sources.size - index)) return
             }
         } finally {
-            if (sources.any { it.fromCamera }) camera.removeCapture()
-            change(opening) { it.copy(step = PhotoStep.NONE) }
+            sources.filterIsInstance<CapturedPhoto>().forEach { it.capture.remove() }
+            change(opening) { it.copy(step = PhotoStep.NONE, capture = null) }
         }
     }
 

@@ -778,7 +778,7 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 20 test classes with 181 tests. The file part: the
+- `core/photos` has 20 test classes with 192 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -809,19 +809,20 @@ second build must write the same mapping file, or the release stops. See
   refused from its header alone, and a picked photo whose grant has ended
   (`PhotoMakerTest`); the most bytes of an app (`PhotoAddsTest`); the
   image of a photo, and none of one that is no image or of another length
-  than its record says (`PhotoImagesTest`); the capture file
-  (`PhotoCameraTest`); the camera provider in an app that has no camera,
-  and with another authority (`CameraProviderTest`); what an app starts
-  of Android's camera, photo picker and "create document" screen, and
-  which answers it takes (`PhotoIntentsTest`); how a form starts them,
+  than its record says (`PhotoImagesTest`); the capture files, one for
+  each camera, and which of them go (`PhotoCameraTest`); the camera
+  provider in an app that has no camera, and with another authority
+  (`CameraProviderTest`); what an app starts of Android's camera, photo
+  picker and "create document" screen, and which answers it takes
+  (`PhotoIntentsTest`); how a form starts them,
   one at a time, also with no app for them, and the end of the camera's
   grant (`PhotoActionsTest`); the photos of an open form: each answer of
   the camera and the picker, the counts, a photo still being made as its
   form closes, a Save that is written, refused, or meets the end of its
-  form, a second press, and many presses in one instant
-  (`PhotoQueueTest`); what the form shows of them, with the states of the
-  photos while the app is locked or its database refuses, and **Save a
-  copy** (`PhotosOnScreenTest`); the section of the form, with its words
+  form, a second press, many presses in one instant, and two windows,
+  each with an open camera (`PhotoQueueTest`); what the form shows of
+  them, with the states of the photos while the app is locked or its
+  database refuses, and **Save a copy** (`PhotosOnScreenTest`); the section of the form, with its words
   for TalkBack and a photo that meets damage as it is read
   (`PhotosSectionTest`); what TalkBack reads of the photo view, that it
   reads no photo while the app may not use its keys, **Try again**,
@@ -1795,7 +1796,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 353 tests: the schema,
+- `feature/meals` has 15 test classes with 354 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1813,8 +1814,8 @@ second build must write the same mapping file, or the release stops. See
   after a Save with new photos, the photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
-  about photos (`MealsSnackbarsTest`); the capture file and the sweep
-  that every start removes and runs, but not the file that the camera
+  about photos (`MealsSnackbarsTest`); the capture files and the sweep
+  that every start removes and runs, but not the file that a camera
   has (`MealsServicesTest`); and the
   ViewModels, also a day, History and Settings that cannot be read and
   show the meals again once a later read works, a very long text that
@@ -1928,9 +1929,10 @@ second build must write the same mapping file, or the release stops. See
     provider is not exported, grants addresses, and has no intent filter
     and no permission.
   - `CameraProviderTest`: the camera provider of `core/photos`, as Meals'
-    manifest declares it, opens the capture file only while Meals waits
-    for the camera, only to write or to read and write, never another
-    address and never a file that is gone, and answers no query.
+    manifest declares it, opens a capture file only while Meals waits
+    for its camera, only to write or to read and write, never another
+    address and never a file that is gone, gives each camera its own
+    file, and answers no query.
   - `MealsScreensTest`: what the screens do and what TalkBack hears: a
     new meal at the current minute with the kind of that time, a row
     read as one item with the action "Edit", Delete with **Undo**, an
@@ -1942,7 +1944,8 @@ second build must write the same mapping file, or the release stops. See
     also while it is open and after a stop, History with a day open in
     place and Back,
     **Take a photo** through the camera provider, also with a camera that
-    crashed after it wrote the photo and one that gave none, **Choose
+    crashed after it wrote the photo, one that gave none, and one on each
+    of two screens of Meals, **Choose
     photos** for the free places, a photo removed, a form that comes
     back after a stop and says that its new photos were not kept, the
     photo view and **Save a copy**, a photo whose damage only its read
@@ -2060,7 +2063,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else.
   - `TradesPlaceholderScreenshotTest`: the screenshots of the one line
     that Trades shows until its screens come.
-- `feature/shelf` has 9 test classes with 240 tests: the schema,
+- `feature/shelf` has 9 test classes with 243 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2076,9 +2079,9 @@ second build must write the same mapping file, or the release stops. See
   database cannot be read for a moment (`ShelfScreensTest`); the fields
   of the item form, with its Save, Delete and what Android keeps of it,
   each once with all work on the thread of the press and once on others
-  (`ItemFormViewModelTest`); and its photos, with the camera, the
-  picker, the limits, the photo view and **Save a copy**
-  (`ItemFormPhotosTest`). They use a database in memory, but for
+  (`ItemFormViewModelTest`); and its photos, with the camera, also one of
+  each of two forms, the picker, the limits, the photo view and **Save a
+  copy** (`ItemFormPhotosTest`). They use a database in memory, but for
   `ShelfDatabaseTest`. Each waits for the state it expects.
 - `app/shelf` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
@@ -2088,8 +2091,8 @@ second build must write the same mapping file, or the release stops. See
     keeps it; the file keys may be used only while Shelf is on the
     screen; and the phone's language is right when Shelf comes back.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
-    Shelf's manifest and app class connect it: it opens the capture file
-    only while Shelf waits for the camera, only to write or to read and
+    Shelf's manifest and app class connect it: it opens a capture file
+    only while Shelf waits for its camera, only to write or to read and
     write, and no other file.
   - `ShelfManifestTest` names everything Shelf's merged manifest lets
     another app reach: two permissions and none that it defines, no
@@ -2104,7 +2107,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 15 test classes with 482 tests: the schema,
+- `feature/repairs` has 15 test classes with 486 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2122,10 +2125,10 @@ second build must write the same mapping file, or the release stops. See
   Settings, also while the database cannot be read for a moment
   (`RepairsScreensTest`); the fields of the entry form, with its Save,
   Delete, **Log it** and what Android keeps of it
-  (`EntryFormViewModelTest`); and its photos, with the camera, the
-  picker, the limits, the photo view and **Save a copy**
-  (`EntryFormPhotosTest`). The last three each run once with all work on
-  the thread of the press, and once on others. For the reminders: the
+  (`EntryFormViewModelTest`); and its photos, with the camera, also one
+  of each of two forms, the picker, the limits, the photo view and
+  **Save a copy** (`EntryFormPhotosTest`). The last three each run once
+  with all work on the thread of the press, and once on others. For the reminders: the
   rule of when one shows (`ReminderRuleTest`); the file of what this
   phone remembers, on a disk that can be full (`ReminderFileTest`); the
   words of a notification in some languages (`ReminderTextTest`); the
@@ -2144,8 +2147,8 @@ second build must write the same mapping file, or the release stops. See
     screen; and the day and the phone's language are right when Repairs
     comes back.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
-    Repairs' manifest and app class connect it: it opens the capture file
-    only while Repairs waits for the camera, never to read alone, and no
+    Repairs' manifest and app class connect it: it opens a capture file
+    only while Repairs waits for its camera, never to read alone, and no
     other file.
   - `WhoSeesAReminderTest`: with the app lock off, a reminder shows the
     entry and its thing; with it on, open and locked, nothing of them, and

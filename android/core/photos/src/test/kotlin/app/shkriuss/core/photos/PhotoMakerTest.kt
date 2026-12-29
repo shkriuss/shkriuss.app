@@ -42,6 +42,8 @@ class PhotoMakerTest {
 
     private val folder by lazy { temporary.newFolder() }
 
+    private fun newCapture(): CaptureFile = PhotoCamera(folder, "app.shkriuss.test.camera").newCapture()
+
     @Test
     fun theStoredPhotoIsAJpegOfThePixels() {
         val made = PhotoMaker.make(TestSource(jpeg(640, 480)))
@@ -110,12 +112,13 @@ class PhotoMakerTest {
     @Test
     fun anEmptyCaptureAddsNothing() {
         assertSame(Made.Nothing, PhotoMaker.make(TestSource(ByteArray(0), fromCamera = true)))
-        assertSame(Made.Nothing, PhotoMaker.make(CapturedPhoto(File(folder, "none.jpg"))))
+        assertSame(Made.Nothing, PhotoMaker.make(CapturedPhoto(newCapture())))
+        assertSame("Its form closed", Made.Nothing, PhotoMaker.make(CapturedPhoto(newCapture().also { it.remove() })))
     }
 
     @Test
     fun theCaptureFileIsReadAsThePhoto() {
-        val capture = File(folder, "capture.jpg").apply { writeBytes(jpeg(300, 200)) }
+        val capture = newCapture().apply { file.writeBytes(jpeg(300, 200)) }
 
         val made = PhotoMaker.make(CapturedPhoto(capture)) as Made.Photo
 

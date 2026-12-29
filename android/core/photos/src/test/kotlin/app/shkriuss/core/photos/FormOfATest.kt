@@ -94,7 +94,12 @@ internal class FormOfATest(folder: File) : AutoCloseable {
     private val adds = PhotoAdds(files, crypto.files, keysUsable, fileKeys, Dispatchers.Unconfined, MOST_BYTES)
     val reader = StreamReader(files, crypto, keysUsable, Dispatchers.Unconfined)
 
-    val queue = PhotoQueue(records, adds, camera, { problems += it }, lasting, work) { closes++ }
+    val queue = newQueue()
+
+    /** The photos of the form in a second window of the app. */
+    val otherQueue = newQueue()
+
+    private fun newQueue() = PhotoQueue(records, adds, camera, { problems += it }, lasting, work) { closes++ }
 
     /** The photos of the open form. */
     val form: PhotosInForm

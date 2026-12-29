@@ -1,6 +1,5 @@
 package app.shkriuss.feature.meals.ui
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -92,9 +91,6 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
 
     /** The images of the photos, decoded in memory. */
     val images: PhotoImages = services.images
-
-    /** The address of the capture file, which the camera writes into. */
-    val capture: Uri = services.camera.captureUri
 
     /** True while Meals is on the screen and its gate is open: only then are photos decoded. */
     val fileKeysUsable: Flow<Boolean> = services.fileKeysUsable

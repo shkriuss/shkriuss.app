@@ -61,8 +61,8 @@ phone, with no account and no network, and encrypts every photo.
   A shown photo is not deleted, and its meal is shown.
 - **New photo.** A photo added in the open form and not saved yet. Its
   stream is stored, its record is not.
-- **Capture file.** The file that the system camera writes a photo
-  into. It is not encrypted.
+- **Capture file.** The file that one start of the system camera writes
+  its photo into. It is not encrypted.
 - **Wipe**, as in [Notes](../notes/spec.md#words-used-on-this-page)
   ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)).
   **Characters** are Unicode code points.
@@ -190,24 +190,25 @@ the shown photos.
 
 ### Taking a photo
 
-1. **Take a photo** makes an empty capture file, `camera/capture.jpg`
-   in the no-backup files folder, cutting an old one to zero first: one
-   at a time. It starts Android's camera,
-   `MediaStore.ACTION_IMAGE_CAPTURE`, with `EXTRA_OUTPUT` set to a
-   `content:` URI for that file, with read and write access granted for
-   that one URI and that one start.
+1. **Take a photo** makes an empty capture file and starts Android's
+   camera, `MediaStore.ACTION_IMAGE_CAPTURE`, with `EXTRA_OUTPUT` set to
+   a `content:` URI for that file, with read and write access granted for
+   that one URI and that one start. Each camera that Meals starts writes
+   into a file of its own, with a random name, in the folder `camera/` of
+   the no-backup files folder. Two open cameras never share one. A form
+   has one at a time.
 2. Meals' camera provider, authority `app.shkriuss.meals.camera`, serves
-   it. It is not exported. It opens nothing but the capture file, and
-   only while this run of Meals waits for the camera: for writing, or
-   for reading and writing ("rw"), which some camera apps use to add
-   details after the photo. It answers no query and no read alone. When
-   the camera returns, Meals revokes the grant.
+   it. It is not exported. It opens nothing but a capture file, and only
+   while this run of Meals waits for the camera of that file: for
+   writing, or for reading and writing ("rw"), which some camera apps use
+   to add details after the photo. It answers no query and no read alone.
+   When the camera returns, Meals revokes the grant.
 3. Meals declares no camera permission. The camera app takes the photo
    with its own. Android refuses this start to an app that declares the
    camera permission without holding it, so Meals must never declare it.
 4. With no camera app: "No camera app can take a photo. Choose a photo
    instead."
-5. When the camera returns, the capture file decides, not the camera's
+5. When the camera returns, its capture file decides, not its
    answer: Android also says "cancelled" when the camera app crashes.
    If the file holds something, Meals makes the stored photo from it,
    whatever the answer, then cuts the file to zero and deletes it. The
@@ -215,13 +216,13 @@ the shown photos.
    file goes, and nothing is added. If the camera said that it took a
    photo, a snackbar says "The camera gave no photo. Take it again."
    After "cancelled", nothing is said. Until the file is gone, no photo
-   can be added.
+   can be added to that form.
 6. The camera locks Meals as the file picker does
    ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet)).
    Its answer waits for the system prompt, and the capture file waits
    on the phone until the gate opens.
-7. The capture file also goes when the form closes, and one that is
-   left goes at every start of Meals and before a backup. A turn of the
+7. A capture file also goes when its form closes, and any that is left
+   goes at every start of Meals and before a backup. A turn of the
    phone, also in the camera, is not a start. A stop while the camera is
    open loses that photo: the next start removes the file, and the
    provider of the new run refuses the camera.
@@ -319,7 +320,7 @@ As in [Notes](../notes/spec.md#removing-a-file-and-the-wipe), with
    of a deleted and wiped meal that is older than the meal; and removes
    every stream that no unwiped photo names, but those of the new
    photos of an open form, whose IDs are reserved. At start it also
-   deletes every `.part` file and the capture file.
+   deletes every `.part` file and every capture file.
 5. `secure_delete`, the checkpoint, and what a wipe cannot reach, as in
    Notes: a backup made before it, and old blocks of the flash storage.
    The exception for an old copy in the database file is the same
@@ -398,7 +399,7 @@ longer be opened, or open Recovery key in Settings."
 | What | Where |
 |---|---|
 | The stream of each photo, named by its `id`, and `<id>.part` while one is written | `photos/` in Meals' no-backup files folder |
-| The capture file, until its photo is made | `camera/capture.jpg` in the same folder. Not encrypted. |
+| The capture file of each open camera, until its photo is made | `camera/<random UUID>.jpg` in the same folder. Not encrypted. |
 | A stream while the Sync app fetches it | `shk-sync-fetch/`, as in [Notes](../notes/spec.md#streams) |
 | The state of sync on this phone | The seven `sync_` tables in `meals.db` |
 
@@ -466,7 +467,7 @@ that no record names, and the next start removes it.
 | Making the capture file | The camera does not start: "Could not start the camera. The phone may be full." |
 | Adding a photo | The part or the stream is deleted at once: "Could not add the photo. The phone may be full." |
 | Delete, **Undo** | Nothing changes: "Could not change your meals. Try again." A failed **Undo** keeps its **Undo**, as in Notes. |
-| The wipe, removing a stream or the capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. A capture file that cannot be deleted was cut to zero first. |
+| The wipe, removing a stream or a capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. A capture file that cannot be deleted was cut to zero first. |
 | Reading a stream | A photo that is damaged or not here says its [state](#photos-that-cannot-be-opened). A read that only failed, as while the storage has a fault, says nothing of the photo: the photo view says "Could not open this photo.", with **Try again**, and a row or a square shows no image. Before a backup, a photo that cannot be read twice is left out ([Backup contents](#backup-contents), point 1). |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails): the document is never deleted. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your meals." |
@@ -727,9 +728,9 @@ Choices this page made without a decision by the owner on that point.
 5. New photos wait in the form until Save. **Cancel**, **Delete** and a
    stop drop them. A photo removed in the form is wiped after Save, with
    no **Undo**.
-6. One capture file, removed at every start of Meals. The camera
-   provider grants reading too, for camera apps that open the file with
-   "rw".
+6. A capture file of its own for each camera. Any that is left is
+   removed at every start of Meals. The camera provider grants reading
+   too, for camera apps that open the file with "rw".
 7. Photos are decoded each time they show. No thumbnail is stored.
 8. A changed form asks before Back or a tap outside discards it. The
    keyboard does not open by itself.

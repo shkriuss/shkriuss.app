@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
  * The app class of Shelf. It builds the one [ShkCrypto], [AppLockWatcher]
  * and [ShelfServices] of the app, and hands them to the screens, which
  * Android creates itself (docs/architecture/security-screens.md, "What an
- * app does"). The camera provider of `core/photos` reaches the capture file
+ * app does"). The camera provider of `core/photos` reaches the capture files
  * through [camera].
  */
 class ShelfApp : Application(), SecurityHost, ShelfHost, CameraHost {

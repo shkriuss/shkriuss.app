@@ -89,7 +89,7 @@ class ShelfServicesTest {
 
     @Test
     fun aStartLeavesTheCaptureFileThatTheCameraHasNow() {
-        val capture = services.camera.newCapture()
+        val capture = services.camera.newCapture().file
         services.start()
         awaitSweep()
         assertTrue(capture.exists())
@@ -184,7 +184,9 @@ class ShelfServicesTest {
         services.onScreen(true)
         val added = runBlocking { services.adds.make(TestSource()) { 2_000_000_000 } }
         assertEquals(PhotoProblem.AllFull, (added as PhotoAdded.Refused).problem)
-        assertEquals("content://${context.packageName}.camera/capture.jpg", services.camera.captureUri.toString())
+        val capture = services.camera.newCapture()
+        assertEquals("content://${context.packageName}.camera/${capture.file.name}", capture.uri.toString())
+        assertEquals("An update that named another folder would leave a photo there", File(context.noBackupFilesDir, "camera"), capture.file.parentFile)
     }
 
     /** An update that named another folder would find none of the photos on the phone. */

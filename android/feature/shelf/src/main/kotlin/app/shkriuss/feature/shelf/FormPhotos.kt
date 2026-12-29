@@ -1,5 +1,7 @@
 package app.shkriuss.feature.shelf
 
+import android.net.Uri
+import app.shkriuss.core.photos.CaptureFile
 import app.shkriuss.core.photos.CapturedPhoto
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.PhotoAdds
@@ -49,6 +51,8 @@ internal data class PhotosOfForm(
     val isSaving: Boolean = false,
     /** The camera or the picker, while it is open for this form. */
     val chooser: Chooser? = null,
+    /** The capture file of this form, while its camera has it or it holds a photo that is not made yet. */
+    val capture: CaptureFile? = null,
     /** The photos that wait to be made, in the picked order. */
     val waiting: List<PhotoSource> = emptyList(),
     /** The photo that is being made now. It can be of a form that closed. */
@@ -73,9 +77,9 @@ internal data class PhotosOfForm(
         get() = waiting.isNotEmpty() || (making != null && making.opening == opening)
 
     /**
-     * True while the camera or the picker may open. The camera has one
-     * file. So none opens before the photo of a closed form is made too,
-     * and before every file that is not needed is gone.
+     * True while the camera or the picker may open. None opens before the
+     * photo of a closed form is made too, and before every file that is
+     * not needed is gone. So this screen has at most one capture file.
      */
     val canAdd: Boolean
         get() = opening != null && !isSaving && !isAdding && making == null && clearing == 0 && freePlaces > 0
@@ -83,10 +87,6 @@ internal data class PhotosOfForm(
     /** True if the user removed a photo or has a new one. */
     val isChanged: Boolean
         get() = removed.isNotEmpty() || new.isNotEmpty()
-
-    /** True if the capture file is for the camera of this form, or holds a photo that is not made yet. */
-    val needsCapture: Boolean
-        get() = chooser == Chooser.CAMERA || waiting.any { it.fromCamera } || making?.source?.fromCamera == true
 
     /** This with no form open. What still runs goes on. */
     fun closed(): PhotosOfForm = PhotosOfForm(making = making, clearing = clearing)
@@ -123,6 +123,10 @@ internal class FormPhotos(
     /** The photos now. */
     val state: StateFlow<PhotosOfForm> = all.asStateFlow()
 
+    /** Where the camera that [takePhoto] lets start writes its photo, or null while the form has none. */
+    val captureUri: Uri?
+        get() = all.value.capture?.uri
+
     /** The form [opening] opens with [photos]. What an earlier form left to do goes on. */
     fun open(opening: Long, photos: PhotosOfForm) = all.update {
         photos.copy(opening = opening, making = it.making, clearing = it.clearing)
@@ -149,14 +153,15 @@ internal class FormPhotos(
         ofForm(opening) { it.closed() }
     }
 
-    /** The form [opening] closed, and no Save wrote it: its new photos go, and the capture file if it was for this form. */
+    /** The form [opening] closed, and no Save wrote it: its new photos go, and its capture file. */
     fun close(opening: Long) {
         val before = ofForm(opening) { it.closed().copy(clearing = it.clearing + 1) }
         if (before.opening != opening) return
-        if (before.chooser == Chooser.CAMERA) camera.end()
+        // First, so that the camera app can write no more.
+        before.capture?.end()
         writes.launch(work) {
             clearing {
-                if (before.needsCapture) camera.removeCapture()
+                before.capture?.remove()
                 repository.files.drop(before.new)
             }
             afterClose()
@@ -181,20 +186,22 @@ internal class FormPhotos(
     /** **Take a photo**: makes the empty capture file. True if the camera may start. */
     fun takePhoto(): Boolean {
         if (begin(Chooser.CAMERA) == null) return false
-        return try {
+        val capture = try {
             camera.newCapture()
-            camera.start()
-            true
         } catch (_: IOException) {
             all.update { if (it.chooser == Chooser.CAMERA) it.copy(chooser = null) else it }
             tell(PhotoProblem.CameraNotStarted)
-            false
+            return false
         }
+        val before = all.getAndUpdate { if (it.chooser == Chooser.CAMERA) it.copy(capture = capture) else it }
+        if (before.chooser == Chooser.CAMERA) return true
+        // The form closed in this moment, and knew nothing of the file.
+        capture.remove()
+        return false
     }
 
     /** No camera app takes the photo. */
     fun noCameraApp() {
-        camera.end()
         dropCapture()
         tell(PhotoProblem.NoCameraApp)
     }
@@ -206,11 +213,11 @@ internal class FormPhotos(
      * closed, adds nothing.
      */
     fun cameraReturned(tookPhoto: Boolean) {
+        val capture = all.value.let { if (it.chooser == Chooser.CAMERA) it.capture else null }
         // First, so that the camera app can write no more.
-        camera.end()
-        val photo = CapturedPhoto(camera.capture)
-        val gaveNothing = !tookPhoto && photo.isEmpty()
-        if (gaveNothing || all.value.chooser != Chooser.CAMERA) dropCapture() else make(Chooser.CAMERA, listOf(photo))
+        capture?.end()
+        val photo = capture?.let(::CapturedPhoto)
+        if (photo == null || (!tookPhoto && photo.isEmpty())) dropCapture() else make(Chooser.CAMERA, listOf(photo))
     }
 
     /** **Choose photos**: how many the picker may give, or null if it may not open now. */
@@ -246,9 +253,15 @@ internal class FormPhotos(
                 // The database refused a read, or anything else: this photo is not added, and those that wait still are.
                 if (isOpen(now)) tell(PhotoProblem.CouldNotAdd)
             } finally {
-                if (now.source.fromCamera) camera.removeCapture()
+                if (now.source is CapturedPhoto) done(now.source.capture)
             }
         }
+    }
+
+    /** The photo in [capture] is made, or cannot be: the file goes, and the form has none any more. */
+    private fun done(capture: CaptureFile) {
+        capture.remove()
+        all.update { if (it.capture == capture) it.copy(capture = null) else it }
     }
 
     /** Makes one photo. The counts are looked at now: another photo, or sync, can have taken the place meanwhile. */
@@ -287,10 +300,19 @@ internal class FormPhotos(
 
     private fun isOpen(now: Making): Boolean = all.value.opening == now.opening
 
-    /** The camera gave nothing that is used. Until its file is gone, none may start: its photo would be in the same file. */
+    /**
+     * The camera gave nothing that is used. Until its file is gone, none
+     * may start. If this form opened no camera, what an earlier run of
+     * Shelf left goes, if it is still there.
+     */
     private fun dropCapture() {
-        all.update { it.copy(chooser = it.chooser.takeUnless { open -> open == Chooser.CAMERA }, clearing = it.clearing + 1) }
-        writes.launch(work) { clearing { camera.removeCapture() } }
+        val before = all.getAndUpdate { photos ->
+            val left = if (photos.chooser == Chooser.CAMERA) photos.copy(chooser = null, capture = null) else photos
+            left.copy(clearing = photos.clearing + 1)
+        }
+        val capture = if (before.chooser == Chooser.CAMERA) before.capture else null
+        capture?.end()
+        writes.launch(work) { clearing { if (capture == null) camera.removeLeftCaptures() else capture.remove() } }
     }
 
     /** Runs [remove], which `clearing` counts already, and counts it off. */

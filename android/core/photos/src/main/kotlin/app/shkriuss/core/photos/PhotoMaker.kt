@@ -9,7 +9,6 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -20,7 +19,7 @@ import kotlin.math.roundToInt
  * reads the image once, when its photo is made.
  */
 interface PhotoSource {
-    /** True for the capture file of the camera, false for a photo the photo picker gave. The words of a failed read differ. */
+    /** True for a capture file of the camera, false for a photo the photo picker gave. The words of a failed read differ. */
     val fromCamera: Boolean
 
     /**
@@ -33,13 +32,13 @@ interface PhotoSource {
     fun decoderSource(): ImageDecoder.Source
 }
 
-/** The capture file that the system camera wrote the photo into. */
-class CapturedPhoto(private val file: File) : PhotoSource {
+/** The photo that the system camera wrote into [capture]. That file is removed once the photo is made. */
+class CapturedPhoto(val capture: CaptureFile) : PhotoSource {
     override val fromCamera: Boolean = true
 
-    override fun isEmpty(): Boolean = !file.isFile || file.length() == 0L
+    override fun isEmpty(): Boolean = !capture.file.isFile || capture.file.length() == 0L
 
-    override fun decoderSource(): ImageDecoder.Source = ImageDecoder.createSource(file)
+    override fun decoderSource(): ImageDecoder.Source = ImageDecoder.createSource(capture.file)
 }
 
 /**

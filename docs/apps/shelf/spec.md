@@ -253,7 +253,7 @@ holds, with "Shelf" for "Meals" and "item" for "meal", and with this:
 
 | Part | In Shelf |
 |---|---|
-| [Taking a photo](../meals/spec.md#taking-a-photo) | The camera provider has the authority `app.shkriuss.shelf.camera`. The capture file is `camera/capture.jpg` in Shelf's no-backup files folder. |
+| [Taking a photo](../meals/spec.md#taking-a-photo) | The camera provider has the authority `app.shkriuss.shelf.camera`. The capture files are in `camera/` in Shelf's no-backup files folder. |
 | [Choosing photos](../meals/spec.md#choosing-photos) | "An item holds at most 4 photos. 2 photos were not added." and "Shelf keeps 2 GB of photos. Delete some to add more." |
 | [Making the stored photo](../meals/spec.md#making-the-stored-photo) | "Shelf cannot read this photo." The JPEG and its limits are the same. The streams are in `photos/` in Shelf's no-backup files folder. |
 | [Saving a copy](../meals/spec.md#saving-a-copy) | The suggested name: `shelf-Folding chair-2.jpg`. The item's name as the form shows it, its first 40 characters, with each control character and each of `" * / : < > ? \ \|` as `_`, and the photo's number, as in "Photo 2 of 3". With no name typed: `shelf-2.jpg`. The start `shelf-` keeps a name with a dot in front from making a hidden file. |
@@ -346,7 +346,7 @@ order** is by `createdAt`, then `position`, then `id`.
 ### On this phone only
 
 As in [Meals](../meals/spec.md#on-this-phone-only), in Shelf's own
-folders: `photos/`, `camera/capture.jpg`, which is not encrypted,
+folders: `photos/`, `camera/`, whose files are not encrypted,
 `shk-sync-fetch/`, and the seven `sync_` tables in `shelf.db`. Shelf has
 no preferences file of its own.
 
@@ -722,9 +722,9 @@ Choices this page made without a decision by the owner on that point.
    and 1 to 9,999 pieces. How many cannot be 0: an item that is gone is
    deleted.
 10. What Meals assumed for its photos and its form: new photos wait in
-    the form until Save, a removed photo has no **Undo**, one capture
-    file, no stored thumbnail, a changed form asks before it closes, and
-    the keyboard does not open by itself.
+    the form until Save, a removed photo has no **Undo**, a capture file
+    of its own for each camera, no stored thumbnail, a changed form asks
+    before it closes, and the keyboard does not open by itself.
 11. The suggested name of a saved copy holds the start of the item's
     name.
 12. No settings of its own, so no settings record.

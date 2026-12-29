@@ -11,6 +11,10 @@ Its specification is
   taken or chosen, it now asks "Discard your changes?" first. Before, a
   form in which you had changed nothing else closed at once, and that
   photo was gone.
+- If another app opens a second screen of Meals over the first, and you
+  take a photo in a form on each at the same time, each form now gets
+  its own photo. Before, both cameras wrote into the same file, so a
+  photo could get lost or show in the other form.
 
 ## 1.0.1 (2026-12-29)
 

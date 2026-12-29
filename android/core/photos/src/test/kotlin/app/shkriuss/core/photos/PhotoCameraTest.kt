@@ -1,12 +1,14 @@
 package app.shkriuss.core.photos
 
-import android.net.Uri
 import app.shkriuss.core.testing.jpeg
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -15,75 +17,130 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
-/** The capture file, which the camera app writes into (docs/apps/meals/spec.md, "Taking a photo"). */
+/** The capture files, which the camera app writes into (docs/apps/meals/spec.md, "Taking a photo"). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhotoCameraTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val folder by lazy { temporary.newFolder() }
-    private val camera by lazy { PhotoCamera(File(folder, "camera"), AUTHORITY) }
+    private val folder by lazy { File(temporary.newFolder(), "camera") }
+    private val camera by lazy { PhotoCamera(folder, AUTHORITY) }
+
+    private fun namesInTheFolder(): List<String> = folder.list().orEmpty().sorted()
 
     @Test
-    fun theCaptureFileHasOneAddressOfTheCameraProvider() {
-        assertEquals(Uri.parse("content://app.shkriuss.test.camera/capture.jpg"), camera.captureUri)
+    fun aCaptureFileIsEmptyAndHasOneAddressOfTheCameraProvider() {
+        val capture = camera.newCapture()
+
+        assertEquals(folder, capture.file.parentFile)
+        assertEquals(0L, capture.file.length())
+        assertEquals("content://$AUTHORITY/${capture.file.name}", capture.uri.toString())
+        assertTrue("The app waits for the camera", capture.isWaiting)
     }
 
+    /** Two windows of the app can each have a camera open. The name is random, so that no camera of an earlier run knows it. */
     @Test
-    fun aNewCaptureFileIsEmptyAndCutsAnOldOneToZero() {
+    fun eachCameraHasAFileOfItsOwn() {
         val first = camera.newCapture()
-        first.writeBytes(jpeg())
-
+        first.file.writeBytes(byteArrayOf(1))
         val second = camera.newCapture()
+        second.file.writeBytes(byteArrayOf(2))
 
-        assertEquals(first, second)
-        assertEquals(0L, second.length())
-        assertEquals("camera", second.parentFile!!.name)
+        assertNotEquals(first.uri, second.uri)
+        assertEquals(4, UUID.fromString(second.file.nameWithoutExtension).version())
+        assertEquals(listOf(first, second), camera.captures)
+        first.end()
+        assertTrue("The end of one camera", !first.isWaiting && second.isWaiting)
+        assertTrue(first.remove())
+        assertEquals(listOf(second), camera.captures)
+        assertEquals(listOf(second.file.name), namesInTheFolder())
+        assertEquals(listOf<Byte>(2), second.file.readBytes().toList())
     }
 
     @Test
-    fun theCaptureFileIsRemoved() {
-        camera.newCapture().writeBytes(jpeg())
+    fun aRemovedCaptureFileIsGoneAndTheAppWaitsNoMore() {
+        val capture = camera.newCapture()
+        capture.file.writeBytes(jpeg())
 
-        assertTrue(camera.removeCapture())
+        assertTrue(capture.remove())
 
-        assertFalse(camera.capture.exists())
-        assertTrue("Nothing to remove is done", camera.removeCapture())
+        assertFalse(capture.isWaiting)
+        assertEquals(emptyList<String>(), namesInTheFolder())
+        assertEquals(emptyList<CaptureFile>(), camera.captures)
+        assertTrue("Nothing to remove is done", capture.remove())
     }
 
     /** A camera app may still have the file open. The photo in it is not encrypted. */
     @Test
     fun aRemovedCaptureFileIsEmptyForWhoeverStillHasItOpen() {
-        camera.newCapture().writeBytes(jpeg())
+        val capture = camera.newCapture()
+        capture.file.writeBytes(jpeg())
 
-        FileInputStream(camera.capture).use { open ->
-            assertTrue(camera.removeCapture())
+        FileInputStream(capture.file).use { open ->
+            assertTrue(capture.remove())
 
             assertEquals("The end of the file", -1, open.read())
         }
     }
 
     @Test
-    fun aCaptureFileThatIsLeftGoesButNotTheOneThatTheCameraHas() {
-        val capture = camera.newCapture()
-        assertTrue(camera.removeLeftCapture())
-        assertTrue("The camera has it", capture.exists())
+    fun everyCaptureFileThatIsLeftGoesButNoneThatACameraHas() {
+        val earlier = List(2) { camera.newCapture().file.apply { writeBytes(jpeg()) } }
+        // Versions with one capture file for all cameras gave it this name.
+        val ofAnOldVersion = File(folder, "capture.jpg").apply { writeBytes(jpeg()) }
+        // Another run of the app knows nothing of those cameras: the files are ones that were left.
+        val nextRun = PhotoCamera(folder, AUTHORITY)
+        val now = List(2) { nextRun.newCapture() }
 
-        // Another run of Meals knows nothing of that camera: the file is one that was left.
-        assertTrue(PhotoCamera(checkNotNull(capture.parentFile), AUTHORITY).removeLeftCapture())
-        assertFalse(capture.exists())
-        assertTrue(camera.removeCapture())
-        assertTrue("Nothing to remove is done", camera.removeLeftCapture())
+        FileInputStream(ofAnOldVersion).use { open ->
+            assertTrue(nextRun.removeLeftCaptures())
+            assertEquals("Cut to zero as well", -1, open.read())
+        }
+
+        assertEquals(emptyList<File>(), earlier.filter { it.exists() })
+        assertEquals(now.map { it.file.name }.sorted(), namesInTheFolder())
+        assertTrue(now.all { it.isWaiting && it.remove() })
+        assertTrue("Nothing to remove is done", nextRun.removeLeftCaptures())
+    }
+
+    @Test
+    fun withNoFolderThereIsNothingToRemove() {
+        assertTrue(camera.removeLeftCaptures())
+        assertFalse(folder.exists())
+    }
+
+    /** The app tries it again, and writes no backup before that worked. */
+    @Test
+    fun aCaptureFileThatCannotBeRemovedIsTriedAgain() {
+        val capture = camera.newCapture()
+        // A folder that holds something stands in for a file that cannot be deleted.
+        val inTheWay = File(capture.file, "kept")
+        assertTrue(capture.file.delete() && inTheWay.mkdirs())
+        val another = File(folder, "left.jpg").apply { writeBytes(jpeg()) }
+
+        assertFalse(capture.remove())
+        assertFalse(camera.removeLeftCaptures())
+        assertFalse("The others go all the same", another.exists())
+
+        assertTrue(inTheWay.delete())
+        assertTrue(camera.removeLeftCaptures())
+        assertEquals(emptyList<String>(), namesInTheFolder())
+    }
+
+    @Test
+    fun aFolderThatCannotBeReadIsNotSaidToBeEmpty() {
+        folder.writeText("A file where the folder should be")
+
+        assertFalse(camera.removeLeftCaptures())
     }
 
     @Test
     fun noFolderForTheCameraThrows() {
-        val blocked = PhotoCamera(File(folder, "camera").apply { writeBytes(byteArrayOf(1)) }, AUTHORITY)
+        folder.writeText("A file where the folder should be")
 
-        val thrown = runCatching { blocked.newCapture() }.exceptionOrNull()
-
-        assertTrue(thrown is IOException)
+        assertThrows(IOException::class.java) { camera.newCapture() }
+        assertEquals(emptyList<CaptureFile>(), camera.captures)
     }
 
     private companion object {

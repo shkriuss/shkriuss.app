@@ -75,7 +75,7 @@ class ShelfServices(
     /** Held while a photo is made, from its key to its stream, and while the move of the file keys ends. */
     private val fileKeys = Mutex()
 
-    /** The capture file of the camera. The authority is that of the provider in the app's manifest. */
+    /** The capture files of the camera. The authority is that of the provider in the app's manifest. */
     val camera: PhotoCamera = PhotoCamera(File(context.noBackupFilesDir, CAMERA_FOLDER), authority = context.packageName + CAMERA_AUTHORITY_END)
 
     /** The places, the items and their photos. */
@@ -98,7 +98,7 @@ class ShelfServices(
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread it
-     * removes a capture file that an earlier run left, then wipes what a
+     * removes the capture files that an earlier run left, then wipes what a
      * stop left deleted and not wiped, and removes every stream that no
      * photo needs (docs/apps/shelf/spec.md, "Deleting and the wipe", point
      * 4). What the database refuses is tried again at the next start
@@ -107,7 +107,7 @@ class ShelfServices(
      */
     fun start() {
         scope.launch {
-            camera.removeLeftCapture()
+            camera.removeLeftCaptures()
             snackbars.sweep(repository::sweep)
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
@@ -124,7 +124,7 @@ class ShelfServices(
         /** The name of the app in keys and backups. The app class makes its `ShkCrypto` with it. */
         val APP_NAME: AppName = AppName.of("shelf")
 
-        /** The folder of the capture file, in the no-backup files folder. */
+        /** The folder of the capture files, in the no-backup files folder. */
         private const val CAMERA_FOLDER = "camera"
 
         /** What follows the package name in the authority of the camera provider. */

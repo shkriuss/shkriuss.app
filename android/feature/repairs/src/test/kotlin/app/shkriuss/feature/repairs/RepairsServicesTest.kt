@@ -93,7 +93,7 @@ class RepairsServicesTest {
 
     @Test
     fun theStartLeavesAPhotoThatTheCameraTakesNow() {
-        val capture = services.camera.newCapture()
+        val capture = services.camera.newCapture().file
         val deleted = before.add()
         runBlocking { before.repository.deleteEntry(deleted) }
         services.start()
@@ -187,7 +187,9 @@ class RepairsServicesTest {
     fun theFolderTheNameAndTheCameraStayTheSame() {
         assertEquals(File(context.noBackupFilesDir, "photos"), repository.files.store.folder)
         assertEquals("repairs", RepairsServices.APP_NAME.toString())
-        assertEquals("content://${context.packageName}.camera/capture.jpg", services.camera.captureUri.toString())
+        val capture = services.camera.newCapture()
+        assertEquals("content://${context.packageName}.camera/${capture.file.name}", capture.uri.toString())
+        assertEquals(File(context.noBackupFilesDir, "camera"), capture.file.parentFile)
     }
 
     @Test

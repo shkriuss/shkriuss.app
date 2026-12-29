@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.photos.CapturedPhoto
 import app.shkriuss.core.photos.Made
 import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.PhotoSource
@@ -15,8 +16,11 @@ import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
 import app.shkriuss.core.testing.TestSource
 import app.shkriuss.core.testing.TestTarget
 import app.shkriuss.core.testing.acceptReadsOfShown
+import app.shkriuss.core.testing.capture
+import app.shkriuss.core.testing.isWaiting
 import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.core.testing.writeTo
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -171,6 +175,60 @@ class ItemFormPhotosTest {
         assertNull(snackbars.current.value)
     }
 
+    /** The capture file of the camera that the form [of] opened. */
+    private fun captureOf(of: ItemFormViewModel): File = parts.camera.captures.single { it.uri == of.captureUri }.file
+
+    /** Another app can open a second screen of Shelf over the first. */
+    @Test
+    fun twoOpenCamerasEachGiveTheirPhotoToTheirOwnForm() {
+        // Each photo is as large as its file, so that one is not taken for the other.
+        parts.make = { Made.Photo(ByteArray((it as CapturedPhoto).capture.file.length().toInt())) }
+        val first = newItem()
+        val second = newItem()
+        assertTrue(first.takePhoto() && second.takePhoto())
+        captureOf(first).writeBytes(ByteArray(1_001))
+        first.cameraReturned(tookPhoto = true)
+        assertEquals(1_001L, first.awaitShown(1).single().size)
+        captureOf(second).writeBytes(ByteArray(1_002))
+        second.cameraReturned(tookPhoto = true)
+        assertEquals(1_002L, second.awaitShown(1).single().size)
+        eventually { parts.camera.folder.list().isNullOrEmpty() }
+    }
+
+    @Test
+    fun whatAFormLeavesNeverTakesTheFileOfAnotherCamera() {
+        val first = newItem()
+        val second = newItem()
+        // The photo of a form that closed waits until Shelf is unlocked.
+        assertTrue(first.takePhoto())
+        captureOf(first).writeBytes(byteArrayOf(1))
+        parts.isUsable.value = false
+        first.cameraReturned(tookPhoto = true)
+        assertTrue(second.takePhoto())
+        first.cancel()
+        first.awaitClosed()
+        parts.isUsable.value = true
+        first.openNew()
+        first.state.await { it.form != null && it.photos.canAdd }
+        // So do a camera that is left, one that cannot start, one whose form closes, and one of an earlier run.
+        first.takePhoto()
+        first.cameraReturned(tookPhoto = false)
+        first.awaitPhotos { it.canAdd }
+        first.takePhoto()
+        first.noCameraApp()
+        first.awaitPhotos { it.canAdd }
+        first.takePhoto()
+        first.cancel()
+        first.awaitClosed()
+        first.cameraReturned(tookPhoto = true)
+        eventually { parts.camera.folder.list().orEmpty().size == 1 }
+        assertTrue(parts.camera.captures.single().isWaiting)
+        captureOf(second).writeBytes(byteArrayOf(1))
+        second.cameraReturned(tookPhoto = true)
+        second.awaitShown(1)
+        eventually { parts.camera.folder.list().isNullOrEmpty() }
+    }
+
     @Test
     fun aCameraThatIsLeftAddsNothingAndSaysNothing() {
         val form = newItem()
@@ -204,7 +262,7 @@ class ItemFormPhotosTest {
 
     @Test
     fun aCaptureFileThatCannotBeMadeStartsNoCamera() {
-        val folder = checkNotNull(parts.camera.capture.parentFile)
+        val folder = parts.camera.folder
         folder.writeText("no folder")
         val form = newItem()
         assertFalse(form.takePhoto())
@@ -217,7 +275,8 @@ class ItemFormPhotosTest {
 
     @Test
     fun aCameraOfAnEarlierRunAddsNothing() {
-        parts.camera.newCapture().writeBytes(byteArrayOf(1))
+        parts.camera.folder.mkdirs()
+        parts.camera.capture.writeBytes(byteArrayOf(1))
         val form = newItem()
         form.cameraReturned(tookPhoto = true)
         eventually { !parts.camera.capture.exists() }
@@ -801,6 +860,7 @@ class ItemFormPhotosTest {
         val form = newItem(saved)
         form.takePhoto()
         saved.awaitKept("areLost", true)
+        parts.forgetTheCamera()
         val back = parts.form(saved.afterAStop())
         back.awaitPhotos { it.areLost }
         parts.camera.capture.writeBytes(byteArrayOf(1))

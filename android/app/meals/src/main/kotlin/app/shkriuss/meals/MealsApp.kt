@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.map
  * (docs/architecture/security-screens.md, "What an app does").
  * [MealsServices] builds the app's `Backups` with the backup keys of
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
- * "Staging"). When it starts, Meals removes the capture file, wipes what
+ * "Staging"). When it starts, Meals removes the capture files, wipes what
  * is still deleted and removes the streams that no photo needs
  * (docs/apps/meals/spec.md, "Deleting and the wipe", point 4). The
- * camera provider of `core/photos` reaches the capture file through
+ * camera provider of `core/photos` reaches the capture files through
  * [camera], and the courier provider of `core/sync-client` reaches Meals'
  * answers to the Sync app through [courier].
  */

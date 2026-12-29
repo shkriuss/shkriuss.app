@@ -72,11 +72,11 @@
             point 2), authority app.shkriuss.meals.camera. Its class is in
             core/photos, whose manifest declares nothing. Not exported: only
             the camera app that the meal form starts reaches it, through the
-            grant of the capture file's one address for that one start, which
-            Meals revokes when the camera returns. It opens nothing but the
-            capture file, only while this run of Meals waits for the camera,
-            and only for writing or for reading and writing. It answers no
-            query. MealsManifestTest checks it.
+            grant of the one address of that camera's capture file for that
+            one start, which Meals revokes when the camera returns. It opens
+            nothing but a capture file, only while this run of Meals waits for
+            its camera, and only for writing or for reading and writing. It
+            answers no query. MealsManifestTest checks it.
         -->
         <provider
             android:name="app.shkriuss.core.photos.CameraProvider"

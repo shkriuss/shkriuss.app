@@ -1,5 +1,6 @@
 package app.shkriuss.meals
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
@@ -78,6 +79,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowActivity
 
 /**
  * What Meals' screens do and what TalkBack hears
@@ -376,7 +378,7 @@ class MealsScreensTest {
         compose.tap(R.string.meals_take_photo)
 
         val camera = compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
-        val capture = testApp.test.services.camera.captureUri
+        val capture = testApp.test.services.camera.captures.single().uri
         @Suppress("DEPRECATION")
         assertEquals(capture, camera.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT))
         assertTrue(camera.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
@@ -390,6 +392,54 @@ class MealsScreensTest {
         }
     }
 
+    /** Another app can open a second screen of Meals over the first (docs/apps/meals/spec.md, "Taking a photo", point 1). */
+    @Test
+    fun twoScreensWithTwoOpenCamerasEachGetTheirOwnPhoto() {
+        val photo = readsAs(words(R.string.meals_photo_of, "1", "1"))
+        start()
+        val first = scenario
+        val cameraOfTheFirst = openACamera()
+        first.moveToState(Lifecycle.State.CREATED)
+        // The two scenarios tell their screens apart by the intent that started each.
+        scenario = ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext(), MealsActivity::class.java).setIdentifier("second"))
+        compose.waitForText(words(R.string.meals_no_meals_today))
+        val cameraOfTheSecond = openACamera()
+
+        cameraOfTheFirst.writesAPhoto()
+        cameraOfTheSecond.writesAPhoto()
+        cameraOfTheSecond.returnsTo(scenario)
+        compose.waitFor(photo)
+        scenario.close()
+        scenario = first
+        first.moveToState(Lifecycle.State.RESUMED)
+        cameraOfTheFirst.returnsTo(first)
+
+        compose.waitFor(photo)
+        assertEquals(emptyList<String>(), testApp.test.services.camera.folder.list().orEmpty().toList())
+    }
+
+    /** One of two open cameras. Robolectric keeps the starts of both screens in one queue, so each remembers its own. */
+    private inner class OpenCamera(private val start: ShadowActivity.IntentForResult) {
+        @Suppress("DEPRECATION")
+        private val capture = checkNotNull(start.intent.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT))
+
+        fun writesAPhoto() = resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
+
+        fun returnsTo(screen: ActivityScenario<MealsActivity>) = screen.onActivity {
+            it.activityResultRegistry.dispatchResult(start.requestCode, Activity.RESULT_OK, null)
+        }
+    }
+
+    /** Taps **Take a photo** in a new form of the screen in front. */
+    private fun openACamera(): OpenCamera {
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(R.string.meals_take_photo)
+        compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
+        lateinit var camera: OpenCamera
+        scenario.onActivity { camera = OpenCamera(shadowOf(it).nextStartedActivityForResult) }
+        return camera
+    }
+
     /** Android answers for a camera app that crashed as for one that was left: "cancelled". */
     @Test
     fun aCameraThatCrashedAfterItWroteThePhotoLosesNothingAndOneThatGaveNoPhotoSaysSo() {
@@ -397,7 +447,7 @@ class MealsScreensTest {
         compose.tap(R.string.meals_add_meal)
         compose.tap(R.string.meals_take_photo)
         compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
-        val capture = testApp.test.services.camera.captureUri
+        val capture = testApp.test.services.camera.captures.single().uri
         resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
         compose.theOpenedScreenCloses(scenario, answer = null, ok = false)
 

@@ -29,6 +29,9 @@ interface PhotoForm {
      */
     fun takePhoto(): Boolean
 
+    /** The address of the capture file of the form's camera, which [takePhoto] made, or null if it has none, as when it closed in that moment. */
+    val captureUri: Uri?
+
     /** The camera could not start: no camera app takes the photo. The capture file goes. */
     fun noCameraApp()
 
@@ -71,8 +74,8 @@ class PhotoActions internal constructor(
  * "Saving a copy"):
  *
  * - **Take a photo**: the form makes the empty capture file, then
- *   Android's camera starts with the grant of its one address, [capture]
- *   ([PhotoCamera.captureUri]). When it returns, or cannot start, the
+ *   Android's camera starts with the grant of that file's one address
+ *   ([PhotoForm.captureUri]). When it returns, or cannot start, the
  *   grant is revoked. With no camera app, the form says so.
  * - **Choose photos**: Android's photo picker, for at most the free
  *   places, and never more than [mostPhotos], the most the form holds.
@@ -86,11 +89,17 @@ class PhotoActions internal constructor(
  * app lock, which keeps this saved state.
  */
 @Composable
-fun rememberPhotoActions(form: PhotoForm, capture: Uri, mostPhotos: Int): PhotoActions {
+fun rememberPhotoActions(form: PhotoForm, mostPhotos: Int): PhotoActions {
     val context = LocalContext.current
     val resolver = context.contentResolver
+    // What the camera may write into. It is saved: a camera can return after a stop of the app, and its grant ends then too.
+    var granted by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val endGrant = {
+        granted?.let { PhotoIntents.revokeCapture(context, it) }
+        granted = null
+    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        PhotoIntents.revokeCapture(context, capture)
+        endGrant()
         form.cameraReturned(tookPhoto = result.resultCode == Activity.RESULT_OK)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -106,11 +115,13 @@ fun rememberPhotoActions(form: PhotoForm, capture: Uri, mostPhotos: Int): PhotoA
     return PhotoActions(
         takePhoto = {
             // False while a photo is being made, the camera or the picker is open, or the form is full: one at a time.
-            if (form.takePhoto()) {
+            val capture = if (form.takePhoto()) form.captureUri else null
+            if (capture != null) {
+                granted = capture
                 try {
                     camera.launch(PhotoIntents.takeIntent(capture))
                 } catch (_: ActivityNotFoundException) {
-                    PhotoIntents.revokeCapture(context, capture)
+                    endGrant()
                     form.noCameraApp()
                 }
             }

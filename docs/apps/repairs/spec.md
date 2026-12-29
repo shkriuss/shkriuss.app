@@ -404,8 +404,8 @@ As in [Meals](../meals/spec.md#deleting-and-the-wipe), and:
    open **Undo**; deletes and wipes, with its entry's time, each photo of
    a deleted and wiped entry that is older than the entry; and removes
    every stream that no unwiped photo names, but those of new photos of an
-   open form. At start it also deletes every `.part` file and the capture
-   file.
+   open form. At start it also deletes every `.part` file and every
+   capture file.
 5. Repairs never writes an entry because its thing is deleted or missing
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 10). Such an entry shows in Other.
@@ -477,7 +477,7 @@ length and photo order, but:
 |---|---|
 | For each entry with a next one, by its `id`: the mark, the end of its snooze, the time of its notification on screen, and the [reminder number](#when-it-reminds) they were written for (`mark.<id>`, `snooze.<id>`, `showing.<id>` and `for.<id>`), with the limits and rules of [Tasks' own file](../tasks/spec.md#on-this-phone-only). `for.<id>` is 0 to 4,223,371,679. | One preferences file, `app.shkriuss.repairs`, in Repairs' private storage. IDs, times and numbers only, never a name or a title. |
 | The stream of each photo, named by its `id`, and `<id>.part` while one is written | `photos/` in Repairs' no-backup files folder |
-| The capture file, until its photo is made | `camera/capture.jpg` in the same folder. Not encrypted. |
+| The capture file of each open camera, until its photo is made | `camera/<random UUID>.jpg` in the same folder. Not encrypted. |
 | A stream while the Sync app fetches it | `shk-sync-fetch/`, as in [Notes](../notes/spec.md#streams) |
 | The state of sync on this phone | The seven `sync_` tables in `repairs.db` |
 
@@ -556,7 +556,7 @@ alarms from the database.
 | **Remind me tomorrow** | Nothing changes. The notification stays with its button, so the press can come again. |
 | The alarm handler | The notice of `core/notify` takes its place. |
 | Making the capture file, adding a photo, reading a stream, writing a copy | As in [Meals](../meals/spec.md#a-write-fails). |
-| The wipe, removing a stream or the capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. |
+| The wipe, removing a stream or a capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your repairs." |
 | A backup or a restore | As in Meals. A restore rolls back. |
 
@@ -834,7 +834,7 @@ already:
    amounts, the names of currencies and the currency dialog.
 2. `core/photos`, with the making of the stored photo, the photos of an
    open form until its Save writes them, with their part of the form, the
-   folder of streams, the capture file and the camera provider, the photo
+   folder of streams, the capture files and the camera provider, the photo
    picker, the reading and the states of a photo, the file key move,
    **Save a copy** and the photo view. The most photos, the 2 GB and the
    words are given by the app. The `photo` table stays in each app: Room

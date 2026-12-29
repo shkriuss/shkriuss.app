@@ -32,24 +32,29 @@ class CameraProviderTest {
 
     @Test
     @Config(application = CameraApp::class)
-    fun theCaptureFileOpensOnlyByItsAddressOnlyToWriteAndOnlyWhileTheAppWaits() {
+    fun aCaptureFileOpensOnlyByItsAddressOnlyToWriteAndOnlyWhileTheAppWaitsForItsCamera() {
         val camera = (app as CameraApp).camera
         val capture = camera.newCapture()
         fun refused(uri: Uri, mode: String) {
             assertThrows(FileNotFoundException::class.java) { provider.openFile(uri, mode) }
         }
-        refused(camera.captureUri, "w")
+        fun write(to: CaptureFile, byte: Int) = provider.openFile(to.uri, "w").use { opened -> FileOutputStream(opened.fileDescriptor).write(byte) }
 
-        camera.start()
-        provider.openFile(camera.captureUri, "w").use { opened -> FileOutputStream(opened.fileDescriptor).write(7) }
+        write(capture, 7)
 
-        assertArrayEquals(byteArrayOf(7), capture.readBytes())
-        refused(camera.captureUri, "r")
-        refused(camera.captureUri, "nonsense")
+        assertArrayEquals(byteArrayOf(7), capture.file.readBytes())
+        refused(capture.uri, "r")
+        refused(capture.uri, "nonsense")
+        // A file of an earlier run is there, but no camera of this run has it.
+        File(camera.folder, "other.jpg").writeBytes(byteArrayOf(1))
         refused(Uri.parse("content://$AUTHORITY/other.jpg"), "w")
-        refused(Uri.parse("content://app.shkriuss.other.camera/capture.jpg"), "w")
-        camera.end()
-        refused(camera.captureUri, "w")
+        refused(Uri.parse("content://app.shkriuss.other.camera/${capture.file.name}"), "w")
+        val ofAnotherWindow = camera.newCapture()
+        capture.end()
+        refused(capture.uri, "w")
+        write(ofAnotherWindow, 8)
+        assertArrayEquals(byteArrayOf(7), capture.file.readBytes())
+        assertArrayEquals(byteArrayOf(8), ofAnotherWindow.file.readBytes())
     }
 
     /** An app with a camera. */

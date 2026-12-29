@@ -2,6 +2,8 @@ package app.shkriuss.core.photos
 
 import app.shkriuss.core.photos.files.FileSize
 import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.capture
+import app.shkriuss.core.testing.isWaiting
 import app.shkriuss.core.testing.jpeg
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -95,7 +97,8 @@ class PhotoQueueTest {
     fun aCameraThatTheFormDidNotOpenAddsNothingAndItsFileGoes() {
         app.open()
         // Android stopped the app while the camera was open: this run did not start it.
-        camera.newCapture().writeBytes(jpeg())
+        camera.folder.mkdirs()
+        camera.capture.writeBytes(jpeg())
 
         queue.cameraReturned(tookPhoto = true)
 
@@ -113,9 +116,11 @@ class PhotoQueueTest {
         queue.cameraReturned(tookPhoto = false)
 
         assertTrue(camera.capture.exists())
+        assertFalse("The camera can write no more", camera.isWaiting)
         app.keysUsable.value = true
         assertEquals(1, app.form.new.size)
         assertFalse(camera.capture.exists())
+        assertNull("The form has no capture file any more", queue.captureUri)
     }
 
     @Test
@@ -131,7 +136,7 @@ class PhotoQueueTest {
         assertTrue(queue.state.value.canAdd)
     }
 
-    /** The next photo of the camera has the same file: a late removal would take that photo away. */
+    /** A form has at most one capture file: the photo in it is not encrypted. */
     @Test
     fun noPhotoIsAddedBeforeTheFileOfTheLastCameraIsGone() {
         app.open()
@@ -162,6 +167,27 @@ class PhotoQueueTest {
         assertEquals(listOf(false, false), fileIsThere)
     }
 
+    /** As after a photo: a camera that gave none, and one whose form closed, leave no file for the next camera. */
+    @Test
+    fun whenTheCameraMayOpenAgainTheFileOfACameraThatGaveNothingIsGone() {
+        app.open(opening = 1)
+        val fileIsThere = mutableListOf<Boolean>()
+        app.lasting.launch { queue.state.collect { if (it.canAdd) fileIsThere += camera.capture.exists() } }
+
+        assertTrue(queue.takePhoto())
+        app.work.isHeld = true
+        queue.noCameraApp()
+        app.work.isHeld = false
+        assertEquals(listOf(false, false), fileIsThere)
+
+        assertTrue(queue.takePhoto())
+        app.work.isHeld = true
+        queue.close(1)
+        app.open(opening = 2)
+        app.work.isHeld = false
+        assertEquals(listOf(false, false, false), fileIsThere)
+    }
+
     @Test
     fun aLateAnswerOfTheCameraOrThePickerLeavesTheOtherOneOpen() {
         app.open()
@@ -184,7 +210,7 @@ class PhotoQueueTest {
     @Test
     fun aCaptureFileThatCannotBeMadeStartsNoCameraAndTheNextPressTriesAgain() {
         app.open()
-        val inTheWay = camera.capture.parentFile!!
+        val inTheWay = camera.folder
         inTheWay.writeText("A file where the folder should be")
 
         assertFalse(queue.takePhoto())
@@ -193,6 +219,116 @@ class PhotoQueueTest {
         assertFalse(camera.isWaiting)
         assertTrue(inTheWay.delete())
         assertTrue(queue.takePhoto())
+    }
+
+    /** Nothing else knows the file then: it would stay until the next start of the app. */
+    @Test
+    fun aFormThatClosesWhileItsCaptureFileIsMadeStartsNoCameraAndLeavesNoFile() {
+        app.open()
+        app.lasting.launch { queue.state.collect { if (it.form?.step == PhotoStep.CAMERA) queue.close(1) } }
+
+        assertFalse(queue.takePhoto())
+
+        assertNull(queue.state.value.form)
+        assertNull(queue.captureUri)
+        assertEquals(emptyList<CaptureFile>(), camera.captures)
+        assertFalse(camera.capture.exists())
+        assertEquals(0, queue.state.value.jobs)
+    }
+
+    // Two windows of the app, each with a form and a camera.
+
+    private val otherQueue get() = app.otherQueue
+
+    /** Opens the camera of the form of [from], and returns the file that it writes into. */
+    private fun openCamera(from: PhotoQueue): CaptureFile {
+        assertTrue("The camera opens", from.takePhoto())
+        return camera.captures.single { it.uri == from.captureUri }
+    }
+
+    private fun openTwoForms() = listOf(queue, otherQueue).forEach { it.open(PhotosInForm(opening = 1, ownerId = null, stored = emptyList())) }
+
+    private fun newPhotosOf(from: PhotoQueue) = checkNotNull(from.state.value.form).new
+
+    private fun assertNoCaptureFileIsLeft() {
+        assertEquals(emptyList<CaptureFile>(), camera.captures)
+        assertEquals(emptyList<String>(), camera.folder.list().orEmpty().toList())
+    }
+
+    @Test
+    fun ofTwoOpenCamerasEachGivesItsPhotoToItsOwnFormInEitherOrder() {
+        openTwoForms()
+        for ((first, second) in listOf(queue to otherQueue, otherQueue to queue)) {
+            val before = newPhotosOf(first).size
+            val ofFirst = openCamera(first)
+            ofFirst.file.writeBytes(jpeg(64, 64))
+            val ofSecond = openCamera(second)
+
+            first.cameraReturned(tookPhoto = true)
+            assertTrue("The camera of the other window may still write", ofSecond.isWaiting && ofSecond.file.isFile)
+            ofSecond.file.writeBytes(jpeg(640, 640))
+            second.cameraReturned(tookPhoto = true)
+
+            assertEquals(before + 1, newPhotosOf(first).size)
+            assertEquals(before + 1, newPhotosOf(second).size)
+            assertTrue("The small photo is in the first form", newPhotosOf(first).last().size < newPhotosOf(second).last().size)
+            assertNoCaptureFileIsLeft()
+        }
+        assertEquals(emptyList<PhotoProblem>(), app.problems)
+    }
+
+    /** One capture file for both would show the photo in the form whose camera gave none. */
+    @Test
+    fun aCameraThatGaveNothingLeavesThePhotoOfTheOtherWindow() {
+        openTwoForms()
+        openCamera(queue)
+        val taken = openCamera(otherQueue).apply { file.writeBytes(jpeg()) }
+
+        queue.cameraReturned(tookPhoto = false)
+
+        assertEquals(0, newPhotosOf(queue).size)
+        assertTrue(taken.isWaiting && !CapturedPhoto(taken).isEmpty())
+        otherQueue.cameraReturned(tookPhoto = true)
+        assertEquals(1, newPhotosOf(otherQueue).size)
+        assertNoCaptureFileIsLeft()
+    }
+
+    @Test
+    fun aCameraThatDidNotStartAndAFormThatClosesLeaveTheCameraOfTheOtherWindow() {
+        openTwoForms()
+        val open = openCamera(otherQueue)
+
+        openCamera(queue)
+        queue.noCameraApp()
+        openCamera(queue)
+        queue.close(1)
+        // This window opened no camera now: an answer of an earlier run.
+        queue.cameraReturned(tookPhoto = true)
+
+        assertEquals(listOf(open), camera.captures)
+        assertTrue(open.isWaiting && open.file.isFile)
+        open.file.writeBytes(jpeg())
+        otherQueue.cameraReturned(tookPhoto = true)
+        assertEquals(1, newPhotosOf(otherQueue).size)
+        assertNoCaptureFileIsLeft()
+    }
+
+    /** Its window is gone, and its photo waits until the app is unlocked: another window opens its camera meanwhile. */
+    @Test
+    fun aPhotoThatIsMadeAfterItsWindowClosedLeavesTheCameraOfTheNextWindow() {
+        openTwoForms()
+        app.keysUsable.value = false
+        take()
+        queue.close(1)
+        val open = openCamera(otherQueue)
+
+        app.keysUsable.value = true
+
+        assertTrue(open.isWaiting && open.file.isFile)
+        open.file.writeBytes(jpeg())
+        otherQueue.cameraReturned(tookPhoto = true)
+        assertEquals(1, newPhotosOf(otherQueue).size)
+        assertNoCaptureFileIsLeft()
     }
 
     // The picker, and the making.
@@ -398,7 +534,6 @@ class PhotoQueueTest {
         assertFalse("The camera app can write no more", camera.isWaiting)
         assertFalse(camera.capture.exists())
         app.open(opening = 2)
-        camera.newCapture().writeBytes(jpeg())
         queue.cameraReturned(tookPhoto = true)
 
         assertEquals(emptyList<String>(), shownIds())

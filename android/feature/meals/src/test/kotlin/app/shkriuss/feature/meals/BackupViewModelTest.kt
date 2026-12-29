@@ -325,8 +325,9 @@ class BackupViewModelTest {
         giveKeys()
         phone.meal("Lunch")
         // A folder that holds something stands in for a capture file that cannot be deleted.
-        val inTheWay = File(phone.services.camera.capture, "kept")
-        assertTrue(phone.services.camera.capture.mkdirs() && inTheWay.createNewFile())
+        val left = File(phone.services.camera.folder, "left.jpg")
+        val inTheWay = File(left, "kept")
+        assertTrue(left.mkdirs() && inTheWay.createNewFile())
         TestDocuments.onOpen = { error("no document is opened") }
 
         write(document)
@@ -337,7 +338,7 @@ class BackupViewModelTest {
         TestDocuments.onOpen = {}
         write(document)
         assertEquals(BackupStep.Written(meals = 1, photos = 0, leftOut = 0), state.step)
-        assertFalse(phone.services.camera.capture.exists())
+        assertFalse(left.exists())
     }
 
     @Test
