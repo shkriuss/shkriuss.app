@@ -21,6 +21,7 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.Executor
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
@@ -37,7 +38,7 @@ class NotifyTestApp : Application(), NotifyHost {
  * whose worker runs each piece at once. What the notifications show and
  * which alarms wait are read through [device].
  */
-internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
+internal class AlarmsSetup(var zone: ZoneId = TBILISI, private val work: CoroutineContext = Dispatchers.Unconfined) {
     val app = RuntimeEnvironment.getApplication() as NotifyTestApp
     val clock = TestClock()
     val database = memoryDatabase()
@@ -113,7 +114,7 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
             notify = { app.notify },
             crypto = keys.crypto,
             zone = { zone },
-            work = Dispatchers.Unconfined,
+            work = work,
             syncApp = syncApp,
         )
 

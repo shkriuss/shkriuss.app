@@ -9,11 +9,12 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
-import app.shkriuss.feature.reminders.BackupStep
 import app.shkriuss.feature.reminders.ClockReading
 import app.shkriuss.feature.reminders.Reminder
 import app.shkriuss.feature.reminders.RemindersRepository
@@ -60,7 +61,7 @@ fun ComposeTestRule.field(label: String): SemanticsNodeInteraction {
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.reminders.R.string.reminders_version))
-    waitForText(words(app.shkriuss.feature.reminders.R.string.reminders_make_backup))
+    waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
 }

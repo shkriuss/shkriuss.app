@@ -19,6 +19,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
@@ -44,7 +45,7 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
-import app.shkriuss.feature.reminders.BackupViewModel
+import app.shkriuss.feature.reminders.KeysViewModel
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.Repeat
@@ -443,7 +444,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
-        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
         compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
@@ -480,7 +481,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     @Config(application = NewRemindersApp::class)
     fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
         openSettings()
-        compose.tap(R.string.reminders_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         captureWindows("FirstNeedBackup")
     }
@@ -491,8 +492,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         // The storage does not answer, so "Writing the backup" stays on screen.
         TestDocuments.onOpen = { held.await() }
         openSettings()
-        pick(R.string.reminders_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.reminders_backup_writing))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_writing))
         captureWindows("BackupWriting")
     }
 
@@ -501,8 +502,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         seedUpcoming()
         openSettings(ready = "Pills")
-        pick(R.string.reminders_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.reminders_backup_written_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         captureWindows("BackupWritten")
     }
 
@@ -512,8 +513,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         seedUpcoming()
         val backup = writeABackup()
         openSettings(ready = "Pills")
-        pick(R.string.reminders_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.reminders_restore_question_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         captureWindows("RestoreQuestion")
     }
 
@@ -523,9 +524,9 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         seedUpcoming()
         val backup = writeABackup()
         openSettings(ready = "Pills")
-        pick(R.string.reminders_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.reminders_restore)
-        compose.waitForText(words(R.string.reminders_restored_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
         captureWindows("BackupRestored")
     }
 
@@ -534,8 +535,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
-        pick(R.string.reminders_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
-        compose.waitForText(words(R.string.reminders_refused_not_a_backup_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
         captureWindows("RestoreNotABackup")
     }
 

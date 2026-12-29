@@ -492,7 +492,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 17 test classes with 162 tests. They are the items of
+- `core/backup` has 17 test classes with 163 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -554,9 +554,10 @@ second build must write the same mapping file, or the release stops. See
     screen of that app, and taps through a backup and a restore with the
     documents of the test file picker, and through a backup without a
     recovery key.
-    It checks the notes, that leaving the picker shows nothing, that the
-    app lock opens its screen, also over a dialog, and that sync goes on
-    through the function of the app.
+    It checks the notes, that leaving the picker shows nothing, that a
+    picker that answers with one of the app's own files counts as left,
+    that the app lock opens its screen, also over a dialog, and that sync
+    goes on through the function of the app.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other
@@ -942,7 +943,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 16 test classes with 297 tests: the occurrences
+- `feature/reminders` has 17 test classes with 304 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -999,8 +1000,10 @@ second build must write the same mapping file, or the release stops. See
     (`AnotherPhone`) that makes the backups to restore. It also checks
     the example of the spec, a restore on Monday at 12:00, and that a
     reminder the restore took loses its notification and its snooze,
-    while one it did not take keeps its snooze.
-  - `LicencesTest` is a copy of Water's.
+    while one it did not take keeps its snooze. The screens of the app
+    open the file picker only once the keys were read, and a start
+    deletes what a stopped restore put aside.
+  - `BackupPartsTest` and `LicencesTest` are copies of Water's.
 - `app/reminders` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its date and time
@@ -1031,7 +1034,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 17 test classes with 380 tests: the dates of each
+- `feature/tasks` has 18 test classes with 387 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1076,7 +1079,7 @@ second build must write the same mapping file, or the release stops. See
     that a task the restore took counts from that moment, loses its
     notification and its snooze, or its entries when it came back
     done, while one it did not take keeps its snooze.
-  - `LicencesTest` is a copy of Reminders'.
+  - `BackupPartsTest` and `LicencesTest` are copies of Reminders'.
   - `TasksDatabaseTest` migrates a database of version 1 with rows to
     version 2, as Reminders' does.
   - `TasksSyncContentTest` sends a phone's lists and tasks through

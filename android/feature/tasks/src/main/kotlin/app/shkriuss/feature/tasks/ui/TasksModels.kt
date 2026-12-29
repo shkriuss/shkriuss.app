@@ -4,9 +4,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.tasks.BackupViewModel
+import app.shkriuss.feature.tasks.KeysViewModel
 import app.shkriuss.feature.tasks.ListNameViewModel
 import app.shkriuss.feature.tasks.ListViewModel
 import app.shkriuss.feature.tasks.ListsViewModel
@@ -48,7 +49,7 @@ class TasksModels(owner: ViewModelStoreOwner, services: TasksServices) {
                 initializer { ListNameViewModel(services.repository) }
                 // A form outlives this object when the phone is turned, so it holds the question's ViewModel only, not this.
                 initializer { TaskFormViewModel(services.repository, services.time, now, onSaved = asks::saved) }
-                initializer { BackupViewModel(services.backups) }
+                initializer { KeysViewModel(services.keys) }
                 initializer { SyncSectionViewModel(services.sync) }
             },
         )
@@ -72,8 +73,17 @@ class TasksModels(owner: ViewModelStoreOwner, services: TasksServices) {
     /** The form that a list opens: a new task in it, or one of its rows. */
     val listForm: TaskFormViewModel = provider[LIST_FORM_KEY, TaskFormViewModel::class.java]
 
-    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
-    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    // Backup has a factory of its own: it reads the keys through the ViewModel above, so that the rows follow.
+    private val backupProvider = ViewModelProvider(
+        owner,
+        viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } },
+    )
+
+    /** Backup and restore, and the ways on after the recovery key was first needed. */
+    val backup: BackupViewModel = backupProvider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
     val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
@@ -92,7 +102,7 @@ class TasksModels(owner: ViewModelStoreOwner, services: TasksServices) {
     fun check() {
         now.check()
         notifications.refresh()
-        backup.refresh()
+        keys.refresh()
         sync.refresh()
     }
 

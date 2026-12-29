@@ -703,9 +703,9 @@ For sync:
 | `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check of `core/backup`, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
 | `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
-| `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and ends a pending move of the file keys in an app that stores no files. Water uses it. The other apps still have this code of their own ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
-| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, on `BackupRunner`: which step shows, which file a restore takes, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first ends a pending move of the file keys. Water uses it. |
-| `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its note (`BackupNote`) and its two rows; and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. The way on to sync is a function that the app gives, with no default. Water uses both. |
+| `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and ends a pending move of the file keys in an app that stores no files. Water, Reminders and Tasks use it. Notes, Budget and Meals still have this code of their own ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
+| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, on `BackupRunner`: which step shows, which file a restore takes, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first ends a pending move of the file keys. Water, Reminders and Tasks use it. |
+| `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its note (`BackupNote`) and its two rows; and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. The way on to sync is a function that the app gives, with no default. Water, Reminders and Tasks use both. |
 | `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". Every other word is in `core/backup`. |
 | `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. `BackupRunner` takes only an app that stores no files and wipes nothing: `BackupFiles` and `BackupWipe` have no other answer. |
 | `UnreadableBackupException` | `core/backup` | What the app's `restore` and `BackupChecker` throw for a backup that this version cannot read, in an app that uses `BackupRunner` |
@@ -722,8 +722,9 @@ For sync:
 3. The section and the dialogs of `core/backup` are those of
    [Water's specification](../apps/water/spec.md#backup-and-restore-screens).
    They are parts of the app's own screens: the module has no activity.
-   Water uses them. The other apps still have their own, with the same
-   words and what their files or their wipe add
+   Water, Reminders and Tasks use them. Notes, Budget and Meals still
+   have their own, with the same words and what their files or their wipe
+   add
    ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)).
 
 ## The system file picker

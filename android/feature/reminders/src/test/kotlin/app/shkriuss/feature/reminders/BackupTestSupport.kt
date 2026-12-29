@@ -6,6 +6,9 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.writeBackup
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
@@ -36,4 +39,27 @@ internal class AnotherPhone(private val crypto: ShkCrypto, private val clock: Te
         writeBackup(crypto, RemindersServices.APP_NAME, RemindersBackupContent(database, clock, IdSource.RandomUuid), clock, to)
 
     override fun close() = database.close()
+}
+
+/** Runs the work of Reminders at once, on the thread that asks for it. A test can [hold] it back until [goOn]. */
+internal class HeldWork : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+
+    @Volatile
+    private var isHeld = false
+
+    fun hold() {
+        isHeld = true
+    }
+
+    fun goOn() {
+        isHeld = false
+        while (true) (waiting.poll() ?: return).run()
+    }
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = isHeld
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        waiting += block
+    }
 }

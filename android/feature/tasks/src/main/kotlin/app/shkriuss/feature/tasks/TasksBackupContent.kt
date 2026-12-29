@@ -2,11 +2,15 @@ package app.shkriuss.feature.tasks
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -21,6 +25,22 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
+
+/** What Tasks says about its backups, beside its records (docs/apps/tasks/spec.md, "As in Water and Reminders" and "Backup contents"). */
+object TasksBackup : AppBackup {
+    /** The dialogs count the tasks. Lists are not counted. */
+    override val countedType: String = TaskEntity.TABLE
+
+    /**
+     * Tasks stores no files. A later version of Tasks that does MUST
+     * CHANGE THIS FIRST: until then, a pending move of the file keys deletes
+     * the key that its files need (Water's spec, "Files", point 4).
+     */
+    override val files: BackupFiles = BackupFiles.None
+
+    /** Tasks wipes nothing: a deleted list keeps its name, and a deleted task its title and its days. */
+    override val wipe: BackupWipe = BackupWipe.None
+}
 
 /**
  * Tasks' records in a backup and out of one (docs/apps/tasks/spec.md,
@@ -132,19 +152,6 @@ internal class TasksBackupChecks(dataVersion: Int) : BackupChecker {
 
     override fun end() = Unit
 }
-
-/**
- * Thrown by [TasksBackupContent.restore], and by the check of a backup
- * through [TasksBackupChecks], when a backup holds something this version
- * of Tasks cannot read: another record type, a record ID that is not a
- * version 4 UUID, a content of another length, a name or title that is
- * not UTF-8 or breaks its limits, a value or a record time outside its
- * limits, a record ID that is there twice in one type, or a file. It is
- * the third failure of
- * docs/architecture/backup-format.md, "The answers". The message names
- * what was wrong, never what a record holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Tasks cannot read this backup: $reason")
 
 /**
  * The content of the two record types, as docs/apps/tasks/spec.md,

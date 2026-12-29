@@ -46,4 +46,7 @@ dependencies {
     // Android, without naming Android's alarm or notification classes.
     testImplementation(testFixtures(project(":core:notify")))
     testImplementation(testFixtures(project(":core:crypto")))
+    // The words of the backup dialogs, which the tests tap and look for. A
+    // module of this project, not a library.
+    testImplementation(project(":core:backup"))
 }
