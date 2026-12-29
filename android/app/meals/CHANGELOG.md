@@ -7,73 +7,89 @@ Its specification is
 
 ## Unreleased
 
-- If key files of Meals go missing, for example after a fault of the
-  phone's storage, the security screen now always has a button for your
-  24 words, and they bring everything back. Before, the button was not
-  there if the phone kept the recovery key, and Meals could offer to
-  create a new recovery key as in a new app. A new key closed your
-  photos for good.
-- If key files of Meals went missing, or the phone's screen lock was
-  removed while the app lock was on, and you no longer have your 24
-  words, Meals can now go on with a new recovery key. The security
-  screen then has the button **I do not have those words**, and warns
-  first. What you typed stays. Photos that do not open now then stay
-  closed for good. Before, a new recovery key needed clearing Meals'
-  storage.
-- If the phone loses its key while photos still move to your recovery
-  key, your 24 words now open the photos that had moved, and you can add
-  photos again. For the others, the security screen offers **Give up
-  these files**: nothing can open them any more. Before, no photo opened,
-  also after you entered the words.
-- If Meals locked while its app lock screen was open, that screen now asks
-  for the system prompt again when you come back. Before, it stayed
-  without a prompt and without its settings until you closed it and opened
-  it again.
-- If the phone keeps another recovery key than the one Meals uses, **Show
-  the recovery key** now says that these are not the words of this app.
-  You can then enter the words of this app, and the phone keeps those.
-  Meals no longer uses the other one for another app. This can happen only
-  after key files went missing. Before, Meals showed those words as its
-  own.
-- If the phone fails once to open the recovery key that it keeps, or the
-  key file of the app lock, Meals now asks you to try again. Only when
-  that fails too does it say that the file is damaged. Before, Meals
-  said so at once.
-- If a key file of Meals is damaged, your 24 words now repair it also
-  when no other key file opens. If the phone cannot read a key file any
-  more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused.
-- If a key file for photos is damaged while Meals still has its key
-  open, Meals now writes the file again by itself. Before, **Give up
-  these files** could close photos that still opened.
-- If the phone cannot open or make a file of the database, for example
-  because it is full, Meals now says that it could not open your meals.
-  Before, Meals could close without a message.
-- The name and the note of a deleted meal now leave the database file for
-  good once the **Undo** has ended. Before, an old copy of a few of them
-  could stay in a part of the file that Meals no longer uses. Nobody could
-  see it in Meals, and it was in no backup and never synced. The first
-  start after the update clears what older versions left.
-- Before it writes a backup, Meals now reads every photo and checks that
-  it is whole: "Checking your photos". A photo that is damaged, or that
-  the phone cannot read, is left out and counted, and the backup says to
-  keep your older ones. Before, one photo that the phone could not read
-  stopped every backup, and an older backup that you saved over was lost.
-  A damaged photo went into the backup as a good one.
-- A restore now replaces a photo that Meals found damaged with the whole
-  one of the backup. Before, the photo stayed damaged.
-- If the phone cannot read one photo, sync no longer stops for all your
-  meals and photos. Only that photo waits.
-- Meals now makes sure that new photos are in the phone's storage for
-  good when you save a meal. Before, they could be gone if the phone lost
-  its power shortly after.
+## 1.0.1 (2026-12-29)
+
+Released as `meals-v1.0.1`.
+
+Update Meals on all your phones, and soon if you use sync. If the storage
+of one of your phones damaged a photo, sync can put the damaged copy in
+the place of a good one, on each phone that still has version 1.0.0. We
+know of no such case. After the update, make a new backup: Meals now
+checks every photo first, and says how many it had to leave out.
+
 - If two of your phones hold different copies of a photo, because the
   storage of one of them damaged it, sync no longer replaces the copy
   on this phone before Meals has read it. A good copy stays. A damaged
   one is replaced by the one on your server once Meals is open and
   unlocked. Before, a damaged copy could replace the good one, if both
-  phones were restored from the same backup. Update Meals on all your
-  phones: an older version still replaces its copy.
+  phones were restored from the same backup. Version 1.0.0 still does
+  that on its own phone, so update them all.
+- Before it writes a backup, Meals now reads every photo and checks that
+  it is whole: "Checking your photos". A photo that is damaged, or that
+  the phone cannot read, is left out and counted, and the backup says to
+  keep your older ones. Before, one photo that the phone could not read
+  stopped every backup, and an older backup that you saved over was lost.
+  A damaged photo could go into the backup as a good one.
+- A restore now replaces a photo that Meals found damaged with the whole
+  one of the backup. Before, the photo could stay damaged.
+- Meals now makes sure that new photos are in the phone's storage for
+  good when you save a meal. Before, they could be gone if the phone lost
+  its power shortly after.
+- If the phone cannot read one photo, sync no longer stops for all your
+  meals and photos: that photo waits. With Sync 1.1.0, other photos can
+  still wait behind it, until the next version of Sync.
+- If key files of Meals go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring your keys back, also if the files went missing
+  before this update. Before, the button was not there if the phone kept
+  the recovery key, and Meals could offer to create a new recovery key as
+  in a new app. A new key could then close your photos for good. The
+  guide says what to do
+  ([If Meals cannot use its keys](../../../docs/user/meals.md#if-meals-cannot-use-its-keys)).
+- If a key file of Meals is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused.
+- If key files of Meals went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Meals can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Photos that do not open now then stay
+  closed for good. Before, a new recovery key mostly needed clearing
+  Meals' storage.
+- If the phone loses its key while photos still move to your recovery
+  key, your 24 words now open the photos that had moved, and you can add
+  photos again. For the others, the security screen offers **Give up
+  these files**: nothing can open them any more. Before, no photo opened,
+  also after you entered the words.
+- If a key file for photos is damaged while Meals still has its key
+  open, Meals now writes the file again by itself. Before, **Give up
+  these files** could close photos that still opened.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Meals now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Meals
+  said so at once.
+- If the phone keeps another recovery key than the one Meals uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Meals no longer gives another app its keys from the other one. This can
+  happen only after key files went missing. Before, Meals showed those
+  words as its own.
+- If Meals locked while its app lock screen was open, that screen now asks
+  for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- The name and the note of a deleted meal now leave the database file for
+  good once the **Undo** has ended. Before, an old copy of a few of them
+  could stay in a part of the file that Meals no longer uses. Nobody could
+  see it in Meals, and it was in no backup and never synced. The first
+  start after the update clears what version 1.0.0 left. A database of
+  more than 100 MB is left as it is: that takes tens of thousands of meals
+  with long names and notes.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Meals now says that it could not open your meals.
+  Before, Meals could close without a message, also at its very first
+  start.
 
 ## 1.0.0 (2026-12-28)
 

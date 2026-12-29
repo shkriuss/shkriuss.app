@@ -55,7 +55,7 @@ What is not in a backup:
   many files are not in the backup. In Notes, a file that sync brought
   before its note is in neither the backup nor that count until its
   note is here, and in Meals, a photo that came before its meal.
-- In Notes from version 1.1.2 on, and in Meals from its next version on:
+- In Notes from version 1.1.2 on, and in Meals from version 1.0.1 on:
   files and photos that are damaged on this phone, or that it cannot
   read. The app reads and checks every file before it writes the backup,
   and counts those it leaves out. Keep your older backups then: they may
@@ -96,10 +96,10 @@ What the file shows to anyone who has it, without the words:
 6. Wait. The app says "Writing the backup" and then "Checking the
    backup". An app with files, such as Notes or Meals, shows a bar and
    the percent, and keeps the screen on until it is done. Notes, from
-   version 1.1.2 on, checks your files first: "Checking your files". The
-   next version of Meals does the same with your photos. Stay in the app
-   meanwhile. If you leave it, or it locks, the check waits until you
-   are back and have unlocked it.
+   version 1.1.2 on, checks your files first: "Checking your files".
+   Meals does the same with your photos from version 1.0.1 on:
+   "Checking your photos". Stay in the app meanwhile. If you leave it,
+   or it locks, the check waits until you are back and have unlocked it.
 7. The app says **Backup written**, and how many records the backup
    holds. In Water: "The backup is written and checked. It holds 42
    drinks." If some files are not in this backup, an app with files says
@@ -193,11 +193,12 @@ After a restore in Notes, the files of the backup move in. A file that
 says "Not on this phone" comes back if the backup holds it, also if you
 removed it after the backup and tapped **Undo**. From version 1.1.2 on,
 so does a file that says "This file is damaged"
-([Files](notes.md#files)). A file of a
-note that is deleted, and older than the deletion, is deleted for good,
-as at every start of Notes. A file with the deletion's time or a later
-one stays: it shows nowhere, but stays stored and goes into later
-backups, until a later version of its note comes
+([Files](notes.md#files)). In Meals, a photo that says "This photo is
+damaged" does too, from version 1.0.1 on ([Photos](meals.md#photos)). A
+file of a note that is deleted, and older than the deletion, is deleted
+for good, as at every start of Notes. A file with the deletion's time or
+a later one stays: it shows nowhere, but stays stored and goes into
+later backups, until a later version of its note comes
 ([Your data](notes.md#your-data)). Meals does the same with the photos
 of a deleted meal ([Your data](meals.md#your-data)), and Budget with the
 limits of a deleted category ([Your data](budget.md#your-data)).

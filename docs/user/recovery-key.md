@@ -6,12 +6,11 @@ up the apps on a new phone.
 
 Water, Reminders, Tasks, Notes, Budget and Meals have these screens.
 This page describes the newest ones. Notes has them from version 1.1.2
-on, and the other apps from their next version on. Until then, such an
-app can have no button for the words when a key file is missing, and
-**I do not have those words** shows only after a setup that stopped half
-way. Nothing that you typed is lost then: wait for the update of that
-app. For the photos of Meals, its guide has a way
-([If Meals cannot use its keys](meals.md#if-meals-cannot-use-its-keys)).
+on, Meals from version 1.0.1 on, and the other apps from their next
+version on. Until then, such an app can have no button for the words
+when a key file is missing, and **I do not have those words** shows only
+after a setup that stopped half way. Nothing that you typed is lost
+then: wait for the update of that app.
 
 Where they are: open the app's **Settings**. Under **Security**, tap
 **Recovery key**. That opens the app's security screen. The row says
