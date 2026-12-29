@@ -336,9 +336,12 @@ same rules for who sees the title. Differences:
 5. The review at every start removes a notification when its task is
    deleted, not stored, done or has no reminder; when its time is not
    the task's `showing`; or when the value of its **Done** button, where
-   it has one, is not the task's reminder number. Except when the time
-   is not `showing`, it also removes the task's `showing`. So a press
-   that another app kept from that notification is not current.
+   it has one, is not the task's reminder number. With no mark for that
+   number on this phone, a time that is the task's reminder moment counts
+   as `showing`: the storage may have refused what was written as it
+   showed. Except when the time is not `showing`, it also removes the
+   task's `showing`. So a press that another app kept from that
+   notification is not current.
 6. The channel: id `tasks`, name "Task reminders", description "Shows a
    task's reminder at its time.", Urgent at the start, as Reminders.
 
@@ -369,7 +372,7 @@ tasks keep theirs. At every start, the
 review and the `AlarmSource` repair the rest from the database: they
 remove a notification that does not fit, drop the entries of a task
 that is done, deleted or not stored, and give a task with no mark the
-current minute.
+minute before the start.
 
 | Action | Writes, in order | If Tasks stops after the database write |
 |---|---|---|
@@ -377,7 +380,7 @@ current minute.
 | A tick, or **Done** on the notification | The task, done or moved; then the entries go, or the mark is now | The next start sets no alarm for a done task, and the new one for a moved task. The review removes the notification. A second press is not current. |
 | A delete: a task, a list with its tasks, the done tasks | One transaction marks them all deleted; then their entries go | They are deleted. The next start removes their notifications. **Undo** is gone with the snackbar. |
 | **Undo**, or a done task opened again | The entries: mark now, no snooze, no `showing`, for the number the task will have; then the records | If it stops after the entries, the records are as they were and the entries count for nothing. After the database write, nothing is left to do. |
-| A restore | One transaction; then for each task it took: mark now, no snooze, no `showing`, and its notification goes | A task the restore took with the same reminder number keeps the mark it had on this phone, so its reminder can show late, once. Any other task gets the current minute. |
+| A restore | One transaction; then for each task it took: mark now, no snooze, no `showing`, and its notification goes | A task the restore took with the same reminder number keeps the mark it had on this phone, so its reminder can show late, once. Any other task gets the minute before that start. |
 | The copy of records under new IDs at a start ([Backup contents](#backup-contents), point 5) | One transaction copies them and marks the old ones deleted. Before it ends, each copy gets its old task's mark and snooze, with no `showing`. After it, the old tasks' entries go | If it stops before the transaction ends, the records are as they were, the old tasks keep their entries, and the next start copies again. After it, the copies are stored with their entries, and the old ones are deleted. The next start removes the old notifications and drops the old tasks' entries. |
 | **Snooze 10 min** | One write of the phone-only file | Nothing is half done. |
 | The alarm handler | As [Reminders' handler](../reminders/spec.md#the-rule) | As there: a reminder is never lost, and can show once more. |
@@ -389,7 +392,7 @@ current minute.
 | Saving the form | Nothing changes. The form stays open with what was typed, and says above its buttons: "Could not save the task. Try again." The form is a sheet over the bottom of the screen, where a snackbar would be hidden. The words stay until the next Save. |
 | Saving a list's name, in **New list** or **Rename** | Nothing changes. The dialog stays open with the name, and says under the field: "Could not save the list. Try again." |
 | A tick, a delete, an Undo | Nothing changes. The row stays as it was. A snackbar: "Could not change your tasks. Try again." |
-| The phone-only file, after the database | The database change stays. Entries written for an old reminder number, or for a task that is done, deleted or not stored, count as missing: the mark is the current minute, with no snooze and no `showing`. So an old snooze never fires for a new due day. |
+| The phone-only file, after the database | The database change stays. Entries written for an old reminder number, or for a task that is done, deleted or not stored, count as missing: the mark is the current minute, with no snooze and no `showing`. So an old snooze never fires for a new due day. At a start the mark is the minute before, because Android may have started Tasks for that very reminder. |
 | A press on **Done** or **Snooze 10 min** | Nothing more changes: no snooze and no alarm. The notification stays with its buttons, so the press can come again ([notifications.md](../../architecture/notifications.md#buttons-on-a-notification), point 8). |
 | The alarm handler | The notice of `core/notify` takes its place. The next reminder still comes. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your tasks." |
@@ -657,13 +660,13 @@ As in [Water](../water/spec.md#if-something-goes-wrong), and:
    ([On this phone only](#on-this-phone-only)), so most of it follows
    when Tasks next sets its alarms, at the latest at its next start. A
    task that came new, open again, or with a new due day, repeat or
-   time gets the current minute of that moment as its mark, with no
-   snooze. One that came done or deleted loses its entries. The review
-   removes the notifications that no longer fit. Only a task that came
-   with new days, or a new day its repeat counts from, with the same
-   due day, repeat and time, keeps its whole entry until its next
-   change: its mark, a snooze set on this phone, and its notification
-   on screen.
+   time gets the current minute of that moment as its mark, or at a
+   start the minute before it, with no snooze. One that came done or
+   deleted loses its entries. The review removes the notifications that
+   no longer fit. Only a task that came with new days, or a new day its
+   repeat counts from, with the same due day, repeat and time, keeps its
+   whole entry until its next change: its mark, a snooze set on this
+   phone, and its notification on screen.
 2. **A page that fails** rolls back, and the entries stay as they were.
    The Sync app sends the page again.
 3. **A restore while sync is on.** As in Water, and the entries follow

@@ -590,9 +590,10 @@ Other:
     before stays. A restore says "Not enough room on the phone" and
     changes nothing. **Done** and **Snooze 10 min** then do nothing, and
     the notification stays, so you can press them again. A reminder that
-    showed can show a second time when Tasks starts again. A change in
-    the app lock's settings can be lost when Tasks stops. Free some room
-    on the phone.
+    showed can show a second time when Tasks starts again. A reminder
+    that you saved then may not show late if the phone was off at its
+    time. A change in the app lock's settings can be lost when Tasks
+    stops. Free some room on the phone.
 22. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 23. No accessibility checks run on an emulator for Tasks. A TalkBack

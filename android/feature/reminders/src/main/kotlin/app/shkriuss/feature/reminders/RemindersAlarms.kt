@@ -64,6 +64,22 @@ class RemindersAlarms(
     private val notify: () -> Notify,
     private val work: CoroutineContext = Dispatchers.IO,
 ) : AlarmSource, AlarmHandler, ButtonHandler, ShownReview {
+    /**
+     * What a reminder with no mark on this phone counts from: the minute
+     * before Reminders started. The disk may have refused its mark, and
+     * Android may have started Reminders for that very reminder (spec, "The
+     * mark", point 2). Null, which is now, once [alarms] has given every
+     * stored reminder a mark. Read and written only while holding [turns].
+     */
+    private var markOfUnknown: LocalDateTime? = time.reading().let { it.copy(millis = it.millis - MILLIS_PER_MINUTE).currentMinute }
+
+    /**
+     * The reminders that got [markOfUnknown]. `core/notify` can ask for the
+     * alarms before the [review] of the start, which still has to know that
+     * this phone had no mark of them.
+     */
+    private var unknownAtTheStart: Set<String> = emptySet()
+
     // As the AlarmSource.
 
     /**
@@ -72,9 +88,10 @@ class RemindersAlarms(
      * has moved the mark (notifications.md, rules for the app's
      * `AlarmSource`, rule 6).
      *
-     * A reminder with no mark gets the current minute, and so does one
-     * whose mark lies later than now: **the mark never stays later than
-     * now** (spec, "The mark", point 3). The entries of a reminder that is
+     * A reminder with no mark gets the current minute, or at a start the
+     * minute before it ([markOfUnknown]). One whose mark lies later than now
+     * gets the current minute too: **the mark never stays later than now**
+     * (spec, "The mark", point 3). The entries of a reminder that is
      * deleted or not stored go (spec, "How Reminders uses core/notify",
      * point 2): sync can delete one while a restore that took it writes
      * its entries, and Reminders can stop between a page that deleted one
@@ -85,18 +102,23 @@ class RemindersAlarms(
             val reminders = repository.live()
             val now = time.reading()
             val entries = book.entries.value
-            val marks = reminders.associate { it.id to ReminderRule.markNow(entries[it.id]?.mark, now) }
+            val marks = reminders.associate { it.id to markOf(entries[it.id], now) }
             val moved = marks.filter { (id, mark) -> entries[id]?.mark != mark }
             val dropped = entries.keys - marks.keys
             if (moved.isNotEmpty() || dropped.isNotEmpty()) {
                 book.update(moved.keys + dropped) { id, entry -> moved[id]?.let { entry.copy(mark = it) } ?: ReminderEntry() }
             }
+            if (markOfUnknown != null) unknownAtTheStart = marks.keys.filterTo(HashSet()) { entries[it]?.mark == null }
+            markOfUnknown = null
             reminders.mapNotNull { reminder ->
                 ReminderRule.alarmOf(reminder.schedule, marks.getValue(reminder.id), entries[reminder.id]?.snoozeMillis, now)
                     ?.let { Alarm(AlarmId(reminder.id), it.atMillis) }
             }
         }
     }
+
+    /** The mark that [entry] gives the rule now, also when this phone has none. */
+    private fun markOf(entry: ReminderEntry?, now: ClockReading): LocalDateTime = ReminderRule.markNow(entry?.mark ?: markOfUnknown, now)
 
     // As the AlarmHandler.
 
@@ -144,7 +166,7 @@ class RemindersAlarms(
                     book.update(id) { it.copy(mark = laterOf(it.mark, minuteOf(at, now)), snoozeMillis = null, showingMillis = at) }
                     throw failed
                 } ?: return@withLock
-                val mark = ReminderRule.markNow(entry.mark, now)
+                val mark = markOf(entry, now)
                 val due = ReminderRule.alarmOf(reminder.schedule, mark, entry.snoozeMillis, now)
                 if (due == null || due.atMillis != at) return@withLock
                 book.update(id) { it.copy(showingMillis = at) }
@@ -272,13 +294,33 @@ class RemindersAlarms(
      * writes `showing` before it posts, and posting it again in the hidden
      * form keeps its time. The check takes its turn on [turns], as a press
      * does.
+     *
+     * With no mark of the reminder on this phone, a time that is one of its
+     * occurrences counts as `showing`: the disk may have refused the mark of
+     * its save and what the handler wrote ([showedUnwritten]). The entry
+     * then gets what the handler would have left in it, so the buttons work
+     * and that time does not show again.
      */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = runBlocking {
         turns.withLock {
-            onScreen
-                .filter { repository.find(it.key) == null || book.entryOf(it.key).showingMillis != it.atMillis }
-                .forEach { notifications.cancel(it.key) }
+            val now = time.reading()
+            onScreen.forEach { shown ->
+                val reminder = repository.find(shown.key)
+                when {
+                    reminder == null -> notifications.cancel(shown.key)
+                    book.entryOf(shown.key).showingMillis == shown.atMillis -> Unit
+                    !timeChanged && showedUnwritten(reminder, shown.atMillis, now) ->
+                        book.update(shown.key) { ReminderEntry(mark = minuteOf(shown.atMillis, now), showingMillis = shown.atMillis) }
+                    else -> notifications.cancel(shown.key)
+                }
+            }
         }
+    }
+
+    /** True if this phone had no mark of [reminder] when Reminders started, and [atMillis] is the moment of one of its occurrences. */
+    private fun showedUnwritten(reminder: Reminder, atMillis: Long, now: ClockReading): Boolean {
+        if (book.entryOf(reminder.id).mark != null && reminder.id !in unknownAtTheStart) return false
+        return Occurrences.latestAtOrBefore(reminder.schedule, now.local(atMillis))?.let(now::millisOf) == atMillis
     }
 
     // For the screens.

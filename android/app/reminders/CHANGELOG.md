@@ -58,6 +58,12 @@ year. Its specification is
   storage is full and Reminders cannot read its data, that reminder now
   stays on screen, and its next time comes when it should. Before, it went
   away when Reminders started again, and its next time could come late.
+- If the phone's storage is full when you save a reminder, and Android
+  then stops Reminders, that reminder now shows when its time comes.
+  Before, it did not show, and nothing said so.
+- If the storage is still full when that reminder shows, and Android then
+  stops Reminders, it now stays on screen until you answer it. Before, it
+  went away when Reminders started again.
 
 ## 1.1.0 (2026-12-26)
 
