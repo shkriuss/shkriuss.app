@@ -331,9 +331,9 @@ shows it with its zoom.
    and **Save a copy**. It knows a file only by its ID and its length.
 2. The photo part uses the file part. It holds the rest that is decided:
    the making of the stored photo, the camera, the picker, the decoding
-   and the view. Notes uses the last two for its attached images. It also
-   holds the photos of an open form until its Save writes them, with
-   their part of the form.
+   and the view. Notes uses the last two for its attached images. This
+   part also holds the photos of an open form until its Save writes them,
+   with their part of the form.
 3. A test fails if the file part names the photo part or an image class
    of Android, as `NotifyBoundaryTest` does for alarms.
 4. The module's manifest declares nothing. An app that has a camera

@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,6 +147,19 @@ class PhotoQueueTest {
         app.work.isHeld = false
         assertFalse(camera.capture.exists())
         assertTrue(queue.takePhoto())
+    }
+
+    /** Looks each time the camera may open: before the photo, and in the moment when its making ends. */
+    @Test
+    fun whenTheCameraMayOpenAgainTheFileOfThePhotoBeforeIsGone() {
+        app.open()
+        val fileIsThere = mutableListOf<Boolean>()
+        app.lasting.launch { queue.state.collect { if (it.canAdd) fileIsThere += camera.capture.exists() } }
+
+        take()
+
+        assertEquals(1, app.form.new.size)
+        assertEquals(listOf(false, false), fileIsThere)
     }
 
     @Test
@@ -388,6 +402,21 @@ class PhotoQueueTest {
         queue.cameraReturned(tookPhoto = true)
 
         assertEquals(emptyList<String>(), shownIds())
+        assertFalse(camera.capture.exists())
+    }
+
+    /** The capture file is not encrypted: the camera app may write it no longer than the form is open. */
+    @Test
+    fun aFormThatClosesEndsItsCameraBeforeAnyOtherWork() {
+        app.open()
+        assertTrue(queue.takePhoto())
+        app.work.isHeld = true
+
+        queue.close(1)
+
+        assertFalse(camera.isWaiting)
+        assertTrue("The rest waits", camera.capture.exists())
+        app.work.isHeld = false
         assertFalse(camera.capture.exists())
     }
 

@@ -88,7 +88,11 @@ data class PhotosInForm(
     val isAdding: Boolean
         get() = step != PhotoStep.NONE
 
-    /** True if a Save would add or remove a photo. */
+    /**
+     * True if a Save would add or remove a photo. A photo on the way does not
+     * count, and it goes if the form closes: a form that asks before it loses
+     * one looks at [isAdding] too.
+     */
     val isChanged: Boolean
         get() = new.isNotEmpty() || removed.isNotEmpty()
 
