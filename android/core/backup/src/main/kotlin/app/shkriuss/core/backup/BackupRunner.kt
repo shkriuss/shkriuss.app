@@ -26,12 +26,15 @@ import kotlinx.coroutines.withContext
  *   to its last byte (the owner's decision for Water).
  * - What follows a restore is the app's: it runs inside its
  *   [BackupContent.restore].
- * - What only the app knows, it says in [app]. An app that stores files or
- *   wipes cannot use this class yet.
+ * - In an app that wipes, the app's wipe comes before each backup
+ *   ([BackupWipe.BeforeEach]). While a deleted record still holds its
+ *   content, no backup is made.
+ * - What only the app knows, it says in [app]. An app that stores files
+ *   cannot use this class yet.
  *
  * [appName] is the name that [crypto] was made with. [zone] gives the
- * phone's time zone now. [work] is where the reading and writing runs, off
- * the main thread.
+ * phone's time zone now. [work] is where the reading and writing runs, and
+ * the app's wipe, off the main thread.
  */
 class BackupRunner(
     context: Context,
@@ -41,7 +44,7 @@ class BackupRunner(
     content: BackupContent,
     private val clock: Clock,
     private val zone: () -> ZoneId,
-    work: CoroutineContext,
+    private val work: CoroutineContext,
 ) {
     // The staging folder is in the no-backup files folder, next to the keys, and not in the cache folder, which
     // Android may empty at any time (docs/architecture/backup-format.md, "Staging").
@@ -94,23 +97,39 @@ class BackupRunner(
     /**
      * Writes a backup into the document [to], and then reads it again and
      * checks everything a restore checks, so that a backup that cannot be
-     * restored is found on the day it is made. [checking] runs between the
-     * two, so the screen can say so. Returns how it ended.
+     * restored is found on the day it is made. First the app wipes what was
+     * deleted, if it is one that does. [checking] runs between the writing
+     * and the check, so the screen can say so. Returns how it ended.
      */
     suspend fun write(to: Uri, checking: () -> Unit): BackupStep {
-        when (app.wipe) {
-            BackupWipe.None -> Unit
-        }
+        if (!wipedFirst()) return BackupStep.NotWiped
         val export = try {
             when (val result = backups.export(to)) {
                 is ExportResult.Written -> result
                 ExportResult.NotReady, ExportResult.NoKeysNow -> return BackupStep.NoKeys
             }
+        } catch (_: NotWipedException) {
+            return BackupStep.NotWiped
         } catch (_: IOException) {
             return BackupStep.NotWritten
         }
         checking()
         return checkWritten(to, export)
+    }
+
+    /**
+     * Runs the app's wipe before a backup. False if the backup may not go
+     * on: the app says so, or the database refused the wipe.
+     */
+    private suspend fun wipedFirst(): Boolean = when (val before = app.wipe) {
+        BackupWipe.None -> true
+        is BackupWipe.BeforeEach -> withContext(work) {
+            try {
+                before.wipe()
+            } catch (_: SQLException) {
+                false
+            }
+        }
     }
 
     /**

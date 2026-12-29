@@ -10,6 +10,9 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.writeBackup
 import java.io.InputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -66,4 +69,27 @@ internal class ListedBackup(private val records: List<BackupRecord>, private val
     override suspend fun forEachRecord(action: suspend (BackupRecord) -> Unit) = records.forEach { action(it) }
 
     override suspend fun forEachFile(action: suspend (CheckedFile) -> Unit) = Unit
+}
+
+/** Runs the work of Budget at once, on the thread that asks for it. A test can [hold] it back until [goOn]. */
+internal class HeldWork : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+
+    @Volatile
+    private var isHeld = false
+
+    fun hold() {
+        isHeld = true
+    }
+
+    fun goOn() {
+        isHeld = false
+        while (true) (waiting.poll() ?: return).run()
+    }
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = isHeld
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        waiting += block
+    }
 }

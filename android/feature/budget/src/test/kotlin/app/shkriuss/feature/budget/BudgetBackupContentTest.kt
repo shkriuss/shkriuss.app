@@ -8,7 +8,9 @@ import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.backup.CheckResult
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.backup.NotWipedException
 import app.shkriuss.core.backup.RestoreResult
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes

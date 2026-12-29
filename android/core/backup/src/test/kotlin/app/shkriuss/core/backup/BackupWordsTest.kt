@@ -48,9 +48,9 @@ class BackupWordsTest {
     private var closes = 0
 
     /** Shows the dialog of [step], on a phone that shows times as in "14:05", or with [clock] "12" as in "2:05 PM". */
-    private fun show(clock: String = "24") {
+    private fun show(clock: String = "24", words: BackupWords = LISTS) {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, clock)
-        compose.setContent { WithLists { BackupDialog(step, LISTS, onRestore = { restores++ }, onClose = { closes++ }) } }
+        compose.setContent { WithLists { BackupDialog(step, words, onRestore = { restores++ }, onClose = { closes++ }) } }
     }
 
     private fun showStep(next: BackupStep?) {
@@ -93,6 +93,17 @@ class BackupWordsTest {
             assertDialogs(0)
         }
         assertEquals(0, restores)
+    }
+
+    /** An app that wipes must give its text. One that forgot it still says that there is no backup, and what to do about the file. */
+    @Test
+    fun aFailedWipeWithoutWordsOfTheAppStillSaysThatNoBackupWasWritten() {
+        show(words = BackupWords(LISTS.appName, LISTS.counted))
+        showStep(BackupStep.NotWiped)
+
+        compose.onNode(hasText("The backup could not be written")).assert(isHeading())
+        compose.onNode(hasText("An unfinished file is never taken for a backup", substring = true)).assertExists()
+        assertButtons("OK")
     }
 
     @Test
@@ -215,6 +226,7 @@ class BackupWordsTest {
                 "Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can " +
                     "delete it. If you saved over an older backup, check that file with Restore a backup first.",
             ),
+            Triple(BackupStep.NotWiped, "The backup could not be written", "Lists could not finish deleting some lists first."),
             Triple(
                 BackupStep.NoKeys,
                 "No backup was made",

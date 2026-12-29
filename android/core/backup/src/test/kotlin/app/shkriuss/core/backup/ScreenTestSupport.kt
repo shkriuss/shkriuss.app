@@ -32,14 +32,18 @@ internal class PlainActivity : ExternalResource() {
 /**
  * The words of a made-up app, "Lists", whose backups hold lists. A library
  * module has no resources of its own for its unit tests, so [WithLists]
- * gives the two.
+ * gives the three.
  */
-internal val LISTS: BackupWords = BackupWords(appName = 0x7e000001, counted = 0x7e000002)
+internal val LISTS: BackupWords = BackupWords(appName = 0x7e000001, counted = 0x7e000002, notWiped = 0x7e000003)
 
 /** Android's resources, with the words of [LISTS] as an app would have them in its `strings.xml`. */
 @Suppress("DEPRECATION") // The one way to add words to the resources of a unit test.
 internal class ListsResources(app: Resources) : Resources(app.assets, app.displayMetrics, app.configuration) {
-    override fun getText(id: Int): CharSequence = if (id == LISTS.appName) "Lists" else super.getText(id)
+    override fun getText(id: Int): CharSequence = when (id) {
+        LISTS.appName -> "Lists"
+        LISTS.notWiped -> "Lists could not finish deleting some lists first."
+        else -> super.getText(id)
+    }
 
     override fun getQuantityText(id: Int, quantity: Int): CharSequence {
         if (id != LISTS.counted) return super.getQuantityText(id, quantity)

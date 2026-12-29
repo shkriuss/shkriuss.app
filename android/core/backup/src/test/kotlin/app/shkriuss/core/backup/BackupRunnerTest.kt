@@ -39,8 +39,9 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * [BackupRunner]: the step that each backup, look and restore ends with,
- * for every result and every failure of [Backups], and what it does for an
- * app that stores no files. The app here is [FakeApp], which counts its
+ * for every result and every failure of [Backups], what it does for an app
+ * that stores no files, and the wipe before a backup in an app that wipes.
+ * The app here is [FakeApp], which counts its
  * records of the type `note`, with real keys on the stand-in for the
  * Keystore and the documents of a test file picker.
  */
@@ -243,6 +244,105 @@ class BackupRunnerTest {
         assertEquals("water-2026-11-14.shkbackup", runner.suggestedName())
     }
 
+    // An app that wipes what was deleted.
+
+    /** What happened, in order: "wipe", each read of the records ("list"), and each document that was opened ("wt", "r"). */
+    private val events = mutableListOf<String>()
+
+    /** From now on the app wipes with [wipe] before each backup. */
+    private fun theAppWipes(wipe: suspend () -> Boolean) {
+        val listed = object : BackupContent by content {
+            override suspend fun list(into: BackupSink) {
+                events += "list"
+                content.list(into)
+            }
+        }
+        val wipes = WipesFirst {
+            events += "wipe"
+            wipe()
+        }
+        runner = BackupRunner(context, keys.crypto, WATER, wipes, listed, clock, { zone }, Dispatchers.IO)
+        PickerDocuments.onOpen = { mode -> events += mode }
+    }
+
+    @Test
+    fun theWipeRunsBeforeTheRecordsAreReadAndOnlyBeforeABackup() {
+        giveKeys()
+        app.add(record(1), record(2, content = "deleted words", deletedAt = TestClock.START_MILLIS + 2))
+        theAppWipes {
+            app.add(record(2, content = "", deletedAt = TestClock.START_MILLIS + 2))
+            true
+        }
+
+        assertEquals(BackupStep.Written(count = 1), write(checking = { events += "checking" }))
+
+        assertEquals("the records are read once before the document is opened", listOf("wipe", "list", "wt", "list", "checking", "r"), events)
+        events.clear()
+        val question = look() as BackupStep.Question
+        assertEquals(BackupStep.Restored, restore(question))
+        assertEquals("neither a look nor a restore wipes", listOf("r", "r"), events)
+        events.clear()
+        assertEquals(BackupStep.Written(count = 1), write())
+        assertEquals("each backup wipes", "wipe", events.first())
+    }
+
+    /** The app decides. Budget goes on when only the write-ahead file could not be cut, Notes and Meals do not. */
+    @Test
+    fun aWipeThatSaysNoStopsTheBackupBeforeAnythingIsReadOrOpened() {
+        giveKeys()
+        app.add(record(1))
+        write()
+        val older = file().readBytes()
+        theAppWipes { false }
+
+        assertEquals(BackupStep.NotWiped, write(checking = { events += "checking" }))
+
+        assertEquals(listOf("wipe"), events)
+        assertTrue("the older backup in it is whole", older.contentEquals(file().readBytes()))
+    }
+
+    @Test
+    fun aWipeThatTheDatabaseRefusesStopsTheBackupToo() {
+        giveKeys()
+        app.add(record(1))
+        theAppWipes { throw SQLiteException("the disk is full") }
+
+        assertEquals(BackupStep.NotWiped, write(checking = { events += "checking" }))
+
+        assertEquals(listOf("wipe"), events)
+        assertFalse(file().exists())
+    }
+
+    @Test
+    fun aRecordThatIsStillNotWipedAfterTheWipeStopsTheBackupBeforeTheDocumentIsOpened() {
+        giveKeys()
+        app.add(record(1))
+        write()
+        val older = file().readBytes()
+        theAppWipes { true }
+        app.failure = NotWipedException()
+
+        assertEquals(BackupStep.NotWiped, write(checking = { events += "checking" }))
+
+        assertEquals(listOf("wipe", "list"), events)
+        assertTrue("the older backup in it is whole", older.contentEquals(file().readBytes()))
+    }
+
+    /** The records are read a second time, into the document. What was deleted between the two reads must not go in either. */
+    @Test
+    fun aRecordThatIsDeletedWhileTheBackupIsWrittenLeavesNoBackup() {
+        giveKeys()
+        app.add(record(1))
+        theAppWipes { true }
+        app.failure = NotWipedException()
+        app.listsThatWork = 1
+
+        assertEquals(BackupStep.NotWiped, write(checking = { events += "checking" }))
+
+        assertEquals(listOf("wipe", "list", "wt", "list"), events)
+        assertEquals("the unfinished file is never taken for a backup", BackupStep.Refused(BackupAnswer.Damaged), look())
+    }
+
     // Looking at a backup.
 
     @Test
@@ -422,21 +522,25 @@ class BackupRunnerTest {
     }
 
     @Test
-    fun everyDocumentIsOpenedWhereTheAppSaysAndNotOnTheThreadThatAsked() {
+    fun everyDocumentIsOpenedAndTheAppWipesWhereTheAppSaysAndNotOnTheThreadThatAsked() {
         giveKeys()
         app.add(record(1))
         val executor = Executors.newSingleThreadExecutor()
         try {
             val worker = executor.submit(Callable { Thread.currentThread() }).get()
-            runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, content, clock, { zone }, executor.asCoroutineDispatcher())
             val opened = mutableListOf<Pair<String, Thread>>()
+            val wipes = WipesFirst {
+                opened += "the wipe" to Thread.currentThread()
+                true
+            }
+            runner = BackupRunner(context, keys.crypto, WATER, wipes, content, clock, { zone }, executor.asCoroutineDispatcher())
             PickerDocuments.onOpen = { mode -> opened += mode to Thread.currentThread() }
 
             write()
             val question = look() as BackupStep.Question
             assertEquals(BackupStep.Restored, restore(question))
 
-            val modes = listOf("wt", "r", "r", "r")
+            val modes = listOf("the wipe", "wt", "r", "r", "r")
             assertEquals("a backup, its check, the look and the restore", modes.map { it to worker }, opened)
         } finally {
             executor.shutdown()

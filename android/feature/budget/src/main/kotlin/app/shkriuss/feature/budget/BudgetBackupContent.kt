@@ -2,11 +2,16 @@ package app.shkriuss.feature.budget
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.NotWipedException
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -25,6 +30,40 @@ import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
+ * What Budget says about its backups, beside its records
+ * (docs/apps/budget/spec.md, "As in Water, Tasks and Notes" and "Backup
+ * contents"). Its wipe before a backup is the sweep of [repository], in a
+ * turn of [snackbars].
+ */
+class BudgetBackup(repository: BudgetRepository, snackbars: BudgetSnackbars) : AppBackup {
+    /** The dialogs count the entries. Categories, limits and settings are not entries. */
+    override val countedType: String = EntryEntity.TABLE
+
+    /**
+     * Budget stores no files. A later version of Budget that does MUST
+     * CHANGE THIS FIRST: until then, a pending move of the file keys deletes
+     * the key that its files need (Water's spec, "Files", point 4).
+     */
+    override val files: BackupFiles = BackupFiles.None
+
+    /**
+     * Before a backup, Budget wipes every deleted record that is not wiped
+     * yet, as at every start, in a turn of the snackbar, so no Undo is made
+     * or its write run meanwhile. Settings shows, so no **Undo** is open. If
+     * the database refuses the wipe, no backup is made (spec, "A write
+     * fails").
+     *
+     * The sweep also says whether it could cut the write-ahead file. That
+     * does not stop a backup: what a backup holds is read from the records,
+     * not from the files of the database.
+     */
+    override val wipe: BackupWipe = BackupWipe.BeforeEach {
+        snackbars.inTurn { openUndo -> repository.sweep(openUndo) }
+        true
+    }
+}
+
+/**
  * Budget's records in a backup and out of one (docs/apps/budget/spec.md,
  * "Backup contents"). Data version 1: four record types, `category`,
  * `entry`, `month_limit` and `settings`, named after their tables, and no
@@ -35,7 +74,7 @@ import java.util.UUID
  * read and given to the backup a page at a time ([RECORDS_AT_A_TIME]), in
  * the order of their change numbers, so 100,000 entries are never in
  * memory at once. The wipe of the deleted records comes before it
- * (`BudgetBackups`). A deleted record that still holds content stops it
+ * ([BudgetBackup.wipe]). A deleted record that still holds content stops it
  * with [NotWipedException], so a backup never holds deleted content.
  *
  * Reading ([restore]) takes the records in one write transaction through
@@ -161,28 +200,6 @@ internal class BudgetBackupChecks(dataVersion: Int) : BackupChecker {
 
     override fun end() = Unit
 }
-
-/**
- * Thrown by [BudgetBackupContent.restore], and by the check of a backup
- * through [BudgetBackupChecks], when a backup holds something this
- * version of Budget cannot read: another record type, a record ID that is
- * not a version 4 UUID, a content of another length, a name or a note
- * that is not UTF-8, a value outside its limits, a record that is not
- * deleted in the wiped form, a deleted one that is partly wiped, a
- * deleted settings record, a record time outside its limits, a record ID
- * that is there twice in one type, or a file. It is the third failure of
- * docs/architecture/backup-format.md, "The answers". The message names
- * what was wrong, never what a record holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Budget cannot read this backup: $reason")
-
-/**
- * Thrown by [BudgetBackupContent.list] when a deleted record still holds
- * its content: the wipe before the backup did not reach it. The backup
- * stops, so it never holds deleted content (docs/apps/budget/spec.md,
- * "Backup contents": deleted records are in it only in their wiped form).
- */
-class NotWipedException : Exception("A deleted record is not wiped yet")
 
 /**
  * The content of the four record types, as docs/apps/budget/spec.md,

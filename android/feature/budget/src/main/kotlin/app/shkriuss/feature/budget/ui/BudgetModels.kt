@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.money.CurrencyDialogViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetNow
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.BudgetSnackbars
@@ -16,6 +16,7 @@ import app.shkriuss.feature.budget.CategoryViewModel
 import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.EntriesViewModel
 import app.shkriuss.feature.budget.EntryFormViewModel
+import app.shkriuss.feature.budget.KeysViewModel
 import app.shkriuss.feature.budget.LimitDialogViewModel
 import app.shkriuss.feature.budget.MonthViewModel
 import app.shkriuss.feature.budget.SettingsViewModel
@@ -49,7 +50,7 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
             initializer { LimitDialogViewModel(services.repository, services.snackbars, services.now) }
             initializer { CurrencyDialogViewModel(services.repository::currenciesInUse, services.now.reading) }
             initializer { SettingsViewModel(services.repository, services.snackbars) }
-            initializer { BackupViewModel(services.backups) }
+            initializer { KeysViewModel(services.keys) }
             initializer { SyncSectionViewModel(services.sync) }
         },
     )
@@ -78,8 +79,17 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
     /** Settings: the section Money. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
-    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
-    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    // Backup has a factory of its own: it reads the keys through the ViewModel above, so that the rows follow.
+    private val backupProvider = ViewModelProvider(
+        owner,
+        viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } },
+    )
+
+    /** Backup and restore, and the ways on after the recovery key was first needed. */
+    val backup: BackupViewModel = backupProvider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
     val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
@@ -106,7 +116,7 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
     fun check() {
         now.check()
         repository.checkRegion()
-        backup.refresh()
+        keys.refresh()
         sync.refresh()
     }
 

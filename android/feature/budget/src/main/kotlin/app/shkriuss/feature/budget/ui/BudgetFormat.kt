@@ -5,7 +5,6 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.core.money.Money
@@ -23,9 +22,7 @@ import app.shkriuss.feature.budget.Total
 import java.math.BigInteger
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -35,19 +32,12 @@ import java.util.Locale
  * after them, "1,240.50 GEL", and TalkBack reads them with the currency's
  * full name, "1,240.50 Georgian laris" ([MoneyFormat]). Months and dates
  * are in the phone's language. A short date and a day's heading leave out
- * the year when it is this year. The time a backup was made is in the
- * phone's 12-hour or 24-hour format ([is24Hour]).
+ * the year when it is this year.
  *
  * It is plain code, so the rules are tested without a screen.
  */
-class BudgetFormat(
-    private val resources: Resources,
-    private val locale: Locale,
-    is24Hour: Boolean = true,
-) {
+class BudgetFormat(private val resources: Resources, private val locale: Locale) {
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val clock = pattern(if (is24Hour) "Hm" else "hm")
-    private val madeOn = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
 
     /** The words about money that every app says in the same way. */
     private val moneyWords = MoneyWords(resources, locale)
@@ -59,16 +49,6 @@ class BudgetFormat(
 
     /** [number] in the phone's format: "1,250". */
     fun number(number: Int): String = numbers.format(number.toLong())
-
-    /** How many entries a backup holds, in the phone's number format, for the plurals of the backup dialogs: "1,250". */
-    fun count(count: Long): String = numbers.format(count)
-
-    /**
-     * When a backup was made, in the phone's long date format and its
-     * clock, for the question before a restore: "16 December 2026, 14:05".
-     */
-    fun madeAt(at: LocalDateTime): String =
-        resources.getString(R.string.budget_made_at, madeOn.format(at), clock.format(at.toLocalTime()))
 
     /** The month [month] ([Months]) with its year: "December 2026". */
     fun month(month: Int): String = monthAndYear.format(Months.yearMonthOf(month).atDay(1))
@@ -278,6 +258,5 @@ class BudgetFormat(
 internal fun rememberBudgetFormat(): BudgetFormat {
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    return remember(resources, locale, is24Hour) { BudgetFormat(resources, locale, is24Hour) }
+    return remember(resources, locale) { BudgetFormat(resources, locale) }
 }

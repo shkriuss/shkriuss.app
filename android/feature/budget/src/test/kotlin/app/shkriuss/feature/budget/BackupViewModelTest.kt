@@ -1,8 +1,16 @@
 package app.shkriuss.feature.budget
 
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.backup.BackupAnswer
+import app.shkriuss.core.backup.BackupOpen
+import app.shkriuss.core.backup.BackupRunner
+import app.shkriuss.core.backup.BackupScreen
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
@@ -19,6 +27,7 @@ import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.ui.BudgetModels
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -31,6 +40,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +50,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Backup and restore as Settings drives them (docs/apps/budget/spec.md,
@@ -50,7 +61,8 @@ import org.robolectric.annotation.Config
  * does not take, each failure, the question before a restore, the sweep
  * after it, and the file key move.
  *
- * The keys are read at once on the test's thread. The database answers on
+ * The keys are read at once on the test's thread, unless a test holds
+ * [work] back. The database answers on
  * a thread of its own, so [write], [look] and [restore] wait until the
  * dialog that ends the step shows. The phone is on Wednesday 16 December
  * 2026, as in the spec's examples, in [zone].
@@ -64,12 +76,17 @@ class BackupViewModelTest {
     private val database = memoryDatabase()
     private val clock = clockAt()
     private var zone: ZoneId = ZoneOffset.UTC
-    private val keys = SoftwareKeysApp(File(context.filesDir, "shk-keys"), BudgetServices.APP_NAME)
-    private val crypto get() = keys.crypto
-    private val services = BudgetServices(context, BudgetDatabase.file(context), database, clock, TestIdSource(), keys.crypto, Dispatchers.Unconfined, zone = { zone })
+    private val keystore = SoftwareKeysApp(File(context.filesDir, "shk-keys"), BudgetServices.APP_NAME)
+    private val crypto get() = keystore.crypto
+
+    /** Where the app does its work. A test can hold it. */
+    private val work = HeldWork()
+    private val services = BudgetServices(context, BudgetDatabase.file(context), database, clock, TestIdSource(), crypto, work, zone = { zone })
     private val repository get() = services.repository
-    private val model = BackupViewModel(services.backups, Dispatchers.Unconfined)
+    private val keys = KeysViewModel(services.keys, Dispatchers.Unconfined)
+    private val model = BackupViewModel(services.backups, keys::read, Dispatchers.Unconfined)
     private val state get() = model.state.value
+    private val rows get() = keys.state.value
     private val document = TestDocuments.uri("budget-2026-12-16.shkbackup")
     private val phones = mutableListOf<AnotherPhone>()
     private val models = StartedModels()
@@ -92,7 +109,8 @@ class BackupViewModelTest {
 
     /** Waits until no progress dialog shows any more: the work, also that on the database's thread, has ended. */
     private fun waitForTheEnd() {
-        model.state.await { it.step?.isWorking != true }
+        val working = listOf(BackupStep.Writing, BackupStep.Checking, BackupStep.Restoring)
+        model.state.await { it.step !in working }
     }
 
     /** The user picked [to] for a new backup. Returns when the backup is written and checked, or has failed. */
@@ -130,7 +148,7 @@ class BackupViewModelTest {
     }.sorted()
 
     /** When the backup of the question was made, and how many entries it holds, or null while no question shows. */
-    private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.entries }
+    private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.count }
 
     /** The notes of the entries that are not deleted. */
     private fun notes(): List<String> = runBlocking { database.entries().every() }.filter { it.record.deletedAt == null }.map { it.note }.sorted()
@@ -154,14 +172,14 @@ class BackupViewModelTest {
     @Test
     fun beforeTheFirstReadNothingIsShown() {
         assertEquals(BackupScreen(), state)
-        assertFalse(state.loaded)
+        assertNull(rows)
     }
 
     @Test
     fun anAppWithNoRecoveryKeySaysNotSetUpAndTheAppLockIsOff() {
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), rows)
     }
 
     @Test
@@ -169,23 +187,23 @@ class BackupViewModelTest {
         giveKeys()
         assertTrue(keyFile("record").delete())
 
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(RecoveryKeyLine.UNFINISHED, state.recoveryKey)
-        assertEquals(AppLockLine.OFF, state.appLock)
+        assertEquals(RecoveryKeyLine.UNFINISHED, rows?.recoveryKey)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
     }
 
     @Test
     fun withARecoveryKeyItSaysSetUpAndTheAppLockFollowsTheKeys() {
         val key = giveKeys()
-        model.refresh()
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), state)
+        keys.refresh()
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), rows)
 
         // As on the way back from the app lock screen, where the user turned it on.
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(AppLockLine.ON, state.appLock)
+        assertEquals(AppLockLine.ON, rows?.appLock)
         assertFalse("reading the keys never locks the app", crypto.appLock.isLocked())
     }
 
@@ -196,22 +214,34 @@ class BackupViewModelTest {
 
         // Android can no longer read the first bytes of the file that says whether the app lock is on.
         cutShort(keyFile("file-key"))
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
-        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals(AppLockLine.NEEDS_REPAIR, rows?.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
+    }
+
+    @Test
+    fun aSetupThatStoppedAlsoSaysNeedsRepairWhileNobodyCanTellWhetherTheAppLockIsOn() {
+        giveKeys()
+        assertTrue(keyFile("record").delete())
+        // Storage fails each read of the file that says whether the app lock is on.
+        keystore.keysetReadFails = { name -> name == "file-key" }
+
+        keys.refresh()
+
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.UNFINISHED, appLock = AppLockLine.NEEDS_REPAIR), rows)
     }
 
     @Test
     fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
         giveKeys()
         cutShort(keyFile("file-key"))
-        keys.screenLock = false
+        keystore.screenLock = false
 
-        model.refresh()
+        keys.refresh()
 
-        assertEquals(AppLockLine.OFF, state.appLock)
-        assertTrue(state.loaded)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
+        assertNotNull(rows)
     }
 
     @Test
@@ -221,11 +251,11 @@ class BackupViewModelTest {
 
         // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
         crypto.appLock.lock()
-        keys.screenLock = false
-        model.refresh()
+        keystore.screenLock = false
+        keys.refresh()
 
         assertEquals(AppLockState.RESET, crypto.appLock.state())
-        assertEquals(AppLockLine.OFF, state.appLock)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
     }
 
     // Going on, once the recovery key is there.
@@ -237,7 +267,7 @@ class BackupViewModelTest {
         model.goOn(RecoveryKeyNeed.BACKUP)
 
         assertEquals(BackupOpen.NewDocument("budget-2026-12-16.shkbackup"), state.open)
-        assertEquals("the rows are read on the way", RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals("the rows are read on the way", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
         model.opened()
         assertNull(state.open)
     }
@@ -284,7 +314,7 @@ class BackupViewModelTest {
             steps.toList(),
         )
         // A category and three entries are in the file. The deleted entry and the category do not count.
-        assertEquals(BackupStep.Written(entries = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
         assertTrue(TestDocuments.file("budget-2026-12-16.shkbackup").length() > 0)
 
         model.close()
@@ -298,7 +328,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals(BackupStep.Written(entries = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
         val stored = checkNotNull(runBlocking { database.entries().find(old.id) })
         assertEquals("the deleted entry was wiped before the backup", BudgetRules.wiped(stored), stored)
         assertTrue(stored.record.deletedAt != null)
@@ -317,6 +347,26 @@ class BackupViewModelTest {
 
         assertEquals(BackupStep.NotWiped, state.step)
         assertEquals("the file is not even opened", emptyList<String>(), opened.toList())
+    }
+
+    /** What a backup holds is read from the records, not from the files of the database. */
+    @Test
+    fun aWriteAheadFileThatCannotBeCutDoesNotStopTheBackup() {
+        giveKeys()
+        val old = twoEntriesAndADeletedOne()
+        // As while another read stays open: the wipe is written, and the write-ahead file still holds the deleted words.
+        var cuts = 0
+        val held = BudgetRepository(database, clock, TestIdSource(), checkpoint = { cuts++; false }, defaultCurrency = { "GEL" })
+        val app = BudgetBackup(held, BudgetSnackbars(held, services.scope, Dispatchers.Unconfined))
+        val content = BudgetBackupContent(database, clock, TestIdSource())
+        val runner = BackupRunner(context, crypto, BudgetServices.APP_NAME, app, content, clock, { zone }, Dispatchers.Unconfined)
+
+        val ended = runBlocking { runner.write(document) {} }
+
+        assertEquals("the sweep tried", 1, cuts)
+        assertEquals(BackupStep.Written(count = 2), ended)
+        val stored = checkNotNull(runBlocking { database.entries().find(old.id) })
+        assertEquals("the deleted entry is in it only wiped", BudgetRules.wiped(stored), stored)
     }
 
     @Test
@@ -365,7 +415,7 @@ class BackupViewModelTest {
         giveKeys()
         twoEntriesAndADeletedOne()
         write(document)
-        assertEquals(BackupStep.Written(entries = 2), state.step)
+        assertEquals(BackupStep.Written(count = 2), state.step)
         model.close()
         val older = TestDocuments.file("budget-2026-12-16.shkbackup").readBytes()
         clock.advanceBy(60_000)
@@ -393,14 +443,14 @@ class BackupViewModelTest {
     fun aBackupWhosePhoneLocksBeforeTheCheckIsWrittenButNotChecked() {
         giveKeys()
         twoEntriesAndADeletedOne()
-        TestDocuments.onOpen = { mode -> if (mode == "r") keys.phoneLocked = true }
+        TestDocuments.onOpen = { mode -> if (mode == "r") keystore.phoneLocked = true }
 
         write(document)
 
         assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
         model.close()
         TestDocuments.onOpen = {}
-        keys.phoneLocked = false
+        keystore.phoneLocked = false
         look(document)
         assertTrue("it is a whole backup", state.step is BackupStep.Question)
     }
@@ -453,7 +503,7 @@ class BackupViewModelTest {
             assertEquals("the day of an entry saved in $year", Days.of(day), saved.day)
 
             write(document)
-            assertEquals("a backup made in $year", BackupStep.Written(entries = index + 1L), state.step)
+            assertEquals("a backup made in $year", BackupStep.Written(count = index + 1L), state.step)
             model.close()
             look(document)
             restore()
@@ -597,7 +647,7 @@ class BackupViewModelTest {
 
         look(TestDocuments.uri("photo.jpg"))
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NotABackup), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NotABackup), state.step)
     }
 
     @Test
@@ -607,7 +657,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NewerVersion), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NewerVersion), state.step)
     }
 
     @Test
@@ -619,7 +669,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.OtherApp("water")), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.OtherApp("water")), state.step)
     }
 
     @Test
@@ -634,9 +684,9 @@ class BackupViewModelTest {
 
         look(document)
 
-        val shortName = otherKeys.crypto.backups.keyId().toString()
-        assertEquals(BackupStep.Refused(BackupRefusal.OtherRecoveryKey(shortName)), state.step)
-        assertTrue("eight hex digits: $shortName", Regex("[0-9a-f]{8}").matches(shortName))
+        val keyId = otherKeys.crypto.backups.keyId()
+        assertEquals(BackupStep.Refused(BackupAnswer.OtherRecoveryKey(keyId)), state.step)
+        assertTrue("eight hex digits: $keyId", Regex("[0-9a-f]{8}").matches(keyId.toString()))
     }
 
     @Test
@@ -650,7 +700,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.NoKeys), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NoKeysNow), state.step)
     }
 
     @Test
@@ -665,7 +715,7 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals(BackupStep.Refused(BackupRefusal.Damaged), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.Damaged), state.step)
     }
 
     // The three failures. In each, nothing in Budget changes.
@@ -744,11 +794,11 @@ class BackupViewModelTest {
     fun aPendingFileKeyMoveIsFinishedWhenTheKeysAreRead() {
         aFileKeyFromBeforeTheRecoveryKey()
 
-        model.refresh()
+        keys.refresh()
 
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertTrue("a backup can be made", crypto.backups.mayMakeBackup())
-        assertEquals(RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals(RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 
     @Test
@@ -759,7 +809,51 @@ class BackupViewModelTest {
         model.opened()
         write(document)
 
-        assertEquals("the backup is not refused as \"not ready\"", BackupStep.Written(entries = 0), state.step)
+        assertEquals("the backup is not refused as \"not ready\"", BackupStep.Written(count = 0), state.step)
+    }
+
+    @Test
+    fun theScreensOfBudgetOpenTheFilePickerOnlyOnceTheKeysWereReadAgain() {
+        val screens = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+        val ofScreens = BudgetModels(screens, services)
+        aFileKeyFromBeforeTheRecoveryKey()
+
+        try {
+            work.hold()
+            ofScreens.backup.goOn(RecoveryKeyNeed.BACKUP)
+            assertNull("the file picker waits for the keys", ofScreens.backup.state.value.open)
+
+            work.goOn()
+
+            assertFalse("the pending move is finished", crypto.setup.fileKeyMoveIsPending())
+            assertEquals("the rows follow", RecoveryKeyLine.SET_UP, ofScreens.keys.state.value?.recoveryKey)
+            assertEquals(BackupOpen.NewDocument("budget-2026-12-16.shkbackup"), ofScreens.backup.state.value.open)
+        } finally {
+            // The reads of all screens end before the database closes.
+            screens.viewModelStore.clear()
+            ShadowLooper.idleMainLooper()
+        }
+    }
+
+    @Test
+    fun keysThatCannotBeReadNowLeaveTheRowsAsTheyAreAndDoNotStopTheWayOn() {
+        keys.refresh()
+        val before = rows
+        assertEquals(RecoveryKeyLine.NOT_SET_UP, before?.recoveryKey)
+        aFileKeyFromBeforeTheRecoveryKey()
+        keystore.keysetReadFails = { name -> name == "file-key-old" }
+
+        keys.refresh()
+        assertEquals(before, rows)
+        model.goOn(RecoveryKeyNeed.RESTORE)
+        assertEquals(before, rows)
+        assertEquals("the open document screen opens all the same", BackupOpen.Document, state.open)
+
+        keystore.keysetReadFails = null
+        keys.refresh()
+        assertEquals("the next read shows them", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 
     @Test
@@ -768,10 +862,10 @@ class BackupViewModelTest {
         // The setup stopped: the old keyset is there, the keys of the recovery key are not.
         assertTrue(keyFile("record").delete())
 
-        model.refresh()
+        keys.refresh()
 
         assertTrue("the old keyset stays", crypto.setup.fileKeyMoveIsPending())
-        assertEquals(RecoveryKeyLine.UNFINISHED, state.recoveryKey)
+        assertEquals(RecoveryKeyLine.UNFINISHED, rows?.recoveryKey)
     }
 
     @Test
@@ -781,5 +875,19 @@ class BackupViewModelTest {
         services.start()
 
         eventually { !crypto.setup.fileKeyMoveIsPending() }
+    }
+
+    @Test
+    fun theStartOfTheAppDeletesWhatAStoppedRestorePutAside() {
+        // A restore keeps the records of the backup here, not encrypted, until it ends. The app was stopped before that.
+        val putAside = File(context.noBackupFilesDir, "shk-restore/a-stopped-restore/records").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeBytes(ByteArray(1_000))
+        }
+
+        services.start()
+
+        assertFalse(putAside.exists())
+        assertFalse(checkNotNull(putAside.parentFile).exists())
     }
 }

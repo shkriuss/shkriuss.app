@@ -2,7 +2,7 @@ package app.shkriuss.feature.budget
 
 import android.app.Activity
 import android.content.Context
-import app.shkriuss.core.backup.Backups
+import app.shkriuss.core.backup.BackupRunner
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
@@ -71,28 +71,22 @@ class BudgetServices(
     /** The month that Month and Entries show. Budget starts on this month. */
     val shownMonth: ShownMonth = ShownMonth(now)
 
-    /** Backup and restore, and what Settings shows about the recovery key and the app lock. */
-    val backups: BudgetBackups = BudgetBackups(
-        Backups(
-            context.contentResolver,
-            crypto.backups,
-            APP_NAME,
-            // After a restore, the sweep of every start wipes what is deleted and checkpoints (spec, "Backup contents", point 3).
-            // Then the Sync app is poked: the restored records go.
-            BudgetBackupContent(database, clock, ids, afterRestore = ::afterRestore),
-            // In the no-backup files folder, next to the keys, and not in the cache folder, which Android may empty
-            // at any time (docs/architecture/backup-format.md, "Staging").
-            File(context.noBackupFilesDir, STAGING_FOLDER),
-            clock,
-            work,
-        ),
+    /** Backup and restore. */
+    val backups: BackupRunner = BackupRunner(
+        context,
         crypto,
-        repository,
-        snackbars,
+        APP_NAME,
+        BudgetBackup(repository, snackbars),
+        // After a restore, the sweep of every start wipes what is deleted and checkpoints (spec, "Backup contents", point 3).
+        // Then the Sync app is poked: the restored records go.
+        BudgetBackupContent(database, clock, ids, afterRestore = ::afterRestore),
         clock,
         zone,
         work,
     )
+
+    /** What Settings shows about the recovery key and the app lock. */
+    val keys: BudgetKeys = BudgetKeys(crypto, backups, work)
 
     /**
      * Sync in Budget: its state in the `sync_` tables of [database], its
@@ -118,7 +112,7 @@ class BudgetServices(
     val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
-     * Call once in the app class's `onCreate`. It calls `Backups.start()`,
+     * Call once in the app class's `onCreate`. It calls `BackupRunner.start()`,
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
      * of the file keys, which Budget may do because it stores no files
@@ -132,7 +126,7 @@ class BudgetServices(
      */
     fun start() {
         backups.start()
-        scope.launch { backups.keys() }
+        scope.launch { keys.now() }
         scope.launch { snackbars.sweep(repository::sweep) }
     }
 
@@ -145,9 +139,6 @@ class BudgetServices(
     companion object {
         /** The name of the app in keys and backups (docs/apps/budget/spec.md). The app class makes its `ShkCrypto` with it. */
         val APP_NAME: AppName = AppName.of("budget")
-
-        /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
-        private const val STAGING_FOLDER = "shk-restore"
 
         /** The folder where sync would put a stream while it is fetched. Budget has none, so it stays empty. */
         private const val FETCH_FOLDER = "shk-sync-fetch"

@@ -38,6 +38,13 @@ sealed interface BackupStep {
     /** Writing the file failed, for example because the storage is full. */
     data object NotWritten : BackupStep
 
+    /**
+     * No backup was made: the app could not finish wiping what was deleted
+     * first ([BackupWipe.BeforeEach]). An app that wipes nothing never gets
+     * here.
+     */
+    data object NotWiped : BackupStep
+
     /** No backup was made: the app cannot use its keys now. */
     data object NoKeys : BackupStep
 

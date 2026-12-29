@@ -30,6 +30,14 @@ class BackupWords(
      * the sentence "It holds 2 drinks."
      */
     @param:PluralsRes val counted: Int,
+    /**
+     * In an app that wipes ([BackupWipe.BeforeEach]), the text of the
+     * dialog that says why no backup was made when the wipe failed: "Budget
+     * could not finish deleting some entries or categories first. Try
+     * again.", and what to do about the file. The title is "The backup
+     * could not be written". An app that wipes nothing has no such dialog.
+     */
+    @param:StringRes val notWiped: Int? = null,
 )
 
 /**

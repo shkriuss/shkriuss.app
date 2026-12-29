@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
@@ -212,16 +213,16 @@ class EveryScreenIsBehindTheAppLockTest {
         // The storage does not answer, so "Writing the backup" stays on screen.
         TestDocuments.onOpen = { held.await() }
         openThenLock {
-            pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-            compose.waitForText(words(R.string.budget_backup_writing))
+            pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+            compose.waitForText(words(BackupR.string.backup_writing))
         }
     }
 
     @Test
     @Config(application = AppLockOnBudgetApp::class)
     fun theDialogBackupWrittenGoesWhenTheAppLocks() = openThenLock {
-        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.budget_backup_written_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_written_title))
     }
 
     @Test
@@ -229,8 +230,8 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theQuestionBeforeARestoreGoesWhenTheAppLocks() {
         val backup = writeABackup()
         openThenLock {
-            pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-            compose.waitForText(words(R.string.budget_restore_question_title))
+            pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+            compose.waitForText(words(BackupR.string.backup_restore_question_title))
         }
     }
 
@@ -239,9 +240,9 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theDialogBackupRestoredGoesWhenTheAppLocks() {
         val backup = writeABackup()
         openThenLock {
-            pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-            tap(R.string.budget_restore)
-            compose.waitForText(words(R.string.budget_restored_title))
+            pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+            tap(BackupR.string.backup_restore)
+            compose.waitForText(words(BackupR.string.backup_restored_title))
         }
     }
 
@@ -250,8 +251,8 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theAnswerForAFileBudgetDoesNotTakeGoesWhenTheAppLocks() {
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openThenLock {
-            pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
-            compose.waitForText(words(R.string.budget_refused_not_a_backup_title))
+            pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+            compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
         }
     }
 

@@ -15,11 +15,10 @@ dependencies {
     api(project(":core:data"))
     // AppName, the name of the app in keys and backups
     // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it,
-    // and BudgetBackups reads the recovery key and the app lock through it.
+    // and BudgetKeys reads the recovery key and the app lock through it.
     implementation(project(":core:crypto"))
-    // Backup and restore: Budget's records in a backup (BudgetBackupContent),
-    // and Backups, which writes, checks and restores the file the user
-    // picks.
+    // Backup and restore: the shared steps, dialogs and words, which Budget
+    // gives its records and its wipe (BudgetBackupContent, BudgetBackup).
     implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The screens: the Shk* components, and the Compose runtime that the

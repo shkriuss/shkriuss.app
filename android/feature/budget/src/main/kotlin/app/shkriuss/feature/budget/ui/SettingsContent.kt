@@ -40,7 +40,7 @@ internal fun SettingsContent(
     onLicences: () -> Unit,
 ) {
     val money by models.settings.state.collectAsState()
-    val keys by models.backup.state.collectAsState()
+    val keys by models.keys.state.collectAsState()
     val syncSection by models.sync.state.collectAsState()
     val format = rememberBudgetFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.budget_settings)) }, scrollable = true, snackbarHostState = snackbar) {
@@ -66,7 +66,7 @@ internal fun SettingsContent(
         // The three sections show together, so that none comes in above a row a finger is on.
         if (syncSection.loaded) {
             BackupAndSecuritySections(keys, firstNeed) {
-                SyncSectionContent(syncSection, models.sync, firstNeed, stringResource(R.string.budget_sync_app_name))
+                SyncSectionContent(syncSection, models.sync, firstNeed, stringResource(R.string.budget_app_name))
             }
         }
 
