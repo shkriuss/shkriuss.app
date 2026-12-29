@@ -325,6 +325,8 @@ class TasksNotificationsTest {
         compose.field(words(R.string.tasks_title)).performTextInput("Water the plants")
         compose.tap(R.string.tasks_save)
 
+        // The title stands in the form too, so only the words after the save say that it is over.
+        compose.waitForText(words(R.string.tasks_task_added))
         compose.waitForText("Water the plants")
         nothingShows(words(R.string.tasks_question_text))
         assertNotNull(storedTasks().singleOrNull())

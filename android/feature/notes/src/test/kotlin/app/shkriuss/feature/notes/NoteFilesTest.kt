@@ -2,6 +2,7 @@ package app.shkriuss.feature.notes
 
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Log
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.UndoTurns
@@ -701,7 +702,7 @@ class NoteFilesTest {
         assertTrue(emptyOne.exists())
         assertEquals("Damaged after Notes wrote part: the part stays", CopyResult.DAMAGED_PART_LEFT, afterWriting)
         assertTrue(partOne.length() in 1 until 1_500_000)
-        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in it.throwable.toString() }
+        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in Log.getStackTraceString(it.throwable) }
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
         assertEquals("Notes never asks to delete: Android logs the storage app's error when a delete fails", 0, AnsweringDocuments.deleteAsked.get())
     }
@@ -738,7 +739,7 @@ class NoteFilesTest {
         assertEquals("passport-scan.pdf", picked.name())
         assertEquals(12L, picked.reportedSize())
         assertEquals("The type is never asked for: Android logs the address when a provider fails", 0, AnsweringDocuments.typeAsked.get())
-        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in it.throwable.toString() }
+        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in Log.getStackTraceString(it.throwable) }
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
     }
 
