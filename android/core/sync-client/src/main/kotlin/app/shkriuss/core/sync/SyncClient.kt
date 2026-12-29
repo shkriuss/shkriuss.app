@@ -1210,9 +1210,12 @@ class SyncClient(
      * read them with the file's key ([lookAtStreams]), unless it found just
      * these damaged before. Bytes that cannot be read now may be others
      * than those, as after a restore. A stream that is certainly not here
-     * is only missing: it is fetched.
+     * is only missing: it is fetched. While a restore moves a stream in,
+     * the bytes here tell nothing: others are about to take their place
+     * ([restoreBrings]).
      */
     private fun compared(stream: StreamState): StreamState {
+        if (content.isMovingIn(stream.fileId)) return stream.copy(here = false, doesNotFit = true, damaged = null)
         if (!content.mayHaveStream(stream.fileId, stream.length)) return stream.copy(here = false, doesNotFit = false, damaged = null)
         val found = if (content.hasStream(stream.fileId, stream.length)) hashHere(stream.fileId) else null
         if (found != null && found == stream.hash) return stream.copy(here = true, doesNotFit = false, damaged = null, wrongAt = null)
@@ -1451,6 +1454,8 @@ class SyncClient(
             return null
         }
         val row = lookedAt(stream, length)
+        // Another stream is about to take the place of the one here, which may be a damaged one that was never hashed.
+        if (content.isMovingIn(row.fileId)) return null
         if (row.here) return if (row.onServer) null else StreamWork.SEND
         // What is here may be the good one of the two: it stays until the app has read it with its key.
         if (row.waitsForALook && content.mayHaveStream(row.fileId, length)) return null

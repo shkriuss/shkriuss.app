@@ -1761,8 +1761,9 @@ cursor still moves past it.
    One that fits now is on this phone again: it is not fetched, and it
    goes to the server if the server may not have it. If the app stops in
    between, the next look at the streams settles them. While a restore
-   moves a stream in, a page with the file's record does not make it
-   count as on the server.
+   moves a stream in, the bytes that are still here tell nothing about
+   it: the app sends nothing of them, and a page with the file's record
+   does not make the stream count as here or as on the server.
 4. When every chunk of a stream is on the server, the Sync app calls
    `streamSent`. Only then does the file's record go into a batch.
    So an honest server never has a record whose file is missing.

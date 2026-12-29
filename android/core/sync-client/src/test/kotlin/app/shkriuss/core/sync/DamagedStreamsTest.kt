@@ -479,6 +479,67 @@ class DamagedStreamsTest : SyncTest() {
         }
     }
 
+    /**
+     * Sync runs after the restore took its records, and before the good stream has moved in over the damaged one, which is
+     * still here: with a stream that it never hashed, and with one that it sent and a later version that names it.
+     */
+    @Test
+    fun whatSyncDoesWhileARestoreMovesAStreamInSettlesNothingAboutTheOneThatWasHere() = runBlocking {
+        for (sentBefore in listOf(false, true)) {
+            newServer()
+            val phone = device("restores $sentBefore")
+            val tablet = device("edits too $sentBefore")
+            val id = phone.addFile("photo.jpg", damaged(3)).record.id
+            if (sentBefore) {
+                phone.runUntilQuiet()
+                tablet.runUntilQuiet()
+                clock.advanceBy(10)
+                tablet.attachments.update(id) { it.copy(name = "new.jpg") }
+                tablet.runUntilQuiet()
+            }
+
+            phone.content.movingIn = setOf(id)
+            phone.client.restoreBrings(setOf(id))
+            repeat(2) { phone.run() }
+            val case = "sent before: $sentBefore"
+            assertEquals("$case: nothing goes while it moves in", emptyList<ListedStream>(), listed(phone))
+            phone.content.streamFile(id).writeBytes(good)
+            phone.content.movingIn = emptySet()
+            phone.client.lookAgainAfterRestore()
+            phone.look()
+
+            phone.runUntilQuiet()
+            assertTrue(case, server.has(id, TestDevice.sha256(good)))
+            assertEquals(case, TestDevice.sha256(good), phone.stored(id))
+        }
+    }
+
+    /**
+     * The app stopped right after the restore, and a later version comes with the hash that sync knew, while the storage
+     * cannot be read. The length of the stream alone does not make it that one.
+     */
+    @Test
+    fun aLaterVersionDoesNotSettleAStreamThatCannotBeReadNow() = runBlocking {
+        val phone = device("phone")
+        val tablet = device("tablet")
+        val id = phone.addFile("photo.jpg", damaged(3)).record.id
+        phone.runUntilQuiet()
+        tablet.runUntilQuiet()
+        clock.advanceBy(10)
+        tablet.attachments.update(id) { it.copy(name = "new.jpg") }
+        tablet.runUntilQuiet()
+
+        phone.client.restoreBrings(setOf(id))
+        phone.content.streamFile(id).writeBytes(good)
+        phone.content.cannotOpen = setOf(id)
+        phone.fetchAll()
+        phone.content.cannotOpen = emptySet()
+
+        assertEquals(listOf(id), phone.look())
+        phone.runUntilQuiet()
+        assertTrue(server.has(id, TestDevice.sha256(good)))
+    }
+
     /** An app of an older version kept only that the stream does not fit, and wanted it fetched. */
     @Test
     fun aRowOfAnOlderVersionWaitsForTheApp() = runBlocking {
