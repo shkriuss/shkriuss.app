@@ -1678,8 +1678,8 @@ class ViewModelsTest {
 
         assertEquals("Never half a character", "a".repeat(MealLimits.MOST_KEPT_TYPED - 1), saved.get<String>("meal_form_name"))
         assertEquals("b".repeat(MealLimits.MOST_KEPT_TYPED), saved.get<String>("meal_form_note"))
-        assertEquals(pasted, model.state.value.form!!.name)
-        assertEquals(300_000, model.state.value.form!!.note.length)
+        // The state can follow what was typed a moment later, while another thread still brings a read. The note was typed last.
+        assertEquals(pasted, model.state.await { it.form?.note?.length == 300_000 }.form!!.name)
     }
 
     @Test
