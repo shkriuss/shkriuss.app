@@ -411,6 +411,12 @@ your own and the Sync app of shkriuss.app. It works as
   ([The app lock](app-lock.md)). It needs the recovery key. Budget
   shows no notifications, so its app lock screen has no choice about
   them.
+- A fault of the phone's storage can damage the small files that hold
+  Budget's keys, or take them away. Your budget needs none of these keys.
+  But a backup does, and says "Budget cannot use its keys now". Then tap
+  **Recovery key**: the screen says what is wrong, and has a button for
+  your 24 words, which bring the keys back
+  ([If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing)).
 
 ## If the file with your budget is damaged
 
@@ -548,7 +554,7 @@ this phone".
 
 ## Known problems
 
-Version 1.1.1 has these known problems and limits.
+Version 1.1.2 has these known problems and limits.
 
 Not known yet:
 
@@ -613,16 +619,8 @@ Other:
     character after the half can change when Budget saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
-20. A fault of older versions could, very rarely, delete the key that
-    locks your backups. **Make a backup** then says "No backup was made"
-    each time. Your budget itself is not touched. Entering your 24
-    recovery words mends it, but the security screen does not say so. It
-    has the button **Enter the words to keep it here** only if this phone
-    does not keep your recovery key.
-21. If the phone's storage fails just as Budget opens its file, Budget
-    can close without a message. Open it again.
 
-Not in version 1.1.1:
+Not in version 1.1.2:
 
 - Accounts, balances and transfers between accounts.
 - Repeating entries and reminders.
