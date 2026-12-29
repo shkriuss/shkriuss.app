@@ -21,9 +21,9 @@ checks every photo first, and says how many it had to leave out.
   storage of one of them damaged it, sync no longer replaces the copy
   on this phone before Meals has read it. A good copy stays. A damaged
   one is replaced by the one on your server once Meals is open and
-  unlocked. Before, a damaged copy could replace the good one, if both
-  phones were restored from the same backup. Version 1.0.0 still does
-  that on its own phone, so update them all.
+  unlocked. Before, a damaged copy could replace the good one, for
+  example if one phone was restored from a backup of the other. Version
+  1.0.0 still does that on its own phone, so update them all.
 - Before it writes a backup, Meals now reads every photo and checks that
   it is whole: "Checking your photos". A photo that is damaged, or that
   the phone cannot read, is left out and counted, and the backup says to
@@ -36,8 +36,9 @@ checks every photo first, and says how many it had to leave out.
   good when you save a meal. Before, they could be gone if the phone lost
   its power shortly after.
 - If the phone cannot read one photo, sync no longer stops for all your
-  meals and photos: that photo waits. With Sync 1.1.0, other photos can
-  still wait behind it, until the next version of Sync.
+  meals and photos: that photo waits. With Sync 1.1.0, your other photos
+  can still wait behind it, and at a first sync also your meals. The next
+  version of Sync no longer lets them wait.
 - If key files of Meals go missing, for example after a fault of the
   phone's storage, the security screen now always has a button for your
   24 words, and they bring your keys back, also if the files went missing
@@ -62,9 +63,11 @@ checks every photo first, and says how many it had to leave out.
   photos again. For the others, the security screen offers **Give up
   these files**: nothing can open them any more. Before, no photo opened,
   also after you entered the words.
-- If a key file for photos is damaged while Meals still has its key
-  open, Meals now writes the file again by itself. Before, **Give up
-  these files** could close photos that still opened.
+- If a key file for photos is damaged or goes missing while Meals still
+  has its key open, Meals now writes the file again by itself. Before,
+  **Give up these files** could close photos that still opened. If you had
+  no recovery key, a file that went missing closed them for good at the
+  next start.
 - If the phone fails once to open the recovery key that it keeps, or the
   key file of the app lock, Meals now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Meals
