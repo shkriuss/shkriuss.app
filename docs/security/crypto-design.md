@@ -2215,8 +2215,10 @@ For everything else there are two ways out.
    - If none of the three opens, the
      [note of the recovery key](#where-keys-are-stored) holds the key ID
      of the words. That is a weaker proof: one in about 4 billion other
-     recovery keys passes it. So it never counts beside a keyset that
-     opens.
+     recovery keys passes it. The key ID is public, so somebody can also
+     search for such a key on purpose. It helps them only if the user
+     types those words in place of their own. So the note never counts
+     beside a keyset that opens.
 
    Then each damaged keyset among the three is repaired. If nothing
    proves the words, nothing is written. An app where nothing opens and
