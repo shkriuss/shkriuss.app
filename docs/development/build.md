@@ -777,7 +777,7 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 16 test classes with 111 tests. The file part: the
+- `core/photos` has 20 test classes with 179 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -786,24 +786,26 @@ second build must write the same mapping file, or the release stops. See
   nothing stays, and one whose caller goes, which is finished
   (`NewFileWriterTest`); the states of a file, also while a keyset file
   is damaged, and a copy that is saved, that damage stops, or that fails
-  (`StreamReaderTest`); the look through every file before a backup,
-  with a file that fails once or twice, one that gets a new stream
-  meanwhile, one that cannot be looked at afterwards, a key that does not
-  open, nothing kept open while the keys may not be used, a lock and an
-  unlock that the look is not told of, and whether a copy in a backup is
-  whole (`FilesLookTest`); the document of a copy, with a storage app that
-  answers in its own way (`ChosenDocumentTest`); the move of the file
-  keys, with an app that locks at each step, a locked phone, an open
-  Undo, a file being made, a new file with no record, a damaged key, a
-  read or a flush that fails and a database put aside
-  (`FileKeyMoveTest`); and that the file part names no photo
-  (`FilesBoundaryTest`). They keep the records of an app in memory
-  (`TestRecords`), with real keys from `SoftwareKeysApp`. The photo part:
-  the making of the stored photo: a JPEG in sRGB of at most 2048 pixels
-  on its longer side, white for what is transparent, a photo stored
-  sideways turned upright by its EXIF data, nothing of the original but
-  its pixels, an image of more than 200 million pixels refused from its
-  header alone, and a picked photo whose grant has ended
+  (`StreamReaderTest`); the new files until their records are written,
+  and which streams go, also while a Save writes, while a backup reads,
+  and when the database refuses the look (`StreamKeeperTest`); the look
+  through every file before a backup, with a file that fails once or
+  twice, one that gets a new stream meanwhile, one that cannot be looked
+  at afterwards, a key that does not open, nothing kept open while the
+  keys may not be used, a lock and an unlock that the look is not told
+  of, and whether a copy in a backup is whole (`FilesLookTest`); the
+  document of a copy, with a storage app that answers in its own way
+  (`ChosenDocumentTest`); the move of the file keys, with an app that
+  locks at each step, a locked phone, an open Undo, a file being made, a
+  new file with no record, a damaged key, a read or a flush that fails
+  and a database put aside (`FileKeyMoveTest`); and that the file part
+  names no photo (`FilesBoundaryTest`). They keep the records of an app
+  in memory (`TestRecords`), with real keys from `SoftwareKeysApp`. The
+  photo part: the making of the stored photo: a JPEG in sRGB of at most
+  2048 pixels on its longer side, white for what is transparent, a photo
+  stored sideways turned upright by its EXIF data, nothing of the
+  original but its pixels, an image of more than 200 million pixels
+  refused from its header alone, and a picked photo whose grant has ended
   (`PhotoMakerTest`); the most bytes of an app (`PhotoAddsTest`); the
   image of a photo, and none of one that is no image or of another length
   than its record says (`PhotoImagesTest`); the capture file
@@ -812,8 +814,16 @@ second build must write the same mapping file, or the release stops. See
   of Android's camera, photo picker and "create document" screen, and
   which answers it takes (`PhotoIntentsTest`); how a form starts them,
   one at a time, also with no app for them, and the end of the camera's
-  grant (`PhotoActionsTest`); what TalkBack reads of the photo view, that
-  it reads no photo while the app may not use its keys, **Try again**,
+  grant (`PhotoActionsTest`); the photos of an open form: each answer of
+  the camera and the picker, the counts, a photo still being made as its
+  form closes, a Save that is written, refused, or meets the end of its
+  form, a second press, and many presses in one instant
+  (`PhotoQueueTest`); what the form shows of them, with the states of the
+  photos while the app is locked or its database refuses, and **Save a
+  copy** (`PhotosOnScreenTest`); the section of the form, with its words
+  for TalkBack and a photo that meets damage as it is read
+  (`PhotosSectionTest`); what TalkBack reads of the photo view, that it
+  reads no photo while the app may not use its keys, **Try again**,
   damage that only the read finds, and one copy at a time
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
@@ -1782,7 +1792,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 348 tests: the schema,
+- `feature/meals` has 15 test classes with 352 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1812,9 +1822,12 @@ second build must write the same mapping file, or the release stops. See
   it took a photo, the next photo that waits until the file of a camera
   that gave none is gone, a copy saved by the photo's ID after the photo
   view went, a copy that goes on after its form closed, a closed form
-  that leaves nothing in the saved state, an open form that reads its
-  photos again once a stream moved in, a form whose Save was written just before a stop, which does
-  not come back, a Save refused for a wrong field, which each time asks
+  that leaves nothing in the saved state, the saved state of an open
+  form that follows its photos, an open form that reads its photos again
+  once a stream moved in, the photos of a Save, which nothing takes away
+  while it writes, and which go if it finds its meal deleted, a form
+  whose Save was written just before a stop, which does not come back, a
+  Save refused for a wrong field, which each time asks
   the screen to show it, a refused Save that asks before its new meal goes and
   leaves the next form alone, a photo for a form that came back, and a
   refused Save whose form comes back while **Add a meal** opens one,

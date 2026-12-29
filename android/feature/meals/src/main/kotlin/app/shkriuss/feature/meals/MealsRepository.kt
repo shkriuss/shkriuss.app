@@ -18,6 +18,7 @@ import app.shkriuss.core.photos.files.FileRecords
 import app.shkriuss.core.photos.files.FileSize
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StoredFileKey
+import app.shkriuss.core.photos.files.StreamKeeper
 import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -26,7 +27,6 @@ import app.shkriuss.feature.meals.data.PhotoOfWipedMeal
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File
 import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -127,10 +127,10 @@ enum class Saved {
  * The database is the truth: a stream is written before its record and
  * removed after its record is wiped.
  *
- * The new photos of the open form are held here ([keepNewFile]): their
- * `id`s stay reserved, so the sweep keeps their streams, and their keys
- * stay in memory until a Save writes their records or the form drops
- * them ([dropNewPhotos]).
+ * The new photos of the open form are held in [files]: their `id`s stay
+ * reserved, so the sweep keeps their streams, and their keys stay in
+ * memory until a Save writes their records or the form drops them
+ * ([dropNewPhotos]).
  *
  * Once a write has begun, it runs to its end, also when its caller is
  * cancelled. A write the database refuses throws its
@@ -164,14 +164,20 @@ class MealsRepository(
     /** Cuts the write-ahead file after each wipe and at every start: it holds what was wiped until then. */
     private val writeAhead = WriteAheadFile(background, checkpoint, wait)
 
-    /** The new photos of the open form, by `id`, until a Save writes them or the form drops them. */
-    private val held = ConcurrentHashMap<String, NewFile>()
+    /** The new photos of the open form, until a Save writes them or the form drops them, and the end of the streams that no photo needs. */
+    private val files = StreamKeeper(
+        store,
+        photoWriter,
+        isShown = { id -> photos.find(id)?.record?.isDeleted == false },
+        notWiped = { photos.unwipedIds() },
+    )
 
     /**
      * Held while streams are removed, and by a backup while it writes, so
      * that no stream is removed while a backup is written.
      */
-    val streams: Mutex = Mutex()
+    val streams: Mutex
+        get() = files.removals
 
     /**
      * The failure of Room to start to watch a table, once it happened. Room
@@ -270,40 +276,29 @@ class MealsRepository(
      * deleted meanwhile. Only `core/crypto` opens it.
      */
     override suspend fun wrappedKeyOf(id: String): ByteArray? =
-        photos.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey ?: held[id]?.wrappedKey
+        photos.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey ?: files.keyOfNew(id)
 
     /** The bytes of the new photos of the open form: their streams are on the phone, and their records not yet. */
-    fun newPhotoBytes(): Long = held.values.sumOf { it.size }
+    fun newPhotoBytes(): Long = files.newBytes()
 
     /** The `id` of a photo being made, reserved until its form drops it or a Save writes it: its stream is written under it first. */
-    override fun reserveFileId(): String = photoWriter.reserveId()
+    override fun reserveFileId(): String = files.reserve()
 
     /** Ends the reservation of the photo [id] whose making failed or came too late: nothing of it is kept. */
-    override fun releaseFileId(id: String) = photoWriter.release(id)
+    override fun releaseFileId(id: String) = files.release(id)
 
     /** Keeps [file], whose stream of a JPEG is written, as a new photo of the open form. */
-    override fun keepNewFile(file: NewFile) {
-        held[file.id] = file
-    }
+    override fun keepNewFile(file: NewFile) = files.keep(file)
 
     /** True while a photo is being made or a form holds a new photo: a key is wrapped whose record does not exist yet. */
-    override fun hasNewFiles(): Boolean = photoWriter.reservedIds().isNotEmpty()
+    override fun hasNewFiles(): Boolean = files.hasNew()
 
     /**
      * Drops [dropped], new photos that no Save will write: their streams
      * are removed while this holds [streams], and their `id`s are given
      * up. A stream that could not be removed goes at the next start.
      */
-    suspend fun dropNewPhotos(dropped: Collection<NewFile>) = withContext(NonCancellable) {
-        if (dropped.isEmpty()) return@withContext
-        streams.withLock { dropped.forEach { store.remove(it.id) } }
-        dropped.forEach { forget(it) }
-    }
-
-    private fun forget(photo: NewFile) {
-        held.remove(photo.id)
-        photoWriter.release(photo.id)
-    }
+    suspend fun dropNewPhotos(dropped: Collection<NewFile>) = files.drop(dropped)
 
     /** Every photo that is not deleted and whose meal is stored: a backup holds the streams of these. */
     override suspend fun filesOfABackup(): List<FileSize> = photos.shownSizes().map { FileSize(it.id, it.size) }
@@ -356,7 +351,7 @@ class MealsRepository(
         } finally {
             mealWriter.release(id)
         }
-        new.photos.forEach(::forget)
+        files.written(new.photos)
         changed()
         if (new.photos.isNotEmpty()) flushNewPhotos()
         id
@@ -395,7 +390,7 @@ class MealsRepository(
         val saved = turns.inTurn {
             val (answer, removed) = writeSave(id, changes)
             if (answer == Saved.WRITTEN) {
-                changes.newPhotos.forEach(::forget)
+                files.written(changes.newPhotos)
                 changed()
                 if (removed.isNotEmpty()) wiped = wipeRemoved(removed)
             }
@@ -403,7 +398,7 @@ class MealsRepository(
         }
         wiped?.let { photoIds ->
             if (photoIds.isNotEmpty()) changed()
-            removeStreamsOfDeleted(photoIds)
+            files.removeDeleted(photoIds)
             writeAhead.checkpointOrRetry()
         }
         // The checkpoint after the wipe flushed them already.
@@ -547,7 +542,7 @@ class MealsRepository(
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wroteAny) changed()
-        removeStreamsOfDeleted(wiped)
+        files.removeDeleted(wiped)
         writeAhead.checkpointOrRetry()
     }
 
@@ -656,23 +651,7 @@ class MealsRepository(
      * sweep.
      */
     internal suspend fun removeStreamOfDeleted(photoId: String) = withContext(NonCancellable) {
-        removeStreamsOfDeleted(listOf(photoId))
-    }
-
-    /**
-     * Removes the stream of each photo of [photoIds] that is deleted, or
-     * gone, while this holds [streams]. It never throws: it follows a
-     * write that is done, which must not be reported as failed.
-     */
-    private suspend fun removeStreamsOfDeleted(photoIds: List<String>) {
-        if (photoIds.isEmpty()) return
-        streams.withLock {
-            try {
-                photoIds.forEach { id -> if (photos.find(id)?.record?.isDeleted != false) store.remove(id) }
-            } catch (_: SQLException) {
-                // The write before is done: the sweep of the next start removes the streams that are left (spec, "A write fails").
-            }
-        }
+        files.removeDeleted(listOf(photoId))
     }
 
     /**
@@ -684,7 +663,7 @@ class MealsRepository(
      */
     private suspend fun removeUnneededStreamsAndCheckpoint(): Boolean {
         val removed = try {
-            removeUnneededStreams()
+            files.removeUnneeded()
         } catch (refused: SQLException) {
             writeAhead.checkpointOrRetry()
             throw refused
@@ -699,21 +678,6 @@ class MealsRepository(
      * could not be done now.
      */
     override suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
-
-    /**
-     * Removes every stream that no unwiped photo names, and every part of
-     * a photo that is not being made. The folder is listed first, then the
-     * reserved `id`s are read, then the records: a stream that appears
-     * after the list is not touched, and a Save that ends between the two
-     * reads has its records by the second. False if a stream could not be
-     * removed, or the folder is there and cannot be listed.
-     */
-    private suspend fun removeUnneededStreams(): Boolean = streams.withLock {
-        val listed = store.list() ?: return@withLock false
-        val reserved = photoWriter.reservedIds()
-        val keep = reserved + photos.unwipedIds()
-        store.removeAllBut(listed, keep)
-    }
 
     /** The wrapped keys of up to [limit] photos after [afterId], deleted ones that are not wiped too, as the move of the file keys reads them. */
     override suspend fun fileKeysAfter(afterId: String, limit: Int): List<StoredFileKey> =

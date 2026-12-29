@@ -325,20 +325,24 @@ shows it with its zoom.
 **New interface.** Two parts in one module:
 
 1. The file part knows no photo. It holds the folder of encrypted files,
-   the writing of a new one, the taking in of one from a restore or from
-   sync, the move of the file keys, the states of a file, and **Save a
-   copy**. It knows a file only by its ID and its length.
+   the writing of a new one, the new files that have no record yet, the
+   removal of those that nothing needs, the taking in of one from a
+   restore or from sync, the move of the file keys, the states of a file,
+   and **Save a copy**. It knows a file only by its ID and its length.
 2. The photo part uses the file part. It holds the rest that is decided:
    the making of the stored photo, the camera, the picker, the decoding
-   and the view. Notes uses the last two for its attached images.
+   and the view. Notes uses the last two for its attached images. It also
+   holds the photos of an open form until its Save writes them, with
+   their part of the form.
 3. A test fails if the file part names the photo part or an image class
    of Android, as `NotifyBoundaryTest` does for alarms.
 4. The module's manifest declares nothing. An app that has a camera
    declares the camera provider itself, as Meals does.
 
-**The app still writes** its table and every write to it, its limits, its
-words, and the authority of its camera provider. Notes also keeps how it
-adds files. And each app with files must do this, with no default:
+**The app still writes** its table and every write to it, its form with
+its other fields and its Save, its limits, its words, and the authority
+of its camera provider. Notes also keeps how it adds files. And each app
+with files must do this, with no default:
 
 1. Name the folder of its files for `DatabaseFile`. Else **Start empty**
    leaves the files beside an empty database, and the next start deletes
@@ -454,7 +458,9 @@ checks the same.
 6. **The list, the notices and the texts of Licences.**
 7. **Every text that names the app's own things.**
 8. **Forms, lists, small dialogs, and how a day or an amount is shown.**
-   Some look alike today, but each follows its own specification.
+   Some look alike today, but each follows its own specification. The
+   photos in a form are in
+   [`core/photos`](#corephotos-and-later-drive-and-photos).
 
 ## Options rejected
 

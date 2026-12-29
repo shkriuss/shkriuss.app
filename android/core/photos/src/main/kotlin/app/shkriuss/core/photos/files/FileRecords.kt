@@ -94,7 +94,7 @@ class NewFile(
 )
 
 /** The size of one file, which gives the length of its stream. */
-class FileSize(
+data class FileSize(
     /** The `id` of its record, which also names its stream. */
     val id: String,
     /** Its length in bytes, before encryption. */

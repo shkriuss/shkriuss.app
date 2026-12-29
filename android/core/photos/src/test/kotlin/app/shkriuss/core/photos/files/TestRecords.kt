@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos.files
 
 import android.app.Application
+import android.database.SQLException
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.testing.TestClock
@@ -40,6 +41,9 @@ internal class TestRecords(override val store: StreamStore = StreamStore(testDat
     /** Whether a flush can be done now. */
     var canFlush: Boolean = true
 
+    /** True while the database refuses to read the key of a file. */
+    var isRefusing: Boolean = false
+
     /** The files that are left out of a page once it is read, so the page is shorter than was asked for. */
     val wiped = mutableSetOf<String>()
 
@@ -56,7 +60,10 @@ internal class TestRecords(override val store: StreamStore = StreamStore(testDat
 
     override suspend fun filesOfABackup(): List<FileSize> = sizes.toSortedMap().map { (id, size) -> FileSize(id, size) }
 
-    override suspend fun wrappedKeyOf(id: String): ByteArray? = saved[id] ?: held[id]?.wrappedKey
+    override suspend fun wrappedKeyOf(id: String): ByteArray? {
+        if (isRefusing) throw SQLException("refused")
+        return saved[id] ?: held[id]?.wrappedKey
+    }
 
     override fun reserveFileId(): String = ids.newId().also { reserved += it }
 
