@@ -193,7 +193,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
             return KeySetupResult.DIFFERENT_RECOVERY_KEY
         }
         val looks = mapOf(KeysetName.RECORD to record, KeysetName.BACKUP to backup, KeysetName.FILE_KEY to fileKey)
-        if (record !is Stored.Open && isOfAnotherKey(derived, looks)) return KeySetupResult.DIFFERENT_RECOVERY_KEY
+        if (record !is Stored.Open && isOfAnotherKey(derived, looks, fileKeyOld)) return KeySetupResult.DIFFERENT_RECOVERY_KEY
         // A stored file-key that is not the derived one is the old keyset: the random
         // one, or one of a setup that was given up. It is kept as file-key-old. If
         // file-key-old exists already, file-key must still be that same keyset, which
@@ -272,13 +272,16 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     /**
      * For an app without a `record` that opens: true if [derived] comes
      * from another recovery key than the one the app had, as far as the
-     * keysets in [looks] and the note of the recovery key say.
+     * keysets in [looks], [fileKeyOld] and the note of the recovery key
+     * say.
      *
      * A `backup` that opens has settled that already: it is what the words
      * derive, or the caller stopped. So does a `file-key` that opens and is
      * exactly the derived one: the app had these words last, also if a
      * start over stopped before it wrote them into the note. Both go before
-     * the note, whose bytes nothing checks and which can be unreadable.
+     * the note, whose bytes nothing checks and which can be unreadable. But
+     * the words of such a start over do not count while they would close
+     * older files without a word ([startingOverWarnsFirst]).
      *
      * Without them the note says so. An app that has none, because it lost
      * its keys before it wrote notes, can still tell by the `file-key` of
@@ -288,14 +291,35 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * Another `file-key` that opens without a prompt can be the random one
      * and shows nothing.
      */
-    private fun isOfAnotherKey(derived: DerivedKeysets, looks: Map<KeysetName, Stored>): Boolean {
-        if (looks[KeysetName.BACKUP] is Stored.Open || opensAsDerived(derived, looks)) return false
+    private fun isOfAnotherKey(derived: DerivedKeysets, looks: Map<KeysetName, Stored>, fileKeyOld: Stored): Boolean {
+        if (looks[KeysetName.BACKUP] is Stored.Open || opensAsDerived(derived, looks) && !startingOverWarnsFirst(fileKeyOld)) return false
         vault.notedKeyId()?.let { return it !in KeysetCodec.keyIds(derived.record) }
         val fileKey = looks[KeysetName.FILE_KEY]
         val canTell = fileKey is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.FILE_KEY, fileKey)
         if (!canTell) return false
         val unlocked = vault.fileKeyInMemory() ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         return !KeysetCodec.holdsAll(unlocked, derived.fileKey)
+    }
+
+    /**
+     * For an app whose `file-key` is the one of a start over that stopped,
+     * while the note names the recovery key from before: true if only the
+     * noted words can bring back the older file keys, and the app offers to
+     * start over. Any other words close those files for good. The start
+     * over says so before the user confirms, and the words do not. If none
+     * is offered, the words are the only way on.
+     *
+     * The noted words can do it only if no [fileKeyOld] of other keys is in
+     * their way ([mayJoin]). A damaged one can be given up. Without a note,
+     * nothing tells of another recovery key. If this phone keeps a recovery
+     * key, its words may be the noted ones, and the start over is offered
+     * once the user has seen that they are not. One look that fails can
+     * hide the offer, so all this is asked for twice.
+     */
+    private fun startingOverWarnsFirst(fileKeyOld: Stored): Boolean {
+        if (fileKeyOld !is Stored.Missing && fileKeyOld !is Stored.Damaged || vault.isNoteMissing()) return false
+        fun isOffered() = lacksWordsOnly() && setupCanBeLeft() && vault.look(KeysetName.RECOVERY) !is Stored.NotUsableNow
+        return isOffered() || isOffered()
     }
 
     /**
@@ -420,20 +444,27 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * of the recovery key. Starting over copies the one aside, and names
      * the old recovery key by the other. The words need neither.
      */
-    internal fun canStartOver(): Boolean =
-        startingOverFits() && vault.look(KeysetName.BACKUP) !is Stored.Unreadable && noteIsReadable()
+    internal fun canStartOver(): Boolean = startingOverFits() && setupCanBeLeft()
+
+    private fun setupCanBeLeft(): Boolean = vault.look(KeysetName.BACKUP) !is Stored.Unreadable && noteIsReadable()
+
+    /**
+     * True if the app lacks nothing but the words ([lacksWordsOnly]), and
+     * it is certain that this phone keeps no recovery key it can use. A
+     * kept key brings everything back: the user looks at the words and
+     * enters them.
+     */
+    private fun startingOverFits(): Boolean = lacksWordsOnly() && keepsNoRecoveryKey()
 
     /**
      * True if only the words of the recovery key could finish the setup
      * ([KeyVault.setupIsUnfinished]) or bring back what a finished one lost
-     * ([finishedSetupLacksKeys]), it is certain that this phone keeps no
-     * recovery key it can use, and the app lock is off. A kept key brings
-     * everything back: the user looks at the words and enters them. With
-     * the app lock on, the user turns it off first, so that its `file-key`
-     * can be kept.
+     * ([finishedSetupLacksKeys]), and the app lock is off. With the app
+     * lock on, the user turns it off first, so that its `file-key` can be
+     * kept.
      */
-    private fun startingOverFits(): Boolean = (vault.setupIsUnfinished() || finishedSetupLacksKeys()) && keepsNoRecoveryKey() &&
-        vault.look(KeysetName.FILE_KEY) !is Stored.NeedsPrompt
+    private fun lacksWordsOnly(): Boolean =
+        (vault.setupIsUnfinished() || finishedSetupLacksKeys()) && vault.look(KeysetName.FILE_KEY) !is Stored.NeedsPrompt
 
     /**
      * True if a finished setup lost a keyset for certain: its file, or its
@@ -479,7 +510,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         when {
             record == false || backup == false -> false
             looks.values.any { it is Stored.NotUsableNow } -> true
-            record == null && backup == null && fileKey != true && !noteMayName(keyId) -> false
+            record == null && backup == null && !noteMayName(keyId) &&
+                (fileKey != true || startingOverWarnsFirst(vault.look(KeysetName.FILE_KEY_OLD))) -> false
             fileKey == false && !fileKeyMayBecomeOld(keyId, backup == true) -> false
             damagedAmong(looks).isEmpty() || true in listOf(record, backup, fileKey) -> true
             // None of the three opens. The note names this recovery key, or cannot be read now, or there is none.

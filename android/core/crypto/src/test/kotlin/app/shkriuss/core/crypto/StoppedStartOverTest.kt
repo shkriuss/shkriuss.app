@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,14 +25,25 @@ class StoppedStartOverTest {
     /** An app with file 1 sealed by its random key, file 2 by the key of the old words and file 3 by that of the new ones. */
     private class Phone(val app: TestApp, val wrapped: Map<Int, ByteArray>)
 
-    /** The app lost [lost], and the user started over with the new words, but only until change [stop]. Null if it did not stop there. */
-    private fun stoppedStartOver(lost: Set<KeysetName>, stop: Int): Phone? {
+    /**
+     * The app lost [lost], and the user started over with the new words, but
+     * only until change [stop]. Null if it did not stop there. With [kept]
+     * the phone kept the old recovery key: the Keystore refused it twice in
+     * the run that started over, and opens it in every later one.
+     */
+    private fun stoppedStartOver(lost: Set<KeysetName>, stop: Int, kept: Boolean = false): Phone? {
         val app = TestApp(temporary.newFolder())
         val wrapped = mutableMapOf(1 to addFile(app.open(), 1))
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(old))
         wrapped[2] = addFile(app.open(), 2)
+        if (kept) app.open().setup.beginKeepRecoveryKey(old)!!.finish()
         lost.forEach { assertTrue(File(app.folder, it.text).delete()) }
         val crypto = app.open()
+        if (kept) {
+            app.hardware.refusesAtFinish += app.keyOf(KeysetName.RECOVERY)!!.alias
+            repeat(2) { assertThrows(BlobException::class.java) { crypto.setup.beginShowRecoveryKey().finish() } }
+            app.hardware.refusesAtFinish.clear()
+        }
         assertTrue(crypto.status().canStartOver)
         app.store.stopBeforeChange = stop
         try {
@@ -46,9 +58,12 @@ class StoppedStartOverTest {
     }
 
     /** The start over stopped between the new `file-key` and the new `backup`. */
-    private fun stoppedBeforeBackup(lost: Set<KeysetName>): Phone = (1..9).firstNotNullOf { stop ->
-        stoppedStartOver(lost, stop)?.takeIf { phone -> 3 in phone.wrapped && phone.app.keyOf(KeysetName.RECORD) == null }
+    private fun stoppedBeforeBackup(lost: Set<KeysetName>, kept: Boolean = false): Phone = (1..9).firstNotNullOf { stop ->
+        stoppedStartOver(lost, stop, kept)?.takeIf { phone -> holdsKeyOf(new, phone.app.vault.look(KeysetName.FILE_KEY)) }
     }
+
+    private fun holdsKeyOf(words: RecoveryKey, stored: Stored): Boolean =
+        stored is Stored.Open && KeysetCodec.primaryId(stored.keyset) == words.keyId
 
     private fun opens(crypto: ShkCrypto, n: Int, bytes: ByteArray): Boolean = try {
         crypto.files.unwrap(fileId(n), bytes)
@@ -137,6 +152,61 @@ class StoppedStartOverTest {
             assertTrue("$case: one of the two finishes it", finished.isNotEmpty())
         }
         assertTrue("the new words also finished it before the note was theirs", newWordsBesideAnOldNote > 0)
+    }
+
+    /**
+     * `file-key-old` went missing after the stop. Now only the old words
+     * can bring back the key of the files from before. The new words must
+     * not close them for good without a warning, while a start over can
+     * give one, now or once the user has looked at a key that the phone
+     * keeps. If none is offered, they are the only way on for a user who
+     * lost the old ones.
+     */
+    @Test
+    fun theNewWordsNeverCostWhatTheOldOnesBringBackWithoutAWarning() {
+        val fates = mapOf<String, (File) -> Unit>("missing" to { it.delete() }, "damaged" to { it.writeBytes(ByteArray(80)) })
+        val faults = mapOf<String, (TestApp, KeysetName, Int) -> Unit>(
+            "read" to { app, name, n -> app.failOnlyRead(name, n) },
+            "look" to { app, name, n -> app.store.failOnlyLook(name, n) },
+        )
+        for (lost in listOf(setOf(KeysetName.BACKUP), setOf(KeysetName.RECORD, KeysetName.BACKUP))) for ((fate, meet) in fates) {
+            fun phone() = stoppedBeforeBackup(lost).also { meet(File(it.app.folder, "file-key-old")) }
+            val case = "$lost lost before, file-key-old $fate"
+            val status = phone().app.open().statusForSetup()
+            assertTrue(case, status.canStartOver && status.startingOverLosesFiles)
+            assertEquals(case, false, phone().app.open().setup.mayTakeKeysOf(new.keyId.toString()))
+            assertEquals(case, KeySetupResult.DIFFERENT_RECOVERY_KEY, phone().app.open().setup.storeDerivedKeys(new))
+            if (fate == "missing") {
+                val before = phone()
+                assertEquals(case, KeySetupResult.STORED, before.app.open().setup.storeDerivedKeys(old))
+                listOf(2, 3).forEach { assertTrue("$case: file $it", opens(before.app.open(), it, before.wrapped.getValue(it))) }
+            }
+            if (KeysetName.RECORD in lost) continue
+            for ((what, fault) in faults) for (name in KeysetName.entries) for (n in 1..6) {
+                val app = phone().app
+                val crypto = app.open()
+                fault(app, name, n)
+                val result = try {
+                    crypto.setup.storeDerivedKeys(new)
+                } catch (_: BlobException) {
+                    null
+                }
+                assertTrue("$case, $what $n of ${name.text} fails: $result", result == null || result == KeySetupResult.DIFFERENT_RECOVERY_KEY)
+            }
+        }
+
+        val keeps = stoppedBeforeBackup(setOf(KeysetName.BACKUP), kept = true)
+        assertTrue(File(keeps.app.folder, "file-key-old").delete())
+        assertEquals("the phone may still show the old words", false, keeps.app.open().status().canStartOver)
+        assertEquals(KeySetupResult.DIFFERENT_RECOVERY_KEY, keeps.app.open().setup.storeDerivedKeys(new))
+        assertEquals(KeySetupResult.STORED, keeps.app.open().setup.storeDerivedKeys(keeps.app.open().setup.beginShowRecoveryKey().finish()))
+        listOf(2, 3).forEach { assertTrue("a kept key: file $it", opens(keeps.app.open(), it, keeps.wrapped.getValue(it))) }
+
+        val stuck = stoppedBeforeBackup(setOf(KeysetName.RECORD)).app
+        assertTrue(File(stuck.folder, "file-key-old").delete())
+        stuck.breakStorageUnder(KeysetName.BACKUP)
+        assertEquals("no start over beside an unreadable backup", false, stuck.open().status().canStartOver)
+        assertEquals(KeySetupResult.STORED, stuck.open().setup.storeDerivedKeys(new))
     }
 
     private fun ByteArray.changed(at: Int): ByteArray = copyOf().also { it[at] = (it[at].toInt() xor 0x40).toByte() }

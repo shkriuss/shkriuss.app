@@ -154,9 +154,12 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * if it may be there but Android cannot read it now.
      */
     fun notedKeyId(): KeyId? {
-        val bytes = store.readNote() ?: if (store.isNoteMissing()) return null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        val bytes = store.readNote() ?: if (isNoteMissing()) return null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         return if (bytes.size == NOTE_BYTES) KeyId.fromBytes(bytes) else null
     }
+
+    /** True only if Android says for certain that there is no note of the recovery key. */
+    fun isNoteMissing(): Boolean = store.isNoteMissing()
 
     /**
      * Writes [keyId] down as the recovery key of this app, if the note does
@@ -201,7 +204,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * second look at `record` could fail and turn the answer around.
      */
     fun hadRecoveryKey(): Boolean =
-        !store.isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
+        !isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
             namedKeyOrNull(KeysetName.FILE_KEY)?.kind == HardwareKeyKind.LOCK ||
             blobIfReadable(KeysetName.BACKUP) != null || blobIfReadable(KeysetName.FILE_KEY_OLD) != null
 
