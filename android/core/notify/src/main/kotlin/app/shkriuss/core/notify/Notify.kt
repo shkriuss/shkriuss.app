@@ -89,7 +89,9 @@ class Notify(
      * in the hidden form if `hidesText` says so now, as [hideShownText]
      * does. The app may have stopped after the app lock was turned on and
      * before it hid them: their text must not stay in the notification
-     * shade. The app's [ShownReview] then looks at what is on screen.
+     * shade. An alarm that fired without the app's knowing comes next
+     * ([AlarmHandler.onAlarm]), so that the app's [ShownReview], which then
+     * looks at what is on screen, keeps its notification.
      *
      * It fails if the app class is no [NotifyHost]: the receivers could
      * not find this object then.
@@ -99,6 +101,7 @@ class Notify(
         notifications.createChannels(channels)
         worker.execute {
             notifications.hideShown(channels)
+            alarms.catchUp()
             reviewShown(timeChanged = false)
             // Android may have dropped the alarms since the app last ran.
             alarms.sync(setAll = true)

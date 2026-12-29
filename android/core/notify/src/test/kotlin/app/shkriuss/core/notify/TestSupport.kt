@@ -133,6 +133,9 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
     /** Every alarm the handler got, in order. */
     val handled = mutableListOf<Alarm>()
 
+    /** Every alarm the handler got although it fired before, in order. Nothing it shows then is shown. */
+    val handledAgain = mutableListOf<Alarm>()
+
     /** For each daily reminder, the moment it was last handled. */
     private val lastHandled = mutableMapOf<AlarmId, Long>()
     private val done = mutableSetOf<AlarmId>()
@@ -164,8 +167,18 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
         }
     }
 
+    /**
+     * What the handler wrote for [id] is gone, as when the disk refused it
+     * and the app then stopped. The app names the alarm that fired last
+     * again.
+     */
+    fun forgets(id: AlarmId) {
+        done -= id
+        lastHandled -= id
+    }
+
     override fun onAlarm(alarm: Alarm, notifications: Notifications) {
-        handled += alarm
+        if (notifications.showsNothing) handledAgain += alarm else handled += alarm
         duringHandler(alarm)
         failure?.let { throw it }
         done += alarm.id

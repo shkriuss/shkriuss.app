@@ -53,6 +53,9 @@ get reminders during the hours you choose. Its specification is
 - If the phone cannot open or make a file of the database, for example
   because it is full, Water now says that it could not open your drinks.
   Before, Water could close without a message.
+- If Android stops Water right after a reminder, while the phone's storage
+  is full and Water cannot read its data, the next reminder now comes at
+  its time. Before, it could come late.
 
 ## 1.1.0 (2026-12-26)
 

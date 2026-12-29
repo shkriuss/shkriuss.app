@@ -139,7 +139,10 @@
   calls `Notify.sync()` after each change. The rules for both
   interfaces are in
   [notifications.md](../architecture/notifications.md).
-- The handler can run twice for one alarm if the app stops inside it.
+- The handler can run twice for one alarm if the app stops inside it,
+  or if the disk refused what it wrote and the app then stopped. The
+  second time after the alarm fired, it shows nothing
+  ([notifications.md](../architecture/notifications.md#how-alarms-are-kept-right)).
   It must give the same result both times.
 - A reminder that was missed while the device was off shows late, if
   the app still names it. Each app decides that.

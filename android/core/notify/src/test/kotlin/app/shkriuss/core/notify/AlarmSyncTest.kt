@@ -33,6 +33,9 @@ class AlarmSyncTest {
     /** Every alarm whose handler failed, for which the user was shown the notice. */
     private val failures = mutableListOf<Alarm>()
 
+    /** Runs once the user has the notice of a handler that failed: where a stop of the app would come. */
+    private var afterTheNotice: () -> Unit = {}
+
     private val start = TestClock.START_MILLIS
     private val a = AlarmId("a")
     private val b = AlarmId("b")
@@ -47,6 +50,7 @@ class AlarmSyncTest {
         val context = RuntimeEnvironment.getApplication()
         return AlarmSync(app, app, Notifications(context, hidesText = { false }, clock, later = { _, step -> step() }), android, AlarmRegistry(store), clock) {
             failures += it
+            afterTheNotice()
         }
     }
 
@@ -56,11 +60,15 @@ class AlarmSyncTest {
     /** A new start of the app, or one of Android's four broadcasts: every alarm is set again. */
     private fun androidMayHaveDroppedTheAlarms() = sync.sync(setAll = true)
 
-    /** The app starts again, in a new process. */
+    /** The app starts again, in a new process, as [Notify.start] does it. */
     private fun appStarts() {
         sync = newSync()
+        sync.catchUp()
         androidMayHaveDroppedTheAlarms()
     }
+
+    /** What the file of `core/notify` holds. */
+    private fun stored() = AlarmRegistry(RuntimeEnvironment.getApplication().notifyStore()).read()
 
     /** Time passes: the clock moves, and Android fires what is due. */
     private fun advanceBy(millis: Long) {
@@ -377,6 +385,21 @@ class AlarmSyncTest {
     }
 
     @Test
+    fun theUserHasTheNoticeBeforeTheAlarmCountsAsFired() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        appChanged()
+        app.failure = IllegalStateException("the record cannot be read")
+        val stored = mutableListOf<AlarmState>()
+        afterTheNotice = { stored += stored() }
+
+        advanceBy(HOUR)
+
+        assertEquals("a stop here fires it again", listOf(AlarmState(registered = mapOf(a to start + HOUR))), stored)
+        assertEquals(1, failures.size)
+        assertEquals(mapOf(a to start + HOUR), stored().fired)
+    }
+
+    @Test
     fun anAppThatCannotNameItsAlarmsKeepsThoseRegisteredAndTheNextSyncAsksAgain() {
         app.reminders += TestReminder.Once(a, start + HOUR)
         app.reminders += TestReminder.Once(b, start + 2 * HOUR)
@@ -503,6 +526,220 @@ class AlarmSyncTest {
         assertEquals(listOf(Alarm(a, start + HOUR), Alarm(a, start + HOUR)), app.handled)
         assertEquals(mapOf(b to start + 2 * HOUR, c to start + 3 * HOUR), android.waiting)
         assertEquals(1, failures.size)
+    }
+
+    /**
+     * The reminder [a] fires. The disk refuses what the app's handler
+     * writes and takes the file of `core/notify`, the database cannot be
+     * read right after, and Android stops the app.
+     */
+    private fun firesAndTheAppForgetsIt(reminder: TestReminder, at: Long) {
+        app.reminders += reminder
+        appChanged()
+        app.duringHandler = { app.alarmsFailure = IllegalStateException("the database cannot be read") }
+        advanceBy(at - clock.nowMillis())
+        assertEquals(listOf(Alarm(a, at)), app.handled)
+        app.duringHandler = {}
+        app.forgets(a)
+    }
+
+    @Test
+    fun anAppThatForgotAnAlarmThatFiredGetsItAgainAndItsNextTimeIsSet() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+
+        app.alarmsFailure = null
+        clock.advanceBy(MINUTE)
+        appStarts()
+
+        assertEquals("it shows nothing", listOf(Alarm(a, start + 9 * HOUR)), app.handledAgain)
+        assertEquals(start + DAY + 9 * HOUR, android.waiting[a])
+        advanceBy(DAY)
+        assertEquals("each time once", listOf(Alarm(a, start + 9 * HOUR), Alarm(a, start + DAY + 9 * HOUR)), app.handled)
+        assertEquals(1, app.handledAgain.size)
+        assertEquals(mapOf(a to start + 2 * DAY + 9 * HOUR), android.waiting)
+    }
+
+    @Test
+    fun anAlarmIsHandedToTheAppAgainAlsoOnceTheAppCanBeAskedLater() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+
+        // At the next start the database still cannot be read. A quarter of an hour later it can.
+        appStarts()
+        assertEquals(emptyList<Alarm>(), app.handledAgain)
+        app.alarmsFailure = null
+        advanceBy(15 * MINUTE)
+
+        assertEquals(listOf(Alarm(a, start + 9 * HOUR)), app.handledAgain)
+        assertEquals(mapOf(a to start + DAY + 9 * HOUR), android.waiting)
+        assertEquals(1, app.handled.size)
+    }
+
+    @Test
+    fun aDiskThatStillRefusesTheAppAtTheNextStartsShowsNoReminderTwice() {
+        listOf(TestReminder.Daily(a, LocalTime.of(9, 0)), TestReminder.Once(a, start + DAY + 9 * HOUR)).forEachIndexed { day, reminder ->
+            app.reminders.clear()
+            app.handled.clear()
+            app.handledAgain.clear()
+            val at = start + day * DAY + 9 * HOUR
+            firesAndTheAppForgetsIt(reminder, at)
+            app.alarmsFailure = null
+
+            // Each time, the disk refuses the app's file again and takes the one of core/notify.
+            repeat(3) {
+                appStarts()
+                appChanged()
+                advanceBy(MINUTE)
+                app.forgets(a)
+            }
+
+            assertEquals(listOf(Alarm(a, at)), app.handled)
+            assertEquals(List(3) { Alarm(a, at) }, app.handledAgain)
+        }
+    }
+
+    @Test
+    fun onceTheAppKnowsAgainTheNextStartForgetsTheAlarmThatFired() {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        assertEquals("while this process runs", mapOf(a to start + HOUR), stored().fired)
+
+        appStarts()
+
+        assertEquals(AlarmState(), stored())
+        assertEquals(1, app.handledAgain.size)
+    }
+
+    @Test
+    fun aHandlerThatFailsAgainForAnAlarmThatFiredTellsTheUserNothingMore() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        app.reminders += TestReminder.Once(b, start + 2 * HOUR)
+        appChanged()
+        app.failure = IllegalStateException("the record cannot be read")
+        advanceBy(HOUR)
+        assertEquals(listOf(Alarm(a, start + HOUR)), failures)
+
+        // This handler fails before it writes anything, so the app names the alarm for ever.
+        appStarts()
+
+        assertEquals(listOf(Alarm(a, start + HOUR)), app.handledAgain)
+        assertEquals(1, failures.size)
+        assertEquals("the alarm that fired is not set again", mapOf(b to start + 2 * HOUR), android.waiting)
+    }
+
+    @Test
+    fun anAlarmThatFiredIsHandedToTheAppAgainOnlyInAnotherProcessAndOnceInEach() {
+        app.keepsNamingDoneReminders = true
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        appChanged()
+        advanceBy(HOUR)
+        repeat(3) { appChanged() }
+        assertEquals("the app knows of it in this process", emptyList<Alarm>(), app.handledAgain)
+
+        repeat(2) {
+            appStarts()
+            repeat(3) { appChanged() }
+        }
+
+        assertEquals(List(2) { Alarm(a, start + HOUR) }, app.handledAgain)
+        assertEquals(1, app.handled.size)
+        assertTrue(android.waiting.isEmpty())
+    }
+
+    @Test
+    fun anAlarmTheAppNamesAgainAfterALaterTimeIsHandedToItOnceMore() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        assertEquals(mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
+
+        // A trip to a zone further west and back, while the app runs: its own mark went back with the clock.
+        app.forgets(a)
+        androidMayHaveDroppedTheAlarms()
+
+        assertEquals("the next one still comes", mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
+        assertEquals(List(2) { Alarm(a, start + 9 * HOUR) }, app.handledAgain)
+        assertEquals("nothing shows twice", 1, app.handled.size)
+    }
+
+    @Test
+    fun anAlarmThatIsDueAgainAfterTheClockWasSetBackIsHandedToTheAppAsNew() {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        clock.advanceBy(-30 * MINUTE)
+        appStarts()
+        assertEquals("it is due again", start + HOUR, android.waiting[a])
+
+        // It is due, and the app says that something changed before Android fires it.
+        clock.advanceBy(30 * MINUTE)
+        appChanged()
+        android.fireDue(clock, sync::fired)
+
+        assertEquals(List(2) { Alarm(a, start + HOUR) }, app.handled)
+        assertEquals(emptyList<Alarm>(), app.handledAgain)
+    }
+
+    @Test
+    fun anAlarmHandedToTheAppAgainIsDueAgainOnceTheClockIsSetBack() {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        app.keepsNamingDoneReminders = true
+        appStarts()
+        assertEquals(1, app.handledAgain.size)
+
+        clock.advanceBy(-30 * MINUTE)
+        androidMayHaveDroppedTheAlarms()
+
+        assertEquals(start + HOUR, android.waiting[a])
+    }
+
+    @Test
+    fun everyAlarmTheAppForgotIsHandedToItAgainAlsoIfTheHandlerFailsForOne() {
+        app.reminders += TestReminder.Daily(b, LocalTime.of(10, 0))
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        advanceBy(HOUR)
+        app.forgets(b)
+        assertEquals(setOf(a, b), stored().fired.keys)
+
+        // At the next start the database still cannot be read. A quarter of an hour later one sync does it all.
+        appStarts()
+        app.alarmsFailure = null
+        app.duringHandler = { if (it.id == a) throw IllegalStateException("the record cannot be read") }
+        advanceBy(15 * MINUTE)
+
+        assertEquals(setOf(Alarm(a, start + 9 * HOUR), Alarm(b, start + 10 * HOUR)), app.handledAgain.toSet())
+        assertEquals("the other one goes on", mapOf(b to start + DAY + 10 * HOUR), android.waiting)
+        assertEquals(emptyList<Alarm>(), failures)
+    }
+
+    @Test
+    fun anAppThatCannotBeAskedASecondTimeIsAskedLater() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        app.duringHandler = { app.alarmsFailure = IllegalStateException("the database cannot be read") }
+        android.forgetEverything()
+
+        appStarts()
+
+        assertEquals(mapOf(AlarmSync.ASK_AGAIN to start + 9 * HOUR + 15 * MINUTE), android.waiting)
+        app.duringHandler = {}
+        app.alarmsFailure = null
+        advanceBy(15 * MINUTE)
+        assertEquals(mapOf(a to start + DAY + 9 * HOUR), android.waiting)
+        assertEquals(1, app.handled.size)
+    }
+
+    @Test
+    fun aStartAsksTheAppOnlyOnceUnlessTheFileListsAnAlarmThatFired() {
+        app.reminders += TestReminder.Daily(a, LocalTime.of(9, 0))
+        appChanged()
+        advanceBy(9 * HOUR)
+        val askedBefore = app.asked
+
+        appStarts()
+
+        assertEquals(askedBefore + 1, app.asked)
+        assertEquals(emptyList<Alarm>(), app.handledAgain)
     }
 
     @Test

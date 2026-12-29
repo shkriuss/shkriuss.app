@@ -23,6 +23,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -774,6 +775,78 @@ class NotifyTest {
         assertEquals(listOf(start + HOUR), waiting().values.toList())
     }
 
+    /**
+     * The daily reminder [a] of 09:00 fires, and Android stops the app. The
+     * disk refused what the app wrote for it and took the file of
+     * `core/notify`, and the database could not be read right after. The
+     * app's review removes a notification that is not the one of [showing].
+     */
+    private fun aReminderShowsAndTheAppForgetsIt() {
+        onReview = { onScreen, notifications -> onScreen.filter { showing[it.key] != it.atMillis }.forEach { notifications.cancel(it.key) } }
+        app.reminders += TestReminder.Daily(a, LocalTime.of(9, 0))
+        app.duringHandler = {
+            showing[it.id.value] = it.atMillis
+            app.alarmsFailure = IllegalStateException("the database cannot be read")
+        }
+        context.notify.start()
+        advanceBy(9 * HOUR)
+        app.forgets(a)
+        showing.clear()
+    }
+
+    /** The time of the notification that counts for the app, by its key, as the apps store it. */
+    private val showing = mutableMapOf<String, Long>()
+
+    /** The app starts again ten minutes later, and its database can be read. */
+    private fun theAppStartsAgain() {
+        clock.advanceBy(10 * MINUTE)
+        app.duringHandler = { showing[it.id.value] = it.atMillis }
+        app.failure = null
+        app.alarmsFailure = null
+        context.notify = newNotify()
+        context.notify.start()
+    }
+
+    @Test
+    fun aReminderTheAppForgotStaysOnScreenAndShowsNoSecondTime() {
+        aReminderShowsAndTheAppForgetsIt()
+        val shown = shownBy.getNotification("a", 0)
+        assertEquals("Water the plants", shown.extras.getString(Notification.EXTRA_TITLE))
+
+        theAppStartsAgain()
+
+        assertSame("posted once", shown, shownBy.getNotification("a", 0))
+        assertEquals(start + DAY + 9 * HOUR, waiting()["a"])
+        advanceBy(DAY)
+        assertEquals("the next one comes at its time", start + DAY + 9 * HOUR, shownBy.getNotification("a", 0).`when`)
+        assertEquals(listOf(start + 9 * HOUR, start + DAY + 9 * HOUR), app.handled.map { it.atMillis })
+    }
+
+    @Test
+    fun aReminderTheAppForgotAndTheUserSwipedAwayDoesNotComeBack() {
+        aReminderShowsAndTheAppForgetsIt()
+        notificationManager.cancel("a", 0)
+
+        theAppStartsAgain()
+
+        assertNull(shownBy.getNotification("a", 0))
+        assertEquals(start + DAY + 9 * HOUR, waiting()["a"])
+    }
+
+    @Test
+    fun theNoticeOfAReminderTheAppForgotStaysUntilTheNextReminder() {
+        app.failure = IllegalStateException("the record cannot be read")
+        aReminderShowsAndTheAppForgetsIt()
+        val notice = shownBy.getNotification("a", 0)
+        assertEquals(context.getString(R.string.notify_reminder_failed), notice.extras.getString(Notification.EXTRA_TEXT))
+
+        theAppStartsAgain()
+
+        assertSame(notice, shownBy.getNotification("a", 0))
+        advanceBy(DAY)
+        assertEquals("Water the plants", shownBy.getNotification("a", 0).extras.getString(Notification.EXTRA_TITLE))
+    }
+
     @Test
     fun aQuietNotificationMakesNoNewSound() {
         val notifications = context.notify.notifications
@@ -1150,6 +1223,16 @@ class NotifyTest {
         context.notify.start()
 
         assertThrows(IllegalArgumentException::class.java) { context.notify.notifications.show(withButtons()) }
+        assertEquals(0, shownBy.size())
+    }
+
+    @Test
+    fun aHandlerThatMayShowNothingIsRefusedNoButtons() {
+        context.notify = newNotifyWithButtons()
+        context.notify.start()
+
+        context.notify.notifications.showingNothing().show(withButtons())
+
         assertEquals(0, shownBy.size())
     }
 
