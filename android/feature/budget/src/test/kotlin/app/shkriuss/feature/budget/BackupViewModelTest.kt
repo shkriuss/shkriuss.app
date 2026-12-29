@@ -34,8 +34,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -129,6 +131,12 @@ class BackupViewModelTest {
     private fun restore() {
         model.restore()
         waitForTheEnd()
+    }
+
+    /** The app starts. Returns once its sweep is over, so that the test does not close the database under it. */
+    private fun startTheApp() {
+        services.start()
+        runBlocking { services.snackbars.inTurn { } }
     }
 
     /** The app gets its keys from a new recovery key, as the create flow stores them. */
@@ -378,6 +386,32 @@ class BackupViewModelTest {
 
         write(document)
 
+        assertEquals(BackupStep.NotWiped, state.step)
+        assertEquals("the entry keeps its content for Undo", "Lunch", runBlocking { database.entries().find(lunch.id) }?.note)
+    }
+
+    /** Without its turn, the wipe would take what **Undo** is about to offer back. */
+    @Test
+    fun theWipeWaitsForADeletionWhoseUndoDoesNotShowYet() {
+        giveKeys()
+        val lunch = add("Lunch")
+        val deleted = CompletableDeferred<Unit>()
+        val shows = CompletableDeferred<Unit>()
+        services.scope.launch {
+            services.snackbars.offer(services.snackbars.leaveCount(), deleting = lunch.id) {
+                repository.deleteEntry(lunch.id)?.let(BudgetMessage::EntryDeleted).also {
+                    deleted.complete(Unit)
+                    shows.await()
+                }
+            }
+        }
+        runBlocking { deleted.await() }
+
+        model.write(document)
+
+        stays { state.step == BackupStep.Writing }
+        shows.complete(Unit)
+        waitForTheEnd()
         assertEquals(BackupStep.NotWiped, state.step)
         assertEquals("the entry keeps its content for Undo", "Lunch", runBlocking { database.entries().find(lunch.id) }?.note)
     }
@@ -872,7 +906,7 @@ class BackupViewModelTest {
     fun theStartOfTheAppFinishesAPendingFileKeyMove() {
         aFileKeyFromBeforeTheRecoveryKey()
 
-        services.start()
+        startTheApp()
 
         eventually { !crypto.setup.fileKeyMoveIsPending() }
     }
@@ -885,7 +919,7 @@ class BackupViewModelTest {
             writeBytes(ByteArray(1_000))
         }
 
-        services.start()
+        startTheApp()
 
         assertFalse(putAside.exists())
         assertFalse(checkNotNull(putAside.parentFile).exists())
