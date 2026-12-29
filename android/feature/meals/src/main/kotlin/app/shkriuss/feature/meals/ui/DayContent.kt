@@ -17,9 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -39,6 +36,8 @@ import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkWindowWidth
 import app.shkriuss.core.design.shkListItemImageSide
+import app.shkriuss.core.photos.rememberPhotoPainter
+import app.shkriuss.core.photos.squareOf
 import app.shkriuss.feature.meals.DayScreen
 import app.shkriuss.feature.meals.DaySummary
 import app.shkriuss.feature.meals.DayViewModel
@@ -46,7 +45,6 @@ import app.shkriuss.feature.meals.HistoryScreen
 import app.shkriuss.feature.meals.MealRow
 import app.shkriuss.feature.meals.R
 import java.time.LocalDate
-import kotlinx.coroutines.flow.first
 
 /**
  * Today (docs/apps/meals/spec.md, "Today"): the meals of today, in the
@@ -161,14 +159,14 @@ private fun DayItem(summary: DaySummary, screen: HistoryScreen, models: MealsMod
         if (photo == null) {
             value = null
         } else if (shown == null || shown.photoId != photo.id || (shown.image == null && shown.movedIn != movedIn)) {
-            value = DayImage(photo.id, movedIn, decodeSquare(models, photo.id, photo.size, side))
+            value = DayImage(photo.id, movedIn, models.images.squareOf(photo.id, photo.size, side, models.fileKeysUsable))
         }
     }
     val spoken = format.daySpoken(summary, screen.today)
     ShkListItem(
         headline = format.historyDay(summary.day, screen.today),
         supportingText = format.dayLine(summary),
-        image = rememberPainter(image?.image),
+        image = rememberPhotoPainter(image?.image),
         onClick = { models.history.openDay(summary.day) },
         selected = selected,
         modifier = Modifier.semantics { contentDescription = spoken },
@@ -245,7 +243,7 @@ private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onE
         value = null
         if (photo == null) return@produceState
         models.reader.streamsMovedIn.collect {
-            if (value == null) value = decodeSquare(models, photo.id, photo.size, side)
+            if (value == null) value = models.images.squareOf(photo.id, photo.size, side, models.fileKeysUsable)
         }
     }
     val spoken = format.mealSpoken(row.meal, row.photos.size)
@@ -253,7 +251,7 @@ private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onE
     ShkListItem(
         headline = format.mealTitle(row.meal),
         supportingText = format.mealLine(row.meal, row.photos.size),
-        image = rememberPainter(image),
+        image = rememberPhotoPainter(image),
         onClick = onEdit,
         modifier = Modifier.semantics {
             contentDescription = spoken
@@ -265,17 +263,6 @@ private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onE
     )
 }
 
-/**
- * The image of a row or of a square of the form: the photo [id] of [size]
- * bytes decoded in memory to cover a square of [side] pixels, once Meals
- * is on the screen and its gate is open. Null when it cannot be shown:
- * the row shows no image then.
- */
-internal suspend fun decodeSquare(models: MealsModels, id: String, size: Long, side: Int): ImageBitmap? {
-    models.fileKeysUsable.first { it }
-    return models.images.decode(id, size, side, side, cover = true)?.asImageBitmap()
-}
-
 /** The image of a day of History: its photo, how many streams had moved in when it was decoded, and the image, null if it could not be shown. */
 private class DayImage(val photoId: String, val movedIn: Long, val image: ImageBitmap?)
 
@@ -285,10 +272,6 @@ private fun imageSide(): Int {
     val shown: Dp = shkListItemImageSide()
     return with(LocalDensity.current) { shown.roundToPx() }
 }
-
-/** [image] as a painter, the same one while the image stays. */
-@Composable
-internal fun rememberPainter(image: ImageBitmap?): Painter? = image?.let { remember(it) { BitmapPainter(it) } }
 
 /** Room under the last row of a list, so it can scroll clear of the floating button. */
 private fun LazyListScope.roomForButton(height: Dp) {

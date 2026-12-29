@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.photos.FormPhoto
 import app.shkriuss.core.photos.Made
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoMaker
@@ -16,7 +17,6 @@ import app.shkriuss.core.photos.PhotoSource
 import app.shkriuss.core.photos.files.CopyResult
 import app.shkriuss.core.photos.files.CopyTarget
 import app.shkriuss.core.photos.files.FileState
-import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.TestSource
@@ -210,6 +210,13 @@ class ViewModelsTest {
         checkNotNull(model.choosePhotos())
         model.photosPicked(sources.toList())
         model.state.await { !it.making && it.photos.size == shown }
+    }
+
+    /** Picks one photo in a form whose work runs on the main thread, into the first place, and returns its `id`. */
+    private fun pickOneOnMain(model: MealFormViewModel): String {
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(listOf(TestSource()))
+        return model.state.awaitOnMain { !it.adding && it.photos.size == 1 }.photos.single().id
     }
 
     // Today and a day.
@@ -596,6 +603,26 @@ class ViewModelsTest {
         assertEquals(emptyList<Meal>(), shownMeals())
     }
 
+    /** The photo can be all that the user did in the form: it must not go without a question. */
+    @Test
+    fun aFormWithOnlyANewOrARemovedPhotoAsksBeforeItCloses() {
+        val soup = phone.meal("Soup", photos = listOf(phone.newPhoto()))
+        val model = openEdit(soup)
+        val stored = model.state.await { it.photos.size == 1 }.photos.single().id
+
+        pick(model, TestSource())
+        assertFalse(model.requestClose())
+        model.keepEditing()
+
+        model.removePhoto(model.state.value.photos.last().id)
+        model.removePhoto(stored)
+        assertFalse(model.requestClose())
+        model.discard()
+
+        model.state.await { it.form == null }
+        assertEquals("Nothing was saved", listOf(stored), runBlocking { repository.shownPhotosOf(soup) }.map { it.id })
+    }
+
     @Test
     fun deleteClosesTheFormAndOffersUndo() {
         val id = phone.meal("Soup")
@@ -907,7 +934,6 @@ class ViewModelsTest {
         model.removePhoto(new)
 
         model.state.await { it.photos.isEmpty() }
-        assertEquals(emptySet<String>(), model.state.value.form?.removed)
         assertTrue("Nothing changed, so nothing asks", model.requestClose())
         model.state.await { it.form == null && !it.askDiscard }
     }
@@ -1065,6 +1091,49 @@ class ViewModelsTest {
         model.save()
         model.state.await { it.form == null }
         assertEquals(1, runBlocking { repository.shownPhotosOf(shownMeals().single().id) }.size)
+    }
+
+    /** A photo that Save writes must not go, and none may come that it does not write. */
+    @Test
+    fun whileSaveWritesItsPhotosStayAndNoneIsAdded() {
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        model.openNew(null)
+        model.state.awaitOnMain { it.form != null }
+        val photo = pickOneOnMain(model)
+        lasting.close()
+
+        model.save()
+        model.removePhoto(photo)
+
+        assertFalse(model.takePhoto())
+        assertNull(model.choosePhotos())
+        lasting.open()
+        model.state.awaitOnMain { it.form == null }
+        val stored = runBlocking { repository.shownPhotosOf(shownMeals().single().id) }
+        assertEquals(listOf(photo), stored.map { it.id })
+        assertTrue(phone.store.has(photo))
+        assertFalse(repository.hasNewFiles())
+    }
+
+    /** Nothing writes them, and a new photo that stays holds up the move of the file keys until Meals starts again. */
+    @Test
+    fun theNewPhotosOfASaveThatFindsItsMealDeletedGo() {
+        val soup = phone.meal("Soup")
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        model.openEdit(checkNotNull(findMeal(soup)))
+        model.state.awaitOnMain { it.form != null }
+        pickOneOnMain(model)
+        lasting.close()
+
+        model.save()
+        runBlocking { repository.deleteMeal(soup) }
+        lasting.open()
+
+        model.state.awaitOnMain { it.form == null }
+        eventually { !repository.hasNewFiles() }
+        assertEquals(emptyList<File>(), phone.store.list())
     }
 
     @Test
@@ -1476,14 +1545,59 @@ class ViewModelsTest {
         // The saved state is written on the main thread.
         shadowOf(Looper.getMainLooper()).idle()
 
-        val back = form(saved).state.await { it.form != null }.form!!
+        val screen = form(saved).state.await { it.form != null }
+        val back = screen.form!!
 
         assertEquals("Khachapuri", back.name)
         assertEquals(12 * 60, back.minuteOfDay)
         assertEquals(DayTime(DEC_16, FIVE_PAST_ONE), back.start.dayTime)
-        assertEquals(emptyList<NewFile>(), back.newPhotos)
-        assertTrue(back.photosLost)
+        assertEquals(emptyList<FormPhoto>(), screen.photos)
+        assertTrue(screen.itsPhotos.areLost)
         assertNull(form(SavedStateHandle()).state.value.form)
+    }
+
+    /** The user can add or remove photos and type nothing after that, and Android can stop Meals at any moment. */
+    @Test
+    fun whatIsKeptForAStopFollowsThePhotosOfTheForm() {
+        val saved = SavedStateHandle()
+        val soup = phone.meal("Soup", photos = listOf(phone.newPhoto(), phone.newPhoto()))
+        val model = form(saved)
+        model.openEdit(checkNotNull(findMeal(soup)))
+        val stored = model.state.await { it.photos.size == 2 }.photos.first().id
+        fun awaitKept(lost: Boolean, choosing: Boolean = false) = eventuallyOnMain {
+            saved.get<Boolean>("meal_form_photos_lost") == lost && saved.get<Boolean>("meal_form_choosing") == choosing
+        }
+        awaitKept(lost = false)
+
+        // A stop takes the photo that the camera would give, and the photo that is being made. The answer of the picker still comes.
+        assertTrue(model.takePhoto())
+        awaitKept(lost = true)
+        model.noCameraApp()
+        model.state.await { it.canAddPhotos }
+        awaitKept(lost = false)
+        assertNotNull(model.choosePhotos())
+        awaitKept(lost = false, choosing = true)
+        canStart.value = false
+        model.photosPicked(listOf(TestSource()))
+        awaitKept(lost = true)
+        canStart.value = true
+        val new = model.state.await { !it.adding && it.photos.size == 3 }.photos.last().id
+        awaitKept(lost = true)
+        model.removePhoto(new)
+        awaitKept(lost = false)
+        model.removePhoto(stored)
+        eventuallyOnMain { saved.get<ArrayList<String>>("meal_form_removed") == arrayListOf(stored) }
+        model.state.await { it.photos.size == 1 }
+        pick(model, TestSource())
+        awaitKept(lost = true)
+
+        // Twice stopped, with no press between: the form still says that the new photo was not kept.
+        repeat(2) {
+            val back = form(saved).state.await { it.photos.size == 1 }
+            assertFalse("The removed photo", back.photos.single().id == stored)
+            assertTrue(back.itsPhotos.areLost)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
     }
 
     /** Meals leaves the screen while Save writes, the write ends, and Android stops Meals: saving the form that comes back would add the meal twice. */
@@ -1639,7 +1753,7 @@ class ViewModelsTest {
 
         val shown = back.state.await { !it.making && it.photos.size == 2 }
         assertTrue(shown.photos.all { it.isNew })
-        assertFalse(shown.form!!.photosLost)
+        assertFalse(shown.itsPhotos.areLost)
         assertNotNull("Once the answer came, a press opens the picker", back.choosePhotos())
     }
 

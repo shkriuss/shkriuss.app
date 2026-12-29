@@ -832,12 +832,13 @@ already:
 
 1. `core/money`, with the table of currencies, the typing and showing of
    amounts, the names of currencies and the currency dialog.
-2. `core/photos`, with the making of the stored photo, the folder of
-   streams, the capture file and the camera provider, the photo picker,
-   the reading and the states of a photo, the file key move, **Save a
-   copy** and the photo view. The most photos, the 2 GB and the words are
-   given by the app. The `photo` table stays in each app: Room needs it
-   in the app's database.
+2. `core/photos`, with the making of the stored photo, the photos of an
+   open form until its Save writes them, with their part of the form, the
+   folder of streams, the capture file and the camera provider, the photo
+   picker, the reading and the states of a photo, the file key move,
+   **Save a copy** and the photo view. The most photos, the 2 GB and the
+   words are given by the app. The `photo` table stays in each app: Room
+   needs it in the app's database.
 
 | Module | Change |
 |---|---|

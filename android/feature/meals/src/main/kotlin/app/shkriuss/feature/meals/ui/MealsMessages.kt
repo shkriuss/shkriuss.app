@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.PhotoViewWords
+import app.shkriuss.core.photos.PhotosSectionWords
 import app.shkriuss.core.photos.files.CopyResult
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.feature.meals.MealLimits
@@ -67,8 +68,28 @@ internal fun photoViewWords(name: String): PhotoViewWords = PhotoViewWords(
     databaseFailed = stringResource(R.string.meals_could_not_open),
     zoomIn = stringResource(R.string.meals_zoom_in),
     zoomOut = stringResource(R.string.meals_zoom_out),
-    cannotOpen = buildMap { FileState.entries.forEach { state -> photoStateText(state)?.let { put(state, it) } } },
+    cannotOpen = cannotOpenWords(),
 )
+
+/** The words of the section **Photos** of the form (docs/apps/meals/spec.md, "The meal form", point 4). */
+@Composable
+internal fun photosSectionWords(format: MealsFormat): PhotosSectionWords = PhotosSectionWords(
+    heading = stringResource(R.string.meals_photos),
+    takePhoto = stringResource(R.string.meals_take_photo),
+    choosePhotos = stringResource(R.string.meals_choose_photos),
+    adding = stringResource(R.string.meals_adding_photo),
+    lost = stringResource(R.string.meals_photos_lost),
+    open = stringResource(R.string.meals_open),
+    cannotOpen = cannotOpenWords(),
+    name = format::photoOf,
+    remove = format::removePhoto,
+    nameAndWhy = format::parts,
+)
+
+/** The words of each state of a photo that cannot be opened. */
+@Composable
+private fun cannotOpenWords(): Map<FileState, String> =
+    buildMap { FileState.entries.forEach { state -> photoStateText(state)?.let { put(state, it) } } }
 
 /**
  * The words of a photo that cannot be opened (docs/apps/meals/spec.md,

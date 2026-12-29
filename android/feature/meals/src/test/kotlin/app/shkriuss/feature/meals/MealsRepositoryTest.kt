@@ -154,6 +154,7 @@ class MealsRepositoryTest {
         assertEquals("a new meal", listOf(2), photosWhenFlushed)
         flushing.saveMeal(id, MealChanges(newPhotos = listOf(phone.newPhoto(repository = flushing))))
         assertEquals("an edited meal", listOf(2, 3), photosWhenFlushed)
+        assertFalse("Nothing holds up the move of the file keys any more", flushing.hasNewFiles())
 
         flushing.saveMeal(id, MealChanges(name = "Bean soup"))
         flushing.addMeal(NewMeal(MealKind.LUNCH, "Tea", DayTime(DEC_16, FIVE_PAST_ONE), "", emptyList()))

@@ -17,9 +17,9 @@ import app.shkriuss.core.photos.files.CopyTarget
 /**
  * The form that adds photos, as the three system screens that
  * [rememberPhotoActions] starts need it. The app's ViewModel of the form
- * implements it: the form, its queue of photos and its counts are the
- * app's (docs/apps/meals/spec.md, "Taking a photo", "Choosing photos" and
- * "Saving a copy").
+ * implements it, with [PhotoQueue] for the photos of the form and
+ * [PhotosOnScreen] for the copies (docs/apps/meals/spec.md, "Taking a
+ * photo", "Choosing photos" and "Saving a copy").
  */
 interface PhotoForm {
     /**

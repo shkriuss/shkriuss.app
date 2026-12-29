@@ -23,7 +23,8 @@ Code:
   photos, backup and restore, the recovery key and the app lock, sync,
   and the screens.
 - `android/core/photos`: the making, the encryption and the reading of
-  photos, the camera and the photo view, shared with other apps.
+  photos, the camera, the photos of an open form and the photo view,
+  shared with other apps.
 - `android/app/meals`: the app, which shows the screens.
 - What changed: [CHANGELOG.md](../../../android/app/meals/CHANGELOG.md).
 - How the modules fit together:

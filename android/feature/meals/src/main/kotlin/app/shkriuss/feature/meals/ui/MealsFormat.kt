@@ -148,6 +148,9 @@ class MealsFormat(
     /** "Photo 2 of 3": the photo at [index] among [count]. */
     fun photoOf(index: Int, count: Int): String = resources.getString(R.string.meals_photo_of, number(index + 1), number(count))
 
+    /** The button **Remove** of the photo at [index], as TalkBack reads it: "Remove photo 1". */
+    fun removePhoto(index: Int): String = resources.getString(R.string.meals_remove_photo, number(index + 1))
+
     /** A size in bytes, as Android shows sizes, in steps of 1,000: "2.4 MB", "160 MB", "2 GB", "512 B". */
     fun size(bytes: Long): String {
         val (value, unit) = scaled(bytes)
@@ -155,7 +158,7 @@ class MealsFormat(
     }
 
     /** [first] and [second] as TalkBack reads them, one after the other. */
-    private fun parts(first: String, second: String): String = resources.getString(R.string.meals_spoken_parts, first, second)
+    fun parts(first: String, second: String): String = resources.getString(R.string.meals_spoken_parts, first, second)
 
     /** [bytes] in the largest unit that keeps the value, as shown, under 1,000. */
     private fun scaled(bytes: Long): Pair<Double, SizeUnit> {
