@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.testing.TestClock
@@ -171,7 +172,7 @@ class BackupsTest {
         // On its way out of the place where the writing runs, the test's coroutines may wrap the failure in a copy of itself.
         assertTrue("$thrown", thrown === stop || thrown?.cause === stop)
         assertEquals(stop.message, thrown?.message)
-        val logged = ShadowLog.getLogs().filter { "failed.shkbackup" in it.msg.orEmpty() || "failed.shkbackup" in it.throwable.toString() }
+        val logged = ShadowLog.getLogs().filter { "failed.shkbackup" in it.msg.orEmpty() || "failed.shkbackup" in Log.getStackTraceString(it.throwable) }
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
         assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
         assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
@@ -189,7 +190,7 @@ class BackupsTest {
 
         assertEquals(ExportResult.NoKeysNow, backups.export(picked))
 
-        val logged = ShadowLog.getLogs().filter { "locked.shkbackup" in it.msg.orEmpty() || "locked.shkbackup" in it.throwable.toString() }
+        val logged = ShadowLog.getLogs().filter { "locked.shkbackup" in it.msg.orEmpty() || "locked.shkbackup" in Log.getStackTraceString(it.throwable) }
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
         assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
         assertEquals("Only the header stays", header.bytes.size.toLong(), fileOf("locked.shkbackup").length())

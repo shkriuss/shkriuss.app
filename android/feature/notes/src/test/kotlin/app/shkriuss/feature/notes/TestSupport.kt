@@ -282,16 +282,23 @@ internal fun NotesDatabase.refuseReadsOf(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
 }
 
-/** Waits up to ten seconds for a state that [condition] accepts, and returns it. */
+/**
+ * Only a fault takes this long. Each file is flushed to the disk several
+ * times, which can take long while other programs write to it, and some
+ * tests add twenty files.
+ */
+private const val WAIT_MILLIS = 60_000L
+
+/** Waits up to [WAIT_MILLIS] for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
-    withTimeout(10_000) { first(condition) }
+    withTimeout(WAIT_MILLIS) { first(condition) }
 }
 
-/** Waits up to ten seconds until [condition] is true. */
+/** Waits up to [WAIT_MILLIS] until [condition] is true. */
 internal fun eventually(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 10_000
+    val end = System.currentTimeMillis() + WAIT_MILLIS
     while (!condition()) {
-        check(System.currentTimeMillis() < end) { "Waited ten seconds in vain" }
+        check(System.currentTimeMillis() < end) { "Waited a minute in vain" }
         Thread.sleep(5)
     }
 }
@@ -342,11 +349,11 @@ internal class Held {
     /** The dispatcher: what it is given waits in a queue. */
     val dispatcher = Executor { queued.add(it) }.asCoroutineDispatcher()
 
-    /** Runs the waiting work, and the work that it gives, until [condition] is true, for up to ten seconds. */
+    /** Runs the waiting work, and the work that it gives, until [condition] is true, for up to [WAIT_MILLIS]. */
     fun runUntil(condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + 10_000
+        val end = System.currentTimeMillis() + WAIT_MILLIS
         while (!condition()) {
-            check(System.currentTimeMillis() < end) { "Waited ten seconds in vain" }
+            check(System.currentTimeMillis() < end) { "Waited a minute in vain" }
             queued.poll(5, TimeUnit.MILLISECONDS)?.run()
         }
     }
