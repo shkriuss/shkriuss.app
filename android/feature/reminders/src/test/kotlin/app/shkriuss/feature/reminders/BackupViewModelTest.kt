@@ -868,7 +868,7 @@ class BackupViewModelTest {
 
     @Test
     fun theStartOfTheAppDeletesWhatAStoppedRestorePutAside() {
-        // A restore keeps the content of the backup here, sealed, until it ends. The app was stopped before that.
+        // A restore keeps the records of the backup here, not encrypted, until it ends. The app was stopped before that.
         val putAside = File(setup.app.noBackupFilesDir, "shk-restore/a-stopped-restore/records").apply {
             checkNotNull(parentFile).mkdirs()
             writeBytes(ByteArray(1_000))
