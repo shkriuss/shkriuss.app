@@ -526,6 +526,8 @@ class ViewModelsTest {
             model.openNew()
             model.onTitleChange(title)
             model.onRepeatChange(repeat)
+            // The state can show the closed form of the round before a moment longer: seen open first, a closed form means it was saved.
+            model.openForm { it.title == title }
             model.save()
             model.state.await { it.form == null }
         }

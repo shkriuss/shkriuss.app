@@ -326,6 +326,8 @@ class ViewModelsTest {
         viewModel.open(CategoryKey(NO_CATEGORY, Kind.SPENDING))
         viewModel.state.await { screen -> screen.days.any { day -> day.rows.any { it.entry.id == bread.id } } }
         viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        // The tap closes No category. While Room's thread still brings a read, the state follows a moment later.
+        viewModel.state.await { it.key == null }
         stays { viewModel.state.value.key == null }
     }
 
