@@ -273,6 +273,29 @@ class HardwareKeyRulesTest {
         assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
     }
 
+    /** A wrong read gives a file that names another hardware key, or none. The key that the file really names is still in use. */
+    @Test
+    fun rules7And8OneWrongReadDeletesNoKey() {
+        val wrongReads = mapOf<String, (ByteArray) -> ByteArray>(
+            "another key" to TestApp::namesAnotherHardwareKey,
+            "only zeros" to { ByteArray(it.size) },
+        )
+        for ((what, wrong) in wrongReads) for (name in listOf(KeysetName.RECORD, KeysetName.RECOVERY)) for (n in 1..4) {
+            val app = appWithKeys()
+            app.open().setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+            val keys = app.hardware.existing()
+            val named = app.keyOf(name)!!
+
+            app.misreadOnce(name, n, wrong)
+            app.open()
+            assertEquals("$name, read $n gives $what, at start", keys, app.hardware.existing())
+
+            app.misreadOnce(name, n, wrong)
+            app.vault.deleteIfUnnamed(named)
+            assertEquals("$name, read $n gives $what", keys, app.hardware.existing())
+        }
+    }
+
     @Test
     fun rule4NoKeyIsMadeWhileAFileThatMayNameItsNumberCannotBeRead() {
         val app = appWithKeys()
@@ -292,6 +315,22 @@ class HardwareKeyRulesTest {
 
         app.readFails = null
         assertEquals(background(2), app.vault.newKey(HardwareKeyKind.BACKGROUND))
+    }
+
+    @Test
+    fun rule4AFileThatCannotBeReadStopsOnlyTheKindsThatItCouldName() {
+        val app = appWithKeys()
+        for (name in KeysetName.entries) for (kind in HardwareKeyKind.entries) {
+            app.unreadable = setOf(name)
+            app.open(start = false)
+            val answer = try {
+                app.hardware.lose(app.vault.newKey(kind))
+                null
+            } catch (refused: BlobException) {
+                refused.answer
+            }
+            assertEquals("$name, $kind", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW.takeIf { kind.mayWrap(name) }, answer)
+        }
     }
 
     @Test

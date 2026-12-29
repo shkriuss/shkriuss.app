@@ -281,7 +281,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * start over stopped before it wrote them into the note. Both go before
      * the note, whose bytes nothing checks and which can be unreadable. But
      * the words of such a start over do not count while they would close
-     * older files without a word ([startingOverWarnsFirst]).
+     * older files without a word ([startingOverWarnsFirst]). While nobody
+     * can tell that, this throws [BlobException].
      *
      * Without them the note says so. An app that has none, because it lost
      * its keys before it wrote notes, can still tell by the `file-key` of
@@ -292,8 +293,13 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * and shows nothing.
      */
     private fun isOfAnotherKey(derived: DerivedKeysets, looks: Map<KeysetName, Stored>, fileKeyOld: Stored): Boolean {
-        if (looks[KeysetName.BACKUP] is Stored.Open || opensAsDerived(derived, looks) && !startingOverWarnsFirst(fileKeyOld)) return false
-        vault.notedKeyId()?.let { return it !in KeysetCodec.keyIds(derived.record) }
+        if (looks[KeysetName.BACKUP] is Stored.Open) return false
+        val warnsFirst = if (opensAsDerived(derived, looks)) startingOverWarnsFirst(fileKeyOld) else true
+        if (warnsFirst == false) return false
+        vault.notedKeyId()?.let { noted ->
+            if (noted in KeysetCodec.keyIds(derived.record)) return false
+            return warnsFirst ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        }
         val fileKey = looks[KeysetName.FILE_KEY]
         val canTell = fileKey is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.FILE_KEY, fileKey)
         if (!canTell) return false
@@ -313,13 +319,23 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * their way ([mayJoin]). A damaged one can be given up. Without a note,
      * nothing tells of another recovery key. If this phone keeps a recovery
      * key, its words may be the noted ones, and the start over is offered
-     * once the user has seen that they are not. One look that fails can
-     * hide the offer, so all this is asked for twice.
+     * once the user has seen that they are not. Null while that kept key
+     * cannot be looked at. One look that fails can hide the offer, so all
+     * this is asked for twice.
      */
-    private fun startingOverWarnsFirst(fileKeyOld: Stored): Boolean {
+    private fun startingOverWarnsFirst(fileKeyOld: Stored): Boolean? {
         if (fileKeyOld !is Stored.Missing && fileKeyOld !is Stored.Damaged || vault.isNoteMissing()) return false
-        fun isOffered() = lacksWordsOnly() && setupCanBeLeft() && vault.look(KeysetName.RECOVERY) !is Stored.NotUsableNow
-        return isOffered() || isOffered()
+        fun isOffered(): Boolean? = when {
+            !lacksWordsOnly() || !setupCanBeLeft() -> false
+            vault.look(KeysetName.RECOVERY) is Stored.NotUsableNow -> null
+            else -> true
+        }
+        val answers = listOf(isOffered(), isOffered())
+        return when {
+            true in answers -> true
+            null in answers -> null
+            else -> false
+        }
     }
 
     /**
@@ -511,7 +527,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
             record == false || backup == false -> false
             looks.values.any { it is Stored.NotUsableNow } -> true
             record == null && backup == null && !noteMayName(keyId) &&
-                (fileKey != true || startingOverWarnsFirst(vault.look(KeysetName.FILE_KEY_OLD))) -> false
+                (fileKey != true || startingOverWarnsFirst(vault.look(KeysetName.FILE_KEY_OLD)) == true) -> false
             fileKey == false && !fileKeyMayBecomeOld(keyId, backup == true) -> false
             damagedAmong(looks).isEmpty() || true in listOf(record, backup, fileKey) -> true
             // None of the three opens. The note names this recovery key, or cannot be read now, or there is none.
@@ -822,8 +838,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      *
      * A kept recovery key that is damaged, or that the user saw to be
      * another one, is replaced: `finish()` copies its file to the set-aside
-     * folder first. A file that one read finds damaged and the next one
-     * does not is never replaced: this throws [BlobException] then.
+     * folder first. Two reads must find a file damaged, or its hardware key
+     * gone. One wrong read never costs a kept key.
      *
      * Returns null if there is nothing to do: the phone has no screen
      * lock, so the key cannot be kept, or this app keeps it already. If
@@ -834,7 +850,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         if (!vault.hardware.hasScreenLock()) return@locked null
         val recovery = RecoveryKeyDeriver.recoveryKeyset(listOf(recoveryKey), recoveryKey)
         require(givesOwnRecord(judged(KeysetName.RECORD), recovery)) { "The app has no keys from this recovery key" }
-        val stored = judged(KeysetName.RECOVERY)
+        val stored = judgedTwice(KeysetName.RECOVERY)
         val replacing = stored is Stored.Damaged || (stored is Stored.NeedsPrompt && isOfNoUse(stored))
         if (stored is Stored.NeedsPrompt && !replacing) return@locked null
         val judgedBlob = when {

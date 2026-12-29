@@ -461,13 +461,15 @@ destroying it.
    So the exact alias is asked for first, and the next number is taken
    if a key is there. If the Keystore cannot say, nothing is made. A
    number can come back after its key was deleted and no file names it.
-   - A keyset file that Android cannot read may name any number. So
-     nothing is made then, unless proven words are about to write over
-     that very file. The new number is then higher by 1,000 and a random
-     number below a million. The unreadable file may name a key that is
-     gone, also one that an earlier repair made this way. If a stop comes
-     in between and the file can be read again, it does not name the new
-     key.
+   - A keyset file that Android cannot read may name any number, but only
+     of the kinds of key that can wrap it. So no key of such a kind is
+     made then, unless proven words are about to write over that very
+     file. The new number is then higher by 1,000 and a random number
+     below a million. The unreadable file may name a key that is gone,
+     also one that an earlier repair made this way. If a stop comes in
+     between and the file can be read again, it does not name the new
+     key. An unreadable `recovery` stops only a new Recovery guard, and
+     holds no words back.
 5. Making, replacing and deleting hardware keys and keyset files happens
    one step at a time, under one lock in the app. A prompt that waits for
    the user does not hold that lock, so sync goes on behind it.
@@ -494,7 +496,10 @@ destroying it.
      that the phone may be full. The answer above would send the user to
      a recovery key that the app does not have.
 7. An old hardware key is deleted only after every keyset it wrapped is
-   safely stored under another key.
+   safely stored under another key. The app looks at the keyset files
+   twice before it deletes one, here and in rule 8. One wrong read can
+   show another key than the file names, and the key that the file really
+   names must not go for it.
 8. At start, the app deletes hardware keys of its own that no keyset
    file names. It does this only if it could read the header of every
    keyset file. It deletes only keys that the Keystore's list shows. A
@@ -2146,6 +2151,8 @@ a finished one lost. A user who cannot give them can start over:
      held, and start over is offered, or will be once the user has looked
      at the words that this phone keeps. The new words would close those
      files for good without a word, and start over warns first (point 3).
+     While Android cannot read that kept key, the answer is "not usable
+     now", unless the note names the new words already.
 
    Other words answer "a different recovery key", or that a file is
    damaged or cannot be read now. Where start over is not offered again,
@@ -2886,7 +2893,8 @@ constructor, and the tests pass a software one with the same byte layout.
     the app lock on or off, and after one read that fails it stays as it
     is; other words and words without a proof change nothing; a
     `file-key` without a `record` file is never written over; the number
-    of a new hardware key; a stop at each step, after which the old file
+    of a new hardware key, and which files stop one; an unreadable
+    `recovery` beside each loss, which holds no words back; a stop at each step, after which the old file
     can be read again; and every mix of whole, damaged, missing and
     unreadable files among the four, with the note and without; a note
     that cannot be read, whatever became of `record`. In

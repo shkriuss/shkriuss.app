@@ -78,22 +78,27 @@ class RepairFromMemoryTest {
     /** The key stays in memory, its files are not offered to be given up, and the next look tries again. */
     @Test
     fun aKeyThatCannotBeStoredNowIsNotGivenUp() {
+        for (name in listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD)) aKeyThatCannotBeStoredNowIsNotGivenUp(name)
+    }
+
+    private fun aKeyThatCannotBeStoredNowIsNotGivenUp(name: KeysetName) {
         val stops = mapOf<String, Pair<(TestApp) -> Unit, (TestApp) -> Unit>>(
-            "the phone is full" to Pair({ it.fillPhoneFor(KeysetName.FILE_KEY) }, { }),
-            "no copy can be made" to Pair({ it.setAsideFolder.writeText("no folder") }, { assertTrue(it.setAsideFolder.delete()) }),
+            "$name, the phone is full" to Pair({ it.fillPhoneFor(name) }, { }),
+            "$name, no copy can be made" to Pair({ it.setAsideFolder.writeText("no folder") }, { assertTrue(it.setAsideFolder.delete()) }),
         )
         for ((why, stop) in stops) {
-            val run = running()
-            val file = File(run.app.folder, "file-key")
+            val run = running(moving = name == KeysetName.FILE_KEY_OLD)
+            val file = File(run.app.folder, name.text)
             hurts.getValue("a changed byte")(file)
             val damaged = file.readBytes()
+            val isFull = "full" in why
             stop.first(run.app)
 
             assertFalse(why, run.crypto.status().let { it.filesCanBeGivenUp || it.filesStopEveryKey })
             assertArrayEquals("$why: nothing is written over", damaged, file.readBytes())
-            stop.first.takeIf { why == "the phone is full" }?.invoke(run.app)
+            if (isFull) stop.first(run.app)
             assertThrows(why, IllegalStateException::class.java) { run.crypto.setup.giveUpDamagedFileKeys() }
-            stop.first.takeIf { why == "the phone is full" }?.invoke(run.app)
+            if (isFull) stop.first(run.app)
             assertEquals(why, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { run.crypto.setup.storeDerivedKeys(recoveryKey) })
             assertNotNull("$why: the file still opens", run.crypto.files.unwrap(fileId, run.wrapped))
 

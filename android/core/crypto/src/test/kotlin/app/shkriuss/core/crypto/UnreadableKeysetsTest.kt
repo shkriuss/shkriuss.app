@@ -90,6 +90,33 @@ class UnreadableKeysetsTest {
         }
     }
 
+    /** The file of the kept recovery key can be broken too. It names no key that the words need, so it holds nothing back. */
+    @Test
+    fun anUnreadableKeptRecoveryKeyHoldsNoWordsBack() {
+        val losses = mapOf<String, (TestApp, KeysetName) -> Unit>(
+            "unreadable" to { app, name -> app.breakStorageUnder(name) },
+            "damaged" to { app, name -> damage(File(app.folder, name.text)) },
+            "missing" to { app, name -> assertTrue(File(app.folder, name.text).delete()) },
+            "without its hardware key" to { app, name -> app.hardware.lose(app.keyOf(name)!!) },
+        )
+        for ((how, lose) in losses) for (name in derived) {
+            val case = "$name is $how"
+            val fixture = appWithKeys()
+            val app = fixture.app
+            app.open().setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+            lose(app, name)
+            app.breakStorageUnder(KeysetName.RECOVERY)
+            assertTrue("$case: the screen offers the words", app.open().status().let { it.canWriteUnreadableAgain || it.needsRepair || it.keysAreMissing || it.setupIsUnfinished })
+
+            assertEquals(case, KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+
+            val crypto = app.open()
+            assertEquals(case, "a record", String(crypto.records.open(recordId, fixture.record)))
+            assertNotNull(case, crypto.files.unwrap(fileId, fixture.wrapped))
+            assertTrue(case, crypto.backups.mayMakeBackup())
+        }
+    }
+
     @Test
     fun keysFromAKeeperWriteItAgainToo() {
         for (name in derived) {
