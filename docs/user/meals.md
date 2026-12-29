@@ -334,7 +334,7 @@ own and the Sync app of shkriuss.app. It works as
   on where it stopped at a later run, once there is room.
 - If the phone cannot read one of your photos, that photo waits, and
   what you write still syncs. One case is left with Sync 1.1.0: if the
-  phone stops half way through reading a photo that sync could read
+  phone can no longer read a photo to its end that sync could read
   before, your other photos wait too. So can meals while Meals compares
   everything, as after you turned sync on. The next version of Sync fixes
   that.

@@ -37,9 +37,9 @@ checks every photo first, and says how many it had to leave out.
   its power shortly after.
 - If the phone cannot read one photo, sync no longer stops for all your
   meals and photos: that photo waits. One case is left with Sync 1.1.0:
-  if the phone stops half way through reading a photo that sync could
-  read before, your other photos wait too, and so can meals just after
-  you turned sync on. The next version of Sync fixes that.
+  if the phone can no longer read a photo to its end that sync could read
+  before, your other photos wait too, and so can meals just after you
+  turned sync on. The next version of Sync fixes that.
 - If key files of Meals go missing, for example after a fault of the
   phone's storage, the security screen now always has a button for your
   24 words, and they bring your keys back, also if the files went missing
