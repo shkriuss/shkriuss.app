@@ -420,10 +420,13 @@ Limits:
     not reach the server.
 13. If Android cannot read Sync's settings file when Sync starts, Sync
     opens on **Join a server**, although this phone has joined. Do not
-    join again. Swipe Sync away in the list of recent apps, and open it
-    again: it goes on as soon as Android can read the file. A new join
-    replaces the file. This phone is then a new device, and you remove
-    its old entry in **Devices**.
+    join again at once. Swipe Sync away in the list of recent apps, and
+    open it again. If that does not help, restart the phone. Sync goes on
+    once Android can read the file. If Sync still opens on **Join a
+    server** after the restart, the file is lost: join again. It is also
+    lost once you have begun to join again, even if you then went
+    **Back**. After you join again, this phone is a new device: remove
+    its old entry in **Devices**. Your apps keep everything.
 14. While the server cannot handle one item of an app, what comes after
     it in the same app waits too. If the item is a file, only the files
     that sync takes after it wait, and the rest of the app syncs. If it
