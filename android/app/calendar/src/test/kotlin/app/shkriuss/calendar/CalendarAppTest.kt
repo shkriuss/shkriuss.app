@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.feature.calendar.CalendarRepository
 import app.shkriuss.feature.calendar.MY_CALENDAR
 import app.shkriuss.feature.calendar.NewEvent
 import app.shkriuss.feature.calendar.Span
@@ -94,8 +97,10 @@ class CalendarAppTest {
     fun aStartTellsAndroidTheChannelAndRemovesWhatNoLongerFits() {
         val id = reminderOfTheDentist()
         assertEquals("Event reminders", device.channel("events")?.name)
-        // As if Calendar had stopped before it wrote what it shows.
+        // As if Calendar had stopped before it wrote what it shows, and right after a delete. Only the look at the screen finds it then.
         onThisPhone.edit().clear().commit()
+        val unfollowed = CalendarRepository(app.calendar.database, Clock.System, IdSource.RandomUuid)
+        checkNotNull(runBlocking { unfollowed.deleteEvent(id) })
         app.notify.start()
         eventually("the end of the notification") { device.shown(id) == null }
     }
