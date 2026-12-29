@@ -333,8 +333,11 @@ cannot allow a phone to join a server: update Notes first. It works as
   that phone syncs.
 - If your phone is full while a file comes, the file waits. Sync goes
   on where it stopped at a later run, once there is room.
-- If the phone cannot read one of your files, only that file waits. Your
-  notes and other files sync all the same.
+- If the phone cannot read one of your files, that file waits, and what
+  you write still syncs. One case is left with Sync 1.1.0: if the phone
+  stops half way through reading a file that sync could read before, your
+  other files wait too. So can notes while Notes compares everything, as
+  after you turned sync on. The next version of Sync fixes that.
 - If two of your phones hold different copies of one file, the storage of
   one of them has damaged it. Notes keeps the copy on this phone until it
   has read it, while it is open and unlocked. A good copy stays. A
@@ -666,6 +669,9 @@ Other:
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Files](#files) says how to get the
     file back from there.
+24. With Sync 1.1.0, a file that the phone cannot read to its end can hold
+    up your other files, and notes that sync still compares
+    ([Sync](#sync)).
 
 Not in version 1.1.2:
 
