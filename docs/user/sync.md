@@ -154,7 +154,7 @@ tablet, or a phone on its side, the bar is a rail along the side.
   | "Update Water." | Another phone sent data of a newer Water. |
   | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)), or Water has other words than your server ([Water](water.md#sync)). |
   | "Fetching changes", "Sending changes", "Comparing everything", "Sending files: 120 MB of 1.2 GB" or "Fetching files: 20 MB of 75 MB" | Sync is serving Water now. |
-  | "The server could not handle one item of Water. Sync tries again later." | One item or file of Water was too much work for the server. Your other apps sync all the same, and nothing is lost. Sync tries again at the next runs, and after three times every 4 hours. **Sync now** tries at once. If the line stays, look at the [known limits of the server](../self-hosting/guide.md#known-limits). |
+  | "The server could not handle one item of Water. Sync tries again later." | One item or file of Water was too much work for the server. Your other apps sync all the same, and nothing is lost. In Water, what comes after that item waits with it ([Known problems](#known-problems), point 14). Sync tries again at the next runs, and after three times every 4 hours. **Sync now** tries at once. If the line stays, look at the [known limits of the server](../self-hosting/guide.md#known-limits). |
   | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). It also shows when only deleted files wait to be taken off the server, which happens on any network ([Known problems](#known-problems)). |
   | "Comparing everything. It goes on at 04:00." | The server's share of the day for comparing is used. |
   | "Comparing everything." | Water checks each of its items against the server. |
@@ -361,7 +361,7 @@ To delete it:
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -418,6 +418,20 @@ Limits:
     If the clock was set back while Sync was open, Sync can also say
     that the certificate is not one this phone trusts, or that it could
     not reach the server.
+13. If Android cannot read Sync's settings file when Sync starts, Sync
+    opens on **Join a server**, although this phone has joined. Do not
+    join again at once. Swipe Sync away in the list of recent apps, and
+    open it again. If that does not help, restart the phone. Sync goes on
+    once Android can read the file. If Sync still opens on **Join a
+    server** after the restart, the file is lost: join again. It is also
+    lost once you have begun to join again, even if you then went
+    **Back**. After you join again, this phone is a new device: remove
+    its old entry in **Devices**. Your apps keep everything.
+14. While the server cannot handle one item of an app, what comes after
+    it in the same app waits too. If the item is a file, only the files
+    that sync takes after it wait, and the rest of the app syncs. If it
+    is anything else, the later changes and the files of the app wait.
+    Your other apps sync all the same.
 
 Not in this version:
 
