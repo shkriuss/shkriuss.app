@@ -208,7 +208,8 @@ internal object FreeTurns : UndoTurns {
  * can press something in between.
  */
 internal class StoppableWork(val onThreads: Boolean = false) : CoroutineDispatcher() {
-    private val held = LinkedBlockingQueue<Pair<CoroutineContext, Runnable>>()
+    /** What waits for [go]. Its lock also guards [isStopped]: nothing may come to the list as [go] empties it. */
+    private val held = ArrayList<Pair<CoroutineContext, Runnable>>()
 
     @Volatile
     private var isStopped = false
@@ -216,20 +217,25 @@ internal class StoppableWork(val onThreads: Boolean = false) : CoroutineDispatch
     override fun isDispatchNeeded(context: CoroutineContext): Boolean = isStopped || onThreads
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
+        val waits = synchronized(held) { isStopped.also { if (it) held += context to block } }
         when {
-            isStopped -> held += context to block
+            waits -> Unit
             onThreads -> Dispatchers.IO.dispatch(context, block)
             else -> block.run()
         }
     }
 
-    fun stop() {
-        isStopped = true
-    }
+    /** True while something waits for [go]. */
+    val isHolding: Boolean get() = synchronized(held) { held.isNotEmpty() }
+
+    fun stop() = synchronized(held) { isStopped = true }
 
     fun go() {
-        isStopped = false
-        while (true) held.poll()?.let { (context, block) -> dispatch(context, block) } ?: return
+        val waited = synchronized(held) {
+            isStopped = false
+            held.toList().also { held.clear() }
+        }
+        waited.forEach { (context, block) -> dispatch(context, block) }
     }
 }
 

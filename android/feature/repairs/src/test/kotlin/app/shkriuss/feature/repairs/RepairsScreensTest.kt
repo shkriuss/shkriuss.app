@@ -423,6 +423,17 @@ class RepairsScreensTest(onThreads: Boolean) {
     }
 
     @Test
+    fun aThingKeepsItsNameWhenTheNewOneIsEmpty() {
+        val car = repairs.addThing("Car")
+        val model = screens.thingDialog()
+        model.openRename(Thing(car, NOON, "Car"))
+        model.onNameChange(" ")
+        model.save()
+        staysSo { model.dialog.value == ThingDialog(Thing(car, NOON, "Car"), " ", NameProblem.MISSING) }
+        assertEquals("Car" to 1L, repairs.thingRow(car).let { it.name to it.changeNumber })
+    }
+
+    @Test
     fun twoPressesOnSaveAddOneThing() {
         val model = screens.thingDialog()
         model.openNew { }

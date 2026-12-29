@@ -917,6 +917,19 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     }
 
     @Test
+    fun aCostThatIsTakenAwayAfterAStopGoes() {
+        val id = repairs.add(full)
+        val before = openEdit(id).fields
+        waitUntil { saved.keptForm?.form?.fields == before }
+        startAgain { _, form ->
+            form.onCostChange("")
+            form.save()
+            waitUntilClosed(form)
+            assertEquals(full.copy(cost = null), repairs.entry(id)?.content)
+        }
+    }
+
+    @Test
     fun aFormFromLogItIsStillOneAfterAStop() {
         val old = repairs.add(full)
         openEdit(old)

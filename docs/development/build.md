@@ -2029,7 +2029,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 10 test classes with 383 tests: the schema,
+- `feature/repairs` has 10 test classes with 393 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every

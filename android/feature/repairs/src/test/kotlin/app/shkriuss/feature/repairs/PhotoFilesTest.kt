@@ -79,6 +79,19 @@ class PhotoFilesTest {
         assertEquals(setOf(stored.id, deleted.id, open.id, "${open.id}.part", idNumber(700)), repairs.streams())
     }
 
+    /** The clean-up has just read the records, and a Save is written before it goes on. The photo is reserved until then, and stored from then on. */
+    @Test
+    fun theCleanUpKeepsAPhotoThatIsStoredMeanwhile() = runBlocking {
+        val photo = repairs.newPhoto()
+        val work = StoppableWork().also { it.stop() }
+        val cleanUp = async(work, start = CoroutineStart.UNDISPATCHED) { files.removeUnneeded() }
+        waitUntil { work.isHolding }
+        repairs.add(photos = listOf(photo))
+        work.go()
+        assertTrue(cleanUp.await())
+        assertEquals(setOf(photo.id), repairs.streams())
+    }
+
     @Test
     fun aFolderThatCannotBeReadIsSweptAtTheNextStart() = runBlocking {
         repairs.writeStream(idNumber(800))

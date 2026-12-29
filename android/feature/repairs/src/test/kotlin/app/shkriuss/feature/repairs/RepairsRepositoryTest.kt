@@ -283,6 +283,16 @@ class RepairsRepositoryTest {
         assertFalse(repository.files.hasNewFiles())
     }
 
+    /** They all have one time, and their random `id`s say nothing about the order. */
+    @Test
+    fun photosOfOneSaveKeepTheirOrderWhateverTheirIdsAre() {
+        val (first, second, third) = List(3) { repairs.newPhoto() }
+        val picked = listOf(third, first, second)
+        val id = repairs.add(photos = picked)
+        assertEquals(picked.map { it.id }, repairs.entry(id)?.photos?.map { it.id })
+        assertEquals(picked.map { it.id }, runBlocking { repository.currentThing(OTHER) }.photos[id]?.map { it.id })
+    }
+
     @Test
     fun aSaveAddsAndRemovesPhotosAndTheEntryIsNeverOlder() {
         val (first, second) = List(2) { repairs.newPhoto() }
@@ -492,6 +502,17 @@ class RepairsRepositoryTest {
     }
 
     @Test
+    fun undoOfAThingBringsBackEachOfItsEntriesWithItsPhotos() {
+        val car = repairs.addThing("Car")
+        val photos = List(3) { repairs.newPhoto() }
+        val inside = photos.map { repairs.add(content(car), listOf(it)) }
+        val undo = deleteThing(car, *inside.toTypedArray())
+        assertEquals(emptyList<String>(), inside.filter(::isShown))
+        undo(undo)
+        assertEquals(photos.map { listOf(it.id) }, inside.map { id -> repairs.entry(id)?.photos?.map { it.id } })
+    }
+
+    @Test
     fun theWipeOfAThingTakesItsNameAndItsEntries() {
         val car = repairs.addThing("Car")
         val photo = repairs.newPhoto()
@@ -636,6 +657,22 @@ class RepairsRepositoryTest {
         assertEquals("Boat", repairs.thingRow(boat).name)
         assertTrue(runBlocking { repository.sweep() })
         assertEquals("Nothing to wipe pokes nobody", listOf("changed", "changed", "cut"), repairs.doneSince())
+    }
+
+    /** Another phone added it to the entry before it knew of the delete. */
+    @Test
+    fun theSweepLeavesALatePhotoOfAnEntryWhoseUndoIsOpen() {
+        val own = repairs.newPhoto()
+        val id = repairs.add(photos = listOf(own))
+        repairs.clock.advanceBy(1_000)
+        val undo = deleteEntry(id)
+        val late = PhotoEntity(RecordFields(idNumber(700), NOON + 1, NOON + 1, null), 0, id, 0, 5, SOME_KEY)
+        repairs.take(repairs.database.photos(), late)
+        repairs.writeStream(late.record.id, 5)
+        runBlocking { repository.sweep(undo.ids) }
+        undo(undo)
+        assertEquals(listOf(own.id, late.record.id), repairs.entry(id)?.photos?.map { it.id })
+        assertEquals(setOf(own.id, late.record.id), repairs.streams())
     }
 
     @Test

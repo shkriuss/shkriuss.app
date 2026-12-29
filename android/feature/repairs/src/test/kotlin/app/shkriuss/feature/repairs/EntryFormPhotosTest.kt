@@ -747,6 +747,20 @@ class EntryFormPhotosTest(onThreads: Boolean) {
     }
 
     @Test
+    fun aSaveKeepsItsNewPhotosAlsoWhenTheScreensEndBeforeItIsWritten() {
+        openNew()
+        pick(2)
+        val photos = waitForPhotos(2).map { it.id }
+        screens.work.stop()
+        model.save()
+        screens.leave()
+        screens.work.go()
+        waitUntilClosed()
+        assertEquals(photos, runBlocking { repairs.repository.currentThing(OTHER) }.photos.values.single().map { it.id })
+        staysSo { repairs.streams() == photos.toSet() }
+    }
+
+    @Test
     fun theNewPhotosOfARefusedSaveGoOnceNobodyCanSeeTheForm() {
         openNew()
         pick(2)
