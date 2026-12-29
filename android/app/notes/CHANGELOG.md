@@ -23,8 +23,9 @@ leave out.
   replaces the copy on this phone before Notes has read it. A good
   copy stays. A damaged one is replaced by the one on your server once
   Notes is open and unlocked. Before, a damaged copy could replace the
-  good one, if both phones were restored from the same backup. An older
-  version still does that on its own phone, so update them all.
+  good one, for example if one phone was restored from a backup of the
+  other. An older version still does that on its own phone, so update
+  them all.
 - Before it writes a backup, Notes now reads every attached file and
   checks that it is whole: "Checking your files". A file that is damaged,
   or that the phone cannot read, is left out and counted, and the backup
@@ -37,10 +38,13 @@ leave out.
   announced, Notes no longer adds the file: "Could not read ticket.jpg.
   Pick it again." Before, Notes kept the incomplete file without a word.
 - Notes now makes sure that files you added are in the phone's storage
-  for good before their rows stop saying "Adding". Before, they could be
-  gone if the phone lost its power shortly after.
+  for good before the last file of a pick stops saying "Adding". Before,
+  they could be gone if the phone lost its power shortly after.
 - If the phone cannot read one attached file, sync no longer stops for
-  all your notes and files. Only that file waits.
+  all your notes and files: that file waits. One case is left with Sync
+  1.1.0: if the phone stops half way through reading a file that sync
+  could read before, your other files wait too, and so can notes just
+  after you turned sync on. The next version of Sync fixes that.
 - If the phone could not look at a stored file for a moment, Notes no
   longer calls it missing or damaged.
 - If key files of Notes go missing, for example after a fault of the
@@ -67,9 +71,11 @@ leave out.
   files again. For the others, the security screen offers **Give up these
   files**: nothing can open them any more. Before, no file opened, also
   after you entered the words.
-- If a key file for files is damaged while Notes still has its key open,
-  Notes now writes the file again by itself. Before, **Give up these
-  files** could close files that still opened.
+- If a key file for files is damaged or goes missing while Notes still
+  has its key open, Notes now writes the file again by itself. Before,
+  the key could be gone once Notes was closed, and without a recovery key
+  your files then stayed closed for good. Also, **Give up these files**
+  could close files that still opened.
 - If the phone fails once to open the recovery key that it keeps, or the
   key file of the app lock, Notes now asks you to try again. Only when
   that fails too does it say that the file is damaged. Before, Notes
