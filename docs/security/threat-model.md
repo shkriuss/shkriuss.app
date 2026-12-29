@@ -362,9 +362,9 @@ What stops it:
      is not exported: only the camera app that **Take a photo** starts
      reaches it, through Android's grant of that one address for that
      one start, which Meals revokes when the camera returns. It opens
-     only the capture file, only while that run of Meals waits for the
-     camera, and only to write, or to read and write. It answers no
-     query and makes no file
+     only the capture file of a camera, only while that run of Meals
+     waits for that camera, and only to write, or to read and write. It
+     answers no query and makes no file
      ([permissions.md](permissions.md#meals-appshkriussmeals)). The
      camera app could write anything into that file: Meals reads it as
      any picked photo, through Android's image decoder, with the same
@@ -1398,11 +1398,11 @@ Status: **Partly met.**
     ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)).
   - Files and attachments are encrypted, each with its own key
     ([crypto-design.md](crypto-design.md#file-keys)).
-  - One file is not: Meals' camera file, `camera/capture.jpg`, holds the
-    photo that the camera app took, from the camera's write until Meals
-    has made the stored photo from it. With the app lock on, that waits
-    for the system prompt. If Meals is not opened again, the next start
-    removes the file
+  - Meals' camera files are not: `camera/<random UUID>.jpg`, one for each
+    open camera. Such a file holds the photo that the camera app took,
+    from the camera's write until Meals has made the stored photo from
+    it. With the app lock on, that waits for the system prompt. If Meals
+    is not opened again, the next start removes the file
     ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7;
     [data-inventory.md](data-inventory.md#meals-appshkriussmeals)).
 - MASWE-0002, sensitive data outside private storage: met. A backup file

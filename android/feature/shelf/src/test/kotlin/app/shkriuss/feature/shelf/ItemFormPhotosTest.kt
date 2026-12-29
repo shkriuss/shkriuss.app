@@ -87,6 +87,12 @@ class ItemFormPhotosTest {
         photosPicked(sources.toList())
     }
 
+    /** **Take a photo**, pressed until the camera opens, as in [pick]. */
+    private fun ItemFormViewModel.openTheCamera() {
+        awaitPhotos { it.canAdd }
+        eventually({ "The camera may not open" }) { takePhoto() }
+    }
+
     private fun pickedPhotos(count: Int): Array<PhotoSource> = Array(count) { TestSource() }
 
     /** An item with [count] photos that were made in a form. */
@@ -209,15 +215,13 @@ class ItemFormPhotosTest {
         first.awaitClosed()
         parts.isUsable.value = true
         first.openNew()
-        first.state.await { it.form != null && it.photos.canAdd }
+        first.state.await { it.form != null }
         // So do a camera that is left, one that cannot start, one whose form closes, and one of an earlier run.
-        first.takePhoto()
+        first.openTheCamera()
         first.cameraReturned(tookPhoto = false)
-        first.awaitPhotos { it.canAdd }
-        first.takePhoto()
+        first.openTheCamera()
         first.noCameraApp()
-        first.awaitPhotos { it.canAdd }
-        first.takePhoto()
+        first.openTheCamera()
         first.cancel()
         first.awaitClosed()
         first.cameraReturned(tookPhoto = true)

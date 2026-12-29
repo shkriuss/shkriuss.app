@@ -890,6 +890,8 @@ class ViewModelsTest {
 
             assertFalse("The removal has not run yet", model.takePhoto())
             assertTrue(camera.capture.exists())
+            // The screen follows a moment later: without this, what it said before the press can count below.
+            model.state.awaitOnMain { !it.canAddPhotos }
             lasting.open()
             model.state.awaitOnMain { it.canAddPhotos }
             assertFalse(camera.capture.exists())
