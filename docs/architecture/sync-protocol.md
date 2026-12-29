@@ -1867,7 +1867,9 @@ screen and unlocked
 3. A damaged stream is fetched. The app keeps a mark of its bytes, the
    first 8 bytes of their hash, and replaces just those bytes: if others
    are here once the fetched stream is checked, as after a restore, they
-   stay, and are read again.
+   stay, and are read again. The mark counts only for bytes that sync
+   read just now: when the storage fails to read them, they may be
+   others, and wait for the app again.
 4. A whole one stays for good, under its own hash. It goes to the server,
    and the phone's next version of the record names it. The version that
    is on the server is sent again with that hash only if it wins over the

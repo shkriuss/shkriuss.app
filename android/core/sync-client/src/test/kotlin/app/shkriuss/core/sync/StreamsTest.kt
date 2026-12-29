@@ -4,9 +4,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
-import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -71,16 +69,6 @@ class StreamsTest : SyncTest() {
     private suspend fun TestDevice.findsThemDamaged() = assertTrue(client.lookAtStreams { false })
 
     private suspend fun TestDevice.isDeleted(id: String): Boolean = database.attachments().find(id)?.record?.deletedAt != null
-
-    /** While [block] runs, every look at the stored stream of [id] fails, and never says that it is not there, as when a read of the storage fails. */
-    private suspend fun TestDevice.whileItsStorageFails(id: String, block: suspend () -> Unit) {
-        val stream = content.streamFile(id)
-        val away = File(temporary.newFolder(), id)
-        assertTrue(stream.renameTo(away))
-        Files.createSymbolicLink(stream.toPath(), stream.toPath())
-        block()
-        assertTrue(stream.delete() && away.renameTo(stream))
-    }
 
     @Test
     fun aStreamThatDoesNotFitItsHashOrItsLengthIsDeletedAndFetchedAgainAtMostOnceADay() = runBlocking {

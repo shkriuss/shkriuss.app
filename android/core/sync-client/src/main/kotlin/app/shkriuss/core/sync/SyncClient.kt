@@ -1191,14 +1191,15 @@ class SyncClient(
      * ones that the hash names, or others. Others, and bytes that cannot be
      * read now, count as ones that do not fit, and wait until the app has
      * read them with the file's key ([lookAtStreams]), unless it found just
-     * these damaged before. A stream that is certainly not here is only
-     * missing: it is fetched.
+     * these damaged before. Bytes that cannot be read now may be others
+     * than those, as after a restore. A stream that is certainly not here
+     * is only missing: it is fetched.
      */
     private fun compared(stream: StreamState): StreamState {
         if (!content.mayHaveStream(stream.fileId, stream.length)) return stream.copy(here = false, doesNotFit = false, damaged = null)
         val found = if (content.hasStream(stream.fileId, stream.length)) hashHere(stream.fileId) else null
         if (found != null && found == stream.hash) return stream.copy(here = true, doesNotFit = false, damaged = null, wrongAt = null)
-        val damaged = stream.damaged?.takeIf { found == null || it == StreamState.markOf(found) }
+        val damaged = stream.damaged?.takeIf { found != null && it == StreamState.markOf(found) }
         if (damaged == null) looksAskedFor.update { it + 1 }
         return stream.copy(here = false, doesNotFit = true, damaged = damaged)
     }

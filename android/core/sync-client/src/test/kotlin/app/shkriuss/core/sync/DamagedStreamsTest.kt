@@ -245,6 +245,55 @@ class DamagedStreamsTest : SyncTest() {
         assertEquals(TestDevice.sha256(other), phone.stored(id))
     }
 
+    /**
+     * The app found the stream damaged, and a restore put a good one in its place, which sync has not heard of. Then an
+     * older deletion of the file comes. It removes only bytes that were read now and are the damaged ones.
+     */
+    @Test
+    fun aStreamThatWasFoundDamagedAndCannotBeReadNowIsKeptWhenAnOlderDeletionComes() = runBlocking {
+        for (fault in listOf("opens", "reads", "looks", "none")) for (mended in listOf(true, false)) {
+            newServer()
+            val phone = device("phone $fault $mended")
+            val tablet = device("tablet $fault $mended")
+            val id = phone.addFile("photo.jpg", good).record.id
+            phone.runUntilQuiet()
+            tablet.runUntilQuiet()
+            tablet.content.streamFile(id).writeBytes(damaged(3))
+            tablet.doesNotFit(id)
+            assertEquals(listOf(id, id), tablet.look())
+            if (mended) tablet.content.streamFile(id).writeBytes(good)
+
+            clock.advanceBy(10)
+            phone.deleteFile(id)
+            phone.wipeFile(id)
+            phone.content.streamFile(id).delete()
+            phone.runUntilQuiet()
+            clock.advanceBy(10)
+            tablet.deleteFile(id)
+            tablet.attachments.restore(id)
+            when (fault) {
+                "opens" -> tablet.content.cannotOpen = setOf(id)
+                "reads" -> tablet.content.cannotRead = setOf(id)
+                "looks" -> tablet.whileItsStorageFails(id) { tablet.fetchAll() }
+            }
+            tablet.fetchAll()
+            tablet.content.cannotOpen = emptySet()
+            tablet.content.cannotRead = emptySet()
+
+            val case = "a fault of the storage: $fault, mended: $mended"
+            val stays = mended || fault != "none"
+            assertEquals(case, stays, tablet.database.attachments().find(id)?.record?.deletedAt == null)
+            assertEquals(case, stays, tablet.content.streamFile(id).exists())
+
+            // A damaged one that is still here waits for a fetch of bytes that no phone has (ADR 0050, consequence 1).
+            if (!mended) continue
+            tablet.look()
+            tablet.runUntilQuiet()
+            phone.runUntilQuiet()
+            assertEquals("$case: the file is back on every phone", TestDevice.sha256(good), phone.stored(id))
+        }
+    }
+
     /** Asks the app of [device] about its streams, with [answers] in turn. */
     private suspend fun asked(device: TestDevice, vararg answers: Boolean?): Boolean {
         val left = answers.toMutableList()
