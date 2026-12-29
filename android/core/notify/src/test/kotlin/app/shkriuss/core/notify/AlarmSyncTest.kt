@@ -647,19 +647,99 @@ class AlarmSyncTest {
     }
 
     @Test
-    fun anAlarmTheAppNamesAgainAfterALaterTimeIsHandedToItOnceMore() {
+    fun anAlarmTheAppNamesAgainAfterALaterTimeShowsAgain() {
         firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
         app.alarmsFailure = null
         appStarts()
-        assertEquals(mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
+        assertEquals(start + DAY + 9 * HOUR, android.waiting[a])
 
-        // A trip to a zone further west and back, while the app runs: its own mark went back with the clock.
+        // The app's own mark went back with the clock.
         app.forgets(a)
         androidMayHaveDroppedTheAlarms()
+        android.fireDue(clock, sync::fired)
 
-        assertEquals("the next one still comes", mapOf(a to start + DAY + 9 * HOUR), android.waiting - AlarmSync.ASK_AGAIN)
-        assertEquals(List(2) { Alarm(a, start + 9 * HOUR) }, app.handledAgain)
-        assertEquals("nothing shows twice", 1, app.handled.size)
+        assertEquals("as without the fault", List(2) { Alarm(a, start + 9 * HOUR) }, app.handled)
+        assertEquals("the next one still comes", start + DAY + 9 * HOUR, android.waiting[a])
+        assertEquals("only the start handed it over in silence", 1, app.handledAgain.size)
+    }
+
+    /** The fault, a start, a snooze of ten minutes, and [backHome]: the phone is back from a zone further west. */
+    private fun aSnoozeOutlasts(backHome: () -> Unit) {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        app.snooze(a, start + HOUR + 10 * MINUTE)
+        appChanged()
+        assertEquals(start + HOUR + 10 * MINUTE, android.waiting[a])
+
+        app.forgets(a)
+        backHome()
+        advanceBy(DAY)
+
+        // The app names it only this once more. In silence, it would never come again.
+        assertEquals(List(2) { Alarm(a, start + HOUR) }, app.handled)
+        assertEquals(1, app.handledAgain.size)
+    }
+
+    @Test
+    fun aReminderTheAppForgotAndTheUserSnoozedComesAfterATripWestAndBack() = aSnoozeOutlasts(::androidMayHaveDroppedTheAlarms)
+
+    @Test
+    fun aReminderTheAppForgotAndTheUserSnoozedComesAlsoIfTheAppStartsAgainOnTheTrip() = aSnoozeOutlasts(::appStarts)
+
+    @Test
+    fun aReminderTheAppForgotComesAsNewAfterATripAlsoIfTheAppStartsAgainOnIt() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        appStarts()
+
+        // One hour further west it is not nine yet.
+        app.zone = ZoneId.of("UTC-1")
+        androidMayHaveDroppedTheAlarms()
+        assertEquals(start + 10 * HOUR, android.waiting[a])
+        app.zone = ZoneId.of("UTC")
+        app.forgets(a)
+        appStarts()
+        android.fireDue(clock, sync::fired)
+
+        assertEquals(List(2) { Alarm(a, start + 9 * HOUR) }, app.handled)
+        assertEquals(1, app.handledAgain.size)
+        assertEquals(start + DAY + 9 * HOUR, android.waiting[a])
+    }
+
+    @Test
+    fun theNextAlarmOfAReminderTheAppForgotShowsOnceIfTheDiskStillRefuses() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        advanceBy(DAY)
+        appChanged()
+
+        app.forgets(a)
+        appStarts()
+        android.fireDue(clock, sync::fired)
+
+        assertEquals(listOf(Alarm(a, start + 9 * HOUR), Alarm(a, start + DAY + 9 * HOUR)), app.handled)
+        assertEquals(start + 2 * DAY + 9 * HOUR, android.waiting[a])
+    }
+
+    @Test
+    fun aReminderThatComesAsNewAndFailsTellsTheUserOnce() {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        app.forgets(a)
+        app.failure = IllegalStateException("the record cannot be read")
+        androidMayHaveDroppedTheAlarms()
+        android.fireDue(clock) { id ->
+            assertTrue("it fires for ever", failures.size < 2)
+            sync.fired(id)
+        }
+
+        repeat(2) { appChanged() }
+
+        assertEquals(listOf(Alarm(a, start + HOUR)), failures)
+        assertEquals(null, android.waiting[a])
     }
 
     @Test

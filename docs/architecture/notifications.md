@@ -256,13 +256,17 @@ Five more rules:
   - It never happens for an alarm that fired while the app has been
     running since: the app knows of that one, also if the disk refused
     what it wrote. An alarm that the app names even then stays done, and
-    does not go to the handler again while the app runs. Only if the app
-    went on to a later time and then names the old one again, it gets it
-    once more. That happens after a trip to a zone further west and back:
-    the app's own mark went back with the clock.
-  - The alarm stays written down as fired until the app runs the next
-    time. The disk may refuse the app's write once more, and nothing may
-    show twice then.
+    does not go to the handler again while the app runs.
+  - The alarm stays written down as fired, also when the app has gone on
+    to its next time or names none any more. The disk may refuse the
+    app's write once more, and nothing may show twice at the next start.
+  - That ends when the app then names yet another time for it, as after a
+    snooze or in another time zone, or when the app runs the next time and
+    names another time or none. If the app names the old time after that,
+    the alarm shows, as it does without this fault. That happens after a
+    trip to a zone further west and back: the app's own mark went back with
+    the clock. In silence, the reminder would be lost, and a snooze with
+    it.
   - It helps only if the app still names the alarm. Water names a
     reminder for one minute. If Water starts later than that, its next
     reminder comes at its time, but its review removes the one on screen.

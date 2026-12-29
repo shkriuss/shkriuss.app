@@ -140,6 +140,9 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
     private val lastHandled = mutableMapOf<AlarmId, Long>()
     private val done = mutableSetOf<AlarmId>()
 
+    /** For each reminder that the user snoozed, the moment it comes again. The handler ends the snooze, also when nothing shows. */
+    private val snoozedUntil = mutableMapOf<AlarmId, Long>()
+
     /** How often the app was asked for its alarms. */
     var asked = 0
 
@@ -159,18 +162,24 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
         asked++
         alarmsFailure?.let { throw it }
         return reminders.mapNotNull { reminder ->
-            when (reminder) {
-                is TestReminder.Once ->
-                    if (reminder.id in done && !keepsNamingDoneReminders) null else Alarm(reminder.id, reminder.atMillis)
-                is TestReminder.Daily -> Alarm(reminder.id, nextTimeOf(reminder))
+            val time = when (reminder) {
+                is TestReminder.Once -> if (reminder.id in done && !keepsNamingDoneReminders) null else reminder.atMillis
+                is TestReminder.Daily -> nextTimeOf(reminder)
             }
+            listOfNotNull(time, snoozedUntil[reminder.id]).minOrNull()?.let { Alarm(reminder.id, it) }
         }
+    }
+
+    /** The user snoozed the reminder [id] until [atMillis]. */
+    fun snooze(id: AlarmId, atMillis: Long) {
+        snoozedUntil[id] = atMillis
     }
 
     /**
      * What the handler wrote for [id] is gone, as when the disk refused it
-     * and the app then stopped. The app names the alarm that fired last
-     * again.
+     * and the app then stopped, or as after a trip to a zone further west
+     * and back, where the app's mark went back with the clock. The app
+     * names the alarm that fired last again. A snooze stays.
      */
     fun forgets(id: AlarmId) {
         done -= id
@@ -182,6 +191,7 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
         duringHandler(alarm)
         failure?.let { throw it }
         done += alarm.id
+        snoozedUntil -= alarm.id
         lastHandled[alarm.id] = clock.nowMillis()
     }
 
