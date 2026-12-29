@@ -922,7 +922,7 @@ What does not:
    secrets, but with a token that can write if the file asks for it
    ([working-with-claude.md](../development/working-with-claude.md#what-the-machine-account-can-still-do)).
 2. It can start workflows on `main`, create draft releases, and change a
-   draft until the owner publishes it. Two changes can get past the
+   draft until the owner publishes it. These changes can get past the
    owner's comparison:
    - Another APK, put into the draft in the moment between the comparison
      and the tap on **Publish release**, is not noticed. Such an APK is
@@ -933,6 +933,9 @@ What does not:
      begins with the same 7 characters or is set in that moment. The tag
      then points at the wrong source for good. The APK does not change
      with it. The version is released again with a higher number.
+   - `SHA256SUMS`, the mapping file and most of the notes are not
+     compared at all. A change in them is not noticed. The values to
+     trust are in the summary of the run.
 3. It can remove the protected-paths label, and edit or delete its
    comment ([protected-paths.md](protected-paths.md#what-it-does-not-protect-against)).
 4. Preview APKs are built from code that nobody has reviewed. The safety

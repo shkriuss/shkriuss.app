@@ -934,7 +934,7 @@ jobs:
             echo "5. Tap the pencil. Check that the target is this commit: \`$GITHUB_SHA\`. GitHub shows only the first 7 characters, so this finds mistakes only. Point 7 checks the whole commit."
             echo "6. Tap **Publish release**. That creates the tag."
             # refs/tags/ always names the tag, never a branch with that name.
-            echo "7. Then open this page: **[Compare the commit with the tag]($repo_url/compare/$GITHUB_SHA...refs/tags/$TAG)**. It must say that both **are identical**. If it does not, tell Claude in a session. The version is then released again with a higher number."
+            echo "7. Then open this page: **[Compare the commit with the tag]($repo_url/compare/$GITHUB_SHA...refs/tags/$TAG)**. It must say that both **are identical**. \"Is up to date with\" is not enough. If it says anything else, tell Claude in a session. The version is then released again with a higher number."
             echo
             echo "If one of points 1 to 5 does not match, or is not shown, do not publish the draft. Tell Claude in a session."
             echo
