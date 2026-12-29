@@ -267,6 +267,8 @@ Five more rules:
     trip to a zone further west and back: the app's own mark went back with
     the clock. In silence, the reminder would be lost, and a snooze with
     it.
+  - The last two points hold also for each later alarm of that reminder,
+    for as long as the app runs.
   - It helps only if the app still names the alarm. Water names a
     reminder for one minute. If Water starts later than that, its next
     reminder comes at its time, but its review removes the one on screen.

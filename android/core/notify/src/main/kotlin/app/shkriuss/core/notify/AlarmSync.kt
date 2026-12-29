@@ -35,9 +35,10 @@ internal class AlarmSync(
     private val handledHere = mutableSetOf<Alarm>()
 
     /**
-     * The alarms that this object handed to the app again ([handOverAgain]),
-     * each with the time that the app named for it last, or null if it named
-     * none. [staysFired] needs it.
+     * The alarms that this object handed to the app again ([handOverAgain]).
+     * Each has the time that it fired at last, and once the app has gone on
+     * from there, the time that the app named next, or null for none.
+     * [staysFired] needs it.
      */
     private val handedOverAgain = mutableMapOf<AlarmId, Long?>()
 
@@ -114,7 +115,8 @@ internal class AlarmSync(
      * once more, because its own mark went back with the clock, as after a
      * trip to a zone further west and back. It shows then, also in a later
      * process, as it does without the fault. Handed over in silence, it
-     * would be lost, and a snooze with it.
+     * would be lost, and a snooze with it. The same holds each time that
+     * alarm fires again in this process.
      */
     private fun staysFired(id: AlarmId, at: Long, named: Long?, now: Long): Boolean {
         if (id !in handedOverAgain) return at <= now && named == at
@@ -207,6 +209,8 @@ internal class AlarmSync(
         if (at != null && due) {
             val alarm = Alarm(id, at)
             handledHere += alarm
+            // [staysFired] notes what the app names only while the file lists "fired", so the time it has can be an old one.
+            if (id in handedOverAgain) handedOverAgain[id] = at
             try {
                 handler.onAlarm(alarm, notifications)
             } catch (_: Exception) {

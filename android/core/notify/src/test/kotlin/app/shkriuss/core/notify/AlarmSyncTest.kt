@@ -724,6 +724,43 @@ class AlarmSyncTest {
     }
 
     @Test
+    fun aLaterAlarmOfAReminderTheAppForgotShowsOnceAlsoAfterTwoTimeZones() {
+        firesAndTheAppForgetsIt(TestReminder.Daily(a, LocalTime.of(9, 0)), at = start + 9 * HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        listOf("UTC-1", "UTC-5").forEach { zone ->
+            app.zone = ZoneId.of(zone)
+            androidMayHaveDroppedTheAlarms()
+        }
+        advanceBy(5 * HOUR)
+        val both = listOf(Alarm(a, start + 9 * HOUR), Alarm(a, start + 14 * HOUR))
+        assertEquals(both, app.handled)
+
+        // The disk still refuses what the app writes, and the app stops.
+        app.forgets(a)
+        appStarts()
+        android.fireDue(clock, sync::fired)
+
+        assertEquals(both, app.handled)
+        assertEquals(start + DAY + 14 * HOUR, android.waiting[a])
+    }
+
+    @Test
+    fun anAlarmTheAppStillNamesFiresOnceAlsoIfItsReminderWasHandedOverAgainAndThenMovedTwice() {
+        firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
+        app.alarmsFailure = null
+        appStarts()
+        app.keepsNamingDoneReminders = true
+        listOf(5, 6, 7).forEach { hour ->
+            app.reminders[0] = TestReminder.Once(a, start + hour * HOUR)
+            appChanged()
+        }
+        advanceBy(DAY)
+
+        assertEquals(listOf(Alarm(a, start + HOUR), Alarm(a, start + 7 * HOUR)), app.handled)
+    }
+
+    @Test
     fun aReminderThatComesAsNewAndFailsTellsTheUserOnce() {
         firesAndTheAppForgetsIt(TestReminder.Once(a, start + HOUR), at = start + HOUR)
         app.alarmsFailure = null
