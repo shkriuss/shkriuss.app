@@ -8,7 +8,7 @@ example `app.shkriuss.catalog`.
 |---|---|---|
 | Catalog | A gallery of the shared design components and screens, for development. Most people do not need it. | Released: 0.3.0 |
 | [Water](water.md) | Log the water you drink, see how close you are to your daily goal, and get reminders during the hours you choose. The pilot app. | Released: 1.1.0 |
-| [Reminders](reminders-app.md) | Set one-time and repeating reminders with a title, and see each one as a notification at its time. | Released: 1.1.0 |
+| [Reminders](reminders-app.md) | Set one-time and repeating reminders with a title, and see each one as a notification at its time. | Released: 1.1.1 |
 | [Tasks](tasks.md) | Keep the things you have to do in lists, with a due date, a repeat and a reminder if you want them. | Released: 1.1.0 |
 | [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.1.2 |
 | [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. Water, Reminders, Tasks, Notes, Budget and Meals can sync. | Released: 1.1.1 |

@@ -283,7 +283,7 @@ Five more rules:
 | 15 minutes after the app could not name its alarms | The alarm of `core/notify` itself fires. | A sync sets all alarms again. |
 | Reboot | Every alarm is forgotten. After the first unlock, Android sends `BOOT_COMPLETED`. | `SystemEventReceiver` runs a sync that sets all alarms again. |
 | The profile of the app starts (a secondary user, Private Space unlocked) | The same as a reboot, for that profile. | The same. |
-| App update | The app is stopped, and its alarms can be lost with it. Android sends `MY_PACKAGE_REPLACED`. | The same. |
+| App update | The app is stopped, its notifications are taken off the screen, and its alarms can be lost with it. Android sends `MY_PACKAGE_REPLACED`. | The same. Nothing shows those notifications again ([what users read](../user/reminders.md#after-an-update-of-an-app)). |
 | The time changed | Android sends `TIME_SET`, and fires what is now due. | The same, and the app reviews what is on screen, with `timeChanged`. |
 | The time zone changed | Android sends `TIMEZONE_CHANGED`. | The same. The app works out its times again. |
 | "Force stop" in Android's settings | Every alarm is dropped, and the app gets no broadcast until the user opens it. | Nothing can be done. The next start of the app runs a sync. |

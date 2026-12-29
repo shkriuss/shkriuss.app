@@ -158,7 +158,9 @@ Mon, Wed, Fri". A one-time reminder has none.
 - Each reminder has its own notification. Several can show at once.
 - The next time of a reminder replaces its old notification.
 - A notification stays until you answer it, swipe it away, or it is
-  replaced.
+  replaced. When you update Reminders, Android takes it off the screen
+  too. So answer your reminders first
+  ([After an update of an app](reminders.md#after-an-update-of-an-app)).
 
 The two buttons:
 
@@ -330,6 +332,12 @@ first. It works as [in Water](water.md#sync).
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Reminders
   still shows your reminders at their time while it is locked.
+- A fault of the phone's storage can damage the small files that hold
+  Reminders' keys, or take them away. Your reminders need none of these
+  keys. But a backup does, and says "Reminders cannot use its keys now".
+  Then tap **Recovery key**: the screen says what is wrong, and has a
+  button for your 24 words, which bring the keys back
+  ([If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing)).
 
 ## If Reminders cannot open your reminders
 
@@ -455,7 +463,7 @@ this phone".
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -546,7 +554,7 @@ Other:
     before that save fails, Reminders does not say that the first save
     failed.
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Lists, due dates and checklists: they belong to Tasks. A note, a
   place, a colour or a picture: a reminder has only a title.
