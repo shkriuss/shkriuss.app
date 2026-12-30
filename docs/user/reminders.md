@@ -127,6 +127,20 @@ This is a choice for your privacy. To remind you before the first
 unlock, an app would have to keep its reminders where they can be read
 while the phone is still locked. The apps do not do that.
 
+## After an update of an app
+
+When you update an app, Android takes all its notifications off the
+screen, and the app does not show them again. Nothing in the app is lost.
+It sets its next reminders again by itself: you do not need to open it.
+
+What to do: answer the reminders on your screen before you update Water,
+Reminders or Tasks. If you did not, look here:
+
+1. **Reminders**: a one-time reminder is under **Past**. One that repeats
+   comes again at its next time.
+2. **Tasks**: the task stays under **Today** until you tick it.
+3. **Water**: nothing to look for. The next reminder comes at its time.
+
 ## In Private Space
 
 Private Space is a separate, locked part of the phone. Android has it

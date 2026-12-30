@@ -7,63 +7,83 @@ year. Its specification is
 
 ## Unreleased
 
+## 1.1.1 (2026-12-30)
+
+Released as `reminders-v1.1.1`.
+
+Answer the reminders on your screen before you update. Android takes an
+app's notifications off the screen when the app is updated. A one-time
+reminder is then under **Past**, and one that repeats comes again at its
+next time
+([After an update of an app](../../../docs/user/reminders.md#after-an-update-of-an-app)).
+
+Update Reminders on all your phones. The order does not matter: phones
+with this version and with 1.1.0 go on syncing with each other. This
+version opens the same backups as 1.1.0, also those of older versions.
+
+- If the phone's storage is full when you save a reminder, and Android
+  then stops Reminders, that reminder now shows when its time comes.
+  Before, it did not show, and nothing said so. If the phone is off at
+  that time, or not unlocked yet after a restart, the reminder can still
+  stay silent. So free some room on the phone.
+- If the storage is still full when that reminder shows, and Android then
+  stops Reminders, it now stays on screen until you answer it. Before, it
+  went away when Reminders started again.
+- If Android stops Reminders right after a reminder, while the phone's
+  storage is full and Reminders cannot read its data, that reminder now
+  stays on screen, and its next time comes when it should. Before, it went
+  away when Reminders started again, and its next time could come late.
+- If Android could not read the key files for a moment while Reminders
+  started, Reminders could delete one of them, or the keys of the phone
+  that open them. After that, the app lock could be off, a backup could
+  fail, or Reminders asked for your 24 recovery words again. Now Reminders
+  leaves them as they are.
+- If key files of Reminders are missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring your keys back, also if the files went missing
+  before this update. Before, the button was not there if the phone kept
+  the recovery key, and Reminders could offer to create a new recovery key
+  as in a new app. So if **Make a backup** says "No backup was made" each
+  time, open **Recovery key** in Settings: Reminders 1.1.0 and older
+  could, very rarely, delete such a file themselves.
+- If a key file of Reminders is damaged, your 24 words now repair it
+  also when no other key file opens. If the phone cannot read a key file
+  any more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused. This does not help if all
+  of them were damaged before this update.
+- If key files of Reminders went missing, or the phone's screen lock
+  was removed while the app lock was on, and you no longer have your
+  24 words, Reminders can now go on with a new recovery key. The
+  security screen then has the button **I do not have those words**,
+  and warns first. What you typed stays. Before, a new recovery key
+  mostly needed clearing Reminders' storage.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Reminders now asks you to try again. Only
+  when that fails too does it say that the file is damaged. Before,
+  Reminders said so at once.
+- If the phone keeps another recovery key than the one Reminders uses,
+  **Show the recovery key** now says that these are not the words of this
+  app. You can then enter the words of this app, and the phone keeps
+  those. Reminders no longer gives another app its keys from the other
+  one. This can happen only after key files went missing. Before,
+  Reminders showed those words as its own.
 - If the phone has no room left while you set up the recovery key, or
   turn the app lock on or off, Reminders now says that it did not
   work, and you can try again. Before, Reminders closed.
 - If Android cannot delete what a stopped change of a key file left
   behind, Reminders now opens all the same, and tries again at each
   start. Before, Reminders closed at each start.
-- If Android could not read the key files for a moment while Reminders
-  started, Reminders could delete one of them, or the keys of the phone
-  that open them. After that, the app lock could be off, or Reminders
-  asked for your 24 recovery words again. Now Reminders leaves them as
-  they are.
-- If you had tapped **Start empty** and the phone could not read a folder
-  for a moment, Reminders could open your reminders all the same, and put
-  them aside at a later start, with what you added since. Now Reminders
-  asks again first.
-- If key files of Reminders go missing, for example after a fault of the
-  phone's storage, the security screen now always has a button for your
-  24 words, and they bring everything back. Before, the button was not
-  there if the phone kept the recovery key, and Reminders could offer to
-  create a new recovery key as in a new app.
-- If key files of Reminders went missing, or the phone's screen lock
-  was removed while the app lock was on, and you no longer have your
-  24 words, Reminders can now go on with a new recovery key. The
-  security screen then has the button **I do not have those words**,
-  and warns first. What you typed stays. Before, a new recovery key
-  needed clearing Reminders' storage.
 - If Reminders locked while its app lock screen was open, that screen now
   asks for the system prompt again when you come back. Before, it stayed
   without a prompt and without its settings until you closed it and opened
   it again.
-- If the phone keeps another recovery key than the one Reminders uses,
-  **Show the recovery key** now says that these are not the words of this
-  app. You can then enter the words of this app, and the phone keeps
-  those. Reminders no longer uses the other one for another app. This can
-  happen only after key files went missing. Before, Reminders showed those
-  words as its own.
-- If the phone fails once to open the recovery key that it keeps, or the
-  key file of the app lock, Reminders now asks you to try again. Only
-  when that fails too does it say that the file is damaged. Before,
-  Reminders said so at once.
-- If a key file of Reminders is damaged, your 24 words now repair it
-  also when no other key file opens. If the phone cannot read a key file
-  any more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Reminders now says that it could not open your
   reminders. Before, Reminders could close without a message.
-- If Android stops Reminders right after a reminder, while the phone's
-  storage is full and Reminders cannot read its data, that reminder now
-  stays on screen, and its next time comes when it should. Before, it went
-  away when Reminders started again, and its next time could come late.
-- If the phone's storage is full when you save a reminder, and Android
-  then stops Reminders, that reminder now shows when its time comes.
-  Before, it did not show, and nothing said so.
-- If the storage is still full when that reminder shows, and Android then
-  stops Reminders, it now stays on screen until you answer it. Before, it
-  went away when Reminders started again.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Reminders could open your reminders all the same, and put
+  them aside at a later start, with what you added since. Now Reminders
+  asks again first.
 
 ## 1.1.0 (2026-12-26)
 

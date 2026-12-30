@@ -14,7 +14,7 @@ One guide per app:
   with a title, and see each one as a notification at its time.
   Everything on Upcoming, Past and Settings, the notifications, backup
   and restore, sync, the five permissions, and the known problems of
-  1.1.0. On the hub website at `/reminders/`.
+  1.1.1. On the hub website at `/reminders/`.
 - [Tasks](tasks.md): keep the things you have to do in lists, with a
   due date, a repeat and a reminder. Everything on Today, Lists and
   Settings, ticks and Undo, the notifications, backup and restore,
