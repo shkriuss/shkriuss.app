@@ -49,8 +49,8 @@ version opens the same backups as 1.1.0, also those of older versions.
 - If a key file of Reminders is damaged, your 24 words now repair it
   also when no other key file opens. If the phone cannot read a key file
   any more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused. This does not help if all
-  of them were damaged before this update.
+  again. Before, the right words were refused. This does not help if none
+  of them opened any more before this update.
 - If key files of Reminders went missing, or the phone's screen lock
   was removed while the app lock was on, and you no longer have your
   24 words, Reminders can now go on with a new recovery key. The
