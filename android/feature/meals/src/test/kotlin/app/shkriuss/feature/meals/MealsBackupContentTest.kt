@@ -1,12 +1,17 @@
 package app.shkriuss.feature.meals
 
 import android.net.Uri
+import androidx.sqlite.execSQL
+import app.shkriuss.core.backup.BackupAnswer
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.backup.BackupSummary
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.backup.NotWipedException
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
@@ -14,6 +19,7 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.testing.BeforeATransaction
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -35,6 +41,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -98,7 +105,7 @@ class MealsBackupContentTest {
      */
     private fun restoreWithoutTheCheck(phone: MealsPhone, written: ExportResult.Written, from: Uri = document): BackupStep = runBlocking {
         val backup = BackupSummary(MealsBackupContent.DATA_VERSION, written.madeAt, written.records, written.files, written.notDeleted)
-        phone.services.backups.restore(from, BackupStep.Question(LocalDateTime.MIN, meals = 0, photos = 0, backup = backup)) {}
+        phone.services.backups.restore(from, BackupStep.Question(LocalDateTime.MIN, count = 0, backup = backup)) {}
     }
 
     private fun later() = clock.advanceBy(60_000)
@@ -237,7 +244,7 @@ class MealsBackupContentTest {
         val soup = first.meal("Soup", day = DEC_16.minusDays(1))
         val large = first.mealWithBlankPhotos("Feast", 3 * 1_048_560L)
 
-        assertEquals(BackupStep.Written(meals = 3, photos = 3, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 3, files = 3, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertEquals(mealsOf(first), mealsOf(second))
@@ -277,7 +284,7 @@ class MealsBackupContentTest {
         val photos = first.photos().size
         assertTrue(photos > MealLimits.PHOTOS_AT_A_TIME)
 
-        assertEquals(BackupStep.Written(meals = many + 1L + 130, photos = 0, leftOut = photos.toLong()), backUp(first))
+        assertEquals(BackupStep.Written(count = many + 1L + 130, files = 0, leftOut = photos.toLong()), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertEquals(mealsOf(first), mealsOf(second))
@@ -293,7 +300,7 @@ class MealsBackupContentTest {
         first.store.stream(gone.record.id).delete()
         RandomAccessFile(first.store.stream(cut.record.id), "rw").use { it.setLength(it.length() - 1) }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 2), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 2), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         val restored = second.photosOf(lunch).associateBy { it.record.id }
@@ -310,7 +317,7 @@ class MealsBackupContentTest {
         // A photo made in the form and not saved yet: its stream is stored, its record is not.
         val waiting = first.newPhoto()
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), backUp(first))
         assertTrue("the backup leaves its stream alone", first.store.isWhole(waiting.id, waiting.size))
         assertEquals(BackupStep.Restored, restore(second))
 
@@ -326,7 +333,7 @@ class MealsBackupContentTest {
         // Deleted, and the phone stopped before its Undo ended: nothing is wiped yet.
         runBlocking { first.repository.deleteMeal(lunch) }
 
-        assertEquals(BackupStep.Written(meals = 0, photos = 0, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 0, files = 0, leftOut = 0), backUp(first))
         assertFalse("the stream went with the wipe", first.store.has(photo.record.id))
         assertEquals(BackupStep.Restored, restore(second))
 
@@ -336,16 +343,43 @@ class MealsBackupContentTest {
         assertTrue(wiped.record.isDeleted && MealRules.isWiped(wiped))
     }
 
+    /** A backup of [phone] stops because of a deleted record that is not wiped, before it was given anything. */
+    private fun assertNothingIsListed(phone: MealsPhone) {
+        val content = MealsBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
+        val sink = object : BackupSink by NoSink {
+            override suspend fun record(record: BackupRecord) = error("a record was listed")
+        }
+        assertThrows(NotWipedException::class.java) { runBlocking { content.list(sink) } }
+    }
+
     @Test
     fun aBackupStopsWhenADeletedRecordStillHoldsItsContent() {
+        // A meal without a photo, and a photo whose meal stays, each alone: each stops the listing until the sweep wipes it.
         val phone = phone().also { it.giveKeys() }
-        val lunch = phone.meal("Lunch")
-        runBlocking { phone.repository.deleteMeal(lunch) }
-        val content = MealsBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
+        val soup = phone.meal("Soup")
+        runBlocking { phone.repository.deleteMeal(soup) }
+        assertNothingIsListed(phone)
+        assertTrue(runBlocking { phone.repository.sweep(phone.services.snackbars) })
 
-        val listed = runCatching { runBlocking { content.list(NoSink) } }
+        val photo = phone.photosOf(phone.meal("Lunch", jpeg())).single()
+        runBlocking { RecordWriter(phone.database, phone.database.photos(), clock, IdSource.RandomUuid).markDeleted(photo.record.id) }
+        assertNothingIsListed(phone)
+    }
 
-        assertTrue("${listed.exceptionOrNull()}", listed.exceptionOrNull() is NotWipedException)
+    /** The look for what is not wiped is in the read that gives the records. An earlier look would miss this deletion. */
+    @Test
+    fun aRecordDeletedRightBeforeTheRecordsAreReadStopsTheBackup() {
+        listOf("meal", "photo").forEach { type ->
+            val driver = BeforeATransaction()
+            val phone = MealsPhone(temporary.newFolder(), clock, database = memoryDatabase(driver)).also { phones += it }
+            phone.giveKeys()
+            phone.meal("Lunch", jpeg())
+
+            driver.next = { it.execSQL("UPDATE $type SET deletedAt = updatedAt") }
+            assertNothingIsListed(phone)
+
+            assertNull("the deletion came", driver.next)
+        }
     }
 
     @Test
@@ -355,9 +389,12 @@ class MealsBackupContentTest {
         // Something that cannot be listed stands where the folder of the streams goes: the sweep cannot tell what is in it.
         phone.store.folder.deleteRecursively()
         phone.store.folder.writeBytes(ByteArray(1))
+        val left = File(phone.services.camera.folder, "left.jpg").apply { parentFile?.mkdirs() }
+        left.writeBytes(ByteArray(1))
 
         assertEquals(BackupStep.NotWiped, backUp(phone))
         assertFalse("no backup is written", TestDocuments.file(DOCUMENT_NAME).exists())
+        assertFalse("what the camera left goes all the same", left.exists())
     }
 
     @Test
@@ -371,7 +408,7 @@ class MealsBackupContentTest {
         first.store.folder.mkdirs()
         first.store.stream(PHOTO).writeBytes(stream)
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 0, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 0, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertTrue(second.photos().isEmpty())
@@ -412,7 +449,7 @@ class MealsBackupContentTest {
                 assertEquals("$why: the check refuses it, before the question", BackupStep.Unreadable, looked)
                 assertEquals("$why: a restore refuses it too", BackupStep.Unreadable, restoreWithoutTheCheck(phone, written))
             } else {
-                assertEquals("$why: a newer version made it", BackupStep.Refused(BackupRefusal.NewerVersion), looked)
+                assertEquals("$why: a newer version made it", BackupStep.Refused(BackupAnswer.NewerVersion), looked)
             }
             assertEquals("$why: nothing changes", before, phone.meals() to phone.photos())
             assertFalse("$why: no stream moves in", phone.store.has(PHOTO))
@@ -517,7 +554,7 @@ class MealsBackupContentTest {
         second.repository.streams.unlock()
 
         // Not "Nothing in Meals has changed": the meals are restored.
-        assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals(listOf("Lunch"), second.meals().map { it.name })
     }
 
@@ -594,7 +631,7 @@ class MealsBackupContentTest {
         }
         File(inTheWay, "other").writeBytes(ByteArray(1))
 
-        assertEquals(BackupStep.RestoredPhotosLeft, restore(phone))
+        assertEquals(BackupStep.RestoredFilesLeft, restore(phone))
 
         inTheWay.deleteRecursively()
         assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone))
@@ -689,7 +726,7 @@ class MealsBackupContentTest {
         val inTheWay = second.store.stream(blocked.record.id).apply { mkdirs() }
         File(inTheWay, "other").writeBytes(ByteArray(1))
 
-        assertEquals(BackupStep.RestoredPhotosLeft, restore(second))
+        assertEquals(BackupStep.RestoredFilesLeft, restore(second))
 
         assertEquals(listOf("Lunch"), second.meals().map { it.name })
         val photos = second.photos().associateBy { it.record.id }
@@ -719,7 +756,7 @@ class MealsBackupContentTest {
         second.stagingFolder.listFiles().orEmpty().forEach { it.deleteRecursively() }
         second.repository.streams.unlock()
 
-        assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals(listOf("Lunch"), second.meals().map { it.name })
         assertEquals(FileState.NOT_ON_PHONE, second.stateOf(second.photos().single()))
         assertFalse("the sweep ran", stray.exists())
@@ -764,9 +801,9 @@ class MealsBackupContentTest {
         val question = runBlocking { second.services.backups.look(document) { restoring += it } } as BackupStep.Question
         val restored = runBlocking { second.services.backups.restore(document, question) { restoring += it } }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 0), written)
-        assertEquals(1L, question.meals)
-        assertEquals(2L, question.photos)
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 0), written)
+        assertEquals(1L, question.count)
+        assertEquals(2L, question.backup.files)
         assertEquals(BackupStep.Restored, restored)
         val percents = writing.filterIsInstance<BackupStep.Writing>().map { it.percent }
         assertEquals("writing starts at 0 once the photos are counted", listOf(null, 0), percents.take(2))
@@ -807,7 +844,7 @@ class MealsBackupContentTest {
         val second = phone().also { it.giveKeys(recoveryKey) }
         assertTrue(first.keys.crypto.setup.fileKeyMoveIsPending())
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), backUp(first))
 
         assertFalse("the move ended before the backup", first.keys.crypto.setup.fileKeyMoveIsPending())
         assertEquals(BackupStep.Restored, restore(second))

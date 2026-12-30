@@ -3,12 +3,18 @@ package app.shkriuss.feature.meals
 import android.database.SQLException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
+import app.shkriuss.core.backup.FilesNotMovedInException
+import app.shkriuss.core.backup.NotWipedException
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Clock
@@ -16,8 +22,11 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.timesAreWithinLimits
+import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -28,6 +37,46 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
 import kotlinx.coroutines.sync.withLock
+
+/**
+ * What Meals says about its backups, beside its records and its photos
+ * (docs/apps/meals/spec.md, "Backup contents"). Its wipe before a backup
+ * is the sweep of [repository], which waits its turn of the snackbar
+ * ([turns]), and the removal of the photos that [camera] left; the move of
+ * its photo keys is [keyMove]; and [look] looks at every photo.
+ */
+class MealsBackup(
+    repository: MealsRepository,
+    turns: UndoTurns,
+    camera: PhotoCamera,
+    keyMove: FileKeyMove,
+    look: FilesLook,
+) : AppBackup {
+    /** The dialogs count the meals. The photos are counted beside them. */
+    override val countedType: String = MealEntity.TABLE
+
+    /**
+     * Meals stores photos. Only [FileKeyMove] ends a pending move of the
+     * file keys, once every photo key is sealed again (spec, "Before the
+     * recovery key: the file key move"). Then every photo on the phone is
+     * read to its end and checked ([FilesLook]), which waits while Meals is
+     * locked or not on the screen.
+     */
+    override val files: BackupFiles = BackupFiles.Stored(moveFileKeys = { keyMove.run() }, lookAtFiles = look::run)
+
+    /**
+     * Before a backup, Meals wipes every deleted record that is not wiped
+     * yet, removes the streams that no record needs and checkpoints the
+     * write-ahead file, as at every start, and removes the capture files
+     * that were left, also if a part of the sweep could not be done. If any
+     * of it could not be done now, no backup is made (spec, "Backup
+     * contents", point 1, and "A write fails").
+     */
+    override val wipe: BackupWipe = BackupWipe.BeforeEach {
+        val swept = repository.sweep(turns)
+        camera.removeLeftCaptures() && swept
+    }
+}
 
 /**
  * Meals' records and photos in a backup and out of one
@@ -48,7 +97,7 @@ import kotlinx.coroutines.sync.withLock
  * one that was found damaged or could not be read
  * ([FilesLook.mayGoIntoABackup]). No stream is removed while it runs: it
  * holds `MealsRepository.streams`. The wipe of the deleted records and the
- * look through every photo come before it (`MealsBackups`). A deleted
+ * look through every photo come before it ([MealsBackup]). A deleted
  * record that still holds content stops it with [NotWipedException], so a
  * backup never holds deleted content. New photos of an open form have no
  * record, so they are not in it.
@@ -68,8 +117,9 @@ import kotlinx.coroutines.sync.withLock
  * go with their meal's time, and streams that no record needs go (spec,
  * "Backup contents", point 3). If the stream of a photo did not move in,
  * the sweep still runs, and then [restore] throws
- * [PhotosNotMovedInException] if that photo is still not deleted: a photo
- * that the sweep deleted with its meal needs no stream.
+ * [FilesNotMovedInException] if that photo is still not deleted: a photo
+ * that the sweep deleted with its meal needs no stream. Those photos show
+ * "Not on this phone" or "This photo is damaged" (spec, "A write fails").
  *
  * The check of a backup runs the same checks of the records and the File
  * entries as the restore, and writes nothing ([checker]).
@@ -147,7 +197,7 @@ class MealsBackupContent(
         }
         afterRestore()
         // A photo that the sweep deleted with its meal needs no stream, and a second restore would bring none.
-        if (notMovedIn.any { needsItsStream(it) }) throw PhotosNotMovedInException()
+        if (notMovedIn.any { needsItsStream(it) }) throw FilesNotMovedInException()
     }
 
     /**
@@ -328,38 +378,6 @@ internal class MealsBackupChecks(dataVersion: Int) : BackupChecker {
         if (!mealIds.containsAll(mealsOfPhotos)) throw UnreadableBackupException("a photo whose meal is not in the backup")
     }
 }
-
-/**
- * Thrown by [MealsBackupContent.restore], and by the check of a backup
- * through [MealsBackupChecks], when a backup holds something this version
- * of Meals cannot read: another record type, a content of another length,
- * a name or note that is not UTF-8 or breaks its limits, a value or a
- * record time outside its limits, the wiped form included, a record ID
- * that is not a version 4 UUID or is there twice in one type, a photo
- * whose meal is not in the backup, or a File entry that does not fit its
- * photo. It is the third failure of docs/architecture/backup-format.md,
- * "The answers". The message names what was wrong, never what a record
- * holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Meals cannot read this backup: $reason")
-
-/**
- * Thrown by [MealsBackupContent.restore] at its end when the streams of
- * some photos that are not deleted did not move in. The restore is done:
- * its records are taken and the sweep has run. Those photos show "Not on
- * this phone", and restoring the same backup again brings them
- * (docs/apps/meals/spec.md, "A write fails"). It is no [IOException], so
- * it is never taken for a read that failed and changed nothing.
- */
-class PhotosNotMovedInException : Exception("Some photos of the restore did not move in")
-
-/**
- * Thrown by [MealsBackupContent.list] when a deleted record still holds
- * its content: the wipe before the backup did not reach it. The backup
- * stops, so it never holds deleted content (docs/apps/meals/spec.md,
- * "Backup contents", point 1).
- */
-class NotWipedException : Exception("A deleted record is not wiped yet")
 
 /**
  * The content of the two record types, as docs/apps/meals/spec.md,

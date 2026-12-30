@@ -21,6 +21,8 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.design.R as DesignR
@@ -39,7 +41,6 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
-import app.shkriuss.feature.meals.BackupStep
 import app.shkriuss.feature.meals.DayTime
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsRepository
@@ -118,6 +119,14 @@ class TestPhoto(private val bytes: ByteArray) : PhotoSource {
 /** The stream of the photo [id] goes from the phone, as after a restore that could not move it in: "Not on this phone". */
 fun removeTheStreamOf(id: String) {
     check(testApp.test.services.repository.store.stream(id).delete()) { "The stream of the test was not there" }
+}
+
+/** The last byte of the stream of the photo [id] changes, as damage on the disk would do. */
+fun damageTheStreamOf(id: String) {
+    val stream = testApp.test.services.repository.store.stream(id)
+    val bytes = stream.readBytes()
+    bytes[bytes.size - 1] = (bytes[bytes.size - 1] + 1).toByte()
+    stream.writeBytes(bytes)
 }
 
 /**
@@ -257,7 +266,7 @@ fun document(name: String, bytes: ByteArray = ByteArray(0)): Uri {
  * could be taken without them.
  */
 fun ComposeTestRule.waitForSettings() {
-    waitForText(words(R.string.meals_make_backup))
+    waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
     waitForText(words(R.string.meals_version))

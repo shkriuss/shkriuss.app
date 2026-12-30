@@ -397,7 +397,9 @@ second build must write the same mapping file, or the release stops. See
   write-ahead file, is there, and while nothing is left but the note
   that the app had a database
   ([architecture/data.md](../architecture/data.md#tests)).
-  `core/testing` also has `MergedManifestTest`, for how the app lock
+  `core/testing` also has `BeforeATransactionTest`, for what a test lets
+  happen right before a read transaction while Room and the app begin
+  transactions of their own, `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
   merged manifest of every variant, and `LauncherCheckTest`, which tries
   the check of the launcher on sample manifests, also with what must
@@ -959,7 +961,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 304 tests: the occurrences
+- `feature/reminders` has 17 test classes with 316 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1050,7 +1052,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 18 test classes with 387 tests: the dates of each
+- `feature/tasks` has 18 test classes with 402 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1822,7 +1824,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 354 tests: the schema,
+- `feature/meals` has 16 test classes with 357 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1866,11 +1868,11 @@ second build must write the same mapping file, or the release stops. See
   what TalkBack reads of a row (`MealsFormatTest`); the words of each
   snackbar and of a photo that cannot be opened (`MealsMessagesTest`);
   backup and restore and the licences (`MealsBackupContentTest`,
-  `PhotosLookTest`, `BackupViewModelTest`, `LicencesTest`); and sync
-  (`MealsSyncContentTest`). The tests of the repository, the snackbar,
-  the sweep and the ViewModels use a database in memory. Each test waits
-  for the state it expects. A trigger that aborts every write to a table
-  stands for a disk that refuses a write.
+  `PhotosLookTest`, `BackupViewModelTest`, `BackupPartsTest`,
+  `LicencesTest`); and sync (`MealsSyncContentTest`). The tests of the
+  repository, the snackbar, the sweep and the ViewModels use a database
+  in memory. Each test waits for the state it expects. A trigger that aborts
+  every write to a table stands for a disk that refuses a write.
   - The tests of backup and restore use real keys from
     `SoftwareKeysApp`, on phones of their own with Meals' real services
     (`MealsPhone`), and a second phone with the same recovery key, so
@@ -1882,24 +1884,26 @@ second build must write the same mapping file, or the release stops. See
     and photos than a backup reads at a time, a photo that is not on
     the phone, damaged or whose meal is not on the phone, which is left
     out, the new photos of an open form, which are not in it, a deleted
-    record not yet wiped, which stops a backup, every limit and rule
-    that a restore refuses, the newest edit that wins, a missing photo
-    of a meal that **Undo** brought back after the backup, a photo that
-    cannot move in, a photo that a read found damaged and that is ready
-    again once a restore brings its whole stream, also when the flush
-    after the rename fails, the sweep after a restore, the progress, and
-    the keys of photos made before the recovery key, which a backup moves
-    first so that another phone opens them.
+    meal and a deleted photo not yet wiped, each of which stops a
+    backup, also one that is deleted right before the records are read,
+    every limit and rule that a restore refuses, the newest edit that wins, a
+    missing photo of a meal that **Undo** brought back after the backup, a
+    photo that cannot move in, a photo that a read found damaged and that
+    is ready again once a restore brings its whole stream, also when the
+    flush after the rename fails, the sweep after a restore, the progress,
+    and the keys of photos made before the recovery key, which a backup
+    moves first so that another phone opens them.
   - `PhotosLookTest`, a copy of Notes' `FilesLookTest` for photos.
   - `BackupViewModelTest`: the rows of Settings, going on after the
-    recovery key with the move of the file keys done first, a backup
-    and what stops one before it is written, also a wipe that the
-    database refuses, a capture file that cannot be removed, an Undo
-    still open and photo keys that cannot
-    move yet, each answer, also photos left out, the question with when
-    the backup was made in the phone's time zone and how many meals and
-    photos it holds, a restore, also of meals saved with a clock far
-    off, and the refusals.
+    recovery key with the move of the file keys done first, a backup,
+    which lets that move go on first too, and what stops one before it
+    is written, also a wipe that the database refuses, a capture file
+    that cannot be removed, an Undo still open and photo keys that
+    cannot move yet, each answer, also photos left out, the question
+    with when the backup was made in the phone's time zone and how many
+    meals and photos it holds, a restore, also of meals saved with a
+    clock far off, and the refusals.
+  - `BackupPartsTest` is a copy of Budget's.
   - `LicencesTest` is a copy of Notes'. It also checks that no notice
     names another app of the suite.
   - `MealsSyncContentTest`, a copy of Notes' `NotesSyncContentTest`
@@ -1935,13 +1939,15 @@ second build must write the same mapping file, or the release stops. See
     restore, and the Licences list and a notice.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `MealsBackupScreensTest`, a copy of Budget's
-    `BudgetBackupScreensTest`: the rows of Backup and Security and what
-    each opens, the order of the sections, the first-need dialog, a
-    backup with a photo left out, the check of the photos before
-    anything is written, and a restore on the screen, which
-    pokes the Sync app while sync is on, a wipe that the database
-    refuses, and the Licences screen, where a notice beside the list
-    opens at its top.
+    `BudgetBackupScreensTest`: the rows of Backup and Security, also
+    while the recovery key cannot be read, and what each opens, the
+    order of the sections, the first-need dialog, also the one of sync,
+    a backup with one and with several photos left out, also one that
+    could not be checked, the check of the photos before anything is
+    written, a restore on the screen, which pokes the Sync app while
+    sync is on, one that leaves a photo out until the same backup is
+    restored again, a wipe that the database refuses, and the Licences
+    screen, where a notice beside the list opens at its top.
   - `MealsActivityTest`: the Undo of the snackbar ends when Meals
     leaves the screen, and the deleted meal is wiped, but a turn of the
     phone keeps it; the keys of photos may be made only while Meals is
@@ -2308,12 +2314,13 @@ fails or damages the reads that a test names, and counts what is open.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `BeforeATransaction` is an SQLite driver
-that runs a piece of a test right before a transaction begins, such as a
-deletion right before a backup reads the records. `rename` gives a table
-or a column another name, `refuseReadsOfShown` and `acceptReadsOfShown` do so for
-the column that every read of a screen needs, `writeTo` is a write that
-changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when
-it starts to watch the tables. `DamagedFiles.kt` writes a damaged
+that runs a piece of a test right before a read transaction begins, such
+as a deletion right before a backup reads the records. `rename` gives a
+table or a column another name, `refuseReadsOfShown` and
+`acceptReadsOfShown` do so for the column that every read of a screen
+needs, `writeTo` is a write that changes nothing, and
+`whileRoomCannotStartToWatch` lets Room fail when it starts to watch the
+tables. `DamagedFiles.kt` writes a damaged
 database file, lets SQLite find it, puts one aside, or leaves the files
 of the records, a write-ahead file or nothing of a database, for the
 `DamagedFileTest` and the screenshots of each app. `DamagedFileCheck` is

@@ -1,5 +1,6 @@
 package app.shkriuss.meals
 
+import android.app.Application
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -17,7 +18,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -38,6 +42,9 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.data.MealEntity
+import java.io.File
+import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -148,12 +155,12 @@ class MealsBackupScreensTest {
     fun withARecoveryKeyThereIsNoNoteAndTheRowsSayTheirState() {
         openSettings()
 
-        assertNotShown(words(R.string.meals_backup_note_no_key))
-        assertNotShown(words(R.string.meals_backup_note_unfinished))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
         compose.onNode(hasContentDescription("Recovery key, Set up") and hasClickAction()).assertExists()
         compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
         SECTIONS.forEach { compose.onNode(hasText(words(it))).assert(isHeading()) }
-        listOf(R.string.meals_make_backup, R.string.meals_restore_backup, R.string.meals_licences).forEach {
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, R.string.meals_licences).forEach {
             compose.onNode(hasText(words(it)) and hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         }
     }
@@ -172,15 +179,15 @@ class MealsBackupScreensTest {
     fun withNoRecoveryKeyTheNoteSaysWhenItIsSetUpAndTheRowsStayEnabled() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.meals_backup_note_no_key))).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_note_no_key))).assertExists()
         assertTrue(
             "the note is text, not a button",
-            compose.onAllNodes(hasText(words(R.string.meals_backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty(),
+            compose.onAllNodes(hasText(words(BackupR.string.backup_note_no_key)) and hasClickAction()).fetchSemanticsNodes().isEmpty(),
         )
         compose.onNode(hasContentDescription("Recovery key, Not set up")).assertExists()
         compose.onNode(hasContentDescription("App lock, Off")).assertExists()
-        compose.onNode(hasText(words(R.string.meals_make_backup)) and hasClickAction()).assertExists()
-        compose.onNode(hasText(words(R.string.meals_restore_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
     }
 
     @Test
@@ -188,13 +195,31 @@ class MealsBackupScreensTest {
     fun afterASetupThatStoppedTheNoteAndTheRowSaySo() {
         openSettings()
 
-        compose.onNode(hasText(words(R.string.meals_backup_note_unfinished))).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_note_unfinished))).assertExists()
         compose.onNode(hasContentDescription("Recovery key, Setup not finished")).assertExists()
 
-        compose.tap(R.string.meals_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_finish_title))
         compose.tap(words(SecurityR.string.sec_first_need_open_security))
         assertEquals(SecurityActivity::class.java.name, openedScreen())
+    }
+
+    /** Broken storage: Android cannot even say whether the key file is there. Then nothing says that there is no recovery key. */
+    @Test
+    fun aRecoveryKeyThatNobodyCanLookAtSaysSoAndEverythingElseShows() {
+        val record = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/record")
+        assertTrue(record.delete())
+        // Linux refuses each look at a link to itself with an error of its own, never with "not found".
+        Files.createSymbolicLink(record.toPath(), record.toPath())
+
+        openSettings()
+
+        compose.onNode(hasContentDescription("Recovery key, Could not be read now") and hasClickAction()).assertExists()
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
     }
 
     @Test
@@ -228,7 +253,7 @@ class MealsBackupScreensTest {
         twoMealsAndThreePhotos()
         openSettings(ready = "Khachapuri")
 
-        compose.tap(R.string.meals_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         assertEquals("application/octet-stream", picker.type)
@@ -236,11 +261,11 @@ class MealsBackupScreensTest {
 
         compose.theOpenedScreenCloses(scenario, document)
 
-        compose.waitForText(words(R.string.meals_backup_written_title))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         compose.onNode(hasText("The backup is written and checked. It holds 2 meals and 3 photos.")).assertExists()
         assertTrue(TestDocuments.file(BACKUP_NAME).length() > 0)
-        compose.tap(R.string.meals_ok)
-        assertNotShown(words(R.string.meals_backup_written_title))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_written_title))
     }
 
     @Test
@@ -250,13 +275,56 @@ class MealsBackupScreensTest {
         removeTheStreamOf(photo.id)
         openSettings(ready = "Khachapuri")
 
-        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
 
         compose.waitForText(
             "The backup is written and checked. It holds 1 meal and 1 photo. " +
                 "1 photo is missing or damaged on this phone, or cannot be read, and is not in this backup. " +
                 "Keep your older backups: they may still hold it.",
         )
+    }
+
+    /** One is not on the phone, and the stream of the other is damaged: both are said, and the whole photo is in the backup. */
+    @Test
+    fun aBackupSaysOfSeveralPhotosThatTheyAreNotInIt() {
+        val gone = newPhoto()
+        val damaged = newPhoto(Color.rgb(200, 60, 40))
+        seed {
+            newMeal("Khachapuri", photos = listOf(gone, newPhoto(Color.rgb(60, 140, 60))))
+            newMeal("Soup", kind = MealKind.DINNER, minute = 19 * 60, photos = listOf(damaged))
+        }
+        removeTheStreamOf(gone.id)
+        damageTheStreamOf(damaged.id)
+        openSettings(ready = "Khachapuri")
+
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+
+        compose.waitForText(
+            "The backup is written and checked. It holds 2 meals and 1 photo. " +
+                "2 photos are missing or damaged on this phone, or cannot be read, and are not in this backup. " +
+                "Keep your older backups: they may still hold them.",
+        )
+    }
+
+    @Test
+    fun aBackupThatCouldNotBeCheckedSaysAlsoHowManyPhotosAreNotInIt() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        removeTheStreamOf(photo.id)
+        openSettings(ready = "Khachapuri")
+        TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("the storage app refuses to read") }
+
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+
+        compose.waitForText(words(BackupR.string.backup_not_checked_title))
+        compose.onNode(
+            hasText(
+                "The backup is written. Meals could not read the file again to check it. " +
+                    "To check it, choose Restore a backup, pick the file, and cancel at the question. " +
+                    "1 photo is missing or damaged on this phone, or cannot be read, and is not in this backup. " +
+                    "Keep your older backups: they may still hold it.",
+            ),
+        ).assertExists()
     }
 
     /** The photos are read only while Meals is on the screen, and its gate open. */
@@ -269,7 +337,7 @@ class MealsBackupScreensTest {
         // As if Meals were away: the look waits before its first photo.
         services.onScreen(false)
         try {
-            pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+            pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
             compose.waitFor(progressBar(words(R.string.meals_backup_checking_photos), "0%"))
             assertTrue(keepsTheScreenOn())
             assertFalse("nothing is written yet", TestDocuments.file(BACKUP_NAME).exists())
@@ -277,7 +345,7 @@ class MealsBackupScreensTest {
             services.onScreen(true)
         }
 
-        compose.waitForText(words(R.string.meals_backup_writing))
+        compose.waitForText(words(BackupR.string.backup_writing))
         assertNotShown(words(R.string.meals_backup_checking_photos))
         held.countDown()
         compose.waitForText("The backup is written and checked. It holds 1 meal and 1 photo.")
@@ -290,9 +358,9 @@ class MealsBackupScreensTest {
         // As on a full disk: the wipe before the backup cannot write.
         refuseWritesTo(MealEntity.TABLE)
 
-        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
 
-        compose.waitForText(words(R.string.meals_backup_not_written_title))
+        compose.waitForText(words(BackupR.string.backup_not_written_title))
         compose.onNode(hasText(words(R.string.meals_backup_not_wiped_text))).assertExists()
         assertEquals("no file was written", 0L, TestDocuments.file(BACKUP_NAME).length())
     }
@@ -304,25 +372,25 @@ class MealsBackupScreensTest {
         TestDocuments.onOpen = { held.await() }
         assertFalse(keepsTheScreenOn())
 
-        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
-        compose.waitForText(words(R.string.meals_backup_writing))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(BackupR.string.backup_writing))
 
         assertTrue(keepsTheScreenOn())
         held.countDown()
-        compose.waitForText(words(R.string.meals_backup_written_title))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         assertFalse("not once it ended", keepsTheScreenOn())
     }
 
     @Test
     fun leavingTheFilePickerWritesNothingAndShowsNothing() {
         openSettings()
-        compose.tap(R.string.meals_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
 
         compose.theOpenedScreenCloses(scenario)
 
-        assertNotShown(words(R.string.meals_backup_writing))
-        assertNotShown(words(R.string.meals_backup_written_title))
+        assertNotShown(words(BackupR.string.backup_writing))
+        assertNotShown(words(BackupR.string.backup_written_title))
         assertEquals(0L, TestDocuments.file(BACKUP_NAME).length())
     }
 
@@ -340,12 +408,12 @@ class MealsBackupScreensTest {
         val pokes = testApp.test.syncApp.pokes
         openSettings()
 
-        compose.tap(R.string.meals_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         assertEquals("every file is offered: storage apps name the type differently", "*/*", picker.type)
         compose.theOpenedScreenCloses(scenario, document)
 
-        compose.waitForText(words(R.string.meals_restore_question_title))
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         compose.onNode(
             // The date is in the phone's format; the test's phone is set to American English.
             hasText(
@@ -353,14 +421,14 @@ class MealsBackupScreensTest {
                     "A restore cannot undo a deletion or an edit you made after the backup.",
             ),
         ).assertExists()
-        compose.onNode(hasText(words(R.string.meals_cancel)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_cancel)) and hasClickAction()).assertExists()
 
-        compose.tap(R.string.meals_restore)
+        compose.tap(BackupR.string.backup_restore)
 
-        compose.waitForText(words(R.string.meals_restored_title))
-        compose.onNode(hasText(words(R.string.meals_restored_text))).assertExists()
-        compose.tap(R.string.meals_ok)
-        assertNotShown(words(R.string.meals_restored_title))
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.onNode(hasText(words(BackupR.string.backup_restored_text))).assertExists()
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_restored_title))
         assertEquals(listOf("Khachapuri", "Soup"), storedNames())
         compose.waitUntil(5_000) { pokes.get() == 2 }
         // Settings and Today show them at once: they read the database through a flow.
@@ -379,15 +447,46 @@ class MealsBackupScreensTest {
         val streams = testApp.test.services.repository.streams
         runBlocking { streams.lock() }
         try {
-            pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
-            compose.tap(R.string.meals_restore)
-            compose.waitFor(progressBar(words(R.string.meals_backup_restoring), "100%"))
+            pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
+            compose.tap(BackupR.string.backup_restore)
+            compose.waitFor(progressBar(words(BackupR.string.backup_restoring), "100%"))
             assertTrue(keepsTheScreenOn())
         } finally {
             streams.unlock()
         }
-        compose.waitForText(words(R.string.meals_restored_title))
+        compose.waitForText(words(BackupR.string.backup_restored_title))
         assertFalse(keepsTheScreenOn())
+    }
+
+    /** A folder stands where the stream of the photo goes, so the photo cannot move in. */
+    @Test
+    fun aRestoreThatLeftAPhotoOutSaysSoAndTheSameBackupBringsItLater() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        writeABackup()
+        val stream = testApp.test.services.repository.store.stream(photo.id)
+        removeTheStreamOf(photo.id)
+        assertTrue(File(stream, "in the way").mkdirs())
+        openSettings(ready = "Khachapuri")
+
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
+        compose.tap(BackupR.string.backup_restore)
+
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.onNode(
+            hasText(
+                "For every record, the newest edit stays. " +
+                    "Some photos could not be moved in. Restore the same backup again to bring them.",
+            ),
+        ).assertExists()
+        compose.tap(BackupR.string.backup_ok)
+
+        assertTrue(stream.deleteRecursively())
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.onNode(hasText(words(BackupR.string.backup_restored_text))).assertExists()
+        assertTrue("the photo is back", stream.isFile)
     }
 
     @Test
@@ -398,16 +497,16 @@ class MealsBackupScreensTest {
         (testApp as UnlockedMealsApp).startOnAPhoneWithNoData()
         openSettings()
 
-        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
-        compose.waitForText(words(R.string.meals_restore_question_title))
-        compose.tap(R.string.meals_cancel)
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+        compose.tap(BackupR.string.backup_cancel)
 
-        assertNotShown(words(R.string.meals_restore_question_title))
+        assertNotShown(words(BackupR.string.backup_restore_question_title))
         // A restore would take a moment: nothing comes for a second.
         val end = System.currentTimeMillis() + 1_000
         while (System.currentTimeMillis() < end) {
             compose.waitForIdle()
-            assertNotShown(words(R.string.meals_restored_title))
+            assertNotShown(words(BackupR.string.backup_restored_title))
             assertEquals(emptyList<String>(), storedNames())
             Thread.sleep(50)
         }
@@ -418,12 +517,12 @@ class MealsBackupScreensTest {
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
 
-        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
 
-        compose.waitForText(words(R.string.meals_refused_not_a_backup_title))
-        compose.onNode(hasText(words(R.string.meals_refused_not_a_backup_text))).assertExists()
-        compose.tap(R.string.meals_ok)
-        assertNotShown(words(R.string.meals_refused_not_a_backup_title))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
+        compose.onNode(hasText(words(BackupR.string.backup_refused_not_a_backup_text, "Meals"))).assertExists()
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_refused_not_a_backup_title))
     }
 
     // The recovery key when first needed.
@@ -433,7 +532,7 @@ class MealsBackupScreensTest {
     fun aBackupWithNoRecoveryKeyAsksFirstAndGoesOnToTheFilePickerWithoutAnotherTap() {
         openSettings()
 
-        compose.tap(R.string.meals_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         compose.onNode(hasText(words(SecurityR.string.sec_first_need_backup_text))).assertExists()
         // A key made in another app, such as Water, is entered with "I already have one".
@@ -449,14 +548,14 @@ class MealsBackupScreensTest {
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
         compose.waitFor(hasContentDescription("Recovery key, Set up"))
-        assertNotShown(words(R.string.meals_backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
     }
 
     @Test
     @Config(application = NewMealsApp::class)
     fun aKeyOfAnotherAppIsEnteredWithIAlreadyHaveOneAndLeavingTheFlowLeavesSettingsAsItWas() {
         openSettings()
-        compose.tap(R.string.meals_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         compose.tap(words(SecurityR.string.sec_first_need_have_one))
         assertEquals(EnterRecoveryKeyActivity::class.java.name, openedScreen())
@@ -473,7 +572,7 @@ class MealsBackupScreensTest {
     fun aRestoreWithNoRecoveryKeyAsksForTheWordsAndGoesOnToTheFilePicker() {
         openSettings()
 
-        compose.tap(R.string.meals_restore_backup)
+        compose.tap(BackupR.string.backup_restore_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_enter_title))
         assertNotShown(words(SecurityR.string.sec_first_need_create))
         assertNotShown(words(SecurityR.string.sec_first_need_other_app))
@@ -498,6 +597,28 @@ class MealsBackupScreensTest {
 
         assertNotShown(words(SecurityR.string.sec_first_need_set_up_title))
         assertNull(scenario.openedForResult())
+    }
+
+    /** Turning sync on belongs to the section "Sync": Meals goes on there, and not with a backup. */
+    @Test
+    @Config(application = NewMealsApp::class)
+    fun syncWithNoRecoveryKeyAsksFirstThenTurnsOnWithoutAnotherTap() {
+        openSettings()
+
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        compose.tap(words(SecurityR.string.sec_first_need_create))
+        assertEquals(CreateRecoveryKeyActivity::class.java.name, openedScreen())
+        // The screen of core/security covers Meals, which so starts again after it.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        giveTheAppARecoveryKey()
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.theOpenedScreenCloses(scenario)
+
+        compose.waitUntil(30_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == true } }
+        compose.waitFor(hasContentDescription("Recovery key, Set up"))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNull("no file picker opens", scenario.openedForResult())
     }
 
     // Licences.
@@ -570,7 +691,7 @@ class MealsBackupScreensTest {
         /** The sections of Settings, in their order. */
         val SECTIONS = listOf(
             R.string.meals_section_photos,
-            R.string.meals_section_backup,
+            BackupR.string.backup_section,
             SyncR.string.appsync_section,
             R.string.meals_section_security,
             R.string.meals_section_about,

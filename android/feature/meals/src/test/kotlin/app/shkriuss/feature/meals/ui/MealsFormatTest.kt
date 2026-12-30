@@ -6,7 +6,6 @@ import app.shkriuss.feature.meals.DaySummary
 import app.shkriuss.feature.meals.Meal
 import app.shkriuss.feature.meals.MealKind
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -101,14 +100,6 @@ class MealsFormatTest {
 
     @Test
     fun countsAreInThePhonesNumberFormat() {
-        assertEquals("12,345", format.count(12_345L))
-    }
-
-    @Test
-    fun whenABackupWasMadeIsTheLongDateAndTheClock() {
-        val us = MealsFormat(resources, Locale.US, is24Hour = false)
-
-        assertEquals("16 December 2026, 13:05", format.madeAt(LocalDateTime.of(2026, 12, 16, 13, 5)))
-        assertEquals("December 16, 2026, 1:05 PM", us.madeAt(LocalDateTime.of(2026, 12, 16, 13, 5)))
+        assertEquals("12,345", format.number(12_345))
     }
 }
