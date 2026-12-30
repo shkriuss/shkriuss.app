@@ -203,6 +203,9 @@ buttons, **Done** and **Snooze 10 min**. A done task has no reminder.
 4. On the lock screen, a button first asks you to unlock the phone.
 5. A button works once, and only on the newest notification of its
    task.
+6. When you update Tasks, Android takes its reminders off the screen. The
+   tasks stay under **Today**. So answer your reminders first
+   ([After an update of an app](reminders.md#after-an-update-of-an-app)).
 
 A tap on the notification opens Tasks, after the app lock, on the task's
 list with the task open. If you deleted the task, Tasks opens on
@@ -371,6 +374,12 @@ cannot allow a phone to join a server: update Tasks first. It works as
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Tasks still
   shows your reminders at their time while it is locked.
+- A fault of the phone's storage can damage the small files that hold
+  Tasks' keys, or take them away. Your tasks need none of these keys. But
+  a backup does, and says "Tasks cannot use its keys now". Then tap
+  **Recovery key**: the screen says what is wrong, and has a button for
+  your 24 words, which bring the keys back
+  ([If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing)).
 
 ## If the file with your tasks is damaged
 
@@ -490,7 +499,7 @@ or in a backup, and that no file in Notes and no photo in Meals says
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -605,7 +614,7 @@ Other:
     before that save fails, Tasks does not say that the first save
     failed.
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Subtasks, checklists, a note on a task, priorities, tags, an order you
   choose by hand, colours or icons for lists, archived lists, search and
