@@ -9,7 +9,7 @@ One guide per app:
 - [Water](water.md): log the water you drink, see how close you are to
   your daily goal, and get reminders. Everything on Today, History and
   Settings, backup and restore, sync, the five permissions, and the
-  known problems of 1.1.0. On the hub website at `/water/`.
+  known problems of 1.1.1. On the hub website at `/water/`.
 - [Reminders](reminders-app.md): set one-time and repeating reminders
   with a title, and see each one as a notification at its time.
   Everything on Upcoming, Past and Settings, the notifications, backup

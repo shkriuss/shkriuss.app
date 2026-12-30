@@ -14,8 +14,8 @@ android {
     defaultConfig {
         applicationId = "app.shkriuss.water"
         // Follows from versionName by the rule in ADR 0021. CI checks it.
-        versionCode = 10100900
-        versionName = "1.1.0"
+        versionCode = 10101900
+        versionName = "1.1.1"
     }
 }
 

@@ -5,12 +5,12 @@ paper. With it you can read your backups and your synced data, and set
 up the apps on a new phone.
 
 Water, Reminders, Tasks, Notes, Budget and Meals have these screens.
-This page describes the newest ones. Notes and Budget have them from
-version 1.1.2 on, Reminders and Tasks from version 1.1.1 on, Meals from
-version 1.0.1 on, and Water from its next version on. Until then, Water
-can have no button for the words when a key file is missing, and **I do
-not have those words** shows only after a setup that stopped half way.
-Nothing that you typed is lost then: wait for the update of Water.
+This page describes the newest ones. Water, Reminders and Tasks have them
+from version 1.1.1 on, Notes and Budget from version 1.1.2 on, and Meals
+from version 1.0.1 on. An older version can have no button for the words
+when a key file is missing, and shows **I do not have those words** only
+after a setup that stopped half way. Nothing that you typed is lost then:
+update the app.
 
 Where they are: open the app's **Settings**. Under **Security**, tap
 **Recovery key**. That opens the app's security screen. The row says
