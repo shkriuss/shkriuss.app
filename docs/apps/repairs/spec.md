@@ -337,7 +337,9 @@ who sees the text. Differences:
    not stored, Things.
 4. The review at every start removes a notification when its entry is
    deleted, not stored or has no next one, and when its time is not the
-   entry's `showing`.
+   entry's `showing`. With no mark for its reminder number on this phone,
+   a time that is the moment of its next one counts as `showing`: the
+   storage may have refused what was written as it showed.
 
 | Channel | Value |
 |---|---|

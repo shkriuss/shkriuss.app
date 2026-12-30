@@ -29,6 +29,8 @@ Not released yet.
   comes late and says "Missed". **Remind me tomorrow** on it brings it
   back a day later at the same time. It goes when you change, log or
   delete the next one. **Undo** of a delete brings the reminder back too.
+- A reminder on screen stays until you answer it, also if the phone's
+  storage was full and Android stopped Repairs meanwhile.
 - A reminder shows what was done and the name of the thing. With the app
   lock on, it shows neither.
 - The reminders wait for the screens: nothing can be typed yet, no screen

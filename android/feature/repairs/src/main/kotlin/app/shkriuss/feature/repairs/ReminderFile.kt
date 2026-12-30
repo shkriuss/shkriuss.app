@@ -23,11 +23,17 @@ internal class ReminderFile(private val preferences: SharedPreferences) {
     /** What counts now, also what the disk refused. */
     private var states: Map<String, ReminderState> = read()
 
+    /** What the disk held when Repairs started. */
+    private val atTheStart: Map<String, ReminderState> = states
+
     /** What the disk holds, or null after it refused a write: it may hold either then. */
     private var onDisk: Map<String, ReminderState>? = states
 
     /** What is known of the entry [id], whatever its reminder number is now. */
     fun stored(id: String): ReminderState? = states[id]
+
+    /** What was known of the entry [id] when Repairs started, whatever was written since. */
+    fun storedAtTheStart(id: String): ReminderState? = atTheStart[id]
 
     /** What counts of the entry [id] while its reminder number is [number]. */
     fun stateOf(id: String, number: Long): ReminderState = states[id]?.takeIf { it.number == number } ?: ReminderState(number)

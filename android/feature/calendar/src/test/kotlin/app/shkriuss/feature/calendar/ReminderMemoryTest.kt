@@ -120,7 +120,7 @@ internal fun onDisk(): ReminderMemory {
         stored.takeIf { it.exists() }?.copyTo(File(folder, "$copy.xml"))
         ReminderMemory(context.getSharedPreferences(copy, Context.MODE_PRIVATE))
     } else {
-        val other = File(context.dataDir, "$copy.xml").also { stored.copyTo(it) }
+        val other = File(context.dataDir, "$copy.xml").also { if (stored.exists()) stored.copyTo(it) }
         val constructor = Class.forName("android.app.SharedPreferencesImpl").getDeclaredConstructor(File::class.java, Int::class.javaPrimitiveType)
         ReminderMemory(constructor.apply { isAccessible = true }.newInstance(other, 0) as SharedPreferences)
     }

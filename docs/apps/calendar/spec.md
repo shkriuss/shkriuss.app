@@ -544,7 +544,9 @@ the text. Differences:
 4. The review at every start removes a notification when its item is not
    shown any more, has no reminders, or when its time is not the item's
    `showing`; and when the occurrence it is about is gone, changed or
-   cancelled.
+   cancelled. With no mark for the item's timing key on this phone, a time
+   that is one of its reminders counts as `showing`: the storage may have
+   refused what was written as it showed.
 
 | Channel | Value |
 |---|---|
