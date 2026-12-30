@@ -492,7 +492,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 17 test classes with 163 tests. They are the items of
+- `core/backup` has 17 test classes with 170 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -538,13 +538,17 @@ second build must write the same mapping file, or the release stops. See
     app names, that a restore is not cut when its screen goes away, that
     an app without files never takes a backup that holds one, and that a
     pending move of the file keys ends only once the app has its keys
-    from a recovery key.
+    from a recovery key. In an app that wipes, the wipe comes before the
+    first record is read. No backup is made if the app says that it may
+    not go on, if the database refuses the wipe, or if a read of the
+    records finds a deleted one that is not wiped, also one that was
+    deleted while the backup is written.
   - `BackupViewModelTest` checks which dialog shows while a backup, a
     look and a restore work and once they have ended, that no tap
-    changes anything meanwhile, that a restore takes only the file that
-    was picked last and not after **Cancel**, and what opens once the
-    recovery key is there: only after the keys were read, and one screen
-    at a time.
+    changes anything meanwhile, also while the app wipes, that a restore
+    takes only the file that was picked last and not after **Cancel**,
+    and what opens once the recovery key is there: only after the keys
+    were read, and one screen at a time.
   - `BackupWordsTest` shows each dialog of a backup and a restore in a
     made-up app, "Lists", and compares every word, what each button
     does, and the numbers, dates and times in the phone's language and
@@ -1647,7 +1651,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 262 tests: the schema,
+- `feature/budget` has 16 test classes with 269 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1708,17 +1712,22 @@ second build must write the same mapping file, or the release stops. See
     wrote. They write and read backups through `TestDocuments`.
   - `BudgetBackupContentTest` checks the bytes of the spec's example,
     of no category, of no limit and of the wiped forms, names and notes
-    at their limits, the order of the records, a deleted record not yet
-    wiped, which stops a backup, more entries than a backup reads at a
-    time, every limit and rule that a restore refuses, the newest edit
-    that wins, the sweep after a restore, and a whole backup that comes
-    back on another phone.
+    at their limits, the order of the records, a deleted record of each
+    type not yet wiped, which stops a backup, also one that is deleted
+    right before the records are read, more entries than a backup reads
+    at a time, every limit and rule that a restore refuses, the newest
+    edit that wins, the sweep after a restore, and a whole backup that
+    comes back on another phone.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the
-    database refuses and an Undo still open, each answer, the question
-    with when the backup was made in the phone's time zone, a restore,
-    and the refusals.
+    database refuses and an Undo still open, but not a write-ahead file
+    that could not be cut, a wipe that waits for a deletion whose Undo
+    does not show yet, each answer, the question with when the backup
+    was made in the phone's time zone, a restore, and the refusals. The
+    screens of the app open the file picker only once the keys were
+    read, and a start deletes what a stopped restore put aside.
+  - `BackupPartsTest` is a copy of Tasks'.
   - `LicencesTest` is a copy of Tasks'. It also checks that no notice
     names another app of the suite.
   - `BudgetSyncContentTest` sends a phone's categories, entries, limits

@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
@@ -94,7 +95,7 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
     LimitDialogContent(models)
     CategoryDialogContent(models)
     CurrencyDialogContent(models.currencyDialog)
-    BackupFlow(models.backup, models.sync, firstNeed)
+    BackupFlow(models.backup, firstNeed, BudgetBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

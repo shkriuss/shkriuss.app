@@ -123,6 +123,8 @@ private fun wordsOf(step: BackupStep, words: BackupWords): Pair<String, String> 
         BackupStep.WrittenNotUsable -> titleAndText(R.string.backup_not_usable_title, R.string.backup_not_usable_text, app)
         BackupStep.WrittenNotChecked -> titleAndText(R.string.backup_not_checked_title, R.string.backup_not_checked_text, app)
         BackupStep.NotWritten -> titleAndText(R.string.backup_not_written_title, R.string.backup_not_written_text, app)
+        // The title of a backup that was not written, with the app's words for why.
+        BackupStep.NotWiped -> titleAndText(R.string.backup_not_written_title, words.notWiped ?: R.string.backup_not_written_text, app)
         BackupStep.NoKeys -> titleAndText(R.string.backup_no_keys_title, R.string.backup_no_keys_text, app)
         BackupStep.Restored -> titleAndText(R.string.backup_restored_title, R.string.backup_restored_text, app)
         is BackupStep.Refused -> wordsOf(step.answer, app)

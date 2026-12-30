@@ -1,5 +1,7 @@
 package app.shkriuss.core.backup
 
+import android.database.SQLException
+
 /**
  * What only the app knows about its backups, beside its records
  * ([BackupContent]). Each app that uses [BackupRunner] implements it once.
@@ -45,9 +47,6 @@ sealed interface BackupFiles {
 /**
  * What an app wipes before a backup, so that no deleted content goes into
  * it.
- *
- * There is one answer so far, so an app that wipes cannot use
- * [BackupRunner] yet.
  */
 sealed interface BackupWipe {
     /**
@@ -58,4 +57,26 @@ sealed interface BackupWipe {
      * what the user deleted.
      */
     data object None : BackupWipe
+
+    /**
+     * The app wipes the content of what was deleted. [wipe] does it once
+     * more before each backup, for every deleted record that is not wiped
+     * yet, because a stop or a full disk may have kept an earlier wipe from
+     * it. [BackupRunner] calls it before the backup reads its first record,
+     * off the main thread.
+     *
+     * [wipe] says whether the backup may go on. An app can tell more than
+     * whether its records are wiped, and what that means is its own
+     * decision. Budget, for one, goes on when the write-ahead file could
+     * not be cut to zero: what a backup holds is read from the records, not
+     * from the files of the database. If the database refuses the wipe, it
+     * throws the [SQLException], and no backup is made.
+     *
+     * This alone does not keep deleted content out of a backup: [wipe]
+     * leaves alone what an Undo may still bring back, and a record can be
+     * deleted right after it. So the app's [BackupContent.list] looks
+     * again, in the read that gives the records, and stops the backup with
+     * a [NotWipedException].
+     */
+    class BeforeEach(val wipe: suspend () -> Boolean) : BackupWipe
 }

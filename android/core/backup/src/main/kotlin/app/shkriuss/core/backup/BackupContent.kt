@@ -28,6 +28,11 @@ interface BackupContent {
      * device. All of it is one snapshot. A file that is left out is
      * counted with [BackupSink.filesLeftOut].
      *
+     * An app that wipes the content of deleted records
+     * ([BackupWipe.BeforeEach]) looks for one that still holds its content
+     * in the same read, before it gives the first record, and throws
+     * [NotWipedException] if there is one. Then no backup is made.
+     *
      * A backup calls it twice: first to see that everything can be read,
      * before the document is opened, and then to write it.
      */
@@ -181,3 +186,11 @@ interface CheckedFile {
  * what was wrong, never what a record holds.
  */
 class UnreadableBackupException(reason: String) : Exception("The app cannot read this backup: $reason")
+
+/**
+ * Thrown by [BackupContent.list] of an app that wipes, when a deleted
+ * record still holds its content: the wipe before the backup
+ * ([BackupWipe.BeforeEach]) did not reach it. The backup stops, so it never
+ * holds deleted content.
+ */
+class NotWipedException : Exception("A deleted record is not wiped yet")

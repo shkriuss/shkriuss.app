@@ -11,6 +11,8 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.IdSource
@@ -25,7 +27,6 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
-import app.shkriuss.feature.budget.BackupStep
 import app.shkriuss.feature.budget.BudgetBackupContent
 import app.shkriuss.feature.budget.BudgetRepository
 import app.shkriuss.feature.budget.BudgetServices
@@ -156,7 +157,7 @@ fun use24HourClock() {
  */
 fun ComposeTestRule.waitForSettings() {
     waitFor(rowMatcher("${words(R.string.budget_currency)}, "))
-    waitForText(words(R.string.budget_make_backup))
+    waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
     waitForText(words(R.string.budget_version))

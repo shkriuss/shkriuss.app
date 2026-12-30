@@ -1,6 +1,7 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record

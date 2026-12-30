@@ -3,9 +3,11 @@ package app.shkriuss.feature.budget
 import android.content.Context
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.money.DecimalMarks
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.testing.TestClock
@@ -59,8 +61,9 @@ internal fun gel(minor: Long): Money = Money(minor, "GEL")
 /** [minor] cents of US dollars. */
 internal fun usd(minor: Long): Money = Money(minor, "USD")
 
-/** A Budget database in memory, on the system SQLite driver, with `secure_delete` on. Close it at the end of the test. */
-internal fun memoryDatabase(): BudgetDatabase = inMemoryTestDatabaseBuilder<BudgetDatabase>(context).addCallback(SecureDelete).build()
+/** A Budget database in memory, on the system SQLite driver or [driver], with `secure_delete` on. Close it at the end of the test. */
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): BudgetDatabase =
+    inMemoryTestDatabaseBuilder<BudgetDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
 
 /** Every category, deleted ones too. A test holds few. */
 internal suspend fun CategoryDao.every(): List<CategoryEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)

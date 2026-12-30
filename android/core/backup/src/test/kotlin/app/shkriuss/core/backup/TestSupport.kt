@@ -174,6 +174,11 @@ internal object CountsNotes : AppBackup {
     override val wipe: BackupWipe = BackupWipe.None
 }
 
+/** The same app, if it wiped: [wipe] runs before each backup and says whether it may go on. */
+internal class WipesFirst(wipe: suspend () -> Boolean) : AppBackup by CountsNotes {
+    override val wipe: BackupWipe = BackupWipe.BeforeEach(wipe)
+}
+
 /** What the checks of [FakeApp] throw for a record the app cannot read. */
 internal class CannotReadException : Exception("The app cannot read a record")
 

@@ -221,6 +221,37 @@ class BackupViewModelTest {
         assertEquals(emptyList<Pair<String, BackupStep?>>(), seen)
     }
 
+    @Test
+    fun whileTheAppWipesFirstNoTapChangesAnythingAndAFailedWipeSaysSo() {
+        giveKeys()
+        app.add(record(1))
+        val other = PickerDocuments.uri("other.shkbackup")
+        val seen = mutableListOf<BackupStep?>()
+        var wiped = false
+        val wipes = WipesFirst {
+            everyTap(other)
+            seen += state.step
+            wiped
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        runner = BackupRunner(context, keys.crypto, WATER, wipes, app, clock, { ZoneOffset.UTC }, Dispatchers.Unconfined)
+        model = BackupViewModel(runner, {}, Dispatchers.Unconfined)
+
+        model.write(document)
+
+        assertEquals("one wipe, while \"Writing the backup\" shows", listOf<BackupStep?>(BackupStep.Writing), seen)
+        assertEquals(BackupStep.NotWiped, state.step)
+        model.write(document)
+        assertEquals("it shows until OK", 1, seen.size)
+        model.close()
+        assertEquals("OK closes the dialog, and nothing opens", BackupScreen(), state)
+
+        wiped = true
+        model.write(document)
+        assertEquals("tried again", BackupStep.Written(count = 1), state.step)
+        assertFalse(PickerDocuments.file("other.shkbackup").exists())
+    }
+
     // Looking at a backup and restoring it.
 
     @Test

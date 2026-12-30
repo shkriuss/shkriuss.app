@@ -1,15 +1,22 @@
 package app.shkriuss.feature.budget
 
 import android.net.Uri
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.writeBackup
 import java.io.InputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -35,6 +42,25 @@ internal class AnotherPhone(private val crypto: ShkCrypto, private val clock: Te
         writeBackup(crypto, BudgetServices.APP_NAME, BudgetBackupContent(database, clock, IdSource.RandomUuid), clock, to)
 
     override fun close() = database.close()
+}
+
+/**
+ * The system SQLite driver, which can do something right before a
+ * transaction begins: for what comes between two reads of the app.
+ */
+internal class BeforeATransaction(private val driver: SQLiteDriver = SystemSqliteDriver()) : SQLiteDriver by driver {
+    /** Runs once, on the connection of the next transaction, before it begins. Then it is null again. */
+    var next: ((SQLiteConnection) -> Unit)? = null
+
+    override fun open(fileName: String): SQLiteConnection {
+        val connection = driver.open(fileName)
+        return object : SQLiteConnection by connection {
+            override fun prepare(sql: String): SQLiteStatement {
+                if (sql.startsWith("BEGIN")) next?.also { next = null }?.invoke(connection)
+                return connection.prepare(sql)
+            }
+        }
+    }
 }
 
 /** Collects what Budget lists into a backup. */
@@ -66,4 +92,27 @@ internal class ListedBackup(private val records: List<BackupRecord>, private val
     override suspend fun forEachRecord(action: suspend (BackupRecord) -> Unit) = records.forEach { action(it) }
 
     override suspend fun forEachFile(action: suspend (CheckedFile) -> Unit) = Unit
+}
+
+/** Runs the work of Budget at once, on the thread that asks for it. A test can [hold] it back until [goOn]. */
+internal class HeldWork : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+
+    @Volatile
+    private var isHeld = false
+
+    fun hold() {
+        isHeld = true
+    }
+
+    fun goOn() {
+        isHeld = false
+        while (true) (waiting.poll() ?: return).run()
+    }
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = isHeld
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        waiting += block
+    }
 }
