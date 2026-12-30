@@ -17,9 +17,13 @@ import java.time.ZoneOffset
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -88,7 +92,7 @@ class BackupRunnerTest {
         keys = SoftwareKeysApp(keyFolder, WATER)
         app = FakeApp(temporary.newFolder())
         content = OwnChecks(app)
-        runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, content, clock, { zone }, Dispatchers.IO)
+        runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, databaseFile(), content, clock, { zone }, Dispatchers.IO)
     }
 
     @After
@@ -107,11 +111,11 @@ class BackupRunnerTest {
 
     private fun file() = PickerDocuments.file("notes.shkbackup")
 
-    private fun write(checking: () -> Unit = {}): BackupStep = runBlocking { runner.write(document, checking) }
+    private fun write(checking: () -> Unit = {}): BackupStep = runBlocking { runner.write(document) { if (it is BackupStep.Checking) checking() } }
 
-    private fun look(): BackupStep = runBlocking { runner.look(document) }
+    private fun look(): BackupStep = runBlocking { runner.look(document) {} }
 
-    private fun restore(question: BackupStep.Question): BackupStep = runBlocking { runner.restore(document, question) }
+    private fun restore(question: BackupStep.Question): BackupStep = runBlocking { runner.restore(document, question) {} }
 
     /** Runs [change] right before the document is opened to be read, as a storage app that does something of its own then. */
     private fun beforeItIsRead(change: () -> Unit) {
@@ -175,7 +179,7 @@ class BackupRunnerTest {
         app.add(record(1))
         beforeItIsRead { throw FileNotFoundException("the storage app refuses to read") }
 
-        assertEquals(BackupStep.WrittenNotChecked, write())
+        assertEquals(BackupStep.WrittenNotChecked(), write())
     }
 
     @Test
@@ -184,7 +188,7 @@ class BackupRunnerTest {
         app.add(record(1))
         beforeItIsRead { keys.phoneLocked = true }
 
-        assertEquals(BackupStep.WrittenNotChecked, write())
+        assertEquals(BackupStep.WrittenNotChecked(), write())
     }
 
     @Test
@@ -196,7 +200,7 @@ class BackupRunnerTest {
         clock.advanceBy(1)
         beforeItIsRead { file().writeBytes(older) }
 
-        assertEquals("the same records, made a millisecond earlier", BackupStep.WrittenNotChecked, write())
+        assertEquals("the same records, made a millisecond earlier", BackupStep.WrittenNotChecked(), write())
     }
 
     @Test
@@ -261,7 +265,7 @@ class BackupRunnerTest {
             events += "wipe"
             wipe()
         }
-        runner = BackupRunner(context, keys.crypto, WATER, wipes, listed, clock, { zone }, Dispatchers.IO)
+        runner = BackupRunner(context, keys.crypto, WATER, wipes, databaseFile(), listed, clock, { zone }, Dispatchers.IO)
         PickerDocuments.onOpen = { mode -> events += mode }
     }
 
@@ -382,13 +386,13 @@ class BackupRunnerTest {
         giveKeys()
         val other = SoftwareKeysApp(temporary.newFolder(), WATER)
         other.crypto.setup.storeDerivedKeys(other.crypto.setup.createRecoveryKey())
-        runBlocking { BackupRunner(context, other.crypto, WATER, CountsNotes, app, clock, { zone }, Dispatchers.IO).write(document) {} }
+        runBlocking { BackupRunner(context, other.crypto, WATER, CountsNotes, databaseFile(), app, clock, { zone }, Dispatchers.IO).write(document) {} }
         assertEquals(BackupStep.Refused(BackupAnswer.OtherRecoveryKey(other.crypto.backups.keyId())), look())
 
         val tasks = AppName.of("tasks")
         val ofTasks = SoftwareKeysApp(temporary.newFolder(), tasks)
         ofTasks.crypto.setup.storeDerivedKeys(ofTasks.crypto.setup.createRecoveryKey())
-        runBlocking { BackupRunner(context, ofTasks.crypto, tasks, CountsNotes, app, clock, { zone }, Dispatchers.IO).write(document) {} }
+        runBlocking { BackupRunner(context, ofTasks.crypto, tasks, CountsNotes, databaseFile(), app, clock, { zone }, Dispatchers.IO).write(document) {} }
         assertEquals(BackupStep.Refused(BackupAnswer.OtherApp("tasks")), look())
     }
 
@@ -509,7 +513,7 @@ class BackupRunnerTest {
             wentOn = true
         }
 
-        val screen = launch { runner.restore(document, question) }
+        val screen = launch { runner.restore(document, question) {} }
         val leaves = async(Dispatchers.Default) {
             inside.await()
             screen.cancel()
@@ -533,7 +537,7 @@ class BackupRunnerTest {
                 opened += "the wipe" to Thread.currentThread()
                 true
             }
-            runner = BackupRunner(context, keys.crypto, WATER, wipes, content, clock, { zone }, executor.asCoroutineDispatcher())
+            runner = BackupRunner(context, keys.crypto, WATER, wipes, databaseFile(), content, clock, { zone }, executor.asCoroutineDispatcher())
             PickerDocuments.onOpen = { mode -> opened += mode to Thread.currentThread() }
 
             write()
@@ -547,19 +551,87 @@ class BackupRunnerTest {
         }
     }
 
+    /** What a restore left that the app stopped in the middle of. */
+    private fun aStoppedRestore() = File(stagingFolder, "a-stopped-restore/records").apply {
+        checkNotNull(parentFile).mkdirs()
+        writeText("left")
+    }
+
     @Test
     fun theStartEmptiesTheStagingFolder() {
-        val left = File(stagingFolder, "a-stopped-restore/records").apply {
-            checkNotNull(parentFile).mkdirs()
-            writeText("left")
-        }
+        val left = aStoppedRestore()
 
-        runner.start()
+        runBlocking { runner.start(this) }
 
         assertFalse(left.exists())
     }
 
-    // An app that stores no files.
+    /** Else it could delete what the new restore puts aside, and the first screen would wait for thousands of files. */
+    @Test
+    fun theStartDoesNotHoldTheAppAndARestoreWaitsUntilItHasEnded() {
+        giveKeys()
+        val question = askedAbout(record(1))
+        val left = aStoppedRestore()
+        val start = HeldFirst(Dispatchers.IO)
+        runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, databaseFile(), content, clock, { zone }, start)
+        var opened = 0
+        beforeItIsRead { opened++ }
+        var leftWhenRestored = true
+        content.onRestore = { leftWhenRestored = left.exists() }
+
+        runBlocking {
+            val scope = CoroutineScope(Job())
+            runner.start(scope)
+            assertTrue("the start goes on while its work still waits", left.exists())
+            val restore = async(Dispatchers.Default) { runner.restore(document, question) {} }
+            delay(300)
+            assertFalse("the restore waits for it", restore.isCompleted)
+            assertEquals(0, opened)
+            start.goOn()
+
+            assertEquals(BackupStep.Restored, restore.await())
+            scope.cancel()
+        }
+
+        assertFalse("nothing was left once the restore took the records", leftWhenRestored)
+        assertEquals(1, app.records.size)
+    }
+
+    @Test
+    fun aRestoreWithoutAStartWaitsForNothing() {
+        giveKeys()
+
+        assertEquals(BackupStep.Restored, restore(askedAbout(record(1))))
+    }
+
+    // An app that stores no files. BackupRunnerFilesTest has one that stores some.
+
+    /** A backup of records alone takes a moment: its dialog shows a circle, and never "Checking your files". */
+    @Test
+    fun anAppWithoutFilesIsToldEachStepOnceWithoutAPercent() {
+        giveKeys()
+        app.add(record(1, content = "words ".repeat(50_000)))
+        val steps = mutableListOf<BackupStep>()
+
+        assertEquals(BackupStep.Writing(), runner.firstStep)
+        runBlocking { runner.write(document) { steps += it } }
+        assertEquals(listOf(BackupStep.Writing(), BackupStep.Checking()), steps)
+        steps.clear()
+        runBlocking {
+            val question = runner.look(document) { steps += it } as BackupStep.Question
+            assertEquals(BackupStep.Restored, runner.restore(document, question) { steps += it })
+        }
+
+        assertEquals("the caller shows the first step itself", emptyList<BackupStep>(), steps)
+    }
+
+    /** The app says twice whether it has files. If it could say two things, its files would be lost. */
+    @Test
+    fun anAppThatSaysItHasNoFilesButNamesAFolderForThemDoesNotStart() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupRunner(context, keys.crypto, WATER, CountsNotes, databaseFile("photos"), content, clock, { zone }, Dispatchers.IO)
+        }
+    }
 
     /** The app holds a file, and its own checks take it, as in an app that forgot to refuse one. */
     private fun aBackupWithAFile() {

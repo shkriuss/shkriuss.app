@@ -113,6 +113,7 @@ class TasksServices(
         crypto,
         APP_NAME,
         TasksBackup,
+        databaseFile,
         // After a restore, the tasks it took count from that moment, and the notifications follow.
         TasksBackupContent(database, clock, ids) { write -> repository.restore(write = write) },
         clock,
@@ -149,9 +150,9 @@ class TasksServices(
     val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
-     * Call once in the app class's `onCreate`. It calls `BackupRunner.start()`,
-     * which empties what a restore left behind when the app stopped in the
-     * middle of it. Then, off the main thread, it finishes a pending move
+     * Call once in the app class's `onCreate`. Off the main thread, it calls
+     * `BackupRunner.start()`, which empties what a restore left behind when
+     * the app stopped in the middle of it. It also finishes a pending move
      * of the file keys, which Tasks may do because it stores no files
      * (docs/apps/tasks/spec.md, "As in Water and Reminders", files), and
      * copies each list and task whose own ID is not a version 4 UUID under
@@ -163,7 +164,7 @@ class TasksServices(
      * it; a test does.
      */
     fun start(): Job {
-        backups.start()
+        backups.start(scope)
         scope.launch { keys.now() }
         return scope.launch {
             try {

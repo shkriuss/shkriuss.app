@@ -73,6 +73,14 @@ open class DatabaseFile(
     private val clock: Clock = Clock.System,
     private val work: CoroutineContext = Dispatchers.IO,
 ) {
+    /**
+     * True if the records of the app name files: it named a folder of them.
+     * `core/backup` compares it with what the app says of its files there,
+     * because an app that says twice whether it has files could say two
+     * different things.
+     */
+    val namesFiles: Boolean = folders.isNotEmpty()
+
     private val file: File = context.getDatabasePath(name)
 
     /** Holds [mark], and one folder for each file that was put aside, named by its time. */

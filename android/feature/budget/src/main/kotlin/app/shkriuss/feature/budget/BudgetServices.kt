@@ -77,6 +77,7 @@ class BudgetServices(
         crypto,
         APP_NAME,
         BudgetBackup(repository, snackbars),
+        databaseFile,
         // After a restore, the sweep of every start wipes what is deleted and checkpoints (spec, "Backup contents", point 3).
         // Then the Sync app is poked: the restored records go.
         BudgetBackupContent(database, clock, ids, afterRestore = ::afterRestore),
@@ -112,9 +113,9 @@ class BudgetServices(
     val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
-     * Call once in the app class's `onCreate`. It calls `BackupRunner.start()`,
-     * which empties what a restore left behind when the app stopped in the
-     * middle of it. Then, off the main thread, it finishes a pending move
+     * Call once in the app class's `onCreate`. Off the main thread, it calls
+     * `BackupRunner.start()`, which empties what a restore left behind when
+     * the app stopped in the middle of it. It also finishes a pending move
      * of the file keys, which Budget may do because it stores no files
      * (docs/apps/budget/spec.md, "As in Water, Tasks and Notes", files),
      * and it sweeps: every deleted record that is not wiped yet is wiped,
@@ -125,7 +126,7 @@ class BudgetServices(
      * the next start tries again ([UndoSnackbars.sweep]).
      */
     fun start() {
-        backups.start()
+        backups.start(scope)
         scope.launch { keys.now() }
         scope.launch { snackbars.sweep(repository::sweep) }
     }

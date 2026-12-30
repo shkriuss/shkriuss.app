@@ -4,11 +4,15 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.view.children
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -32,14 +37,17 @@ import app.shkriuss.core.testing.openedForResult
 import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import java.io.File
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -59,8 +67,8 @@ import org.robolectric.annotation.GraphicsMode
  * screen of an app, as Settings and the app's screens have them: a tap on
  * a row, the file picker, and the dialogs of a backup and a restore that
  * work, also when the recovery key is not there yet; and the ways on to the
- * app lock and to sync. The app is a [FakeApp] with real keys and the documents of a test
- * file picker. [BackupWordsTest] has the words of every dialog.
+ * app lock and to sync. The app is a [FakeApp] with real keys and the
+ * documents of a test file picker. [BackupWordsTest] has the words of every dialog.
  *
  * Robolectric shows no file picker and no screen of `core/security`: the
  * test reads which one was opened, and closes it as the user would.
@@ -97,17 +105,18 @@ class BackupFlowTest {
         TestDocuments.onOpen = {}
     }
 
-    /** The app opens its Settings. */
-    private fun show() {
+    /** The app opens its Settings. It says [ofBackups] about its backups, and [words] in their dialogs. */
+    private fun show(ofBackups: AppBackup = CountsNotes, words: BackupWords = LISTS) {
         val context = RuntimeEnvironment.getApplication()
         val crypto = (context as SecurityHost).crypto
-        val runner = BackupRunner(context, crypto, WATER, CountsNotes, app, TestClock(), { ZoneOffset.UTC }, Dispatchers.Unconfined)
+        val file = if (ofBackups.files is BackupFiles.Stored) databaseFile("scans") else databaseFile()
+        val runner = BackupRunner(context, crypto, WATER, ofBackups, file, app, TestClock(), { ZoneOffset.UTC }, Dispatchers.Unconfined)
         model = BackupViewModel(runner, { keyReads++ })
         compose.setContent {
             WithLists {
                 firstNeed = rememberRecoveryKeyFirstNeedState()
                 Column { BackupSectionContent(note, firstNeed) }
-                BackupFlow(model, firstNeed, LISTS, goOnWithSync = { syncs++ })
+                BackupFlow(model, firstNeed, words, goOnWithSync = { syncs++ })
             }
         }
     }
@@ -208,6 +217,69 @@ class BackupFlowTest {
 
         compose.waitForGone(isDialog())
         assertEquals(0, app.restores)
+    }
+
+    /** True if Android keeps the screen on for anything in the app's window. */
+    private fun keepsTheScreenOn(): Boolean {
+        fun View.keeps(): Boolean = keepScreenOn || (this is ViewGroup && children.any { it.keeps() })
+        var on = false
+        scenario.onActivity { on = it.window.decorView.keeps() }
+        return on
+    }
+
+    /** Reading, writing and checking many files takes a while: a phone that goes to sleep meanwhile would hold it up. */
+    @Test
+    fun inAnAppThatStoresFilesTheScreenStaysOnUntilTheBackupHasEnded() {
+        val looked = CompletableDeferred<Unit>()
+        val wiped = CompletableDeferred<Unit>()
+        show(
+            StoresFiles(
+                wipe = {
+                    wiped.await()
+                    true
+                },
+                look = { show ->
+                    show(1, 4)
+                    looked.await()
+                },
+            ),
+            LISTS_WITH_SCANS,
+        )
+        assertFalse(keepsTheScreenOn())
+
+        model.write(document)
+        compose.waitForText("Checking your scans")
+        assertTrue("from the first dialog on", keepsTheScreenOn())
+        wiped.complete(Unit)
+        compose.waitFor(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "25%"))
+        assertTrue(keepsTheScreenOn())
+        looked.complete(Unit)
+
+        compose.waitForText("The backup is written and checked. It holds 2 lists and 0 scans.")
+        assertFalse(keepsTheScreenOn())
+        model.look(document)
+        compose.tap("OK")
+        compose.waitForGone(isDialog())
+        assertFalse(keepsTheScreenOn())
+    }
+
+    /** A backup of records alone takes a moment. */
+    @Test
+    fun inAnAppWithoutFilesTheScreenMayGoOffAsAlways() {
+        val wiped = CompletableDeferred<Unit>()
+        show(
+            WipesFirst {
+                wiped.await()
+                true
+            },
+        )
+
+        model.write(document)
+
+        compose.waitForText("Writing the backup")
+        assertFalse(keepsTheScreenOn())
+        wiped.complete(Unit)
+        compose.waitForText("Backup written")
     }
 
     @Test

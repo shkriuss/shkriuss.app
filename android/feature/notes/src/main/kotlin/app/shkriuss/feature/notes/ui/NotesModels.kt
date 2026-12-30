@@ -6,9 +6,10 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.notes.BackupViewModel
+import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NoteImages
 import app.shkriuss.feature.notes.NoteViewModel
 import app.shkriuss.feature.notes.NotesListViewModel
@@ -69,7 +70,7 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
                 )
             }
             initializer { SettingsViewModel(services.repository) }
-            initializer { BackupViewModel(services.backups) }
+            initializer { KeysViewModel(services.keys) }
             initializer { SyncSectionViewModel(services.sync) }
         },
     )
@@ -83,8 +84,17 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
     /** Settings: the section Files. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
-    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
-    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    // Backup has a factory of its own: it reads the keys through the ViewModel above, so that the rows follow.
+    private val backupProvider = ViewModelProvider(
+        owner,
+        viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } },
+    )
+
+    /** Backup and restore, and the ways on after the recovery key was first needed. */
+    val backup: BackupViewModel = backupProvider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
     val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
@@ -109,7 +119,7 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
      */
     fun check() {
         now.check()
-        backup.refresh()
+        keys.refresh()
         sync.refresh()
         open.open.value?.model?.checkFilesAgain()
     }

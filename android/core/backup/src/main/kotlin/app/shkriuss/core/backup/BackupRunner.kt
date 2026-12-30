@@ -7,13 +7,18 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.DatabaseFile
 import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.floor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,18 +34,24 @@ import kotlinx.coroutines.withContext
  * - In an app that wipes, the app's wipe comes before each backup
  *   ([BackupWipe.BeforeEach]). While a deleted record still holds its
  *   content, no backup is made.
- * - What only the app knows, it says in [app]. An app that stores files
- *   cannot use this class yet.
+ * - In an app that stores files, the app's own move of the file keys and
+ *   its look at every file come before each backup ([BackupFiles.Stored]).
+ *   Each step is told again each time the whole percent changes
+ *   ([BackupProgress]).
+ * - What only the app knows, it says in [app].
  *
- * [appName] is the name that [crypto] was made with. [zone] gives the
- * phone's time zone now. [work] is where the reading and writing runs, and
- * the app's wipe, off the main thread.
+ * [appName] is the name that [crypto] was made with. [databaseFile] is the
+ * file of the app's records: whether it names a folder of files must fit
+ * what [app] says of them. [zone] gives the phone's time zone now. [work]
+ * is where the reading and writing runs, and the app's wipe, off the main
+ * thread.
  */
 class BackupRunner(
     context: Context,
     private val crypto: ShkCrypto,
     private val appName: AppName,
     private val app: AppBackup,
+    databaseFile: DatabaseFile,
     content: BackupContent,
     private val clock: Clock,
     private val zone: () -> ZoneId,
@@ -51,12 +62,30 @@ class BackupRunner(
     private val backups =
         Backups(context.contentResolver, crypto.backups, appName, content, File(context.noBackupFilesDir, STAGING_FOLDER), clock, work)
 
+    /** The deletion of what a stopped restore left in the staging folder, once [start] began it. A restore waits for it. */
+    @Volatile
+    private var clearing: Job? = null
+
+    init {
+        // A mistake in the code of an app, which every test of that app then finds. An app that keeps files and says that it
+        // has none would lose them (finishPendingFileKeyMove). One that names no folder for them would lose them after
+        // "Start empty" (docs/architecture/data.md, "A damaged file").
+        require((app.files is BackupFiles.Stored) == databaseFile.namesFiles) {
+            "What the app says of its files does not fit the folders that its database file names"
+        }
+    }
+
     /**
-     * Call once when the app starts. It is [Backups.start]: it deletes
-     * what a restore left in the staging folder when the app stopped in the
-     * middle of it.
+     * Call once when the app starts. In [scope], off the main thread, it
+     * runs [Backups.start]: it deletes what a restore left in the staging
+     * folder when the app stopped in the middle of it. That can be
+     * thousands of files, so the first screen does not wait for it. A
+     * restore waits until it is done, so it never deletes what a new
+     * restore puts aside.
      */
-    fun start() = backups.start()
+    fun start(scope: CoroutineScope) {
+        clearing = scope.launch(work) { backups.start() }
+    }
 
     /**
      * Ends a pending move of the file keys, in an app that stores no files
@@ -64,6 +93,10 @@ class BackupRunner(
      * (`KeySetup.fileKeyMoveIsPending`). The app calls it before each look
      * at its keys: when it starts, when its screen starts, and before it
      * goes on after the recovery key was first needed.
+     *
+     * In an app that stores files it does nothing: only the app's own move
+     * ends it ([BackupFiles.Stored.moveFileKeys]), and the app lets that one
+     * go on at the same moments.
      *
      * Without keys from a recovery key the old keyset stays: `core/crypto`
      * refuses to delete it then.
@@ -88,33 +121,46 @@ class BackupRunner(
                 // A damaged database that was put aside holds no such key either, so the old keys are not kept for one.
                 crypto.setup.finishFileKeyMove(keepOld = false)
             }
+            is BackupFiles.Stored -> Unit
         }
     }
 
     /** The name suggested for a new backup, such as `water-2026-11-13.shkbackup`. The user may change it. */
     fun suggestedName(): String = BackupDocuments.fileName(appName, clock.nowMillis(), zone())
 
+    /** The step that shows from the first moment of a backup, before [write] tells its own. */
+    val firstStep: BackupStep
+        get() = when (app.files) {
+            BackupFiles.None -> BackupStep.Writing()
+            is BackupFiles.Stored -> BackupStep.CheckingFiles()
+        }
+
     /**
      * Writes a backup into the document [to], and then reads it again and
      * checks everything a restore checks, so that a backup that cannot be
      * restored is found on the day it is made. First the app wipes what was
-     * deleted, if it is one that does. [checking] runs between the writing
-     * and the check, so the screen can say so. Returns how it ended.
+     * deleted, if it is one that does, and in an app that stores files the
+     * move of the file keys goes on, and the app looks at every file.
+     * [show] gets the steps on the way, with their percent, so the screen
+     * can say so. Returns how it ended.
      */
-    suspend fun write(to: Uri, checking: () -> Unit): BackupStep {
+    suspend fun write(to: Uri, show: (BackupStep) -> Unit): BackupStep {
         if (!wipedFirst()) return BackupStep.NotWiped
+        if (!lookedAtFiles(show)) return BackupStep.NotWritten
+        show(BackupStep.Writing())
         val export = try {
-            when (val result = backups.export(to)) {
+            when (val result = backups.export(to, percentsOf(show) { BackupStep.Writing(it) })) {
                 is ExportResult.Written -> result
-                ExportResult.NotReady, ExportResult.NoKeysNow -> return BackupStep.NoKeys
+                ExportResult.NotReady -> return if (fileKeysStillMove()) BackupStep.FilesStillMoving else BackupStep.NoKeys
+                ExportResult.NoKeysNow -> return BackupStep.NoKeys
             }
         } catch (_: NotWipedException) {
             return BackupStep.NotWiped
         } catch (_: IOException) {
             return BackupStep.NotWritten
         }
-        checking()
-        return checkWritten(to, export)
+        show(BackupStep.Checking())
+        return checkWritten(to, export, show)
     }
 
     /**
@@ -133,37 +179,81 @@ class BackupRunner(
     }
 
     /**
-     * Reads the document [written] again, right after [export] wrote it.
-     * What is read must be that backup: when it was made, to the
-     * millisecond, and the same counts. A storage app that hands back an
-     * older copy of the document has not let the new one be checked.
+     * In an app that stores files, lets the move of the file keys go on,
+     * and then has the app look at every file, with [show] told how far that
+     * is. False if the app's records cannot be read: then no backup is made.
      */
-    private suspend fun checkWritten(written: Uri, export: ExportResult.Written): BackupStep = try {
-        when (val checked = backups.check(written)) {
+    private suspend fun lookedAtFiles(show: (BackupStep) -> Unit): Boolean = when (val files = app.files) {
+        BackupFiles.None -> true
+        is BackupFiles.Stored -> {
+            files.moveFileKeys()
+            try {
+                // Without its keys no backup is made, and no file is read for nothing: the export after this says why.
+                if (withContext(work) { crypto.backups.mayMakeBackup() }) {
+                    files.lookAtFiles { done, total -> show(BackupStep.CheckingFiles(percentOf(BackupProgress(done, total)))) }
+                }
+                true
+            } catch (_: SQLException) {
+                false
+            }
+        }
+    }
+
+    /**
+     * True if some file keys are still sealed by the key the app had before
+     * its recovery key, in an app that stores files. In one that stores
+     * none, a backup that is not ready has another reason to name: the app
+     * has no recovery key, or could not read its keys to end the move.
+     */
+    private suspend fun fileKeysStillMove(): Boolean = when (app.files) {
+        BackupFiles.None -> false
+        is BackupFiles.Stored -> withContext(work) {
+            try {
+                crypto.setup.fileKeyMoveIsPending()
+            } catch (_: Exception) {
+                // The keys cannot be read now: they cannot be used now either.
+                false
+            }
+        }
+    }
+
+    /**
+     * Reads the document [written] again, right after [export] wrote it,
+     * with [show] told how far that is. What is read must be that backup:
+     * when it was made, to the millisecond, and the same counts. A storage
+     * app that hands back an older copy of the document has not let the new
+     * one be checked.
+     */
+    private suspend fun checkWritten(written: Uri, export: ExportResult.Written, show: (BackupStep) -> Unit): BackupStep = try {
+        when (val checked = backups.check(written, percentsOf(show) { BackupStep.Checking(it) })) {
             is CheckResult.Good -> {
                 refuseFiles(checked.backup)
-                if (export.isThe(checked.backup)) BackupStep.Written(countOf(checked.backup)) else BackupStep.WrittenNotChecked
+                if (export.isThe(checked.backup)) {
+                    BackupStep.Written(countOf(checked.backup), checked.backup.files, export.filesLeftOut)
+                } else {
+                    BackupStep.WrittenNotChecked(export.filesLeftOut)
+                }
             }
             // Without its keys the app learned nothing about the file: the phone may have locked since it was written.
             is CheckResult.Refused ->
-                if (checked.answer == BackupAnswer.NoKeysNow) BackupStep.WrittenNotChecked else BackupStep.WrittenNotUsable
+                if (checked.answer == BackupAnswer.NoKeysNow) BackupStep.WrittenNotChecked(export.filesLeftOut) else BackupStep.WrittenNotUsable
         }
     } catch (_: UnreadableBackupException) {
         // The app's own checks refuse what it wrote: it cannot be restored.
         BackupStep.WrittenNotUsable
     } catch (_: IOException) {
         // Not every storage app lets a file be read right after it was written.
-        BackupStep.WrittenNotChecked
+        BackupStep.WrittenNotChecked(export.filesLeftOut)
     }
 
     /**
-     * Checks the document [picked] before a restore. A good one gives the
-     * question, with what the backup says about itself. One that holds
-     * something the app cannot read is refused here already, before the
-     * question.
+     * Checks the document [picked] before a restore, with [show] told
+     * "Checking the backup" and its percent. A good one gives the question,
+     * with what the backup says about itself. One that holds something the
+     * app cannot read is refused here already, before the question.
      */
-    suspend fun look(picked: Uri): BackupStep = try {
-        when (val checked = backups.check(picked)) {
+    suspend fun look(picked: Uri, show: (BackupStep) -> Unit): BackupStep = try {
+        when (val checked = backups.check(picked, percentsOf(show) { BackupStep.Checking(it) })) {
             is CheckResult.Good -> questionOf(checked.backup)
             is CheckResult.Refused -> BackupStep.Refused(checked.answer)
         }
@@ -175,20 +265,24 @@ class BackupRunner(
 
     /**
      * Restores the document [picked], if it still holds the backup that
-     * [question] showed. The restore and what the app does after it are
-     * one step: it is not cut when the screen goes away. If the document
-     * now holds another backup, nothing changes, and the answer is the
-     * question again, with what the document holds now. If the database
-     * refuses the records, as on a full disk, the transaction rolls back
-     * and the answer is that the phone has not enough room.
+     * [question] showed, with [show] told "Restoring the backup" and its
+     * percent. The restore and what the app does in it, such as moving its
+     * files in, are one step: it is not cut when the screen goes away. If
+     * the document now holds another backup, nothing changes, and the
+     * answer is the question again, with what the document holds now. If
+     * the database refuses the records, as on a full disk, the transaction
+     * rolls back and the answer is that the phone has not enough room.
      */
-    suspend fun restore(picked: Uri, question: BackupStep.Question): BackupStep = withContext(NonCancellable) {
+    suspend fun restore(picked: Uri, question: BackupStep.Question, show: (BackupStep) -> Unit): BackupStep = withContext(NonCancellable) {
+        clearing?.join()
         try {
-            when (val restored = backups.restore(picked, question.backup)) {
+            when (val restored = backups.restore(picked, question.backup, percentsOf(show) { BackupStep.Restoring(it) })) {
                 is RestoreResult.Restored -> BackupStep.Restored
                 is RestoreResult.Changed -> questionOf(restored.backup)
                 is RestoreResult.Refused -> BackupStep.Refused(restored.answer)
             }
+        } catch (_: FilesNotMovedInException) {
+            BackupStep.RestoredFilesLeft
         } catch (_: UnreadableBackupException) {
             BackupStep.Unreadable
         } catch (_: BackupStagingException) {
@@ -215,14 +309,30 @@ class BackupRunner(
     private fun refuseFiles(backup: BackupSummary) {
         when (app.files) {
             BackupFiles.None -> if (backup.files != 0L) throw UnreadableBackupException("the backup holds files")
+            is BackupFiles.Stored -> Unit
         }
     }
 
     /** How many records of the type that the app counts a backup holds, without the deleted ones. */
     private fun countOf(backup: BackupSummary): Long = backup.notDeleted[app.countedType] ?: 0L
 
+    /**
+     * What tells [show] the [step] with its percent, for [Backups]. In an
+     * app that stores no files it tells nothing: a backup of records alone
+     * takes a moment, and its dialog shows a circle.
+     */
+    private fun percentsOf(show: (BackupStep) -> Unit, step: (percent: Int?) -> BackupStep): (BackupProgress) -> Unit = when (app.files) {
+        BackupFiles.None -> { _ -> }
+        is BackupFiles.Stored -> { progress -> show(step(percentOf(progress))) }
+    }
+
     private companion object {
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only [Backups] uses it. */
         const val STAGING_FOLDER = "shk-restore"
+
+        const val PERCENT = 100.0
+
+        /** The whole percent of [progress], rounded down so that 100 means done, or null while its total is not known. */
+        fun percentOf(progress: BackupProgress): Int? = progress.fraction?.let { floor(it * PERCENT).toInt() }
     }
 }

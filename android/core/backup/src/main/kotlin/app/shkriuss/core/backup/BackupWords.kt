@@ -38,6 +38,44 @@ class BackupWords(
      * could not be written". An app that wipes nothing has no such dialog.
      */
     @param:StringRes val notWiped: Int? = null,
+    /**
+     * In an app that stores files ([BackupFiles.Stored]), its words about
+     * them. An app that stores none says null. There is no default: without
+     * these words the dialogs would not say that a backup leaves files out.
+     */
+    val files: BackupFileWords?,
+)
+
+/**
+ * The words about its files in the dialogs of an app that stores some
+ * ([BackupFiles.Stored]). Each names what the files are in that app, such as
+ * "files" or "photos", so all of them come from the app.
+ */
+class BackupFileWords(
+    /**
+     * How many files a backup holds, with the number as `%s`, already in the
+     * phone's format: "1 file", "12 files". It follows [BackupWords.counted]:
+     * "It holds 42 notes and 12 files."
+     */
+    @param:PluralsRes val counted: Int,
+    /** What the app does before it writes a backup: "Checking your files". */
+    @param:StringRes val checking: Int,
+    /**
+     * That files are not in the backup, why, and what the user can do, with
+     * the number as `%s`. It follows the text of a backup that was written.
+     */
+    @param:PluralsRes val leftOut: Int,
+    /**
+     * Why no backup was made while some file keys cannot move to the
+     * recovery key yet, and what to do. The title is "No backup was made".
+     */
+    @param:StringRes val stillMoving: Int,
+    /**
+     * That some files did not come in at a restore, and that restoring the
+     * same backup again brings them. It follows the text of a restore that
+     * ended.
+     */
+    @param:StringRes val notMovedIn: Int,
 )
 
 /**
@@ -55,9 +93,23 @@ internal class BackupWordsFormat(private val resources: Resources, locale: Local
     /** When a backup was made, as the question before a restore says it: "13 November 2026, 14:05". */
     fun madeAt(at: LocalDateTime): String = resources.getString(R.string.backup_made_at, longDate.format(at), clock.format(at.toLocalTime()))
 
-    /** [count] records in the words of the app, [counted] ([BackupWords.counted]): "1,250 drinks". */
+    /** [count] records or files in the words of the app, [counted] ([BackupWords.counted]): "1,250 drinks". */
     fun counted(@PluralsRes counted: Int, count: Long): String =
         resources.getQuantityString(counted, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), numbers.format(count))
+
+    /** What a backup holds, in the words of the app, [words]: "2 drinks", or "42 notes and 12 files" in an app that stores files. */
+    fun holds(words: BackupWords, count: Long, files: Long): String {
+        val records = counted(words.counted, count)
+        val ofFiles = words.files ?: return records
+        return resources.getString(R.string.backup_records_and_files, records, counted(ofFiles.counted, files))
+    }
+
+    /** [text], and after it, if [leftOut] files are not in the backup, that sentence of the app, [words]. */
+    fun withLeftOut(text: String, words: BackupWords, leftOut: Long): String {
+        val ofFiles = words.files
+        if (ofFiles == null || leftOut <= 0) return text
+        return resources.getString(R.string.backup_two_sentences, text, counted(ofFiles.leftOut, leftOut))
+    }
 }
 
 /** A [BackupWordsFormat] for the phone's language and clock now. It is made again when they change. */

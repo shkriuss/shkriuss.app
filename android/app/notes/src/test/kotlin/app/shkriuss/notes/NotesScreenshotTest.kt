@@ -24,6 +24,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.R as SecurityR
@@ -61,8 +62,8 @@ import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.AddProblem
-import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.CopyResult
+import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NotesListViewModel
 import app.shkriuss.feature.notes.NotesMessage
 import app.shkriuss.feature.notes.NotesServices
@@ -767,7 +768,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
-        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
         compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
@@ -852,7 +853,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     @Config(application = NewNotesApp::class)
     fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
         openSettings()
-        compose.tap(R.string.notes_make_backup)
+        compose.tap(BackupR.string.backup_make_backup)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         captureWindows("FirstNeedBackup")
     }
@@ -871,14 +872,14 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         val services = testApp.test.services
         services.onScreen(false)
         try {
-            pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+            pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
             compose.waitFor(hasContentDescription(words(R.string.notes_backup_checking_files)) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0%"))
             captureWindows("BackupCheckingFiles")
         } finally {
             services.onScreen(true)
         }
         // The backup ends before the test does.
-        compose.waitForText(words(R.string.notes_backup_written_title))
+        compose.waitForText(words(BackupR.string.backup_written_title))
     }
 
     /** Before the files are counted, the circle. */
@@ -888,8 +889,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         // The storage does not answer, so "Writing the backup" stays on screen.
         TestDocuments.onOpen = { held.await() }
         openSettings()
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_backup_writing))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_writing))
         captureWindows("BackupWriting")
     }
 
@@ -907,8 +908,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
             }
         }
         openSettings(ready = "Shopping")
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_backup_checking))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_checking))
         captureWindows("BackupChecking")
     }
 
@@ -923,13 +924,13 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(1)
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
         // The streams are held, so the restore waits after it has read the whole file.
         val streams = testApp.test.services.repository.streams
         runBlocking { streams.lock() }
         try {
-            compose.tap(R.string.notes_restore)
-            compose.waitFor(hasContentDescription(words(R.string.notes_backup_restoring)) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100%"))
+            compose.tap(BackupR.string.backup_restore)
+            compose.waitFor(hasContentDescription(words(BackupR.string.backup_restoring)) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100%"))
             captureWindows("BackupRestoring")
         } finally {
             streams.unlock()
@@ -947,8 +948,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(2)
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_backup_written_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_written_title))
         captureWindows("BackupWritten")
     }
 
@@ -962,8 +963,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(2)
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_restore_question_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         captureWindows("RestoreQuestion")
     }
 
@@ -973,9 +974,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         seedNotes()
         val backup = writeABackup()
         openSettings(ready = "Shopping")
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.notes_restore)
-        compose.waitForText(words(R.string.notes_restored_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
         captureWindows("BackupRestored")
     }
 
@@ -994,9 +995,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(1)
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.notes_restore)
-        compose.waitForText(words(R.string.notes_restored_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
         captureWindows("BackupRestoredFilesLeft")
     }
 
@@ -1005,8 +1006,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.file("photo.jpg").writeText("not a backup")
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
-        compose.waitForText(words(R.string.notes_refused_not_a_backup_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
         captureWindows("RestoreNotABackup")
     }
 
@@ -1015,8 +1016,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.onOpen = { mode -> if (mode == "wt") throw FileNotFoundException("the storage app refuses") }
         openSettings()
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_backup_not_written_text))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_written_text))
         captureWindows("BackupNotWritten")
     }
 
@@ -1025,8 +1026,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("the storage app refuses to read") }
         openSettings()
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_backup_not_checked_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_checked_title))
         captureWindows("BackupNotChecked")
     }
 
@@ -1041,8 +1042,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
             }
         }
         openSettings()
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_backup_not_usable_title))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_usable_title))
         captureWindows("BackupNotUsable")
     }
 
@@ -1055,7 +1056,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         seed { deleteNote(taxReturn) }
         refuseWrites()
         openSettings(ready = "Shopping")
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
         compose.waitForText(words(R.string.notes_backup_not_wiped_text))
         captureWindows("BackupNotWiped")
     }
@@ -1073,7 +1074,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(1)
-        pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
         compose.waitForText(words(R.string.notes_backup_files_moving_text))
         captureWindows("BackupFilesMoving")
     }
@@ -1083,8 +1084,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 2))
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_refused_newer_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_newer_title, "Notes"))
         captureWindows("RestoreNewerVersion")
     }
 
@@ -1094,8 +1095,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         val tasks = AppName.of("tasks")
         val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(tasks), appName = tasks)
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_refused_other_app_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_other_app_title))
         captureWindows("RestoreOtherApp")
     }
 
@@ -1105,8 +1106,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(NotesServices.APP_NAME))
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_refused_other_key_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_other_key_title))
         captureWindows("RestoreOtherKey")
     }
 
@@ -1118,8 +1119,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         val file = TestDocuments.file(BACKUP_NAME)
         file.writeBytes(file.readBytes().dropLast(1).toByteArray())
         openSettings(ready = "Shopping")
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_refused_damaged_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_refused_damaged_title))
         captureWindows("RestoreDamaged")
     }
 
@@ -1128,8 +1129,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         TestDocuments.onOpen = { throw FileNotFoundException("the storage app refuses") }
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
-        compose.waitForText(words(R.string.notes_not_read_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(BackupR.string.backup_not_read_title))
         captureWindows("RestoreNotRead")
     }
 
@@ -1139,15 +1140,15 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         seedNotes()
         val backup = writeABackup()
         openSettings(ready = "Shopping")
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_restore_question_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
         // The staging folder cannot be made: a file stands in its place.
         File(RuntimeEnvironment.getApplication().noBackupFilesDir, "shk-restore").apply {
             deleteRecursively()
             writeText("in the way")
         }
-        compose.tap(R.string.notes_restore)
-        compose.waitForText(words(R.string.notes_no_room_title))
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_no_room_title))
         captureWindows("RestoreNoRoom")
     }
 
@@ -1156,8 +1157,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("task"))))
         openSettings()
-        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.waitForText(words(R.string.notes_unreadable_title))
+        pick(BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(BackupR.string.backup_unreadable_title, "Notes"))
         captureWindows("RestoreUnreadable")
     }
 

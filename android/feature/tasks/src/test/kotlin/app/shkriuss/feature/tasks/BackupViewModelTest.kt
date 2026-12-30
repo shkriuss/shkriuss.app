@@ -108,7 +108,7 @@ class BackupViewModelTest {
 
     /** Waits until no progress dialog shows any more: the work, also that on the database's thread, has ended. */
     private fun waitForTheEnd() {
-        model.state.await { it.step != BackupStep.Writing && it.step != BackupStep.Checking && it.step != BackupStep.Restoring }
+        model.state.await { it.step !is BackupStep.Working }
     }
 
     /** The user picked [to] for a new backup. Returns when the backup is written and checked, or has failed. */
@@ -311,7 +311,7 @@ class BackupViewModelTest {
 
         assertEquals(
             "written while \"Writing the backup\" shows, then read while \"Checking the backup\" shows",
-            listOf("wt" to BackupStep.Writing, "r" to BackupStep.Checking),
+            listOf("wt" to BackupStep.Writing(), "r" to BackupStep.Checking()),
             steps.toList(),
         )
         // A list and three tasks are in the file. The deleted task and the list do not count.
@@ -364,7 +364,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("not \"Backup written\" with the older copy's tasks", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("not \"Backup written\" with the older copy's tasks", BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -375,7 +375,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals(BackupStep.WrittenNotChecked, state.step)
+        assertEquals(BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -386,7 +386,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked(), state.step)
         model.close()
         TestDocuments.onOpen = {}
         setup.keys.phoneLocked = false
@@ -442,13 +442,13 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking), steps.toList())
+        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking()), steps.toList())
         assertEquals("made at 09:30 in Tbilisi, with 3 tasks", monday(9, 30) to 3L, asked())
         assertEquals("nothing is taken before the answer", emptyList<String>(), everything())
 
         restore()
 
-        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking, BackupStep.Restoring), steps.toList())
+        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking(), BackupStep.Restoring()), steps.toList())
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(listOf("Call the bank", "Gym", "Pills"), titles())
         assertEquals(listOf("Home"), listNames())

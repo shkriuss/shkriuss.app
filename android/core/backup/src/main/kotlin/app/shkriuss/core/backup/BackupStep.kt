@@ -8,21 +8,42 @@ import java.time.LocalDateTime
  * dialog of the app. No step holds what a record holds, or a file name.
  */
 sealed interface BackupStep {
-    /** "Writing the backup". */
-    data object Writing : BackupStep
+    /**
+     * The app works: the dialog has no button, and nothing closes it.
+     * [percent] says how far the work has come, rounded down, so that 100
+     * means done. It is null while that is not known, and always in an app
+     * that stores no files: the dialog then shows a circle.
+     */
+    sealed interface Working : BackupStep {
+        /** How far the work has come, from 0 to 100, or null. */
+        val percent: Int?
+    }
 
-    /** "Checking the backup": the file just written, or the file picked for a restore. */
-    data object Checking : BackupStep
+    /**
+     * The look at every file before a backup ([BackupFiles.Stored]), such as
+     * "Checking your files", at [percent] of their bytes. An app that stores
+     * no files never gets here.
+     */
+    data class CheckingFiles(override val percent: Int? = null) : Working
 
-    /** "Restoring the backup". */
-    data object Restoring : BackupStep
+    /** "Writing the backup", at [percent] of the bytes of the files. */
+    data class Writing(override val percent: Int? = null) : Working
+
+    /** "Checking the backup": the file just written, or the file picked for a restore, at [percent] of it. */
+    data class Checking(override val percent: Int? = null) : Working
+
+    /** "Restoring the backup", at [percent] of the file read. */
+    data class Restoring(override val percent: Int? = null) : Working
 
     /**
      * The backup is written, and the file was read again and is whole. It
      * holds [count] records of the type that the app counts
-     * ([AppBackup.countedType]), without the deleted ones.
+     * ([AppBackup.countedType]), without the deleted ones, and [files]
+     * files. [leftOut] files are not in it, for example because their
+     * streams are not on this phone. An app that stores no files has none
+     * of either.
      */
-    data class Written(val count: Long) : BackupStep
+    data class Written(val count: Long, val files: Long = 0, val leftOut: Long = 0) : BackupStep
 
     /** The file was written, but it does not pass the check. It must not be relied on. */
     data object WrittenNotUsable : BackupStep
@@ -31,9 +52,10 @@ sealed interface BackupStep {
      * The backup is written, but it was not checked: the file could not be
      * read again, the keys could not be used, as once the phone is locked,
      * or what was read is not the backup just written, such as an older
-     * copy that a storage app handed back.
+     * copy that a storage app handed back. [leftOut] files are not in it,
+     * as in [Written].
      */
-    data object WrittenNotChecked : BackupStep
+    data class WrittenNotChecked(val leftOut: Long = 0) : BackupStep
 
     /** Writing the file failed, for example because the storage is full. */
     data object NotWritten : BackupStep
@@ -49,15 +71,32 @@ sealed interface BackupStep {
     data object NoKeys : BackupStep
 
     /**
+     * No backup was made: some file keys are still sealed by the key the
+     * app had before its recovery key, and cannot move now
+     * ([BackupFiles.Stored.moveFileKeys]). An app that stores no files never
+     * gets here.
+     */
+    data object FilesStillMoving : BackupStep
+
+    /**
      * "Restore this backup?" The file passed the check. It was made at
      * [madeAt], local time, and holds [count] records of the type that the
      * app counts, without the deleted ones. [backup] is what the check
-     * read: **Restore** takes only that backup.
+     * read, and says how many files it holds: **Restore** takes only that
+     * backup.
      */
     data class Question(val madeAt: LocalDateTime, val count: Long, val backup: BackupSummary) : BackupStep
 
     /** "Backup restored". */
     data object Restored : BackupStep
+
+    /**
+     * "Backup restored", but some files did not come in
+     * ([FilesNotMovedInException]). The records are restored, and restoring
+     * the same backup again brings the files. An app that stores no files
+     * never gets here.
+     */
+    data object RestoredFilesLeft : BackupStep
 
     /** The file is not taken, for the reason that [answer] gives. Nothing in the app changed. */
     data class Refused(val answer: BackupAnswer) : BackupStep

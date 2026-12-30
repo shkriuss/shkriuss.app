@@ -60,7 +60,8 @@ interface BackupContent {
      *
      * Write the records in one database transaction, through
      * `RecordWriter.takeFromBackup`. After it, move in the files whose
-     * records were taken. A [CheckedBackup.dataVersion] below
+     * records were taken. If some do not come in, throw
+     * [FilesNotMovedInException] at the very end. A [CheckedBackup.dataVersion] below
      * [dataVersion] is an older backup, which the app must still read.
      *
      * What follows a restore in the app runs here too, after the
@@ -194,3 +195,14 @@ class UnreadableBackupException(reason: String) : Exception("The app cannot read
  * holds deleted content.
  */
 class NotWipedException : Exception("A deleted record is not wiped yet")
+
+/**
+ * Thrown by [BackupContent.restore] of an app that stores files, at its
+ * very end, when some files that are not deleted did not come in: the
+ * restore is done, and its records are taken. Restoring the same backup
+ * again brings the files.
+ *
+ * It is no `IOException`: that would stand for a document that could not be
+ * read, and say that nothing in the app changed.
+ */
+class FilesNotMovedInException : Exception("Some files of the restore did not move in")

@@ -3,12 +3,18 @@ package app.shkriuss.feature.notes
 import android.database.SQLException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.AppBackup
 import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupFiles
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupWipe
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
+import app.shkriuss.core.backup.FilesNotMovedInException
+import app.shkriuss.core.backup.NotWipedException
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Clock
@@ -16,6 +22,7 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -28,6 +35,36 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
 import kotlinx.coroutines.sync.withLock
+
+/**
+ * What Notes says about its backups, beside its records and its files
+ * (docs/apps/notes/spec.md, "Backup contents"). Its wipe before a backup
+ * is the sweep of [repository], which waits its turn of the snackbar
+ * ([turns]); the move of its file keys is [keyMove]; and [look] looks at
+ * every file.
+ */
+class NotesBackup(repository: NotesRepository, turns: UndoTurns, keyMove: FileKeyMove, look: FilesLook) : AppBackup {
+    /** The dialogs count the notes. The files are counted beside them. */
+    override val countedType: String = NoteEntity.TABLE
+
+    /**
+     * Notes stores files. Only [FileKeyMove] ends a pending move of the
+     * file keys, once every file key is sealed again (spec, "Before the
+     * recovery key: the file key move"). Then every file on the phone is
+     * read to its end and checked ([FilesLook]), which waits while Notes is
+     * locked or not on the screen.
+     */
+    override val files: BackupFiles = BackupFiles.Stored(moveFileKeys = { keyMove.run() }, lookAtFiles = look::run)
+
+    /**
+     * Before a backup, Notes wipes every deleted record that is not wiped
+     * yet, removes the streams that no record needs and checkpoints the
+     * write-ahead file, as at every start. If any of it could not be done
+     * now, no backup is made (spec, "Writing", point 1, and "A write
+     * fails").
+     */
+    override val wipe: BackupWipe = BackupWipe.BeforeEach { repository.sweep(turns) }
+}
 
 /**
  * Notes' records and files in a backup and out of one
@@ -49,7 +86,7 @@ import kotlinx.coroutines.sync.withLock
  * length, and one that was found damaged or could not be read
  * ([FilesLook.mayGoIntoABackup]). No stream is removed while it runs: it
  * holds `NotesRepository.streams`. The wipe of the deleted records and the
- * look through every file come before it (`NotesBackups`). A deleted
+ * look through every file come before it ([NotesBackup]). A deleted
  * record that still holds content stops it with [NotWipedException], so a
  * backup never holds deleted content.
  *
@@ -69,7 +106,8 @@ import kotlinx.coroutines.sync.withLock
  * "After a restore"). If the stream of a file did not move in, the sweep
  * still runs, and then [restore] throws [FilesNotMovedInException] if that
  * file is still not deleted: a file that the sweep deleted with its note
- * needs no stream.
+ * needs no stream. Those files show "Not on this phone" or "This file is
+ * damaged" (spec, "A write fails").
  *
  * The check of a backup runs the same checks of the records and the File
  * entries as the restore, and writes nothing ([checker]).
@@ -326,39 +364,6 @@ internal class NotesBackupChecks(dataVersion: Int) : BackupChecker {
         if (!noteIds.containsAll(notesOfFiles)) throw UnreadableBackupException("a file whose note is not in the backup")
     }
 }
-
-/**
- * Thrown by [NotesBackupContent.restore], and by the check of a backup
- * through [NotesBackupChecks], when a backup holds something this version
- * of Notes cannot read: another record type, a content of another
- * length, a title, text or name that is not UTF-8 or breaks its limits, a
- * value or a record time outside its limits, the wiped form included, a
- * record ID that is not a version 4 UUID or is there twice in one type, a
- * file whose note is not in the backup, or a File entry that does not fit
- * its file. It is the third failure of
- * docs/architecture/backup-format.md, "The answers". The message names
- * what was wrong, never what a record holds.
- */
-class UnreadableBackupException(reason: String) : Exception("Notes cannot read this backup: $reason")
-
-/**
- * Thrown by [NotesBackupContent.restore] at its end when the streams of
- * some files that are not deleted did not move in. The restore is done:
- * its records are taken and the sweep has run. Those files show "Not on
- * this phone" or "This file is damaged", and restoring the same
- * backup again brings them (docs/apps/notes/spec.md, "A write fails").
- * It is no [IOException], so it is never taken for a read that failed
- * and changed nothing.
- */
-class FilesNotMovedInException : Exception("Some files of the restore did not move in")
-
-/**
- * Thrown by [NotesBackupContent.list] when a deleted record still holds
- * its content: the wipe before the backup did not reach it. The backup
- * stops, so it never holds deleted content (docs/apps/notes/spec.md,
- * "Writing", point 1).
- */
-class NotWipedException : Exception("A deleted record is not wiped yet")
 
 /**
  * The content of the two record types, as docs/apps/notes/spec.md,

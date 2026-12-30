@@ -3,7 +3,12 @@ package app.shkriuss.feature.notes
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.backup.BackupAnswer
+import app.shkriuss.core.backup.BackupOpen
 import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.BackupScreen
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.security.RecoveryKeyNeed
@@ -13,7 +18,10 @@ import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -38,18 +46,22 @@ import org.robolectric.RobolectricTestRunner
  * a restore, the answers, and the move of the file keys.
  *
  * The work runs on threads of its own, so [write], [look] and [restore]
- * wait until the dialog that ends the step shows. The phone is in UTC, on
- * Tuesday 24 November 2026 at 09:30, as in the spec's examples.
+ * wait until the dialog that ends the step shows. The phone's clock is at
+ * Tuesday 24 November 2026, 09:30 UTC, as in the spec's examples, and the
+ * phone is in [zone].
  */
 @RunWith(RobolectricTestRunner::class)
 class BackupViewModelTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val phone by lazy { NotesPhone(temporary.newFolder()) }
+    private var zone: ZoneId = ZoneOffset.UTC
+    private val phone by lazy { NotesPhone(temporary.newFolder(), zone = { zone }) }
     private val crypto get() = phone.keys.crypto
-    private val model by lazy { BackupViewModel(phone.services.backups, Dispatchers.Unconfined) }
+    private val keys by lazy { KeysViewModel(phone.services.keys, Dispatchers.Unconfined) }
+    private val model by lazy { BackupViewModel(phone.services.backups, keys::read, Dispatchers.Unconfined) }
     private val state get() = model.state.value
+    private val rows get() = keys.state.value
     private val document = TestDocuments.uri("notes-2026-11-24.shkbackup")
     private val others = mutableListOf<NotesPhone>()
 
@@ -69,7 +81,7 @@ class BackupViewModelTest {
     }
 
     /** Waits until no progress dialog shows any more: the work has ended. */
-    private fun waitForTheEnd() = waitFor { it?.isWorking != true }
+    private fun waitForTheEnd() = waitFor { it !is BackupStep.Working }
 
     private fun write(to: Uri?) {
         model.write(to)
@@ -114,41 +126,42 @@ class BackupViewModelTest {
 
     @Test
     fun beforeTheFirstReadNothingIsShown() {
+        assertNull(rows)
         assertEquals(BackupScreen(), state)
     }
 
     @Test
     fun theRowsSayWhereTheRecoveryKeyStandsAndWhetherTheAppLockIsOn() {
-        model.refresh()
-        model.state.await { it.loaded }
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
+        keys.refresh()
+        keys.state.await { it != null }
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), rows)
 
         val key = giveKeys()
-        model.refresh()
-        model.state.await { it.recoveryKey == RecoveryKeyLine.SET_UP }
+        keys.refresh()
+        keys.state.await { it?.recoveryKey == RecoveryKeyLine.SET_UP }
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
-        model.state.await { it.appLock == AppLockLine.ON }
+        keys.refresh()
+        keys.state.await { it?.appLock == AppLockLine.ON }
 
         assertTrue(keyFile("record").delete())
-        model.refresh()
-        model.state.await { it.recoveryKey == RecoveryKeyLine.UNFINISHED }
+        keys.refresh()
+        keys.state.await { it?.recoveryKey == RecoveryKeyLine.UNFINISHED }
     }
 
     @Test
     fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
         val key = giveKeys()
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
-        model.state.await { it.appLock == AppLockLine.ON }
+        keys.refresh()
+        keys.state.await { it?.appLock == AppLockLine.ON }
 
         // Android can no longer read the first bytes of the file that says whether the app lock is on.
         cutShort(keyFile("file-key"))
-        model.refresh()
-        model.state.await { it.appLock == AppLockLine.NEEDS_REPAIR }
+        keys.refresh()
+        keys.state.await { it?.appLock == AppLockLine.NEEDS_REPAIR }
 
-        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
-        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+        assertEquals(AppLockLine.NEEDS_REPAIR, rows?.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
     }
 
     @Test
@@ -159,10 +172,25 @@ class BackupViewModelTest {
         phone.keys.keysetReadFails = { name -> name == "file-key" }
 
         // The first read since Notes started: with no answer, Settings would show no Backup, no Sync and no Security.
-        model.refresh()
-        model.state.await { it.loaded }
+        keys.refresh()
+        keys.state.await { it != null }
 
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.NEEDS_REPAIR), state)
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.NEEDS_REPAIR), rows)
+    }
+
+    @Test
+    fun keysThatCannotBeReadNowLeaveTheRowsAsTheyWere() = runBlocking {
+        keys.read()
+        val before = checkNotNull(rows)
+
+        // For a moment, Android cannot say whether Notes has its recovery key: the file leads to itself.
+        assertTrue(phone.keysFolder.mkdirs())
+        val record = keyFile("record").toPath()
+        Files.createSymbolicLink(record, record)
+        assertNull(phone.services.keys.now())
+        keys.read()
+
+        assertEquals("with no rows, Settings would show no Backup, no Sync and no Security", before, rows)
     }
 
     @Test
@@ -170,29 +198,28 @@ class BackupViewModelTest {
         giveKeys()
         cutShort(keyFile("file-key"))
         phone.keys.screenLock = false
-        model.refresh()
-        model.state.await { it.loaded }
+        keys.refresh()
+        keys.state.await { it != null }
 
         // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
-        assertEquals(AppLockLine.OFF, state.appLock)
-        assertTrue(state.loaded)
+        assertEquals(AppLockLine.OFF, rows?.appLock)
     }
 
     @Test
     fun afterAResetTheAppLockSaysOff() {
         val key = giveKeys()
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
-        model.refresh()
-        model.state.await { it.appLock == AppLockLine.ON }
+        keys.refresh()
+        keys.state.await { it?.appLock == AppLockLine.ON }
 
         // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
         crypto.appLock.lock()
         phone.keys.screenLock = false
-        model.refresh()
-        model.state.await { it.appLock == AppLockLine.OFF }
+        keys.refresh()
+        keys.state.await { it?.appLock == AppLockLine.OFF }
 
         assertEquals(AppLockState.RESET, crypto.appLock.state())
-        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, state.appLock)
+        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, rows?.appLock)
     }
 
     // Going on, once the recovery key is there.
@@ -247,7 +274,7 @@ class BackupViewModelTest {
         assertEquals(listOf("wt", "r"), opened.map { it.first })
         assertTrue("written while \"Writing the backup\" shows", opened[0].second is BackupStep.Writing)
         assertTrue("read again while \"Checking the backup\" shows", opened[1].second is BackupStep.Checking)
-        assertEquals(BackupStep.Written(notes = 2, files = 3, leftOut = 0), state.step)
+        assertEquals(BackupStep.Written(count = 2, files = 3, leftOut = 0), state.step)
         model.close()
         assertNull(state.step)
     }
@@ -261,7 +288,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 1), state.step)
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 1), state.step)
     }
 
     @Test
@@ -286,7 +313,7 @@ class BackupViewModelTest {
         phone.database.acceptWritesTo("note")
         TestDocuments.onOpen = {}
         write(document)
-        assertEquals(BackupStep.Written(notes = 0, files = 0, leftOut = 0), state.step)
+        assertEquals(BackupStep.Written(count = 0, files = 0, leftOut = 0), state.step)
     }
 
     @Test
@@ -300,6 +327,21 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals(BackupStep.NotWiped, state.step)
+    }
+
+    @Test
+    fun aBackupLetsTheFileKeysMoveFirstSoItHoldsEveryFile() {
+        val trip = phone.note("Trip")
+        phone.add(trip, picked("ticket.jpg", 2_400))
+        // The app got its keys from a recovery key, and nothing has read them since.
+        giveKeys()
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+
+        write(document)
+
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), state.step)
+        assertFalse("the move is done", crypto.setup.fileKeyMoveIsPending())
+        assertTrue(crypto.files.isSealedByCurrentKey(phone.files().single().wrappedKey))
     }
 
     @Test
@@ -381,12 +423,26 @@ class BackupViewModelTest {
 
         val question = state.step as BackupStep.Question
         assertEquals(LocalDateTime.of(2026, 11, 24, 9, 30), question.madeAt.withSecond(0).withNano(0))
-        assertEquals(2L, question.notes)
-        assertEquals(3L, question.files)
+        assertEquals(2L, question.count)
+        assertEquals(3L, question.backup.files)
         model.close()
         assertNull(state.step)
         model.restore()
         assertNull("Restore after Cancel does nothing", state.step)
+    }
+
+    @Test
+    fun theQuestionSaysWhenTheBackupWasMadeInThePhonesTimeZoneNow() {
+        giveKeys()
+        phone.note("Trip")
+        write(document)
+        model.close()
+        zone = ZoneId.of("Asia/Tbilisi")
+
+        look(document)
+
+        val question = state.step as BackupStep.Question
+        assertEquals("09:30 in UTC is 13:30 in Tbilisi", LocalDateTime.of(2026, 11, 24, 13, 30), question.madeAt.withSecond(0).withNano(0))
     }
 
     @Test
@@ -431,7 +487,7 @@ class BackupViewModelTest {
         look(document)
 
         val refused = state.step as BackupStep.Refused
-        assertEquals(BackupRefusal.OtherRecoveryKey(other.keys.crypto.backups.keyId().toString()), refused.reason)
+        assertEquals(BackupAnswer.OtherRecoveryKey(other.keys.crypto.backups.keyId()), refused.answer)
     }
 
     @Test
@@ -440,7 +496,7 @@ class BackupViewModelTest {
         TestDocuments.file("holiday.jpg").writeBytes(ByteArray(3_000) { it.toByte() })
 
         look(TestDocuments.uri("holiday.jpg"))
-        assertEquals(BackupStep.Refused(BackupRefusal.NotABackup), state.step)
+        assertEquals(BackupStep.Refused(BackupAnswer.NotABackup), state.step)
         model.close()
 
         TestDocuments.onOpen = { throw FileNotFoundException("The storage app stopped") }
@@ -491,6 +547,6 @@ class BackupViewModelTest {
         assertFalse("the document was not opened", TestDocuments.file(checkNotNull(document.lastPathSegment)).exists())
         phone.services.onScreen(true)
         waitForTheEnd()
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), state.step)
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), state.step)
     }
 }
