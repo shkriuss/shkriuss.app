@@ -397,7 +397,9 @@ second build must write the same mapping file, or the release stops. See
   write-ahead file, is there, and while nothing is left but the note
   that the app had a database
   ([architecture/data.md](../architecture/data.md#tests)).
-  `core/testing` also has `MergedManifestTest`, for how the app lock
+  `core/testing` also has `BeforeATransactionTest`, for what a test lets
+  happen right before a read transaction while Room and the app begin
+  transactions of their own, `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
   merged manifest of every variant, and `LauncherCheckTest`, which tries
   the check of the launcher on sample manifests, also with what must
