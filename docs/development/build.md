@@ -1651,7 +1651,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 16 test classes with 268 tests: the schema,
+- `feature/budget` has 16 test classes with 269 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1712,11 +1712,12 @@ second build must write the same mapping file, or the release stops. See
     wrote. They write and read backups through `TestDocuments`.
   - `BudgetBackupContentTest` checks the bytes of the spec's example,
     of no category, of no limit and of the wiped forms, names and notes
-    at their limits, the order of the records, a deleted record not yet
-    wiped, which stops a backup, more entries than a backup reads at a
-    time, every limit and rule that a restore refuses, the newest edit
-    that wins, the sweep after a restore, and a whole backup that comes
-    back on another phone.
+    at their limits, the order of the records, a deleted record of each
+    type not yet wiped, which stops a backup, also one that is deleted
+    right before the records are read, more entries than a backup reads
+    at a time, every limit and rule that a restore refuses, the newest
+    edit that wins, the sweep after a restore, and a whole backup that
+    comes back on another phone.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the

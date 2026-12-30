@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.execSQL
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.backup.CheckResult
@@ -14,6 +15,7 @@ import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -239,15 +241,38 @@ class BudgetBackupContentTest {
         val lunch = checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1_250), food.id, DEC_16, "Lunch")))
         repository.setLimit(food.id, DECEMBER_2026, gel(50_000))
 
-        // An entry, then a category with its limit: each stops the listing until the sweep wipes it.
+        // An entry, a limit and a category, each alone: each stops the listing until the sweep wipes it.
         repository.deleteEntry(lunch.id)
-        assertThrows(NotWipedException::class.java) { runBlocking { content.list(ListingSink()) } }
+        assertNothingIsListed(content)
+        repository.sweep()
+        RecordWriter(database, database.limits(), clock, ids).markDeleted(database.limits().live().single().record.id)
+        assertNothingIsListed(content)
         repository.sweep()
         repository.deleteCategory(food.id)
-        assertThrows(NotWipedException::class.java) { runBlocking { content.list(ListingSink()) } }
+        assertNothingIsListed(content)
         repository.sweep()
 
         assertEquals(listOf("category", "entry", "month_limit"), listed().map { it.type })
+    }
+
+    @Test
+    fun aRecordDeletedRightBeforeTheRecordsAreReadStopsTheListing() = runBlocking {
+        // The look for what is not wiped is in the read that gives the records. An earlier look would miss this deletion.
+        val driver = BeforeATransaction()
+        val other = memoryDatabase(driver).also { others += it }
+        BudgetRepository(other, clock, ids, checkpoint = { true }, defaultCurrency = { "GEL" }).addCategory("Food", Kind.SPENDING)
+
+        driver.next = { it.execSQL("UPDATE category SET deletedAt = updatedAt") }
+        assertNothingIsListed(BudgetBackupContent(other, clock, ids))
+
+        assertEquals("the deletion came", null, driver.next)
+    }
+
+    /** A backup of [content] stops because of a deleted record that is not wiped, before it was given anything. */
+    private fun assertNothingIsListed(content: BudgetBackupContent) {
+        val sink = ListingSink()
+        assertThrows(NotWipedException::class.java) { runBlocking { content.list(sink) } }
+        assertEquals(emptyList<BackupRecord>(), sink.records)
     }
 
     @Test
