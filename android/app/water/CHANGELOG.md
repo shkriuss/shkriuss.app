@@ -7,55 +7,73 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+## 1.1.1 (2026-12-30)
+
+Released as `water-v1.1.1`.
+
+Answer the reminder on your screen before you update. Android takes an
+app's notifications off the screen when the app is updated. The next
+reminder then comes at its time
+([After an update of an app](../../../docs/user/reminders.md#after-an-update-of-an-app)).
+
+Update Water on all your phones. The order does not matter: phones with
+this version and with 1.1.0 go on syncing with each other. This version
+opens the same backups as 1.1.0, also those of older versions.
+
+- If Android stops Water right after a reminder, while the phone's storage
+  is full and Water cannot read its data, the next reminder now comes at
+  its time. Before, it could come late.
+- If Android could not read the key files for a moment while Water
+  started, Water could delete one of them, or the keys of the phone that
+  open them. After that, the app lock could be off, a backup could fail,
+  or Water asked for your 24 recovery words again. Now Water leaves them
+  as they are.
+- If key files of Water are missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring your keys back, also if the files went missing
+  before this update. Before, the button was not there if the phone kept
+  the recovery key, and Water could offer to create a new recovery key as
+  in a new app. So if **Make a backup** says "No backup was made" each
+  time, open **Recovery key** in Settings: Water 1.1.0 and older could,
+  very rarely, delete such a file themselves.
+- If a key file of Water is damaged, your 24 words now repair it also
+  when no other key file opens. If the phone cannot read a key file any
+  more, the security screen says so, and your 24 words make the file
+  again. Before, the right words were refused. This does not help if none
+  of them opened any more before this update.
+- If key files of Water went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Water can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Before, a new recovery key mostly needed
+  clearing Water's storage.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Water now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Water
+  said so at once.
+- If the phone keeps another recovery key than the one Water uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Water no longer gives another app its keys from the other one. This can
+  happen only after key files went missing. Before, Water showed those
+  words as its own.
 - If the phone has no room left while you set up the recovery key, or
   turn the app lock on or off, Water now says that it did not work, and
   you can try again. Before, Water closed.
 - If Android cannot delete what a stopped change of a key file left
   behind, Water now opens all the same, and tries again at each start.
   Before, Water closed at each start.
-- If Android could not read the key files for a moment while Water
-  started, Water could delete one of them, or the keys of the phone that
-  open them. After that, the app lock could be off, or Water asked for
-  your 24 recovery words again. Now Water leaves them as they are.
-- If you had tapped **Start empty** and the phone could not read a folder
-  for a moment, Water could open your drinks all the same, and put them
-  aside at a later start, with what you added since. Now Water asks again
-  first.
-- If key files of Water go missing, for example after a fault of the
-  phone's storage, the security screen now always has a button for your
-  24 words, and they bring everything back. Before, the button was not
-  there if the phone kept the recovery key, and Water could offer to
-  create a new recovery key as in a new app.
-- If key files of Water went missing, or the phone's screen lock was
-  removed while the app lock was on, and you no longer have your 24
-  words, Water can now go on with a new recovery key. The security
-  screen then has the button **I do not have those words**, and warns
-  first. What you typed stays. Before, a new recovery key needed
-  clearing Water's storage.
 - If Water locked while its app lock screen was open, that screen now asks
   for the system prompt again when you come back. Before, it stayed
   without a prompt and without its settings until you closed it and opened
   it again.
-- If the phone keeps another recovery key than the one Water uses, **Show
-  the recovery key** now says that these are not the words of this app.
-  You can then enter the words of this app, and the phone keeps those.
-  Water no longer uses the other one for another app. This can happen only
-  after key files went missing. Before, Water showed those words as its
-  own.
-- If the phone fails once to open the recovery key that it keeps, or the
-  key file of the app lock, Water now asks you to try again. Only when
-  that fails too does it say that the file is damaged. Before, Water
-  said so at once.
-- If a key file of Water is damaged, your 24 words now repair it also
-  when no other key file opens. If the phone cannot read a key file any
-  more, the security screen says so, and your 24 words make the file
-  again. Before, the right words were refused.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Water now says that it could not open your drinks.
   Before, Water could close without a message.
-- If Android stops Water right after a reminder, while the phone's storage
-  is full and Water cannot read its data, the next reminder now comes at
-  its time. Before, it could come late.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Water could open your drinks all the same, and put them
+  aside at a later start, with what you added since. Now Water asks again
+  first.
 
 ## 1.1.0 (2026-12-26)
 

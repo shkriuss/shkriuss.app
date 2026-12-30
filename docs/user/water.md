@@ -187,6 +187,10 @@ or in another user profile is in
 [Reminders and notifications](reminders.md). In short: a missed reminder
 is skipped, never shown late, and Water names the next one.
 
+When you update Water, Android takes its reminder off the screen. The
+next one comes at its time. So answer the reminder first
+([After an update of an app](reminders.md#after-an-update-of-an-app)).
+
 Who else can see a reminder:
 
 - On the lock screen, Android shows its text only if your phone's
@@ -323,6 +327,12 @@ and cannot allow a phone to join a server: update Water first.
 - **App lock** makes Water ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)).
+- A fault of the phone's storage can damage the small files that hold
+  Water's keys, or take them away. Your drinks need none of these keys.
+  But a backup does, and says "Water cannot use its keys now". Then tap
+  **Recovery key**: the screen says what is wrong, and has a button for
+  your 24 words, which bring the keys back
+  ([If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing)).
 
 ## If Water cannot open your drinks
 
@@ -440,7 +450,7 @@ this phone".
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not checked on a phone yet:
 
@@ -520,7 +530,7 @@ Other:
     empty ones. Nothing is lost. To delete the drink, scroll to the end
     of History, tap the last day, then the drink, and tap **Delete**.
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Kinds of drinks, such as coffee or tea, charts and statistics.
 - UK fluid ounces, litres or cups.

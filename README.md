@@ -5,7 +5,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
 
 **Status: early development.** Eight apps are released:
 
-- Water 1.1.0 logs the water you drink and reminds you.
+- Water 1.1.1 logs the water you drink and reminds you.
 - Reminders 1.1.1 shows one-time and repeating reminders with a title at
   their time.
 - Tasks 1.1.1 keeps the things you have to do in lists, with a due date,
