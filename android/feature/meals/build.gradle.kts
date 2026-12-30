@@ -18,9 +18,9 @@ dependencies {
     // and core/photos, core/backup and core/sync-client get their keys from
     // that. Cryptography only through core/crypto (CLAUDE.md).
     implementation(project(":core:crypto"))
-    // Backup and restore: Meals' records and photos in a backup
-    // (MealsBackupContent), and Backups, which writes, checks and restores
-    // the file the user picks.
+    // Backup and restore: the shared steps, dialogs and words, which Meals
+    // gives its records and photos, its wipe, the move of its photo keys and
+    // its look at every photo (MealsBackupContent, MealsBackup).
     implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The design system, for the screens, and the Compose runtime that the

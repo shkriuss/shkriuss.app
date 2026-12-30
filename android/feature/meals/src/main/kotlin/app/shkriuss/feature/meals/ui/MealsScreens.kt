@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkProgressDialog
@@ -120,7 +121,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     MealFormSheet(form, visible = sheetShows, models = models, actions = actions, snackbar = snackbar.takeIf { sheetShows })
     if (form.askDiscard && form.form != null) DiscardDialog(models.form)
     if (form.copying) ShkProgressDialog(text = stringResource(R.string.meals_saving_copy))
-    BackupFlow(models.backup, models.sync, firstNeed)
+    BackupFlow(models.backup, firstNeed, MealsBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

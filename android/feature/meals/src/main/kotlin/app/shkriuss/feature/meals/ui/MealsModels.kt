@@ -7,13 +7,14 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.DayViewModel
 import app.shkriuss.feature.meals.HistoryViewModel
+import app.shkriuss.feature.meals.KeysViewModel
 import app.shkriuss.feature.meals.MealFormViewModel
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.MealsSnackbars
@@ -57,7 +58,7 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
                 )
             }
             initializer { SettingsViewModel(services.repository) }
-            initializer { BackupViewModel(services.backups) }
+            initializer { KeysViewModel(services.keys) }
             initializer { SyncSectionViewModel(services.sync) }
         },
     )
@@ -77,8 +78,17 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
     /** Settings: the section Photos. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
-    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
-    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    // Backup has a factory of its own: it reads the keys through the ViewModel above, so that the rows follow.
+    private val backupProvider = ViewModelProvider(
+        owner,
+        viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } },
+    )
+
+    /** Backup and restore, and the ways on after the recovery key was first needed. */
+    val backup: BackupViewModel = backupProvider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
     val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
@@ -113,7 +123,7 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
      */
     fun check() {
         clock.check()
-        backup.refresh()
+        keys.refresh()
         sync.refresh()
         form.checkPhotosAgain()
     }

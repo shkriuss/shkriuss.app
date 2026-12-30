@@ -7,6 +7,7 @@ import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -344,7 +345,7 @@ class MealsSyncContentTest {
         val tablet = syncingPhone()
         val (id, photo) = mealWithPhoto(phone)
         val removal = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, id, photo)
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), tablet.meals.services.backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), tablet.meals.services.backups.write(backup) {})
 
         // A new phone restores the tablet's backup. The removal comes once the records are written, before the streams move.
         val restored = syncingPhone()
@@ -463,7 +464,7 @@ class MealsSyncContentTest {
         val backup = TestDocuments.uri("meals.shkbackup")
         val phone = syncingPhone()
         val (_, photo) = mealWithPhoto(phone)
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), phone.meals.services.backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), phone.meals.services.backups.write(backup) {})
         val gate = MutableStateFlow(false)
         val pokes = FakeSyncApp()
         val tablet = SyncPhone(pokes, gate)
@@ -593,7 +594,7 @@ class MealsSyncContentTest {
     /** Writes [backup], then damages the stream of [photo], with its length kept, so that a read finds it. Returns the question before a restore. */
     private suspend fun SyncPhone.backedUpAndThenDamaged(backup: Uri, photo: PhotoEntity): BackupStep.Question {
         val backups = meals.services.backups
-        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), backups.write(backup) {})
         val stream = meals.store.stream(photo.record.id)
         stream.writeBytes(stream.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
         assertTrue(runCatching { meals.read(photo) }.isFailure)

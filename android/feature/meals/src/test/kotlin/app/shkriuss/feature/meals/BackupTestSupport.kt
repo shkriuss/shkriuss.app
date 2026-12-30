@@ -26,6 +26,7 @@ import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
@@ -64,13 +65,15 @@ internal class MealsPhone(
     syncApp: SyncApp = FakeSyncApp(),
     /** Where the streams of the photos are read from. A test makes its reads fail. */
     val storage: FaultyStorage = FaultyStorage(),
+    val database: MealsDatabase = memoryDatabase(),
+    /** The phone's time zone now. */
+    zone: () -> ZoneId = { ZoneOffset.UTC },
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
 
     /** The keys of the phone, with no recovery key yet. */
     val keys: SoftwareKeysApp = cryptoIn(keysFolder)
-    val database = memoryDatabase()
     val services = MealsServices(
         PhoneContext(context, File(folder, "no-backup")),
         MealsDatabase.file(PhoneContext(context, File(folder, "no-backup"))),
@@ -80,7 +83,7 @@ internal class MealsPhone(
         keys.crypto,
         gateOpen = gateOpen,
         work = work,
-        zone = { ZoneOffset.UTC },
+        zone = zone,
         syncApp = syncApp,
         openStream = storage::open,
     ).also { it.onScreen(true) }

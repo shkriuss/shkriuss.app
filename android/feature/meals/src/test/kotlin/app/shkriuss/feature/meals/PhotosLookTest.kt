@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import android.net.Uri
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.testing.FaultyStorage.Companion.ALWAYS
@@ -105,7 +106,7 @@ class PhotosLookTest {
         val (first, bad, last) = photos
         phone.storage.failing[bad.record.id] = ALWAYS
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
 
         val second = phone()
         assertEquals(BackupStep.Restored, restore(second))
@@ -124,7 +125,7 @@ class PhotosLookTest {
         damage(phone, bad)
         assertEquals("nobody opened it yet", FileState.READY, phone.stateOf(bad))
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
 
         assertEquals(FileState.DAMAGED, phone.stateOf(bad))
         val second = phone()
@@ -148,7 +149,7 @@ class PhotosLookTest {
             }
         }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
 
         assertEquals(photos.map { it.record.id }.toSet(), readBefore)
     }
@@ -169,7 +170,7 @@ class PhotosLookTest {
             }
         }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
     }
 
     // What a restore replaces.
@@ -188,7 +189,7 @@ class PhotosLookTest {
 
         assertEquals(FileState.READY, phone.stateOf(bad))
         assertArrayEquals(bytes, phone.read(bad))
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
     }
 
     // A fault that passes.
@@ -198,7 +199,7 @@ class PhotosLookTest {
         val (phone, photos) = phoneWithThreePhotos()
         photos.forEach { phone.storage.failing[it.record.id] = 1 }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
     }
 
     @Test
@@ -206,7 +207,7 @@ class PhotosLookTest {
         val (phone, photos) = phoneWithThreePhotos()
         photos.forEach { phone.storage.wrong[it.record.id] = 1 }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
 
         assertEquals(List(3) { FileState.READY }, photos.map(phone::stateOf))
     }
@@ -219,7 +220,7 @@ class PhotosLookTest {
         assertTrue(runCatching { phone.read(bad) }.isFailure)
         assertEquals(FileState.DAMAGED, phone.stateOf(bad))
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
 
         assertEquals(FileState.READY, phone.stateOf(bad))
     }
@@ -228,11 +229,11 @@ class PhotosLookTest {
     fun whatOneBackupCouldNotReadIsInTheNextOneThatCan() {
         val (phone, photos) = phoneWithThreePhotos()
         phone.storage.failing[photos[1].record.id] = ALWAYS
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
 
         phone.storage.failing.clear()
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
     }
 
     @Test
@@ -250,7 +251,7 @@ class PhotosLookTest {
             }
         }
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
     }
 
     /** The look waits for the unlock, and then reads what is there: a stream that cannot be read either would break off the backup. */
@@ -273,7 +274,7 @@ class PhotosLookTest {
         runBlocking { phone.repository.moveFetchedStreamIn(bad.record.id, fetched) { true } }
         gateOpen.value = true
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
     }
 
     // What is not judged.
@@ -286,11 +287,11 @@ class PhotosLookTest {
             phone.damageKey(photo.record.id, photo.wrappedKey.copyOf().also { it[60] = (it[60] + 1).toByte() })
         }
         assertEquals(FileState.DAMAGED, phone.stateOf(first))
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), backUp(phone))
 
         phone.storage.failing[bad.record.id] = ALWAYS
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 2, leftOut = 1), backUp(phone))
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
         assertEquals(FileState.READY, phone.stateOf(last))
     }
 
@@ -354,10 +355,10 @@ class PhotosLookTest {
         stays { phone.storage.open.get() == 0 && phone.storage.opened == openedBefore }
         assertFalse("it waits", ending.isDone)
         assertArrayEquals("the document was not opened", before, bytesOf(document))
-        assertTrue(steps.all { it is BackupStep.CheckingPhotos })
+        assertTrue(steps.all { it is BackupStep.CheckingFiles })
         goOn()
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), ending.get(10, TimeUnit.SECONDS))
         assertEquals("the photo that was stopped is read again from its start", openedBefore.last(), phone.storage.opened[openedBefore.size])
     }
 
@@ -371,7 +372,7 @@ class PhotosLookTest {
         stays { phone.storage.opened.isEmpty() && !ending.isDone && !TestDocuments.file(DOCUMENT_NAME).exists() }
         gateOpen.value = true
 
-        assertEquals(BackupStep.Written(meals = 1, photos = 3, leftOut = 0), ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.Written(count = 1, files = 3, leftOut = 0), ending.get(10, TimeUnit.SECONDS))
     }
 
     @Test
@@ -381,13 +382,15 @@ class PhotosLookTest {
         damage(phone, bad)
         phone.storage.opened.clear()
         var locked = false
+        var closed = false
         phone.storage.onRead = { id ->
-            // A lock takes the keys away first: from now on no key can be used. The gate closes a moment later.
+            // A lock takes the keys away first: from now on no key can be used. The gate closes a moment later, once: the test opens it again.
             if (!locked && id != bad.record.id) {
                 locked = true
                 phone.keys.keystoreFails = true
                 phone.keys.crypto.appLock.lock()
-            } else if (locked && phone.keys.keystoreFails) {
+            } else if (locked && !closed) {
+                closed = true
                 gateOpen.value = false
             }
         }
@@ -397,7 +400,7 @@ class PhotosLookTest {
         phone.keys.keystoreFails = false
         gateOpen.value = true
 
-        assertEquals("the damaged photo is judged after the unlock", BackupStep.Written(meals = 1, photos = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
+        assertEquals("the damaged photo is judged after the unlock", BackupStep.Written(count = 1, files = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
     }
 
     // What the dialog shows.
@@ -410,12 +413,12 @@ class PhotosLookTest {
 
         backUp(phone) { steps += it }
 
-        val percents = steps.takeWhile { it is BackupStep.CheckingPhotos }.map { (it as BackupStep.CheckingPhotos).percent }
+        val percents = steps.takeWhile { it is BackupStep.CheckingFiles }.map { (it as BackupStep.CheckingFiles).percent }
         assertEquals(0, percents.first())
         assertEquals(100, percents.last())
         assertTrue("it only goes up", percents.zipWithNext().all { (before, after) -> after!! >= before!! })
         assertEquals("then the backup is written", BackupStep.Writing(null), steps[percents.size])
-        assertFalse(steps.drop(percents.size).any { it is BackupStep.CheckingPhotos })
+        assertFalse(steps.drop(percents.size).any { it is BackupStep.CheckingFiles })
     }
 
     // What a restore never replaces.
@@ -483,7 +486,7 @@ class PhotosLookTest {
 
         val locked = runBlocking { phone.services.backups.restore(older, question) {} }
 
-        assertEquals("restoring the same backup again brings it", BackupStep.RestoredPhotosLeft, locked)
+        assertEquals("restoring the same backup again brings it", BackupStep.RestoredFilesLeft, locked)
         gateOpen.value = true
         assertEquals(FileState.DAMAGED, phone.stateOf(bad))
         assertEquals(BackupStep.Restored, restore(phone, older))
@@ -504,7 +507,7 @@ class PhotosLookTest {
         phone.stagingFolder.listFiles().orEmpty().forEach { it.deleteRecursively() }
         phone.repository.streams.unlock()
 
-        assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals("the damaged stream stays", FileState.DAMAGED, phone.stateOf(bad))
     }
 
@@ -524,7 +527,7 @@ class PhotosLookTest {
         phone.database.rename("${PhotoEntity.TABLE} RENAME TO away")
         phone.repository.streams.unlock()
 
-        assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
         phone.database.rename("away RENAME TO ${PhotoEntity.TABLE}")
         assertEquals("the damaged one stays, the other moved in", listOf(FileState.DAMAGED, FileState.READY), listOf(bad, gone).map(phone::stateOf))
         assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone, older))
