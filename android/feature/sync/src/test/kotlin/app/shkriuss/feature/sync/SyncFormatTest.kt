@@ -91,4 +91,12 @@ class SyncFormatTest {
         assertEquals(null, DeviceCodeInput.of("ABCD234"))
         assertEquals(null, DeviceCodeInput.of("ABCD23456"))
     }
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        fun format(language: String) = SyncFormat(resources, Locale.forLanguageTag(language), is24Hour = true, zone = ZoneOffset.UTC)
+        assertEquals("#14:05", format("tok").time(at("2026-11-16T14:05")))
+        assertEquals("Nov 16, 2026", format("en-US-u-ca-chinese").added(at("2026-11-16T10:00")))
+    }
 }

@@ -127,4 +127,11 @@ class RemindersFormatTest {
         assertEquals("500", uk.number(500))
         assertEquals("1,250", uk.number(1_250))
     }
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        assertEquals("#09:00", RemindersFormat(context.resources, Locale.forLanguageTag("tok"), is24Hour = true).time(LocalTime.of(9, 0)))
+        assertEquals("Mon, Nov 16, 2026", RemindersFormat(context.resources, Locale.forLanguageTag("en-US-u-ca-chinese"), is24Hour = true).date(MONDAY))
+    }
 }

@@ -20,6 +20,7 @@ import app.shkriuss.core.testing.tap
 import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -250,6 +251,14 @@ class BackupWordsTest {
         assertEquals("1,250 lists", uk.counted(LISTS.counted, 1_250))
         assertEquals("1.250 lists", BackupWordsFormat(resources, Locale.GERMANY, is24Hour = true).counted(LISTS.counted, 1_250))
         assertEquals("more than the quantity of a plural can say", "4,294,967,297 lists", uk.counted(LISTS.counted, 4_294_967_297))
+    }
+
+    /** Android's settings do not offer Toki Pona, and `java.time` refuses its patterns. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsTimesToo() {
+        val tokiPona = BackupWordsFormat(ListsResources(RuntimeEnvironment.getApplication().resources), Locale.forLanguageTag("tok"), is24Hour = true)
+
+        assertTrue(tokiPona.madeAt(LocalDateTime.of(2026, 11, 13, 14, 5)).endsWith(", #14:05"))
     }
 
     private companion object {

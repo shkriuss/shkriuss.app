@@ -7,6 +7,11 @@ year. Its specification is
 
 ## Unreleased
 
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar,
+  Reminders closed each time you opened it, and a reminder came without
+  its title. Now both work.
+
 ## 1.1.1 (2026-12-30)
 
 Released as `reminders-v1.1.1`.

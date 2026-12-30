@@ -3,6 +3,7 @@ package app.shkriuss.feature.calendar
 import android.content.Context
 import android.content.res.Resources
 import android.text.format.DateFormat
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.LocalDate
@@ -69,7 +70,7 @@ internal class ReminderWords(private val resources: Resources, private val local
     private fun date(day: LocalDate, today: LocalDate): String = formatter(if (day.year == today.year) "EEEdMMM" else "EEEdMMMy").format(day)
 
     /** Android's pattern for the parts in [skeleton], in the order and with the signs of the language. */
-    private fun formatter(skeleton: String): DateTimeFormatter = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    private fun formatter(skeleton: String): DateTimeFormatter = shkDateTimeFormatter(locale, skeleton)
 
     companion object {
         private val FIRST_MINUTE: Duration = Duration.ofMinutes(1)

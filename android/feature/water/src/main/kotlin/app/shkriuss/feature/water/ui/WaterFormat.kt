@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.WaterUnit
 import java.text.NumberFormat
@@ -31,9 +32,9 @@ class WaterFormat(
     private val is24Hour: Boolean,
 ) {
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
-    private val shortDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
-    private val spokenDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
+    private val clock = shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm")
+    private val shortDate = shkDateTimeFormatter(locale, "EEEdMMM")
+    private val spokenDate = shkDateTimeFormatter(locale, "EEEEdMMMM")
     private val fullDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
 
     /** [number] in the phone's format: "1,250". */

@@ -83,4 +83,10 @@ class WaterFormatTest {
             SettingsRules.INTERVALS.map(uk::interval),
         )
     }
+
+    /** Android's settings do not offer Toki Pona, and `java.time` refuses its patterns. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsTimesToo() {
+        assertEquals("#14:05", WaterFormat(context.resources, Locale.forLanguageTag("tok"), is24Hour = true).time(14 * 60 + 5))
+    }
 }

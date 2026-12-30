@@ -64,4 +64,11 @@ class ReminderTextTest {
     fun aNameWithSigns() {
         assertEquals("100% %1\$s 'x' {0} · Due today", text("2027-12-24T09:05", "100% %1\$s 'x' {0}"))
     }
+
+    /** Android's settings do not offer Toki Pona, and `java.time` refuses its patterns. */
+    @Test
+    @Config(qualifiers = "b+tok")
+    fun aLanguageThatNoSettingOffersHasItsTimesToo() {
+        assertEquals("Missed: #09:05", text("2027-12-24T10:00"))
+    }
 }

@@ -3,10 +3,10 @@ package app.shkriuss.feature.repairs
 import android.content.Context
 import android.content.res.Resources
 import android.text.format.DateFormat
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
@@ -41,7 +41,7 @@ internal class ReminderText(private val resources: Resources, private val is24Ho
 
     /** [value] with the parts of [skeleton], in the order and with the signs that Android has for the language. */
     private fun written(skeleton: String, value: TemporalAccessor): String =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(language, skeleton), language).format(value)
+        shkDateTimeFormatter(language, skeleton).format(value)
 
     companion object {
         /** A reminder that shows later than this after its moment was missed. */

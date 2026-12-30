@@ -2,7 +2,6 @@ package app.shkriuss.core.security
 
 import android.app.Activity
 import android.content.Intent
-import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -27,9 +26,9 @@ import app.shkriuss.core.design.ShkLoadingState
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkStateAction
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.system.exitProcess
 
 /**
@@ -119,7 +118,7 @@ fun ColumnScope.DamagedFileSection(file: DatabaseFile, words: DamagedFileWords) 
 @Composable
 private fun dateOf(aside: SetAsideFile): String {
     val locale = LocalConfiguration.current.locales[0]
-    val format = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMMy"), locale) }
+    val format = remember(locale) { shkDateTimeFormatter(locale, "dMMMMy") }
     return format.format(Instant.ofEpochMilli(aside.atMillis).atZone(ZoneId.systemDefault()))
 }
 

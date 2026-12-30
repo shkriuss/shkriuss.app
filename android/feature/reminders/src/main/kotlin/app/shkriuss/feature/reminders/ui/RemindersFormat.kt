@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
@@ -157,8 +158,7 @@ class RemindersFormat(
     private fun spokenDayOf(date: LocalDate, today: LocalDate): String =
         (if (date.year == today.year) spokenDate else spokenDateWithYear).format(date)
 
-    private fun pattern(skeleton: String): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    private fun pattern(skeleton: String): DateTimeFormatter = shkDateTimeFormatter(locale, skeleton)
 
     private companion object {
         const val DAYS_PER_WEEK = 7

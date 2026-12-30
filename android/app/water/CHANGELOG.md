@@ -7,6 +7,11 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar,
+  Water could close each time you opened it or its settings. Now it
+  stays open.
+
 ## 1.1.1 (2026-12-30)
 
 Released as `water-v1.1.1`.

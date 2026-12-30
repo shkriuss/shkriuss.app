@@ -131,4 +131,11 @@ class TasksFormatTest {
         assertEquals("Due today · Every day", uk.dueToday(Repeat.DAILY))
         assertEquals("Due today · Every week", uk.dueToday(Repeat.WEEKLY))
     }
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        assertEquals("#09:00", TasksFormat(context.resources, Locale.forLanguageTag("tok"), is24Hour = true).time(9 * 60))
+        assertEquals("Mon, Nov 16, 2026", TasksFormat(context.resources, Locale.forLanguageTag("en-US-u-ca-chinese"), is24Hour = true).date(MONDAY))
+    }
 }

@@ -90,4 +90,12 @@ class NotesFormatTest {
 
     private fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
         LocalDateTime.of(year, month, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        fun format(language: String) = NotesFormat(ApplicationProvider.getApplicationContext<Application>().resources, Locale.forLanguageTag(language), is24Hour = true)
+        assertEquals("#14:05", format("tok").lastChange(at(2026, 11, 24, 14, 5), now))
+        assertEquals("Tue, Dec 30, 2025", format("en-US-u-ca-chinese").lastChange(at(2025, 12, 30, 18, 0), now))
+    }
 }
