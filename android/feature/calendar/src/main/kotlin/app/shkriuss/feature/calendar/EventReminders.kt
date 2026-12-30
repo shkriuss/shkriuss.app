@@ -100,6 +100,13 @@ class EventReminders internal constructor(
      */
     private var rememberedAtTheStart: Map<String, Remembered>? = null
 
+    /**
+     * True once the [review] of the start has begun. Until then [follow]
+     * removes no notification: it knows only that an item shows something,
+     * not of which time, so it could remove one that the review keeps.
+     */
+    private var isReviewed = false
+
     private val toCome = MutableStateFlow(false)
 
     /** True while a reminder is to come. Month and Upcoming then say so if notifications cannot show. */
@@ -148,9 +155,10 @@ class EventReminders internal constructor(
         settle(memory.all(), comingBack.filter { it.reminders.isNotEmpty() }.associate { it.id to Remembered(it.timingKey, mark = began) })
     }
 
-    /** Writes what changes from [before] to [after], and removes the notification of each item that shows none any more. */
-    private fun settle(before: Map<String, Remembered>, after: Map<String, Remembered?>) {
+    /** Writes what changes from [before] to [after], and, if it [removes], the notification of each item that shows none any more goes. */
+    private fun settle(before: Map<String, Remembered>, after: Map<String, Remembered?>, removes: Boolean = true) {
         memory.keep(after.filter { (id, item) -> item != before[id] })
+        if (!removes) return
         for ((id, item) in after) {
             if (before[id]?.showing != null && item?.showing == null) notify().notifications.cancel(id)
         }
@@ -164,7 +172,7 @@ class EventReminders internal constructor(
      * One alarm for each item that has something to come, or something due
      * that did not show yet. On the way it writes what this phone remembers
      * of the items that are new, changed or gone, and removes the
-     * notifications that no longer fit.
+     * notifications that no longer fit, once the start was [isReviewed].
      */
     private suspend fun follow(): List<Alarm> {
         val clock = now()
@@ -182,7 +190,7 @@ class EventReminders internal constructor(
             after[id] = if (isNeeded) counting.asRemembered(item) else null
         }
         remembered.keys.filter { it !in items }.forEach { after[it] = null }
-        settle(remembered, after)
+        settle(remembered, after, removes = isReviewed)
 
         newOnesCountFrom = null
         toCome.value = alarms.isNotEmpty()
@@ -264,6 +272,7 @@ class EventReminders internal constructor(
      * ([unwrittenOf]), so the button works and that time does not show again.
      */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = inTurn {
+        isReviewed = true
         val clock = now()
         for (shown in onScreen) {
             val item = reads.find(shown.key)

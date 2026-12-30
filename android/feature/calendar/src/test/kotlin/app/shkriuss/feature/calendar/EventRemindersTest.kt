@@ -973,6 +973,25 @@ class EventRemindersTest {
         assertEquals(emptyList<String>(), phone.alarms())
     }
 
+    /** What the disk has as `showing` is the reminder of the old timing. The one on screen is of the new. */
+    @Test
+    fun aNotificationAfterOneOfTheOldTimingStaysAlsoIfCalendarIsAskedForItsAlarmsBeforeTheReview() {
+        val id = phone.addDentist()
+        phone.passTo("2026-11-16T13:46")
+        onAFullDisk {
+            phone.change(id, movedTo(timed(NOV_16, "15:00", "16:00")))
+            showWithNoAlarmsAfterIt("2026-11-16T14:45")
+        }
+        assertEquals(phone.millis("2026-11-16T13:45"), onDisk().of(id)?.showing)
+
+        startAgainAt("2026-11-16T15:30")
+
+        assertEquals("15:00", textOf(id))
+        assertEquals(NOV_16, phone.tapOpens(id))
+        snooze(id)
+        assertEquals("The press counts", listOf("Mon 16 Nov 15:40"), phone.alarms())
+    }
+
     @Test
     fun aNoticeWhoseWritesWereRefusedStaysAtTheNextStart() {
         val id = onAFullDisk {
