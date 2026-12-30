@@ -16,8 +16,8 @@ import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.FilesLine
+import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NoteLimits
 import app.shkriuss.feature.notes.R
 import app.shkriuss.feature.notes.SettingsViewModel
@@ -37,7 +37,7 @@ import app.shkriuss.feature.notes.SettingsViewModel
 internal fun SettingsContent(
     databaseFile: DatabaseFile,
     model: SettingsViewModel,
-    backup: BackupViewModel,
+    keysModel: KeysViewModel,
     sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
@@ -45,7 +45,7 @@ internal fun SettingsContent(
     onLicences: () -> Unit,
 ) {
     val files by model.files.collectAsState()
-    val keys by backup.state.collectAsState()
+    val keys by keysModel.state.collectAsState()
     val syncSection by sync.state.collectAsState()
     val format = rememberNotesFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.notes_settings)) }, scrollable = true, snackbarHostState = snackbar) {
@@ -73,7 +73,7 @@ internal fun SettingsContent(
         // The three sections show together, so that none comes in above a row a finger is on.
         if (syncSection.loaded) {
             BackupAndSecuritySections(keys, firstNeed) {
-                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.notes_sync_app_name))
+                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.notes_app_name))
             }
         }
 

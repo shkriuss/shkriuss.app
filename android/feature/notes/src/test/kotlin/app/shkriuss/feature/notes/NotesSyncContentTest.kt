@@ -6,6 +6,7 @@ import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -329,7 +330,7 @@ class NotesSyncContentTest {
         val tablet = syncingPhone()
         val (id, file) = sentNoteWithFile(phone)
         val deletion = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, file)
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), tablet.notes.services.backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), tablet.notes.services.backups.write(backup) {})
 
         // A new phone restores the tablet's backup. The deletion comes once the records are written, before the streams move.
         val restored = syncingPhone()
@@ -448,7 +449,7 @@ class NotesSyncContentTest {
         val backup = TestDocuments.uri("notes.shkbackup")
         val phone = syncingPhone()
         val (_, file) = sentNoteWithFile(phone)
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), phone.notes.services.backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), phone.notes.services.backups.write(backup) {})
         val gate = MutableStateFlow(false)
         val pokes = FakeSyncApp()
         val tablet = Phone(pokes, gate)
@@ -578,7 +579,7 @@ class NotesSyncContentTest {
     /** Writes [backup], then damages the stream of [file], with its length kept, so that a read finds it. Returns the question before a restore. */
     private suspend fun Phone.backedUpAndThenDamaged(backup: Uri, file: AttachmentEntity): BackupStep.Question {
         val backups = notes.services.backups
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), backups.write(backup) {})
         val stream = notes.store.stream(file.record.id)
         stream.writeBytes(stream.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
         assertTrue(runCatching { notes.read(file) }.isFailure)
@@ -593,7 +594,7 @@ class NotesSyncContentTest {
         val phone = syncingPhone()
         val tablet = syncingPhone()
         val (id, file) = sentNoteWithFile(phone)
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), phone.notes.services.backups.write(backup) {})
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), phone.notes.services.backups.write(backup) {})
         phone.sendStreams(file.record.id)
         tablet.take(phone.batch())
         assertEquals("the tablet does not have the file", FileState.NOT_ON_PHONE, tablet.notes.stateOf(file))

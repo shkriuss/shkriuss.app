@@ -3,7 +3,7 @@ package app.shkriuss.feature.notes
 import android.app.Activity
 import android.content.Context
 import android.database.SQLException
-import app.shkriuss.core.backup.Backups
+import app.shkriuss.core.backup.BackupRunner
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
@@ -165,40 +165,36 @@ class NotesServices(
     /** The phone's clock for the screens: a last change shows as a time today, else as a date. */
     val now: NotesNow = NotesNow(clock, scope, zone)
 
-    /** Backup and restore, and what Settings shows about the recovery key and the app lock. */
-    val backups: NotesBackups = NotesBackups(
-        Backups(
-            context.contentResolver,
-            crypto.backups,
-            APP_NAME,
-            // After a restore, the sweep of every start: deleted records are wiped, and the files of deleted and wiped
-            // notes go with their note's time. Then the Sync app is poked: the restored records go.
-            // A stream that moves in replaces one a read may have found damaged, and an open note reads its files again.
-            NotesBackupContent(
-                database,
-                repository,
-                clock,
-                ids,
-                filesLook,
-                streamsCome = ::streamsCome,
-                afterRestore = ::afterRestore,
-            ),
-            // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
-            // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
-            // (docs/architecture/backup-format.md, "Staging").
-            File(context.noBackupFilesDir, STAGING_FOLDER),
-            clock,
-            work,
-        ),
+    /**
+     * Backup and restore, as the shared dialogs show them. It puts a
+     * restore aside in the no-backup files folder, on the same file system
+     * as the streams, so a stream moves in by a rename.
+     */
+    val backups: BackupRunner = BackupRunner(
+        context,
         crypto,
-        repository,
-        snackbars,
-        keyMove,
-        filesLook,
+        APP_NAME,
+        NotesBackup(repository, snackbars, keyMove, filesLook),
+        databaseFile,
+        // After a restore, the sweep of every start: deleted records are wiped, and the files of deleted and wiped
+        // notes go with their note's time. Then the Sync app is poked: the restored records go.
+        // A stream that moves in replaces one a read may have found damaged, and an open note reads its files again.
+        NotesBackupContent(
+            database,
+            repository,
+            clock,
+            ids,
+            filesLook,
+            streamsCome = ::streamsCome,
+            afterRestore = ::afterRestore,
+        ),
         clock,
         zone,
         work,
     )
+
+    /** What Settings shows about the recovery key and the app lock. */
+    val keys: NotesKeys = NotesKeys(crypto, keyMove, work)
 
     /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
     internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)
@@ -240,7 +236,7 @@ class NotesServices(
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
      * empties what a restore left behind when the app stopped in the middle
-     * of it (`NotesBackups.start`). It sweeps (`NotesRepository.sweep`):
+     * of it (`BackupRunner.start`). It sweeps (`NotesRepository.sweep`):
      * deleted records are wiped, the files of deleted and wiped notes go
      * with their note's time, streams that no record needs and every part
      * go, and the write-ahead file is checkpointed. The bytes of a fetch of
@@ -343,9 +339,6 @@ class NotesServices(
 
         /** The folder of the streams, in the no-backup files folder. */
         const val ATTACHMENTS_FOLDER: String = "attachments"
-
-        /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
-        private const val STAGING_FOLDER = "shk-restore"
 
         /** The folder where sync writes a stream while it is fetched, until it moves in. */
         const val FETCH_FOLDER: String = "shk-sync-fetch"

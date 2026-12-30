@@ -19,6 +19,7 @@ import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -48,13 +49,15 @@ internal class NotesPhone(
     gateOpen: Flow<Boolean> = flowOf(true),
     /** Where the streams of the files are read from. A test makes its reads fail. */
     val storage: FaultyStorage = FaultyStorage(),
+    val database: NotesDatabase = memoryDatabase(),
+    /** The phone's time zone now. */
+    zone: () -> ZoneId = { ZoneOffset.UTC },
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
 
     /** The keys of the phone, with no recovery key yet. */
     val keys: SoftwareKeysApp = cryptoIn(keysFolder)
-    val database = memoryDatabase()
     val services = NotesServices(
         PhoneContext(context, File(folder, "no-backup")),
         NotesDatabase.file(PhoneContext(context, File(folder, "no-backup"))),
@@ -64,7 +67,7 @@ internal class NotesPhone(
         keys.crypto,
         gateOpen = gateOpen,
         work = work,
-        zone = { ZoneOffset.UTC },
+        zone = zone,
         syncApp = syncApp,
         openStream = storage::open,
     ).also { it.onScreen(true) }

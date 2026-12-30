@@ -1,8 +1,10 @@
 package app.shkriuss.core.backup
 
+import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -12,6 +14,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.rules.TemporaryFolder
@@ -72,12 +76,15 @@ internal fun record(
  * rule of backup-format.md: the newest edit wins, and a file comes in only
  * with its record.
  */
-internal class FakeApp(private val fileStore: File, override val dataVersion: Int = 1) : BackupContent {
+internal class FakeApp(val fileStore: File, override val dataVersion: Int = 1) : BackupContent {
     /** The records, by ID, in the order they were added. */
     val records = LinkedHashMap<String, BackupRecord>()
 
     /** How many files the app says it left out of a backup. */
     var filesLeftOut = 0L
+
+    /** The app says how long all its files are before it lists the first, so a backup has a percent. */
+    var tellsFileBytes = false
 
     /** How often [restore] was called. */
     var restores = 0
@@ -114,6 +121,7 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
     override suspend fun list(into: BackupSink) {
         records.values.forEach { into.record(it) }
         if (listsThatWork > 0) listsThatWork-- else failure?.let { throw it }
+        if (tellsFileBytes) into.fileBytes(fileIds().sumOf { File(fileStore, it).length() })
         fileIds().forEach { id ->
             val file = File(fileStore, id)
             file.inputStream().use { into.file(id, file.length(), it) }
@@ -177,6 +185,49 @@ internal object CountsNotes : AppBackup {
 /** The same app, if it wiped: [wipe] runs before each backup and says whether it may go on. */
 internal class WipesFirst(wipe: suspend () -> Boolean) : AppBackup by CountsNotes {
     override val wipe: BackupWipe = BackupWipe.BeforeEach(wipe)
+}
+
+/**
+ * An app that counts its notes and stores files. [move] is its move of the
+ * file keys, [look] its look at every file before a backup, and [wipe]
+ * runs before both.
+ */
+internal class StoresFiles(
+    move: suspend () -> Unit = {},
+    look: suspend (looked: (done: Long, total: Long) -> Unit) -> Unit = {},
+    wipe: suspend () -> Boolean = { true },
+) : AppBackup {
+    override val countedType: String = "note"
+    override val files: BackupFiles = BackupFiles.Stored(moveFileKeys = move, lookAtFiles = look)
+    override val wipe: BackupWipe = BackupWipe.BeforeEach(wipe)
+}
+
+/** The database file of an app whose records name files in [folders], or no files. No test opens it. */
+internal fun databaseFile(vararg folders: String): DatabaseFile =
+    DatabaseFile(InstrumentationRegistry.getInstrumentation().targetContext, "records.db", folders.toList())
+
+/**
+ * Runs everything on [then], but holds the first thing it is given until
+ * [goOn]: a test looks at what goes on meanwhile.
+ */
+internal class HeldFirst(private val then: CoroutineDispatcher) : CoroutineDispatcher() {
+    private var held: (() -> Unit)? = null
+    private var hasHeld = false
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+        if (hasHeld) {
+            then.dispatch(context, block)
+        } else {
+            hasHeld = true
+            held = { then.dispatch(context, block) }
+        }
+    }
+
+    /** What was held runs now. */
+    fun goOn() = synchronized(this) {
+        held?.invoke()
+        held = null
+    }
 }
 
 /** What the checks of [FakeApp] throw for a record the app cannot read. */

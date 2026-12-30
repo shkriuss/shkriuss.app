@@ -80,6 +80,7 @@ class WaterServices(
         crypto,
         APP_NAME,
         WaterBackup,
+        databaseFile,
         WaterBackupContent(database, clock, ids) {
             reminders.afterRestore()
             sync.poke()
@@ -119,9 +120,9 @@ class WaterServices(
     val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
-     * Call once in the app class's `onCreate`. It calls `BackupRunner.start()`,
-     * which empties what a restore left behind when the app stopped in the
-     * middle of it. Then, off the main thread, it finishes a pending move
+     * Call once in the app class's `onCreate`. Off the main thread, it calls
+     * `BackupRunner.start()`, which empties what a restore left behind when
+     * the app stopped in the middle of it. It also finishes a pending move
      * of the file keys, which Water may do because it stores no files
      * (docs/apps/water/spec.md, "Files", point 3), and repairs the records
      * that an older version stored outside their limits (spec, "The
@@ -131,7 +132,7 @@ class WaterServices(
      * does.
      */
     fun start(): Job {
-        backups.start()
+        backups.start(scope)
         scope.launch { keys.now() }
         return scope.launch {
             try {

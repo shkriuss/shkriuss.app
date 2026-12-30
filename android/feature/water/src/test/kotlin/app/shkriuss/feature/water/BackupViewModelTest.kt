@@ -89,7 +89,7 @@ class BackupViewModelTest {
 
     /** Waits until no progress dialog shows any more: the work, also that on the database's thread, has ended. */
     private fun waitForTheEnd() {
-        model.state.await { it.step != BackupStep.Writing && it.step != BackupStep.Checking && it.step != BackupStep.Restoring }
+        model.state.await { it.step !is BackupStep.Working }
     }
 
     /** The user picked [to] for a new backup. Returns when the backup is written and checked, or has failed. */
@@ -287,7 +287,7 @@ class BackupViewModelTest {
 
         assertEquals(
             "written while \"Writing the backup\" shows, then read while \"Checking the backup\" shows",
-            listOf("wt" to BackupStep.Writing, "r" to BackupStep.Checking),
+            listOf("wt" to BackupStep.Writing(), "r" to BackupStep.Checking()),
             steps.toList(),
         )
         // Three drinks, a goal and a setting are in the file. The deleted drink, the goal and the setting are no drinks.
@@ -334,7 +334,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals(BackupStep.WrittenNotChecked, state.step)
+        assertEquals(BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -345,7 +345,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked(), state.step)
         model.close()
         TestDocuments.onOpen = {}
         water.keys.phoneLocked = false
@@ -368,7 +368,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("not \"Backup written\" with the older copy's drinks", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("not \"Backup written\" with the older copy's drinks", BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -469,13 +469,13 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking), steps.toList())
+        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking()), steps.toList())
         assertEquals(at(9, 30) to 3L, asked())
         assertEquals("nothing is taken before the answer", emptyList<String>(), everything())
 
         restore()
 
-        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking, BackupStep.Restoring), steps.toList())
+        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking(), BackupStep.Restoring()), steps.toList())
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(listOf(300, 250, 150), runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }.map { it.amountMl })
         assertEquals(3_000, runBlocking { repository.factsOf(THE_DAY) }.goalMl)
@@ -802,5 +802,19 @@ class BackupViewModelTest {
         water.keys.keysetReadFails = null
         keys.refresh()
         assertEquals("the next read shows them", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
+    }
+    @Test
+    fun theStartOfTheAppDeletesWhatAStoppedRestorePutAsideAndEndsAPendingMoveOfTheFileKeys() {
+        // A restore keeps the records of the backup here, not encrypted, until it ends. The app was stopped before that.
+        val putAside = File(water.app.noBackupFilesDir, "shk-restore/a-stopped-restore/records").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeBytes(ByteArray(1_000))
+        }
+        aFileKeyFromBeforeTheRecoveryKey()
+
+        runBlocking { water.services.start().join() }
+
+        assertFalse(checkNotNull(putAside.parentFile).exists())
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
     }
 }

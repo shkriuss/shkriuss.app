@@ -45,6 +45,12 @@ class DatabaseWithFilesTest {
     fun theFolderIsInTheNoBackupFilesFolderUnderItsName() = assertEquals(File(context.noBackupFilesDir, FOLDER), file().filesFolder)
 
     @Test
+    fun onlyADatabaseWithAFolderOfFilesNamesFiles() {
+        assertTrue(file().namesFiles)
+        assertFalse(DatabaseFile(context, NAME, emptyList(), clock).namesFiles)
+    }
+
+    @Test
     fun theFilesGoAsideWithADamagedDatabase() {
         val file = file()
         aFileIn(file.filesFolder)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
@@ -65,10 +66,10 @@ class BackupWordsTest {
         buttons.forEach { compose.onNode(hasText(it) and hasClickAction()).assertExists() }
     }
 
-    private fun questionWith(lists: Long) = BackupStep.Question(
+    private fun questionWith(lists: Long, scans: Long = 0) = BackupStep.Question(
         LocalDateTime.of(2026, 11, 13, 14, 5),
         lists,
-        BackupSummary(dataVersion = 1, madeAt = 1, records = lists, files = 0, notDeleted = mapOf("list" to lists)),
+        BackupSummary(dataVersion = 1, madeAt = 1, records = lists + scans, files = scans, notDeleted = mapOf("list" to lists)),
     )
 
     @Test
@@ -79,9 +80,16 @@ class BackupWordsTest {
     }
 
     @Test
-    fun eachEndHasItsTitleItsTextAndOneButtonThatClosesIt() {
-        show()
-        ENDS.forEachIndexed { index, (end, title, text) ->
+    fun eachEndHasItsTitleItsTextAndOneButtonThatClosesIt() = assertEnds(LISTS, ENDS)
+
+    /** Every other end reads as in an app without files. */
+    @Test
+    fun inAnAppThatStoresFilesTheEndsSayWhatHappenedToThemToo() =
+        assertEnds(LISTS_WITH_SCANS, ENDS_WITH_SCANS + ENDS.filterNot { (end) -> end is BackupStep.Written })
+
+    private fun assertEnds(words: BackupWords, ends: List<Triple<BackupStep, String, String>>) {
+        show(words = words)
+        ends.forEachIndexed { index, (end, title, text) ->
             showStep(end)
 
             compose.onNode(hasText(title)).assert(isHeading())
@@ -98,7 +106,7 @@ class BackupWordsTest {
     /** An app that wipes must give its text. One that forgot it still says that there is no backup, and what to do about the file. */
     @Test
     fun aFailedWipeWithoutWordsOfTheAppStillSaysThatNoBackupWasWritten() {
-        show(words = BackupWords(LISTS.appName, LISTS.counted))
+        show(words = BackupWords(LISTS.appName, LISTS.counted, files = null))
         showStep(BackupStep.NotWiped)
 
         compose.onNode(hasText("The backup could not be written")).assert(isHeading())
@@ -110,9 +118,9 @@ class BackupWordsTest {
     fun whileTheAppWorksTheDialogHasNoButtonAndBackDoesNotCloseIt() {
         show()
         listOf(
-            BackupStep.Writing to "Writing the backup",
-            BackupStep.Checking to "Checking the backup",
-            BackupStep.Restoring to "Restoring the backup",
+            BackupStep.Writing() to "Writing the backup",
+            BackupStep.Checking() to "Checking the backup",
+            BackupStep.Restoring() to "Restoring the backup",
         ).forEach { (work, words) ->
             showStep(work)
 
@@ -122,6 +130,46 @@ class BackupWordsTest {
             assertDialogs(1)
         }
         assertEquals(0, closes)
+    }
+
+    /** The circle while the total is not known, then a bar with the percent under it. */
+    @Test
+    fun inAnAppThatStoresFilesTheWorkShowsItsPercent() {
+        show(words = LISTS_WITH_SCANS)
+        listOf(
+            BackupStep.CheckingFiles() to "Checking your scans",
+            BackupStep.CheckingFiles(0) to "Checking your scans",
+            BackupStep.Writing(7) to "Writing the backup",
+            BackupStep.Checking(99) to "Checking the backup",
+            BackupStep.Restoring(100) to "Restoring the backup",
+        ).forEach { (work, words) ->
+            showStep(work)
+
+            compose.onNode(hasText(words)).assertExists()
+            val percents = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).fetchSemanticsNodes()
+                .map { it.config[SemanticsProperties.StateDescription] }
+            assertEquals(words, listOfNotNull(work.percent?.let { "$it%" }), percents)
+            assertButtons()
+            pressBack()
+            assertDialogs(1)
+        }
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun inAnAppThatStoresFilesTheQuestionCountsThemToo() {
+        show(words = LISTS_WITH_SCANS)
+        listOf(
+            questionWith(1, scans = 1) to "It holds 1 list and 1 scan.",
+            questionWith(42, scans = 1_250) to "It holds 42 lists and 1,250 scans.",
+            questionWith(2) to "It holds 2 lists and 0 scans.",
+        ).forEach { (question, holds) ->
+            showStep(question)
+
+            val text = "Made on November 13, 2026, 14:05. $holds A restore cannot undo a deletion or an edit you made after the backup."
+            compose.onNode(hasText(text)).assertExists()
+            assertButtons("Cancel", "Restore")
+        }
     }
 
     @Test
@@ -151,7 +199,7 @@ class BackupWordsTest {
         assertEquals(1, restores)
         assertEquals("the restore closes it, not the button", 0, closes)
         assertDialogs(1)
-        showStep(BackupStep.Restoring)
+        showStep(BackupStep.Restoring())
         compose.onNode(hasText("Restore this backup?")).assertDoesNotExist()
         compose.onNode(hasText("Restoring the backup")).assertExists()
     }
@@ -205,6 +253,30 @@ class BackupWordsTest {
     }
 
     private companion object {
+        /** Each end that an app without files never has, or that reads differently there. */
+        val ENDS_WITH_SCANS: List<Triple<BackupStep, String, String>> = listOf(
+            Triple(BackupStep.Written(1, files = 1), "Backup written", "The backup is written and checked. It holds 1 list and 1 scan."),
+            Triple(BackupStep.Written(2), "Backup written", "The backup is written and checked. It holds 2 lists and 0 scans."),
+            Triple(
+                BackupStep.Written(1_250, files = 12, leftOut = 1),
+                "Backup written",
+                "The backup is written and checked. It holds 1,250 lists and 12 scans. 1 scan is not in this backup.",
+            ),
+            Triple(
+                BackupStep.Written(2, files = 0, leftOut = 1_250),
+                "Backup written",
+                "The backup is written and checked. It holds 2 lists and 0 scans. 1,250 scans are not in this backup.",
+            ),
+            Triple(
+                BackupStep.WrittenNotChecked(leftOut = 2),
+                "Backup written, not checked",
+                "The backup is written. Lists could not read the file again to check it. To check it, choose Restore a backup, pick the file, " +
+                    "and cancel at the question. 2 scans are not in this backup.",
+            ),
+            Triple(BackupStep.FilesStillMoving, "No backup was made", "Lists cannot move some scans yet."),
+            Triple(BackupStep.RestoredFilesLeft, "Backup restored", "For every record, the newest edit stays. Some scans did not come in."),
+        )
+
         /** Each way a backup or a restore can end, with the title and the text of its dialog. */
         val ENDS: List<Triple<BackupStep, String, String>> = listOf(
             Triple(BackupStep.Written(1), "Backup written", "The backup is written and checked. It holds 1 list."),
@@ -215,7 +287,7 @@ class BackupWordsTest {
                 "Lists wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.",
             ),
             Triple(
-                BackupStep.WrittenNotChecked,
+                BackupStep.WrittenNotChecked(),
                 "Backup written, not checked",
                 "The backup is written. Lists could not read the file again to check it. To check it, choose Restore a backup, pick the file, " +
                     "and cancel at the question.",

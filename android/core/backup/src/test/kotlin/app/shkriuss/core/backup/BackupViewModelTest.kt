@@ -61,7 +61,7 @@ class BackupViewModelTest {
         keys = SoftwareKeysApp(temporary.newFolder(), WATER)
         app = FakeApp(temporary.newFolder())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, app, clock, { ZoneOffset.UTC }, Dispatchers.Unconfined)
+        runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, databaseFile(), app, clock, { ZoneOffset.UTC }, Dispatchers.Unconfined)
         model = BackupViewModel(
             runner,
             {
@@ -195,7 +195,7 @@ class BackupViewModelTest {
 
         model.write(document)
 
-        assertEquals(listOf("wt" to BackupStep.Writing, "r" to BackupStep.Checking), seen)
+        assertEquals(listOf("wt" to BackupStep.Writing(), "r" to BackupStep.Checking()), seen)
         assertEquals(BackupStep.Written(count = 2), state.step)
         model.close()
         assertEquals("OK closes the dialog, and nothing opens", BackupScreen(), state)
@@ -234,12 +234,12 @@ class BackupViewModelTest {
             wiped
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        runner = BackupRunner(context, keys.crypto, WATER, wipes, app, clock, { ZoneOffset.UTC }, Dispatchers.Unconfined)
+        runner = BackupRunner(context, keys.crypto, WATER, wipes, databaseFile(), app, clock, { ZoneOffset.UTC }, Dispatchers.Unconfined)
         model = BackupViewModel(runner, {}, Dispatchers.Unconfined)
 
         model.write(document)
 
-        assertEquals("one wipe, while \"Writing the backup\" shows", listOf<BackupStep?>(BackupStep.Writing), seen)
+        assertEquals("one wipe, while \"Writing the backup\" shows", listOf<BackupStep?>(BackupStep.Writing()), seen)
         assertEquals(BackupStep.NotWiped, state.step)
         model.write(document)
         assertEquals("it shows until OK", 1, seen.size)
@@ -261,12 +261,12 @@ class BackupViewModelTest {
         val seen = whileADocumentIsOpened()
 
         model.look(document)
-        assertEquals(listOf("r" to BackupStep.Checking), seen)
+        assertEquals(listOf("r" to BackupStep.Checking()), seen)
         assertEquals(2L, (state.step as BackupStep.Question).count)
         assertEquals("nothing is taken before the answer", 0, app.restores)
 
         model.restore()
-        assertEquals(listOf("r" to BackupStep.Checking, "r" to BackupStep.Restoring), seen)
+        assertEquals(listOf("r" to BackupStep.Checking(), "r" to BackupStep.Restoring()), seen)
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(listOf(TestIdSource.idNumber(1), TestIdSource.idNumber(2)), namesOfRecords())
 
@@ -364,7 +364,7 @@ class BackupViewModelTest {
 
         model.write(document)
 
-        assertEquals("one backup and its check", listOf("wt" to BackupStep.Writing, "r" to BackupStep.Checking), seen)
+        assertEquals("one backup and its check", listOf("wt" to BackupStep.Writing(), "r" to BackupStep.Checking()), seen)
         assertEquals(BackupStep.Written(count = 1), state.step)
         assertFalse(PickerDocuments.file("other.shkbackup").exists())
     }
@@ -380,7 +380,7 @@ class BackupViewModelTest {
         assertTrue(state.step is BackupStep.Question)
         model.restore()
 
-        assertEquals("one look and one restore", listOf("r" to BackupStep.Checking, "r" to BackupStep.Restoring), seen)
+        assertEquals("one look and one restore", listOf("r" to BackupStep.Checking(), "r" to BackupStep.Restoring()), seen)
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(1, app.restores)
     }
@@ -406,6 +406,6 @@ class BackupViewModelTest {
         model.look(other)
         model.restore()
         assertEquals("the end shows until OK", BackupStep.Restored, state.step)
-        assertEquals("only the restore read a file", listOf("r" to BackupStep.Restoring), seen)
+        assertEquals("only the restore read a file", listOf("r" to BackupStep.Restoring()), seen)
     }
 }

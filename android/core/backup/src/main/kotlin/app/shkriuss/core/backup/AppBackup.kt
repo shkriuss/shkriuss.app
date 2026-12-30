@@ -26,10 +26,9 @@ interface AppBackup {
 }
 
 /**
- * The files of an app, as its backups need to know them.
- *
- * There is one answer so far, so an app that stores files cannot use
- * [BackupRunner] yet.
+ * The files of an app, as its backups need to know them. [BackupRunner]
+ * compares the answer with the app's `DatabaseFile`, which names the folder
+ * of its files, and refuses to start with one that does not fit.
  */
 sealed interface BackupFiles {
     /**
@@ -42,6 +41,39 @@ sealed interface BackupFiles {
      * A backup that holds a file is refused.
      */
     data object None : BackupFiles
+
+    /**
+     * The app stores files: each has a record with its wrapped key, and a
+     * stream on the phone. The dialogs then show how far a backup, its
+     * check and a restore have come, and how many files a backup holds and
+     * leaves out (`BackupFileWords`).
+     */
+    class Stored(
+        /**
+         * The app's own move of the file keys to the recovery key. Before
+         * each backup [BackupRunner] lets it go on, because no backup is
+         * made while it is pending. ONLY THIS MOVE MAY END IT, once every
+         * file key is sealed again: before that, a file whose key is not
+         * can never be opened again.
+         *
+         * What it cannot do now it leaves for later. It throws nothing for
+         * that, and neither for keys that cannot be read now.
+         */
+        val moveFileKeys: suspend () -> Unit,
+        /**
+         * The look at every file before a backup, once the wipe and
+         * [moveFileKeys] have run and only if a backup can be made. It runs
+         * before the document is opened, so an older backup in it is still
+         * whole, and says how many bytes of how many were read
+         * (`looked(done, total)`). It may wait, such as for an unlocked app.
+         *
+         * It stops no backup because of a damaged file: the app's
+         * [BackupContent.list] leaves that file out, and says so with
+         * [BackupSink.filesLeftOut]. If the records cannot be read, it
+         * throws the [SQLException], and no backup is made.
+         */
+        val lookAtFiles: suspend (looked: (done: Long, total: Long) -> Unit) -> Unit,
+    ) : BackupFiles
 }
 
 /**

@@ -10,11 +10,13 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -54,8 +56,9 @@ internal val context: Context get() = InstrumentationRegistry.getInstrumentation
 /** The time of the spec's examples: Tuesday 24 November 2026 at 09:30 UTC. */
 internal val THE_TIME: Long = LocalDateTime.of(2026, 11, 24, 9, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-/** A Notes database in memory, on the system SQLite driver, with `secure_delete` on. Close it at the end of the test. */
-internal fun memoryDatabase(): NotesDatabase = inMemoryTestDatabaseBuilder<NotesDatabase>(context).addCallback(SecureDelete).build()
+/** A Notes database in memory, on the system SQLite driver or [driver], with `secure_delete` on. Close it at the end of the test. */
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): NotesDatabase =
+    inMemoryTestDatabaseBuilder<NotesDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
 
 /** Every note, deleted ones too. A test holds few. */
 internal suspend fun NoteDao.every(): List<NoteEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)

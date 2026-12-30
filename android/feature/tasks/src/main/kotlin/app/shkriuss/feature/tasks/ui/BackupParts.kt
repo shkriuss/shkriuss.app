@@ -17,7 +17,11 @@ import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.RecoveryKeyLine
 
 /** The words of Tasks in the dialogs of a backup and a restore, which `core/backup` draws. */
-internal val TasksBackupWords: BackupWords = BackupWords(appName = R.string.tasks_app_name, counted = R.plurals.tasks_task_count)
+internal val TasksBackupWords: BackupWords = BackupWords(
+    appName = R.string.tasks_app_name,
+    counted = R.plurals.tasks_task_count,
+    files = null,
+)
 
 /**
  * The sections "Backup" ([BackupSectionContent]) and "Security" of Settings

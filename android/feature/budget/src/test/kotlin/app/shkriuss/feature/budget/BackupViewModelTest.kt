@@ -111,8 +111,7 @@ class BackupViewModelTest {
 
     /** Waits until no progress dialog shows any more: the work, also that on the database's thread, has ended. */
     private fun waitForTheEnd() {
-        val working = listOf(BackupStep.Writing, BackupStep.Checking, BackupStep.Restoring)
-        model.state.await { it.step !in working }
+        model.state.await { it.step !is BackupStep.Working }
     }
 
     /** The user picked [to] for a new backup. Returns when the backup is written and checked, or has failed. */
@@ -318,7 +317,7 @@ class BackupViewModelTest {
 
         assertEquals(
             "written while \"Writing the backup\" shows, then read while \"Checking the backup\" shows",
-            listOf("wt" to BackupStep.Writing, "r" to BackupStep.Checking),
+            listOf("wt" to BackupStep.Writing(), "r" to BackupStep.Checking()),
             steps.toList(),
         )
         // A category and three entries are in the file. The deleted entry and the category do not count.
@@ -367,7 +366,7 @@ class BackupViewModelTest {
         val held = BudgetRepository(database, clock, TestIdSource(), checkpoint = { cuts++; false }, defaultCurrency = { "GEL" })
         val app = BudgetBackup(held, BudgetSnackbars(held, services.scope, Dispatchers.Unconfined))
         val content = BudgetBackupContent(database, clock, TestIdSource())
-        val runner = BackupRunner(context, crypto, BudgetServices.APP_NAME, app, content, clock, { zone }, Dispatchers.Unconfined)
+        val runner = BackupRunner(context, crypto, BudgetServices.APP_NAME, app, services.databaseFile, content, clock, { zone }, Dispatchers.Unconfined)
 
         val ended = runBlocking { runner.write(document) {} }
 
@@ -409,7 +408,7 @@ class BackupViewModelTest {
 
         model.write(document)
 
-        stays { state.step == BackupStep.Writing }
+        stays { state.step == BackupStep.Writing() }
         shows.complete(Unit)
         waitForTheEnd()
         assertEquals(BackupStep.NotWiped, state.step)
@@ -459,7 +458,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("not \"Backup written\" with the older copy's entries", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("not \"Backup written\" with the older copy's entries", BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -470,7 +469,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals(BackupStep.WrittenNotChecked, state.step)
+        assertEquals(BackupStep.WrittenNotChecked(), state.step)
     }
 
     @Test
@@ -481,7 +480,7 @@ class BackupViewModelTest {
 
         write(document)
 
-        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked(), state.step)
         model.close()
         TestDocuments.onOpen = {}
         keystore.phoneLocked = false
@@ -564,13 +563,13 @@ class BackupViewModelTest {
 
         look(document)
 
-        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking), steps.toList())
+        assertEquals("the whole file is checked first, while \"Checking the backup\" shows", listOf<BackupStep?>(BackupStep.Checking()), steps.toList())
         assertEquals("made at 09:30, with 3 entries", THE_TIME to 3L, asked())
         assertEquals("nothing is taken before the answer", emptyList<String>(), everything())
 
         restore()
 
-        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking, BackupStep.Restoring), steps.toList())
+        assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking(), BackupStep.Restoring()), steps.toList())
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(listOf("Bus", "Lunch", "Rent"), notes())
         val food = runBlocking { database.categories().every() }.single()
@@ -921,7 +920,7 @@ class BackupViewModelTest {
 
         startTheApp()
 
-        assertFalse(putAside.exists())
-        assertFalse(checkNotNull(putAside.parentFile).exists())
+        // On a thread of its own: neither the app's start nor its sweep waits for it.
+        eventually { !checkNotNull(putAside.parentFile).exists() }
     }
 }

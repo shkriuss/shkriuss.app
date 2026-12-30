@@ -492,7 +492,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 17 test classes with 170 tests. They are the items of
+- `core/backup` has 18 test classes with 193 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -542,7 +542,16 @@ second build must write the same mapping file, or the release stops. See
     first record is read. No backup is made if the app says that it may
     not go on, if the database refuses the wipe, or if a read of the
     records finds a deleted one that is not wiped, also one that was
-    deleted while the backup is written.
+    deleted while the backup is written. The deletion of what a stopped
+    restore left runs off the thread that starts the app, and a restore
+    waits for it. An app whose answer about files does not fit the
+    folders that its database file names does not start.
+  - `BackupRunnerFilesTest` checks the same in an app that stores files:
+    the order of the wipe, the move of the file keys, the look at the
+    files and the backup, and what stops a backup at each, that nothing
+    but the app's own move ends that move, the percent of each step, the
+    counts of files and of files left out, a backup whose file keys
+    still move, and a restore whose files do not all come in.
   - `BackupViewModelTest` checks which dialog shows while a backup, a
     look and a restore work and once they have ended, that no tap
     changes anything meanwhile, also while the app wipes, that a restore
@@ -550,18 +559,19 @@ second build must write the same mapping file, or the release stops. See
     and what opens once the recovery key is there: only after the keys
     were read, and one screen at a time.
   - `BackupWordsTest` shows each dialog of a backup and a restore in a
-    made-up app, "Lists", and compares every word, what each button
-    does, and the numbers, dates and times in the phone's language and
-    clock. The words of the app come from the test, because a library has
-    no resources of its own for its unit tests.
+    made-up app, "Lists", without files and with them, and compares every
+    word, what each button does, and the numbers, dates and times in the
+    phone's language and clock. The words of the app come from the test,
+    because a library has no resources of its own for its unit tests.
   - `BackupFlowTest` shows the section "Backup" and the dialogs on one
     screen of that app, and taps through a backup and a restore with the
     documents of the test file picker, and through a backup without a
     recovery key.
     It checks the notes, that leaving the picker shows nothing, that a
     picker that answers with one of the app's own files counts as left,
-    that the app lock opens its screen, also over a dialog, and that sync
-    goes on through the function of the app.
+    that the app lock opens its screen, also over a dialog, that sync
+    goes on through the function of the app, and that the screen stays on
+    only while an app that stores files works.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other
@@ -834,7 +844,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 308 tests: the units, the
+- `feature/water` has 17 test classes with 309 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -893,10 +903,11 @@ second build must write the same mapping file, or the release stops. See
     follow, that the restore stands when they cannot read the
     database after it, and that the Sync app is then poked; that a
     second request before the first screen
-    opened is ignored; and that a pending move of the file keys is
-    finished only with keys. A trigger that aborts every write to a
-    table stands for a disk that refuses a write, and a table that is
-    gone for a database that cannot be read. `WaterRemindersTest` has
+    opened is ignored; that a pending move of the file keys is
+    finished only with keys; and that a start of the app ends such a move
+    and deletes what a stopped restore put aside. A trigger that aborts
+    every write to a table stands for a disk that refuses a write, and a
+    table that is gone for a database that cannot be read. `WaterRemindersTest` has
     four tests of `afterRestore`. `LicencesTest` checks that every part
     has a name, a
     notice and a licence text, and that each licence text has the
@@ -1147,7 +1158,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 19 test classes with 417 tests: the limits of every
+- `feature/notes` has 20 test classes with 421 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1199,7 +1210,7 @@ second build must write the same mapping file, or the release stops. See
   times, dates, sizes and percents, and what TalkBack reads for them
   (`NotesFormatTest`); backup and restore and the licences
   (`NotesBackupContentTest`, `FilesLookTest`, `BackupViewModelTest`,
-  `LicencesTest`);
+  `BackupPartsTest`, `LicencesTest`);
   and sync (`NotesSyncContentTest`).
   The work runs off the test's thread, and
   each test waits for the state it expects. The pauses before a search
@@ -1226,7 +1237,9 @@ second build must write the same mapping file, or the release stops. See
     of the wiped forms, every limit and rule that a restore refuses,
     also at the check before the question, a
     whole backup that comes back on another phone byte for byte, the
-    files that are left out, the wipe before a backup and a backup that
+    files that are left out, the wipe before a backup, a deleted note
+    and a deleted file not yet wiped, each of which stops a backup, also
+    one that is deleted right before the records are read, a backup that
     stops when the folder of the streams cannot be listed, which streams
     move in after a restore, also for a file that **Undo** brought back
     after the backup, a file that a read found damaged and that is
@@ -1252,11 +1265,14 @@ second build must write the same mapping file, or the release stops. See
     written, a lock and a leave during the look, with nothing read or
     kept open until the user is back, a damaged file, which only a whole
     copy replaces, and a database that cannot be read during that.
-  - `BackupViewModelTest`: the rows of Settings, going on after the
-    recovery key with the move of the file keys done first, a backup and
-    what stops one before it is written, a backup that holds something
-    Notes cannot read, the question, a restore, a restore that the
-    database refuses, and the answers.
+  - `BackupViewModelTest`: the rows of Settings, also while the keys
+    cannot be read, going on after the recovery key with the move of the
+    file keys done first, a backup,
+    which lets that move go on first too, and what stops one before it
+    is written, a backup that holds something Notes cannot read, the
+    question with when the backup was made in the phone's time zone, a
+    restore, a restore that the database refuses, and the answers.
+  - `BackupPartsTest` is a copy of Budget's.
   - `LicencesTest` is a copy of Tasks'. It also checks that no notice
     names another app of the suite.
   - `NotesSyncContentTest` sends a phone's notes and files through
@@ -1292,10 +1308,11 @@ second build must write the same mapping file, or the release stops. See
     the first time on storage that takes no file.
   - `NotesBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
-    dialog, a backup and a restore on the screen, with sync on the
-    restore's poke, the files a backup
-    left out, the check of the files before anything is written, the
-    progress bar of a restore and the screen kept on,
+    dialog, also the one of sync, which reads the keys again before it
+    turns on, a backup and a restore on the screen, with sync on the
+    restore's poke, the files a backup left out, the check of the files
+    before anything is written, the progress bar of a restore and the
+    screen kept on,
     and the Licences screen, where a notice beside the list opens at its
     top. A restore is held at its end by holding the lock of the
     streams.
@@ -2290,8 +2307,10 @@ apps with photos. `FaultyStorage` reads the streams of files for an app,
 fails or damages the reads that a test names, and counts what is open.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
-the `FailedReadsTest` of an app. `rename` gives a table or a column
-another name, `refuseReadsOfShown` and `acceptReadsOfShown` do so for
+the `FailedReadsTest` of an app. `BeforeATransaction` is an SQLite driver
+that runs a piece of a test right before a transaction begins, such as a
+deletion right before a backup reads the records. `rename` gives a table
+or a column another name, `refuseReadsOfShown` and `acceptReadsOfShown` do so for
 the column that every read of a screen needs, `writeTo` is a write that
 changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when
 it starts to watch the tables. `DamagedFiles.kt` writes a damaged

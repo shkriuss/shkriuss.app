@@ -21,10 +21,11 @@ dependencies {
     // app class makes its ShkCrypto with it. Cryptography only through
     // core/crypto (CLAUDE.md).
     implementation(project(":core:crypto"))
-    // Backup and restore: Notes' records and files in a backup
-    // (NotesBackupContent), and Backups, which writes, checks and restores
-    // the file the user picks. Also BackupDocuments.isFromAnotherApp, the
-    // check of what a file picker gives, which Notes' own pickers share.
+    // Backup and restore: the shared steps, dialogs and words, which Notes
+    // gives its records and files, its wipe, the move of its file keys and
+    // its look at every file (NotesBackupContent, NotesBackup). Also
+    // BackupDocuments.isFromAnotherApp, the check of what a file picker
+    // gives, which Notes' own pickers share.
     implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The screens: the Shk* components, and BackHandler and the launchers

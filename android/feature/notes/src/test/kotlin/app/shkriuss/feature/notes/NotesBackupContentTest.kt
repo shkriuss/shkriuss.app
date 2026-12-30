@@ -3,17 +3,23 @@ package app.shkriuss.feature.notes
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.execSQL
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.backup.BackupSummary
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.backup.NotWipedException
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.testing.BeforeATransaction
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -34,6 +40,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -95,7 +102,7 @@ class NotesBackupContentTest {
      */
     private fun restoreWithoutTheCheck(phone: NotesPhone, written: ExportResult.Written, from: Uri = document): BackupStep = runBlocking {
         val backup = BackupSummary(NotesBackupContent.DATA_VERSION, written.madeAt, written.records, written.files, written.notDeleted)
-        phone.services.backups.restore(from, BackupStep.Question(LocalDateTime.MIN, notes = 0, files = 0, backup = backup)) {}
+        phone.services.backups.restore(from, BackupStep.Question(LocalDateTime.MIN, count = 0, backup = backup)) {}
     }
 
     private fun later() = clock.advanceBy(60_000)
@@ -215,7 +222,7 @@ class NotesBackupContentTest {
         val shop = first.note("Shopping", "Milk")
         runBlocking { first.repository.setPinned(shop, shownPinned = false) }
 
-        assertEquals(BackupStep.Written(notes = 2, files = 3, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 2, files = 3, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
@@ -236,7 +243,7 @@ class NotesBackupContentTest {
         // A note that changed has the highest change number, so it comes last, after the notes made later.
         assertEquals(Saved.WRITTEN, runBlocking { first.repository.save(ids[2], "Note 3", "Changed") })
 
-        assertEquals(BackupStep.Written(notes = 45, files = 0, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 45, files = 0, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertEquals(45, second.notes().size)
@@ -257,7 +264,7 @@ class NotesBackupContentTest {
             }
         }
 
-        assertEquals(BackupStep.Written(notes = 1, files = 0, leftOut = 520), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 0, leftOut = 520), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         assertEquals(520, second.files().size)
@@ -272,7 +279,7 @@ class NotesBackupContentTest {
         first.store.stream(ticket.record.id).delete()
         RandomAccessFile(first.store.stream(map.record.id), "rw").use { it.setLength(it.length() - 1) }
 
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 2), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 2), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         val restored = second.filesOf(trip).associateBy { it.record.id }
@@ -301,7 +308,7 @@ class NotesBackupContentTest {
 
         val now = first.clock.nowMillis
 
-        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 1, files = 1, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         val notes = first.notes().associateBy { it.record.id }
@@ -322,7 +329,7 @@ class NotesBackupContentTest {
         // Deleted, and the phone stopped before its Undo ended: nothing is wiped yet.
         runBlocking { first.repository.deleteNote(trip) }
 
-        assertEquals(BackupStep.Written(notes = 0, files = 0, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Written(count = 0, files = 0, leftOut = 0), backUp(first))
         assertFalse("the stream went with the wipe", first.store.has(ticket.record.id))
         assertEquals(BackupStep.Restored, restore(second))
 
@@ -332,16 +339,43 @@ class NotesBackupContentTest {
         assertTrue(file.record.isDeleted && NoteRules.isWiped(file))
     }
 
+    /** A backup of [phone] stops because of a deleted record that is not wiped, before it was given anything. */
+    private fun assertNothingIsListed(phone: NotesPhone) {
+        val content = NotesBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
+        val sink = object : BackupSink by NoSink {
+            override suspend fun record(record: BackupRecord) = error("a record was listed")
+        }
+        assertThrows(NotWipedException::class.java) { runBlocking { content.list(sink) } }
+    }
+
     @Test
     fun aBackupStopsWhenADeletedRecordStillHoldsItsContent() {
+        // A note without a file, and a file whose note stays, each alone: each stops the listing until the sweep wipes it.
         val phone = phone().also { it.giveKeys() }
-        val trip = phone.note("Trip", "Passport")
-        runBlocking { phone.repository.deleteNote(trip) }
-        val content = NotesBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
+        val shop = phone.note("Shopping", "Milk")
+        runBlocking { phone.repository.deleteNote(shop) }
+        assertNothingIsListed(phone)
+        assertTrue(runBlocking { phone.repository.sweep(phone.services.snackbars) })
 
-        val listed = runCatching { runBlocking { content.list(NoSink) } }
+        val ticket = phone.add(phone.note("Trip"), picked("ticket.jpg", 2_400)).single()
+        runBlocking { RecordWriter(phone.database, phone.database.attachments(), clock, IdSource.RandomUuid).markDeleted(ticket.record.id) }
+        assertNothingIsListed(phone)
+    }
 
-        assertTrue("${listed.exceptionOrNull()}", listed.exceptionOrNull() is NotWipedException)
+    /** The look for what is not wiped is in the read that gives the records. An earlier look would miss this deletion. */
+    @Test
+    fun aRecordDeletedRightBeforeTheRecordsAreReadStopsTheBackup() {
+        listOf("note", "attachment").forEach { type ->
+            val driver = BeforeATransaction()
+            val phone = NotesPhone(temporary.newFolder(), clock, database = memoryDatabase(driver)).also { phones += it }
+            phone.giveKeys()
+            phone.add(phone.note("Trip", "Passport"), picked("ticket.jpg", 2_400))
+
+            driver.next = { it.execSQL("UPDATE $type SET deletedAt = updatedAt") }
+            assertNothingIsListed(phone)
+
+            assertNull("the deletion came", driver.next)
+        }
     }
 
     @Test
@@ -757,7 +791,7 @@ class NotesBackupContentTest {
         val question = runBlocking { second.services.backups.look(document) { restoring += it } } as BackupStep.Question
         val restored = runBlocking { second.services.backups.restore(document, question) { restoring += it } }
 
-        assertEquals(BackupStep.Written(notes = 1, files = 2, leftOut = 0), written)
+        assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 0), written)
         assertEquals(BackupStep.Restored, restored)
         val percents = writing.filterIsInstance<BackupStep.Writing>().map { it.percent }
         assertEquals("writing starts at 0 once the files are counted", listOf(null, 0), percents.take(2))

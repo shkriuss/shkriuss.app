@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
@@ -81,14 +82,23 @@ fun NotesScreens(models: NotesModels, versionName: String) {
                 NotesDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.databaseFile, models.settings, models.backup, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
+                    SettingsContent(models.databaseFile, models.settings, models.keys, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     // Kept open from the question, the note shows again, also when the question came as the user went to Settings.
     UnsavedQuestion(models.open, onKeptOpen = { go(NotesDestination.NOTES) })
-    BackupFlow(models.backup, models.sync, firstNeed)
+    BackupFlow(
+        models.backup,
+        firstNeed,
+        NotesBackupWords,
+        goOnWithSync = {
+            // The keys are read again, which lets the move of the file keys go on, and sync turns on.
+            models.keys.refresh()
+            models.sync.keysAreThere()
+        },
+    )
 }
 
 /** The key of the saved state of Licences, beside those of the destinations. */

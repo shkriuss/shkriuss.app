@@ -1,6 +1,7 @@
 package app.shkriuss.feature.notes
 
 import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.WrappedFileKey
 import app.shkriuss.core.data.Clock

@@ -21,6 +21,7 @@ internal val BudgetBackupWords: BackupWords = BackupWords(
     appName = R.string.budget_app_name,
     counted = R.plurals.budget_entry_count,
     notWiped = R.string.budget_backup_not_wiped_text,
+    files = null,
 )
 
 /**

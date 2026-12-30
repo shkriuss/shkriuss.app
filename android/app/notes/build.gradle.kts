@@ -39,7 +39,8 @@ dependencies {
     // for the Keystore (ADR 0029). Test fixtures are never part of an app.
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:crypto")))
-    // Backups that Notes does not take, written as another app, other
+    // The words of the backup dialogs, which the tests tap and look for.
+    // And backups that Notes does not take, written as another app, other
     // recovery words or a newer version would write them, for the
     // screenshots of the answers. A module of this project, not a library.
     testImplementation(project(":core:backup"))

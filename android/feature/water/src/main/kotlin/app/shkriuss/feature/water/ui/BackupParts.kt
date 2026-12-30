@@ -17,7 +17,11 @@ import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RecoveryKeyLine
 
 /** The words of Water in the dialogs of a backup and a restore, which `core/backup` draws. */
-internal val WaterBackupWords: BackupWords = BackupWords(appName = R.string.water_app_name, counted = R.plurals.water_drink_count)
+internal val WaterBackupWords: BackupWords = BackupWords(
+    appName = R.string.water_app_name,
+    counted = R.plurals.water_drink_count,
+    files = null,
+)
 
 /**
  * The sections "Backup" ([BackupSectionContent]) and "Security" of Settings

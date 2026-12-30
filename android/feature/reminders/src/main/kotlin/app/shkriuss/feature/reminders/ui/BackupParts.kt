@@ -17,7 +17,11 @@ import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RecoveryKeyLine
 
 /** The words of Reminders in the dialogs of a backup and a restore, which `core/backup` draws. */
-internal val RemindersBackupWords: BackupWords = BackupWords(appName = R.string.reminders_app_name, counted = R.plurals.reminders_reminder_count)
+internal val RemindersBackupWords: BackupWords = BackupWords(
+    appName = R.string.reminders_app_name,
+    counted = R.plurals.reminders_reminder_count,
+    files = null,
+)
 
 /**
  * The sections "Backup" ([BackupSectionContent]) and "Security" of Settings

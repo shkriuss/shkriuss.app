@@ -18,6 +18,8 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupStep
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
@@ -29,7 +31,6 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
-import app.shkriuss.feature.notes.BackupStep
 import app.shkriuss.feature.notes.Note
 import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.NoteFile
@@ -167,7 +168,7 @@ fun ComposeTestRule.editor(text: String): SemanticsNodeInteraction =
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.notes.R.string.notes_version))
-    waitForText(words(app.shkriuss.feature.notes.R.string.notes_make_backup))
+    waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
     waitFor(isTheFilesLine())

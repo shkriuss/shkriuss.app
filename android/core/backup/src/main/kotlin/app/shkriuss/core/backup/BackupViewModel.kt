@@ -45,13 +45,18 @@ data class BackupScreen(
  * asks the screen to open what the user started, through
  * [BackupScreen.open].
  *
+ * The work runs in the ViewModel's scope, so it goes on when the app leaves
+ * the screen. Only the look at the files of an app that stores some may
+ * wait then ([BackupFiles.Stored.lookAtFiles]).
+ *
  * [readKeys] is the app's: it reads the keys again for what Settings shows
  * about them, as each time the app's screen starts, and first ends a
- * pending move of the file keys or goes on with it
- * ([BackupRunner.finishPendingFileKeyMove]). While one is pending, no
- * backup is made. So it returns only once the read has ended, and never
- * just starts one: the next screen opens when it returns. Keys that cannot
- * be read now must not stop it: it returns, and leaves what Settings shows.
+ * pending move of the file keys ([BackupRunner.finishPendingFileKeyMove]),
+ * or goes on with it ([BackupFiles.Stored.moveFileKeys]). While one is
+ * pending, no backup is made. So it returns only once the read has ended,
+ * and never just starts one: the next screen opens when it returns. Keys
+ * that cannot be read now must not stop it: it returns, and leaves what
+ * Settings shows.
  */
 class BackupViewModel(
     private val backups: BackupRunner,
@@ -108,13 +113,13 @@ class BackupViewModel(
     /**
      * The user picked the place [to] for a new backup, or left the picker
      * (null). The backup is written, and then the file is read again and
-     * checked.
+     * checked. In an app that stores files, they are looked at first.
      */
     fun write(to: Uri?) {
         if (to == null || screen.value.step != null) return
-        show(BackupStep.Writing)
+        show(backups.firstStep)
         viewModelScope.launch(work) {
-            show(backups.write(to) { show(BackupStep.Checking) })
+            show(backups.write(to, ::show))
         }
     }
 
@@ -125,9 +130,9 @@ class BackupViewModel(
      */
     fun look(from: Uri?) {
         if (from == null || screen.value.step != null) return
-        show(BackupStep.Checking)
+        show(BackupStep.Checking())
         viewModelScope.launch(work) {
-            val found = backups.look(from)
+            val found = backups.look(from, ::show)
             picked = if (found is BackupStep.Question) from else null
             show(found)
         }
@@ -142,9 +147,9 @@ class BackupViewModel(
         val from = picked ?: return
         val question = screen.value.step as? BackupStep.Question ?: return
         picked = null
-        show(BackupStep.Restoring)
+        show(BackupStep.Restoring())
         viewModelScope.launch(work) {
-            val ended = backups.restore(from, question)
+            val ended = backups.restore(from, question, ::show)
             if (ended is BackupStep.Question) picked = from
             show(ended)
         }
@@ -152,12 +157,12 @@ class BackupViewModel(
 
     /** **OK** in a dialog that ended, or **Cancel** at the question: the dialog closes. Nothing else changes. */
     fun close() {
-        val now = screen.value.step
-        if (now == BackupStep.Writing || now == BackupStep.Checking || now == BackupStep.Restoring) return
+        if (screen.value.step is BackupStep.Working) return
         picked = null
         show(null)
     }
 
+    /** Shows [step]. One that equals the step that shows, such as the same percent again, changes nothing. */
     private fun show(step: BackupStep?) {
         screen.update { it.copy(step = step) }
     }
