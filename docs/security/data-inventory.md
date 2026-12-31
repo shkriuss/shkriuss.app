@@ -1411,7 +1411,8 @@ Android also keeps some things for Shelf, outside Shelf's folders:
 - The saved state of Shelf's screen while it waits in the background: the
   place that is open in the navigation, the random ID of the open place,
   whether the dialog "Place" of the form is open, the random ID of the
-  photo whose copy is being saved, and how far each list is scrolled.
+  photo whose copy is being saved, how far each list is scrolled, and
+  how many forms were opened.
   While the form is open, also what it holds: **the name, the spot, the
   number and the note** as typed and as the form opened with them, of a
   typed text at most the first 10,000 characters, the random IDs of the
