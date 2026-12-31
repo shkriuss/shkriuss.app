@@ -98,8 +98,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
-  its rules, its lists and search, and its ViewModels. Its photos are on
-  `core/photos`. See [apps/shelf/spec.md](../apps/shelf/spec.md).
+  its rules, its lists and search, its ViewModels, and its screens, in the
+  package `ui`. Its photos are on `core/photos`. See
+  [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
   photos, its rules, its lists and totals, its reminders, its ViewModels,
@@ -2144,7 +2145,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 9 test classes with 243 tests: the schema,
+- `feature/shelf` has 11 test classes with 261 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2160,17 +2161,56 @@ second build must write the same mapping file, or the release stops. See
   database cannot be read for a moment (`ShelfScreensTest`); the fields
   of the item form, with its Save, Delete and what Android keeps of it,
   each once with all work on the thread of the press and once on others
-  (`ItemFormViewModelTest`); and its photos, with the camera, also one of
+  (`ItemFormViewModelTest`); its photos, with the camera, also one of
   each of two forms, the picker, the limits, the photo view and **Save a
-  copy** (`ItemFormPhotosTest`). They use a database in memory, but for
-  `ShelfDatabaseTest`. Each waits for the state it expects.
-- `app/shelf` has six test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+  copy** (`ItemFormPhotosTest`); what the screens write and TalkBack
+  reads, also in German (`ShelfFormatTest`); and the words of each snackbar
+  and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
+  database in memory, but for `ShelfDatabaseTest`. Each waits for the state
+  it expects.
+- `app/shelf` has eight test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Meals'. It also locks
+    the app over the form, new and to edit, its dialog "Place" and the
+    dialog of a new place over it, the question before a changed form
+    closes, the dialogs and the menu of a place, the photo view and its
+    menu, the progress dialog of **Save a copy**, held open by the test, a
+    snackbar on the sheet, and the questions about a damaged file.
+  - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `ShelfActivityTest`: the Undo of the snackbar ends when Shelf leaves
     the screen, and the deleted item is wiped, but a turn of the phone
     keeps it; the file keys may be used only while Shelf is on the
-    screen; and the phone's language is right when Shelf comes back.
+    screen; what another app sends along when it starts Shelf opens
+    nothing and does not close Shelf; and the phone's language is right
+    when Shelf comes back.
+  - `ShelfScreensTest`: what the screens do and what TalkBack hears, on a
+    phone and on a tablet: a new item and a changed one, the search, from its
+    first match, and Back, a photo in its row once its stream is here, Delete and **Delete
+    place** with **Undo**, the wipe when the snackbar goes by itself or
+    another destination opens, a new place, its rename and an open place in
+    place of the list or beside it, the dialog "Place" with a new place
+    and the chosen one in view among many, the words of wrong fields, to
+    which a refused Save scrolls, the question before a changed form
+    closes, **Take a photo** and **Choose photos**, a document that is no
+    photo, Save while a photo is made, the photo view with **Save a
+    copy**, the list that stays where it was behind it, and the line of
+    the photos in Settings. It checks the words of
+    an item, a place and a delete that the disk refuses, a form swiped
+    away while its Save still writes, a form on a phone that is turned, a
+    form and an open place that come back after Android stopped Shelf, the
+    dialog "Place" that comes back with its form and over no other, the
+    words about its new photos, a form closed after a turn that does not
+    come back, and a form that opens while **Undo** shows and has it on its
+    sheet. When an item or a place is deleted elsewhere, its form or its
+    question goes. It also checks that the keyboard is asked not to learn
+    any field.
+  - `ShelfScreenshotTest`: every screen, sheet, dialog and menu in the
+    four standard configurations, also with nothing yet, when the database
+    cannot be read or refuses a save, with every wrong field, with a photo
+    not on this phone, being made, not read or not kept after a stop, with
+    the snackbars on the screen and on the sheet, and with the questions
+    about a damaged, a lost and an empty file. Each screen and form is
+    captured to its end. An image waits until the database and the
+    services are idle, so each photo is decoded.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
     Shelf's manifest and app class connect it: it opens a capture file
     only while Shelf waits for its camera, only to write or to read and
@@ -2186,8 +2226,6 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-  - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
-    that Shelf shows until its screens come.
 - `feature/repairs` has 17 test classes with 518 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any

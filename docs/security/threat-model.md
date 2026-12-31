@@ -17,11 +17,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
-  Calendar, Trades, Shelf and Repairs are not released yet. Trades has
-  its data, its logic and its screens, and Repairs too, with its
-  reminders. Calendar has its data and logic, with its reminders, and
-  Shelf its data and logic, but neither has its screens yet. None of the
-  four has backup or sync yet.
+  Calendar, Trades, Shelf and Repairs are not released yet. Trades,
+  Shelf and Repairs have their data, their logic and their screens,
+  Repairs also its reminders. Calendar has its data and logic, with its
+  reminders, but not its screens yet. None of the four has backup or
+  sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -377,8 +377,7 @@ What stops it:
      limits
      ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). Shelf
      and Repairs have the same provider, authorities
-     `app.shkriuss.shelf.camera` and `app.shkriuss.repairs.camera`. No
-     screen of Shelf starts the camera yet, so it opens nothing there.
+     `app.shkriuss.shelf.camera` and `app.shkriuss.repairs.camera`.
 
    The status provider and Sync's courier provider hold no data. None
    of the first three opens a file for another app, and none of the
@@ -1242,8 +1241,8 @@ What it does not protect:
    Removing the screen lock deletes the Lock key. Then only the words
    open the app's files on this phone. The owner accepted this case
    ([crypto-design.md](crypto-design.md#no-phone-setting-destroys-files)).
-9. **A photo just taken in Meals or Repairs.** Until the app has made the
-   stored photo, it is in the camera file, not encrypted. While the app is
+9. **A photo just taken in Meals, Shelf or Repairs.** Until the app has
+   made the stored photo, it is in the camera file, not encrypted. While the app is
    locked, the file waits until the system prompt is answered, or until
    the next start removes it
    ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7).
@@ -1251,10 +1250,13 @@ What it does not protect:
     those from before the recovery key are kept without the system
     prompt, until the user deletes the damaged file in Settings
     ([crypto-design.md](crypto-design.md#the-keys-of-a-damaged-database)).
-11. **Meals and Repairs behind Android's photo picker.** That picker is a
-    window over the app, so the app has not left the screen and does not
-    lock. Whoever closes the picker is in the app without the prompt, as
-    if they had found it open. The owner accepted this case
+11. **Meals, Shelf and Repairs behind Android's photo picker.** That
+    picker is a window over the app, so the app has not left the screen
+    and does not lock. Whoever closes the picker is in the app without
+    the prompt, as if they had found it open. The owner accepted this
+    case for Meals, and the approved specifications of
+    [Shelf](../apps/shelf/spec.md#photos) and Repairs take photos as
+    Meals does
     ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet),
     point 1).
 12. **An old copy of `file-key`, if the last step of turning the app
@@ -1416,7 +1418,7 @@ Status: **Partly met.**
     ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)).
   - Files and attachments are encrypted, each with its own key
     ([crypto-design.md](crypto-design.md#file-keys)).
-  - The camera files of Meals and of Repairs are not:
+  - The camera files of Meals, of Shelf and of Repairs are not:
     `camera/<random UUID>.jpg`, one for each open camera. Such a file
     holds the photo that the camera app took, from the camera's write
     until the app has made the stored photo from it. With the app lock on,
@@ -1876,13 +1878,13 @@ Status: **Met for what is built.**
     tried, each provider looked up once, by its name without a user
     before it, and at most 21 wait in the queue at a time, the next
     coming in as each ends. The rest are told as not added.
-  - Meals and Repairs take a picked photo from, and write a copy to, only
-    a `content:` address of another app's provider, with the same check.
-    Of a picker's answer, only the first 4 addresses are looked at in
-    Meals and the first 8 in Repairs, since a meal and an entry hold no
-    more, each provider looked up once. Every
-    photo, picked or taken by the camera, is read through Android's
-    image decoder, and refused before it is decoded if it has more than
+  - Meals, Shelf and Repairs take a picked photo from, and write a copy
+    to, only a `content:` address of another app's provider, with the
+    same check. Of a picker's answer, only the first 4 addresses are
+    looked at in Meals and Shelf and the first 8 in Repairs, since a
+    meal, an item and an entry hold no more, each provider looked up
+    once. Every photo, picked or taken by the camera, is read through
+    Android's image decoder, and refused before it is decoded if it has more than
     200 million pixels
     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
   - The receivers ignore every action they do not expect.
