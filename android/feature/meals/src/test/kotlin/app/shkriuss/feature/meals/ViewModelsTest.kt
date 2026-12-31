@@ -1330,6 +1330,9 @@ class ViewModelsTest {
         model.cancel()
         model.state.awaitOnMain { it.form == null }
         eventually { !repository.hasNewFiles() }
+        // The form that came back counted too: a photo made late for it never goes into the next one.
+        model.openNew(null)
+        assertEquals("The next form has a number of its own", 3, model.state.awaitOnMain { it.form != null }.form?.opening)
     }
 
     /** Two new meals of one minute with nothing typed hold the same values: the refused Save of the first is not that of the second. */

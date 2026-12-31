@@ -288,7 +288,12 @@ class MealsScreensTest {
         aSaveRefusedAfterTheSwipeSaysSoInSight()
     }
 
-    /** Swipes the form away while its Save waits for the database, which then refuses it: the form opens again, and its words are in sight. */
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form opens again, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
     private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
         refuseWritesTo(MealEntity.TABLE)
         testApp.test.databaseWork.close()
@@ -300,6 +305,7 @@ class MealsScreensTest {
 
         compose.waitForText(words(R.string.meals_not_saved))
         assertShowsWhole(hasText(words(R.string.meals_not_saved)))
+        assertShowsWhole(hasText(words(R.string.meals_save)) and hasClickAction())
     }
 
     /** The words of the note stand next to Save: nothing has to scroll. */
