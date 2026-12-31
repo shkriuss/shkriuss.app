@@ -28,13 +28,15 @@ dependencies {
     // picker and the stored photo (docs/apps/shelf/spec.md, "Photos").
     implementation(project(":core:photos"))
     // The old file keys that were kept for a damaged database go at a start
-    // (deleteUnneededFileKeys).
+    // (deleteUnneededFileKeys), the words of the damaged file, for the
+    // question in place of the screens, and its section in Settings.
     implementation(project(":core:security"))
     // The seven sync_ tables of shelf.db, there from the first version
     // (ADR 0044).
     implementation(project(":core:sync-client"))
     // SavedStateHandle, in which Android keeps an open form and the open
-    // place. The app has Activity Compose already.
+    // place, and BackHandler, for Back from a search, Places and Settings.
+    // The app has Activity Compose already.
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))

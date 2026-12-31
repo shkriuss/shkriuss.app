@@ -18,6 +18,14 @@ Its specification is
 - If a tool gave the phone a language or a calendar that Android's
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Meals closed each time you opened it. Now it stays open.
+- If another app on your phone starts Meals and sends values along,
+  Meals now ignores them. Before, such an app could close Meals at its
+  start, or open the form with words that you did not type. It could not
+  read anything, and nothing was stored unless you pressed **Save**. With
+  the app lock on, that form showed only after you unlocked Meals.
+- A day that you closed in **History** stays closed. Before, it could
+  open again when you came back after Android had stopped Meals, if you
+  had turned the phone while the day was open.
 
 ## 1.0.1 (2026-12-29)
 

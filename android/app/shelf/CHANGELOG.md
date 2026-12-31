@@ -9,25 +9,36 @@ search. Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "Shelf's screens are not built
-  yet." The screens replace it.
-- Everything Shelf stores is in place, behind the screens that come next:
-  places, items and their photos, in one database on the phone, and each
-  photo in a file of its own, encrypted with its own key.
-- Photos are made, encrypted, read and copied with the code that Meals
-  uses. No screen adds one yet.
-- The rules of the specification work as plain code, with tests: the
-  limits of every value; the lists by name, in the order of the phone's
-  language; the search in names, spots, notes and place names; and the
-  item form, which asks before it closes with changes and writes only what
-  you changed.
-- An item names its place. If you delete the place, the item stays, under
-  No place.
+- **Items** lists everything you own by name, each with its first photo,
+  where it is and how many there are. The search looks in names, spots,
+  notes and the names of places.
+- **Places** lists your places with the number of items in each. A tap
+  opens a place with its items. On a tablet it opens beside the list. A
+  place can be renamed and deleted. If you delete it, its items stay,
+  under No place.
+- **Add an item** writes an item with its name, its place, the exact spot,
+  how many there are, a note and up to 4 photos. A tap on an item opens it
+  to change or delete it. The form asks before it closes with changes, and
+  writes only what you changed. A new place can be made in the form.
+- **Take a photo** uses the phone's camera app, and **Choose photos**
+  Android's photo picker. A tap on a photo shows it large, with zoom and
+  **Save a copy**. Photos are made, encrypted, read and copied with the
+  code that Meals uses.
+- **Settings** says how much room the photos take, and has the version.
+- If the file with the items is damaged or gone, Shelf says so, and asks
+  before it starts empty.
+- TalkBack reads each item and each place as one item: "Folding chair,
+  Storage room, Box 3, top shelf, 2 pieces".
+- Everything Shelf stores is on the phone: places, items and the records
+  of their photos in one database, and each photo in a file of its own,
+  encrypted with its own key.
+- Items and places are in the order of the phone's language.
 - Deleting an item or a place offers **Undo**. When the Undo ends, what
   was deleted is wiped, and the files of the photos are removed. At every
   start Shelf wipes what a stop left.
-- Every screen of Shelf is behind the app lock, and a test checks it for
-  every screen, from now on.
+- Every screen, sheet, dialog and menu of Shelf is behind the app lock,
+  and a test checks it for each. The recovery key, the app lock, Licences,
+  backup and sync have no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#shelf-appshkriussshelf)).
   No camera permission, no network, no notifications, no storage.
@@ -35,4 +46,5 @@ Not released yet.
   of the handover between apps and the courier provider of sync. The
   handover gives nothing, since Shelf keeps no recovery key yet, and the
   courier provider answers nothing until Shelf syncs. The camera provider
-  is not exported, and opens nothing until a screen starts the camera.
+  is not exported, and opens only the file of a photo that Shelf waits
+  for.

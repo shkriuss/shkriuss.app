@@ -10,7 +10,10 @@ import app.shkriuss.core.data.TRY_AGAIN_MILLIS
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoForm
+import app.shkriuss.core.photos.PhotoQueue
 import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.PhotosInForm
+import app.shkriuss.core.photos.PhotosOnScreen
 import app.shkriuss.core.photos.files.CopyTarget
 import app.shkriuss.core.photos.files.StreamReader
 import kotlin.coroutines.CoroutineContext
@@ -72,9 +75,12 @@ class ItemFormViewModel(
     private val afterClose: suspend () -> Unit,
 ) : ViewModel(), PhotoForm {
     private val screen = MutableStateFlow(ItemFormScreen())
-    private val photos = FormPhotos(repository, adds, camera, snackbars, writes, work, afterClose)
-    private val views = PhotoViews(repository, photos.state, reader, snackbars, fileKeysUsable, writes, work)
-    private var openings = 0L
+    private val records = ItemPhotos(repository)
+    private val photos = PhotoQueue(records, adds, camera, { snackbars.tell(ShelfMessage.PhotoNotAdded(it)) }, writes, work, afterClose)
+    private val views = PhotosOnScreen(photos, records, reader, fileKeysUsable, { snackbars.tell(ShelfMessage.Copied(it)) }, writes, work)
+
+    /** How many forms opened, also before a stop: Android keeps the open chooser of a form under the number of that form. */
+    private var openings = saved[OPENINGS] ?: 0
     private var reading: Job? = null
 
     /** What the form shows. */
@@ -87,24 +93,24 @@ class ItemFormViewModel(
     private val form: Flow<ItemForm?> = screen.map { it.form }.distinctUntilChanged()
 
     init {
-        val kept = saved.get<Bundle>(FORM)?.let(KeptForm::of)
+        val kept = saved.get<Bundle>(FORM)?.let { KeptForm.of(it, openings) }
         if (kept != null && kept.makes == null) bringBack(kept)
         // On the main thread, where Android reads what is kept.
         viewModelScope.launch {
             if (kept?.makes != null) bringBackUnlessWritten(kept, kept.makes)
-            combine(form, photos.state) { open, now -> open to now }.collect { (open, now) -> keep(open, now) }
+            combine(form, photos.state) { open, now -> open to now.form?.takeIf { it.opening == open?.opening } }
+                .collect { (open, now) -> keep(open, now) }
         }
         viewModelScope.launch(work) { followItem() }
         viewModelScope.launch(work) {
             combine(repository.placesAndCounts(), language.current) { read, locale -> read.map { it.places.inOrder(locale) } }
                 .collect { read -> screen.update { it.copy(places = read.getOrDefault(it.places), arePlacesUnread = read.isFailure) } }
         }
-        viewModelScope.launch(work) { views.screen.collect { shown -> screen.update { it.copy(photos = shown) } } }
-        viewModelScope.launch(work) { views.closeViewOfGone() }
+        viewModelScope.launch(work) { views.shown.collect { shown -> screen.update { it.copy(itsPhotos = shown) } } }
     }
 
     /** What a read of the item of the form [opening] gave. */
-    private class ReadItem(val opening: Long, val item: Result<Item?>)
+    private class ReadItem(val opening: Int, val item: Result<Item?>)
 
     /** Follows the item of the open form: its photos, and that it is still there. A form whose Save was refused meanwhile is looked at again. */
     private suspend fun followItem() {
@@ -116,7 +122,7 @@ class ItemFormViewModel(
             screen.update { it.copy(isItemUnread = item?.item?.isFailure == true) }
             if (open == null || item?.opening != open.opening) return@collect
             item.item.onSuccess { stored ->
-                if (stored != null) photos.storedAre(open.opening, stored.photos) else if (!open.isSaving) close(open)
+                if (stored != null) photos.storedAre(open.opening, stored.photos.sizes()) else if (!open.isSaving) close(open)
             }
         }
     }
@@ -145,7 +151,7 @@ class ItemFormViewModel(
             if (form.first { it?.isAway != true } != null) return@launch
             try {
                 val (next, stored) = read() ?: return@launch
-                show(next.copy(opening = opening), PhotosOfForm(itemId = next.itemId, stored = stored))
+                show(next.copy(opening = opening), PhotosInForm(opening, next.itemId, stored.sizes()))
             } catch (_: SQLException) {
                 snackbars.show(ShelfMessage.NotChanged)
             }
@@ -153,16 +159,16 @@ class ItemFormViewModel(
     }
 
     /** Shows [next], unless a form is open. Its photos come first: without them, a **Save** would do nothing. */
-    private fun show(next: ItemForm, itsPhotos: PhotosOfForm) {
+    private fun show(next: ItemForm, itsPhotos: PhotosInForm) {
         // One at a time: a form that comes back after a stop, and one that a tap opens, can come together.
         synchronized(photos) {
             if (screen.value.form != null) return
-            photos.open(next.opening, itsPhotos)
+            photos.open(itsPhotos.copy(opening = next.opening))
             screen.update { it.copy(form = next) }
         }
     }
 
-    private fun bringBack(kept: KeptForm) = show(kept.form.copy(opening = ++openings), kept.photos)
+    private fun bringBack(kept: KeptForm) = show(kept.form, kept.photos)
 
     /** Until it is known whether the Save that made [id] was written, [saved] stays as it is, for another stop. Another form that opens meanwhile takes its place. */
     private suspend fun bringBackUnlessWritten(kept: KeptForm, id: String) {
@@ -180,8 +186,22 @@ class ItemFormViewModel(
         }
     }
 
-    private fun keep(open: ItemForm?, now: PhotosOfForm) {
-        if (open == null) saved.remove<Bundle>(FORM) else saved[FORM] = KeptForm.toBundle(open, now)
+    /**
+     * Gives [open] and [now], its photos, to Android. [now] is null while
+     * they are on their way: they come first and go last. With no form it
+     * keeps null, and never removes the entry: AndroidX passes over a
+     * [SavedStateHandle] with nothing in it, and would keep the form as it
+     * was at the last turn of the phone. That form would come back after a
+     * stop. The number of the last form stays too, so that no other form
+     * gets it.
+     */
+    private fun keep(open: ItemForm?, now: PhotosInForm?) {
+        if (open == null) {
+            saved[FORM] = null
+        } else if (now != null) {
+            saved[FORM] = KeptForm.toBundle(open, now)
+            saved[OPENINGS] = open.opening
+        }
     }
 
     /** The user typed in **Name**. */
@@ -217,23 +237,27 @@ class ItemFormViewModel(
     /** **Save**. It does nothing while a photo is on the way. */
     fun save() {
         val open = screen.value.form?.takeIf { it.takesPresses } ?: return
-        if (photos.state.value.isAdding) return
+        if (photos.state.value.form?.isAdding == true) return
         val content = open.fields.toContent()
         if (content == null) {
             replace(open, open.copy(problems = ItemProblems.of(open.fields), refusals = open.refusals + 1, saveProblem = null))
             return
         }
-        val itsPhotos = photos.freeze(open.opening) ?: return
+        val itsPhotos = photos.freeze(open.opening)?.let { PhotoEdit(it.new, it.removed) } ?: return
         if (open.itemId != null && ItemEdit.between(open.first, content, itsPhotos).isEmpty) {
-            close(open)
+            if (!close(open)) photos.thaw(open.opening)
             return
         }
         val makes = if (open.itemId == null) repository.newItemId() else itsPhotos.new.firstOrNull()?.id
         val saving = open.copy(problems = ItemProblems.NONE, saveProblem = null, isSaving = true, makes = makes)
-        // Replaced only by the end of the form, as when its item is deleted now: then there is nothing to save.
-        if (!replace(open, saving)) return
+        // Replaced only by the end of the form, as when its item is deleted now: then there is nothing to save. Or by a place that was made
+        // in this moment: then the next press saves with it.
+        if (!replace(open, saving)) {
+            photos.thaw(open.opening)
+            return
+        }
         // Before the write starts: after a stop, the form that comes back asks whether this Save was written.
-        keep(saving, photos.state.value)
+        keep(saving, photos.state.value.form)
         writes.launch(work) {
             val problem = try {
                 write(saving, content, itsPhotos)
@@ -248,19 +272,19 @@ class ItemFormViewModel(
     private suspend fun write(saving: ItemForm, content: ItemContent, itsPhotos: PhotoEdit): SaveProblem? {
         if (saving.itemId == null) {
             if (!repository.addItem(checkNotNull(saving.makes), content, itsPhotos.new)) return SaveProblem.TOO_MANY_ITEMS
-            photos.saved(saving.opening)
+            photos.letGo(saving.opening)
             end(saving.opening)
             snackbars.show(ShelfMessage.ItemAdded)
             return null
         }
         // If the item was deleted in this moment, nothing is written, and the new photos go.
         val written = repository.changeItem(saving.itemId, ItemEdit.between(saving.first, content, itsPhotos), turns = snackbars)
-        if (written == Written.IS_GONE) photos.close(saving.opening) else photos.saved(saving.opening)
+        if (written == Written.IS_GONE) photos.close(saving.opening) else photos.letGo(saving.opening)
         end(saving.opening)
         return null
     }
 
-    private fun end(opening: Long) {
+    private fun end(opening: Int) {
         update { open -> open.takeIf { it.opening != opening } }
     }
 
@@ -295,15 +319,20 @@ class ItemFormViewModel(
      * change asks first. While Save writes, only the sheet goes.
      */
     fun dismiss() {
-        val hasOtherPhotos = photos.state.value.isChanged
-        update { open ->
-            when {
-                open.isSaving -> open.copy(isAway = true)
-                open.isChanged || hasOtherPhotos -> open.copy(asksDiscard = true)
-                else -> open
-            }
+        while (true) {
+            // Also one that is still on the way: it would go with the form.
+            val hasOtherPhotos = photos.state.value.form?.let { it.isChanged || it.isAdding } == true
+            val open = update { open ->
+                when {
+                    open.isSaving -> open.copy(isAway = true)
+                    open.isChanged || hasOtherPhotos -> open.copy(asksDiscard = true)
+                    else -> open
+                }
+            } ?: return
+            // The form as it was looked at here, not as it is now: a Save refused in this moment brings the form back with what was typed. If
+            // it changed since, it is looked at again.
+            if (!open.takesPresses || close(open)) return
         }
-        closeIf { it.takesPresses }
     }
 
     /** **Discard** in the question. */
@@ -342,10 +371,10 @@ class ItemFormViewModel(
     }
 
     /** A tap on the photo [id] opens the photo view. */
-    fun openPhoto(id: String) = views.view(id)
+    fun openPhoto(id: String) = photos.view(id)
 
     /** Back in the photo view. */
-    fun closePhoto() = views.closeView()
+    fun closePhoto() = photos.view(null)
 
     /** **Remove** on the photo [id]. */
     fun removePhoto(id: String) = photos.remove(id)
@@ -353,7 +382,11 @@ class ItemFormViewModel(
     /** Reads again whether the photos can be opened, as when Shelf comes back from a screen of `core/security`. */
     fun checkPhotos() = views.check()
 
-    override fun takePhoto(): Boolean = photos.takePhoto()
+    /** False while the stored photos of the form are not known, as [ItemFormScreen.photos] says. */
+    private val takesPhotos: Boolean
+        get() = photos.state.value.form?.stored != null
+
+    override fun takePhoto(): Boolean = takesPhotos && photos.takePhoto()
 
     override val captureUri: Uri?
         get() = photos.captureUri
@@ -362,7 +395,7 @@ class ItemFormViewModel(
 
     override fun cameraReturned(tookPhoto: Boolean) = photos.cameraReturned(tookPhoto)
 
-    override fun choosePhotos(): Int? = photos.choosePhotos()
+    override fun choosePhotos(): Int? = if (takesPhotos) photos.choosePhotos() else null
 
     override fun photosPicked(picked: List<PhotoSource>) = photos.photosPicked(picked)
 
@@ -370,7 +403,7 @@ class ItemFormViewModel(
         get() = views.isCopying
 
     override fun copyName(): String? {
-        val number = views.viewedNumber() ?: return null
+        val number = photos.state.value.form?.viewedIndex?.plus(1) ?: return null
         return screen.value.form?.let { CopyName.of(it.fields.name, number) }
     }
 
@@ -379,6 +412,9 @@ class ItemFormViewModel(
     private companion object {
         /** Where Android keeps the open form. */
         const val FORM = "itemForm"
+
+        /** Where Android keeps the number of the last form that opened. */
+        const val OPENINGS = "openings"
     }
 }
 

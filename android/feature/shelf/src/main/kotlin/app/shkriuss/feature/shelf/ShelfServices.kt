@@ -10,6 +10,7 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.UndoSnackbars
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
@@ -92,6 +93,9 @@ class ShelfServices(
 
     /** Whether a photo can be opened, its content, and **Save a copy**. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
+
+    /** The images of the photos, decoded in memory. */
+    val images: PhotoImages = PhotoImages(reader, work)
 
     /** The language that orders the names. */
     val language: PhoneLanguage = PhoneLanguage()

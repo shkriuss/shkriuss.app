@@ -1,6 +1,9 @@
 package app.shkriuss.feature.shelf
 
 import android.os.Bundle
+import app.shkriuss.core.photos.FormPhotos
+import app.shkriuss.core.photos.PhotoStep
+import app.shkriuss.core.photos.PhotosInForm
 
 /** The fields of the item form, as they are typed. */
 data class ItemFields(
@@ -74,7 +77,7 @@ enum class SaveProblem {
     TOO_MANY_ITEMS,
 }
 
-/** The item form while it is open: "New item" or "Edit item" (docs/apps/shelf/spec.md, "The item form"). Its photos are in [FormPhotosScreen]. */
+/** The item form while it is open: "New item" or "Edit item" (docs/apps/shelf/spec.md, "The item form"). Its photos are in [FormPhotos]. */
 data class ItemForm(
     /** The item that it edits, or null for a new one. */
     val itemId: String?,
@@ -94,8 +97,8 @@ data class ItemForm(
     val isSaving: Boolean = false,
     /** True if the sheet was swiped away while Save writes. It shows again only if the Save is refused. */
     val isAway: Boolean = false,
-    /** Which form this is, counted from 1. The screen starts each one afresh. */
-    val opening: Long = 0,
+    /** Which form this is, counted from 1. The screen starts each one afresh. It keeps its number after a stop. */
+    val opening: Int = 0,
     /** The `id` of a record that a running Save makes: the new item, or the first new photo. Null if it makes none. */
     internal val makes: String? = null,
     /** True once the screen of this form is gone for good while Save writes. A refused Save then ends the form. */
@@ -129,13 +132,22 @@ data class ItemFormScreen(
     val form: ItemForm? = null,
     /** The shown places by name, for the dialog "Place". */
     val places: List<Place> = emptyList(),
-    /** Its photos. */
-    val photos: FormPhotosScreen = FormPhotosScreen(),
+    /** The photos of the form that opened or closed last. */
+    internal val itsPhotos: FormPhotos = FormPhotos(),
     /** True while the item cannot be read. */
     internal val isItemUnread: Boolean = false,
     /** True while the places cannot be read. */
     internal val arePlacesUnread: Boolean = false,
 ) {
+    /**
+     * Its photos. The form and its photos open and close one after the
+     * other: in that moment there is none, and none can be added. Nor can
+     * one while the stored ones are not known, as after a stop: nobody knows
+     * yet how many the item still takes.
+     */
+    val photos: FormPhotos
+        get() = itsPhotos.of(form?.opening, ShelfLimits.MOST_PHOTOS).let { if (it.areKnown) it else it.copy(canAdd = false) }
+
     /** The chosen place, or null for "No place": also if it is deleted or not here. */
     val place: Place?
         get() = form?.let { open -> places.firstOrNull { it.id == open.fields.placeId } }
@@ -152,38 +164,40 @@ internal class KeptForm(
     /** The `id` that its running Save makes, or null if none ran. */
     val makes: String?,
     /** Its photos, as they open again: without the new ones, which only the memory held. */
-    val photos: PhotosOfForm,
+    val photos: PhotosInForm,
 ) {
     /** Writes and reads what Android keeps. */
     companion object {
         /** [open] and [photos] for Android. */
-        fun toBundle(open: ItemForm, photos: PhotosOfForm): Bundle = Bundle().also {
+        fun toBundle(open: ItemForm, photos: PhotosInForm): Bundle = Bundle().also {
             it.putString(ITEM, open.itemId)
             it.putBundle(FIRST, open.first.toBundle())
             it.putBundle(FIELDS, open.fields.toBundle())
             it.putStringArrayList(REMOVED, ArrayList(photos.removed))
             // The answer of the picker still comes after a stop. That of the camera comes too, but its file goes.
-            it.putBoolean(IS_PICKING, photos.chooser == Chooser.PICKER)
-            it.putBoolean(ARE_LOST, photos.areLost || photos.new.isNotEmpty() || photos.isMaking || photos.chooser == Chooser.CAMERA)
+            it.putBoolean(IS_PICKING, photos.step == PhotoStep.PICKER)
+            it.putBoolean(ARE_LOST, photos.areLost || photos.new.isNotEmpty() || photos.step.isMaking || photos.step == PhotoStep.CAMERA)
             it.putString(MAKES, open.makes)
         }
 
-        /** What [toBundle] kept, or null if it is not whole. */
-        fun of(kept: Bundle): KeptForm? {
+        /** What [toBundle] kept, or null if it is not whole. It opens again as the form [opening], the number that it had. */
+        fun of(kept: Bundle, opening: Int): KeptForm? {
             val itemId = kept.getString(ITEM)
             return KeptForm(
                 form = ItemForm(
                     itemId,
                     first = kept.getBundle(FIRST)?.toContent() ?: return null,
                     fields = kept.getBundle(FIELDS)?.toFields() ?: return null,
+                    opening = opening,
                 ),
                 makes = kept.getString(MAKES),
-                photos = PhotosOfForm(
-                    itemId = itemId,
+                photos = PhotosInForm(
+                    opening,
+                    ownerId = itemId,
                     stored = if (itemId == null) emptyList() else null,
                     removed = kept.getStringArrayList(REMOVED).orEmpty().toSet(),
                     areLost = kept.getBoolean(ARE_LOST),
-                    chooser = Chooser.PICKER.takeIf { kept.getBoolean(IS_PICKING) },
+                    step = if (kept.getBoolean(IS_PICKING)) PhotoStep.PICKER else PhotoStep.NONE,
                 ),
             )
         }
