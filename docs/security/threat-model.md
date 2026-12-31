@@ -1641,9 +1641,9 @@ Status: **Met for what is built.**
   Sync's job service asks for `BIND_JOB_SERVICE`. Of the intent
   that starts the launcher screen, only Reminders and Tasks read
   anything: its identifier, the ID of a reminder or of a task. AndroidX
-  would give its extras to the parts of Notes and Meals that keep the
-  open note, form or day, so their launcher screens leave the extras
-  out. Receivers are not exported
+  would give its extras to the parts of Notes, Meals and Trades that keep
+  what is open, so their launcher screens leave the extras out. Receivers
+  are not exported
   and ignore actions they do not expect. A notification opens only the
   same app, through an explicit, immutable intent ([permissions.md](permissions.md),
   [notifications.md](../architecture/notifications.md#what-goes-where)).
