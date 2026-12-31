@@ -790,14 +790,14 @@ and device-to-device transfer are turned off.
 Five permissions: three from `core/notify`, for the reminders of the
 next ones, and two from `core/security`, for the recovery key screens and
 the app lock. No network and no storage permission. As in Meals, photos
-are to come in through the system camera and the photo picker, so Repairs
-has no camera permission, and must never declare it: Android refuses the
+come in through the system camera and the photo picker, so Repairs has no
+camera permission, and must never declare it: Android refuses the
 system camera to an app that declares that permission without holding it
 ([spec.md](../apps/repairs/spec.md#permissions)).
 
 | Permission | From | Why |
 |---|---|---|
-| `android.permission.POST_NOTIFICATIONS` | `core/notify` | To show the reminder of a next one. The user allows it or not: Repairs is to explain first, after a save of an entry with a next one, then Android asks ([spec.md](../apps/repairs/spec.md#as-in-the-other-apps)). |
+| `android.permission.POST_NOTIFICATIONS` | `core/notify` | To show the reminder of a next one. The user allows it or not: Repairs explains first, after a save of an entry with a next one or from **Allow** in its line about notifications, then Android asks ([spec.md](../apps/repairs/spec.md#as-in-the-other-apps)). |
 | `android.permission.USE_EXACT_ALARM` | `core/notify` | To show a reminder at its exact minute ([ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md)). Granted at install. |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | `core/notify` | To set the alarms again after a restart. Granted at install. |
 | `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
@@ -809,9 +809,8 @@ system camera to an app that declares that permission without holding it
 - What they allow and do not allow is under
   [Apps that use core/notify](#apps-that-use-corenotify) and
   [Apps that use core/security](#apps-that-use-coresecurity).
-- Repairs asks the user for one only: `POST_NOTIFICATIONS`. No screen
-  asks for it yet, so until the screens come Repairs can show no
-  notification. Android grants the other four at install.
+- Repairs asks the user for one only: `POST_NOTIFICATIONS`. Android
+  grants the other four at install.
 
 Repairs' manifest removes one permission that a library asks for:
 
@@ -824,8 +823,7 @@ authority `app.shkriuss.repairs.camera`, is not exported and has
 `grantUriPermissions`. It is the one of
 [Meals](#meals-appshkriussmeals), with the same code: it opens nothing
 but Repairs' capture files, only for the camera app that Repairs started,
-and only while this run of Repairs waits for it. No screen of Repairs
-starts the camera yet, so it opens nothing today. `RepairsManifestTest`
+and only while this run of Repairs waits for it. `RepairsManifestTest`
 checks that it is not exported, grants addresses, and has no intent filter
 and no permission. `CameraProviderTest` checks what it opens and refuses.
 
@@ -869,9 +867,12 @@ Other components that libraries add, none of them a permission:
   of the suite have no permission. `RepairsActivity` has no intent filter
   but the launcher's.
 - A tap on a reminder starts `RepairsActivity` with the random ID of its
-  entry as the intent's identifier. Until the screens come, Repairs opens
-  as from its icon, behind the app lock, and reads nothing from the
-  intent.
+  entry as the intent's identifier, and the entry's thing opens with the
+  entry's form, behind the app lock. Another app can start the screen with
+  an identifier too. Then Repairs opens the form of the entry with that
+  ID, or Things if there is none. It reads nothing else from the intent:
+  what another app sends along with it does not reach the form or the open
+  thing.
 
 Repairs stores its data in its own database and its photos in its
 no-backup files folder. Its backup is to be the backup file of the suite
