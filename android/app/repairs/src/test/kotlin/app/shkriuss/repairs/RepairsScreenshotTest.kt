@@ -15,11 +15,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.money.R as MoneyR
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
@@ -49,6 +51,7 @@ import app.shkriuss.feature.repairs.R
 import app.shkriuss.feature.repairs.data.RepairsDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import org.junit.After
@@ -70,7 +73,8 @@ import org.robolectric.annotation.GraphicsMode
  * 1.0, phone dark at 2.0, tablet light at 2.0 and tablet dark at 1.0. Each
  * starts the real activity with the app lock off, on a database written as
  * the user would have, on Thursday 24 December 2026 at noon, with the
- * 24-hour clock of the specification's examples.
+ * 24-hour clock of the specification's examples. The dialogs of a backup
+ * and a restore are in [BackupScreenshotTest].
  *
  * A screen that scrolls is captured to its end, in parts, and so is the
  * form, a bottom sheet at every width. On the phone an open thing is in
@@ -520,6 +524,56 @@ class RepairsScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
+    /** Before the recovery key is set up. */
+    @Test
+    @Config(application = NewRepairsApp::class)
+    fun settingsWithNoRecoveryKey() {
+        openSettings()
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = StoppedSetupRepairsApp::class)
+    fun settingsAfterASetupThatStopped() {
+        openSettings()
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /** While Android cannot read the key file that says whether Repairs has its keys. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        openSettings()
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, SETTINGS)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on. The first bytes of
+     * the file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Repairs would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(context.filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    /** With the owner's sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewRepairsApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForTheAppLock() {
+        openSettings()
+        compose.tap(SecurityR.string.sec_settings_app_lock)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedAppLock")
+    }
+
     @Test
     fun licences() {
         start()
@@ -540,8 +594,7 @@ class RepairsScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun settingsWhenTheDatabaseCannotBeRead() {
         startWithoutTheTable()
-        compose.destination(R.string.repairs_settings)
-        compose.waitForText(words(R.string.repairs_version))
+        compose.openSettings()
         compose.waitForText(words(R.string.repairs_could_not_open))
         compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
@@ -697,8 +750,7 @@ class RepairsScreenshotTest(private val config: ScreenshotConfig) {
 
     private fun openSettings(ready: String = words(R.string.repairs_no_things)) {
         start(ready)
-        compose.destination(R.string.repairs_settings)
-        compose.waitForText(words(R.string.repairs_version))
+        compose.openSettings()
     }
 
     /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */

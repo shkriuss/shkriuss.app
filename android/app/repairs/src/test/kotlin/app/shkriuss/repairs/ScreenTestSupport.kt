@@ -27,6 +27,7 @@ import app.shkriuss.core.money.Money
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestSource
@@ -45,6 +46,7 @@ import app.shkriuss.feature.repairs.R
 import app.shkriuss.feature.repairs.RepairsRepository
 import app.shkriuss.feature.repairs.Thing
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -116,10 +118,26 @@ fun plate(colour: Int): ByteArray {
     return ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 }
 
+/** The stream of the photo [id]. */
+fun streamOf(id: String): File = testApp.repairs.repository.files.store.stream(id)
+
 /** The last byte of the stream of the photo [id] changes, as damage on the disk would do. */
 fun damageTheStreamOf(id: String) {
-    val stream = testApp.repairs.repository.files.store.stream(id)
+    val stream = streamOf(id)
     stream.writeBytes(stream.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+}
+
+/** The last byte of the wrapped key of the photo [id] changes: the key can no longer be opened, so it cannot move to the recovery key. */
+fun damageTheKeyOf(id: String) {
+    val key = runBlocking { checkNotNull(testApp.repairs.database.photos().find(id)) }.wrappedKey.copyOf()
+    key[key.size - 1] = (key[key.size - 1] + 1).toByte()
+    sql("UPDATE photo SET wrappedKey = x'${key.joinToString("") { "%02x".format(it) }}' WHERE id = '$id'")
+}
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** The square of photo [number] of [count] in the form, once it can be opened: "Photo 2 of 3". */
@@ -207,9 +225,23 @@ fun ComposeTestRule.openThing(name: String) {
     waitFor(hasContentDescription(words(R.string.repairs_add_entry)) or hasText(words(R.string.repairs_add_entry)))
 }
 
+/**
+ * Opens Settings, and waits until it shows all of its sections: Backup and
+ * Security come once the keys were read, on a thread that Compose does not
+ * wait for.
+ */
+fun ComposeTestRule.openSettings() {
+    destination(R.string.repairs_settings)
+    waitForText(words(R.string.repairs_version))
+    waitForTheKeys()
+}
+
+/** Waits until Settings shows Backup and Security, which come once the keys were read. */
+fun ComposeTestRule.waitForTheKeys() = waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+
 /** Opens Licences from Settings. */
 fun ComposeTestRule.openLicences() {
-    destination(R.string.repairs_settings)
+    openSettings()
     tap(DesignR.string.shk_licences)
     waitForText(words(DesignR.string.shk_licences_intro, "Repairs"))
 }

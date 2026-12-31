@@ -28,15 +28,20 @@ dependencies {
     // currency dialog (docs/apps/repairs/spec.md, "Money"). What an entry
     // holds names a Money, so the module shows core/money to the app.
     api(project(":core:money"))
+    // Backup and restore: the shared steps, dialogs and words, which Repairs
+    // gives its records, its photos and its wipe (RepairsBackupContent,
+    // RepairsBackup).
+    implementation(project(":core:backup"))
     // The reminders of the next ones: alarms and notifications
     // (docs/apps/repairs/spec.md, "When it reminds").
     implementation(project(":core:notify"))
     // The photos: their encrypted streams and keys, the camera, the photo
     // picker and the stored photo (docs/apps/repairs/spec.md, "Photos").
     implementation(project(":core:photos"))
-    // The words of the damaged file, for the question in place of the
-    // screens, and its section in Settings. And deleteUnneededFileKeys: the
-    // file keys that were kept for a damaged database go at a start.
+    // The sections "Security" and "Damaged file" of Settings, and the words
+    // of the damaged file for the question in place of the screens. And
+    // deleteUnneededFileKeys: the file keys that were kept for a damaged
+    // database go at a start.
     implementation(project(":core:security"))
     // The seven sync_ tables of repairs.db, there from the first version
     // (ADR 0044).
