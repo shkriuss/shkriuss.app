@@ -24,7 +24,9 @@ Not released yet.
   Android's photo picker. A tap on a photo shows it large, with zoom and
   **Save a copy**. Photos are made, encrypted, read and copied with the
   code that Meals uses.
-- **Settings** says how much room the photos take, and has the version.
+- **Settings** says how much room the photos take, and has the version and
+  **Licences**: the parts made by others that Shelf contains, each with
+  its notice and its licence.
 - If the file with the items is damaged or gone, Shelf says so, and asks
   before it starts empty.
 - TalkBack reads each item and each place as one item: "Folding chair,
@@ -37,8 +39,8 @@ Not released yet.
   was deleted is wiped, and the files of the photos are removed. At every
   start Shelf wipes what a stop left.
 - Every screen, sheet, dialog and menu of Shelf is behind the app lock,
-  and a test checks it for each. The recovery key, the app lock, Licences,
-  backup and sync have no place in Settings yet.
+  and a test checks it for each. The recovery key, the app lock, backup
+  and sync have no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#shelf-appshkriussshelf)).
   No camera permission, no network, no notifications, no storage.

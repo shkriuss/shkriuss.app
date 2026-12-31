@@ -21,8 +21,8 @@ Decisions:
 Code:
 
 - `android/feature/shelf`: the data, the logic and the screens. The
-  recovery key and the app lock in Settings, Licences, backup and restore,
-  and sync are not built yet.
+  recovery key and the app lock in Settings, backup and restore, and sync
+  are not built yet.
 - `android/app/shelf`: the app, which shows the screens.
 - `android/core/photos`: the code for photos, shared with Meals.
 - What changed:
