@@ -79,12 +79,9 @@ with no meal are left out.
 - **Save** stores the meal and says "Meal added" for a new one. A meal
   needs only its kind, date and time. **Cancel** closes the form and
   stores nothing.
-- If you changed something, or a new meal could not be saved, **Back**,
-  a swipe down or a tap outside the form asks "Discard your changes?",
-  with **Discard** and **Keep editing**. From its next version on, Meals
-  asks also while a photo is still being added. Until then, wait for the
-  photo before you go back: a form with no other change closes at once,
-  and the photo is not kept.
+- If you changed something, a photo is still being added, or a new meal
+  could not be saved, **Back**, a swipe down or a tap outside the form
+  asks "Discard your changes?", with **Discard** and **Keep editing**.
 - **Delete**, on a meal you edit, closes the form and says "Meal
   deleted", with **Undo**. Its photos go with it.
 - If a save fails, the form stays as it is and says "Could not save the
@@ -580,7 +577,7 @@ backup, and that no file in Notes says "Not on this phone".
 
 ## Known problems
 
-Version 1.0.1 has these known problems and limits.
+Version 1.0.2 has these known problems and limits.
 
 Not known yet:
 
@@ -653,15 +650,11 @@ Other:
 19. When the phone's storage is completely full, a save or an added
     photo can fail. What was saved before stays. Free some room on the
     phone.
-20. If you swipe the form away while it saves, and that save fails, the
-    form opens again at its top. On a phone held sideways, or with a long
-    note, "Could not save the meal. Try again." is then out of sight:
-    scroll down to see it. From its next version on, Meals scrolls there
-    for you. If you open another form before that save fails, Meals does
-    not say that the first save failed. What you typed in it, and its new
-    photos, are not kept. The same can happen if Android stops Meals
-    while the form saves, and you open another form right after Meals
-    starts again.
+20. If you swipe the form away while it saves, and open another form
+    before that save fails, Meals does not say that the first save
+    failed. What you typed in it, and its new photos, are not kept. The
+    same can happen if Android stops Meals while the form saves, and you
+    open another form right after Meals starts again.
 21. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 22. No accessibility checks run on an emulator for Meals. A TalkBack
@@ -675,19 +668,16 @@ Other:
     character after the half can change when Meals saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
-26. Another app can open a second screen of Meals over the first. If you
-    then tap **Take a photo** in a form on each, both cameras write into
-    the same file. A photo can get lost, or show in the other form. Meals
-    says "The camera gave no photo. Take it again." Use one camera at a
-    time. Photos that a form or a meal already shows are safe. From its
-    next version on, Meals gives each camera a file of its own, and each
-    form gets its own photo.
-27. If a damaged copy of a photo reached your server before a good one,
+26. If a damaged copy of a photo reached your server before a good one,
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Photos](#photos) says how to get
     the photo back from there.
+27. If Meals is updated while Android's photo picker is open over a
+    meal's form, the form can come back with **Save**, **Take a photo**
+    and **Choose photos** switched off. Tap **Cancel**, and type the meal
+    or your changes again. What you had saved before is safe.
 
-Not in version 1.0.1:
+Not in version 1.0.2:
 
 - Calories, nutrients, portions, a food database, barcodes, goals and
   charts.

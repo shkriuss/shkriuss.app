@@ -19,7 +19,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
 - Budget 1.1.2 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
   limits you plan.
-- Meals 1.0.1 keeps a log of what you eat, meal by meal, with photos if
+- Meals 1.0.2 keeps a log of what you eat, meal by meal, with photos if
   you want them, and encrypts every photo.
 - Catalog 0.3.0 is a gallery of the design components and shared screens
   for development.

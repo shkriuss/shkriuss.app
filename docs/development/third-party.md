@@ -6,7 +6,7 @@ and its notice.
 - Status: complete for Water, Reminders, Tasks, Notes, Budget, Meals
   and Sync: everything that ships in the release APK of Water `1.1.1`,
   of Reminders `1.1.1`, of Tasks `1.1.1`, of Notes `1.1.2`, of Budget
-  `1.1.2`, of Meals `1.0.1` and of Sync `1.1.1`, and the screen that
+  `1.1.2`, of Meals `1.0.2` and of Sync `1.1.1`, and the screen that
   shows it in each app. Trades and Repairs have no release yet; their
   lists are complete for the release APKs that the repository builds.
   [How to check again](#how-to-check-again) says how to keep it right.
@@ -96,7 +96,7 @@ Water's does.
 ## What ships in Meals
 
 The same seven parts, in the same versions, in the release APK of
-Meals `1.0.1`. Its release runtime class path is the same as Tasks',
+Meals `1.0.2`. Its release runtime class path is the same as Tasks',
 and so is what R8 removes ([How the list is made](#how-the-list-is-made)).
 
 The app's list is `Licences` in `android/feature/meals`, with its own
@@ -568,7 +568,7 @@ R8 removes, no Google Play services, no `WebView`, no native library, 54
 files `META-INF/*.version`, and the three licence texts by their
 SHA-256.
 
-### What the APK of Meals 1.0.1 holds
+### What the APK of Meals 1.0.2 holds
 
 The same as Water's: the 110 modules on the class path, one dex file
 with classes of the seven parts and of none of the seven libraries that
