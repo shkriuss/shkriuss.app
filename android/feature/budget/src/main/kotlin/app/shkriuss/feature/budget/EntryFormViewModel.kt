@@ -12,6 +12,7 @@ import app.shkriuss.core.money.Money
 import app.shkriuss.core.money.TypedAmount
 import java.time.LocalDate
 import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.NonCancellable
@@ -133,6 +134,14 @@ class EntryFormViewModel(
     private val marks: () -> DecimalMarks = { DecimalMarks.of(Locale.getDefault()) },
     private val locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
+    /**
+     * Drawn at random. What Android keeps of the dialogs of the form belongs to
+     * this ID, and after Android stopped the app a new ViewModel has another
+     * one. The ViewModel itself can't take its place: on some phones its hash
+     * can be the same number again.
+     */
+    val id: UUID = UUID.randomUUID()
+
     private val form = MutableStateFlow<EntryForm?>(null)
     private val opened = MutableStateFlow(0)
 
