@@ -382,6 +382,31 @@ class MealsBackupContentTest {
         }
     }
 
+    /** Only the lock of the streams keeps a photo here that is deleted and wiped after the records were read. */
+    @Test
+    fun noStreamCanGoFromTheFirstRecordOfABackupToItsLastPhoto() {
+        val phone = phone().also { it.giveKeys() }
+        phone.meal("Lunch", jpeg(), jpeg())
+        val content = MealsBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
+        val given = mutableListOf<String>()
+        fun give(what: String) {
+            assertTrue("The streams are held at: $what", phone.repository.streams.isLocked)
+            given += what
+        }
+        val sink = object : BackupSink {
+            override suspend fun record(record: BackupRecord) = give("record")
+
+            override suspend fun file(id: String, length: Long, content: InputStream) = give("file")
+
+            override fun filesLeftOut(count: Long) = give("files left out")
+        }
+
+        runBlocking { content.list(sink) }
+
+        assertEquals(listOf("record", "record", "record", "files left out", "file", "file"), given)
+        assertFalse("They are free again", phone.repository.streams.isLocked)
+    }
+
     @Test
     fun aBackupStopsWhenTheFolderOfTheStreamsCannotBeListed() {
         val phone = phone().also { it.giveKeys() }

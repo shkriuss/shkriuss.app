@@ -26,6 +26,14 @@ Its specification is
 - A day that you closed in **History** stays closed. Before, it could
   open again when you came back after Android had stopped Meals, if you
   had turned the phone while the day was open.
+- If you swipe the form away while it saves, and that save fails, the
+  form opens again and now scrolls to "Could not save the meal. Try
+  again." Before, these words were out of sight on a phone held
+  sideways, or with a long note.
+- If Android stops Meals in the background while the date or time picker
+  of the form is open, the picker is there again when you come back.
+  Before, it was gone if the form was not the first one you had opened
+  since Meals started. What you had typed in the form itself was kept.
 
 ## 1.0.1 (2026-12-29)
 

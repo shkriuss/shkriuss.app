@@ -89,7 +89,11 @@ data class MealForm(
     val saveFailed: Boolean = false,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
-    /** Which opening of a form this is, counted from 1: two forms with the same values are not the same form. */
+    /**
+     * Which opening of a form this is, counted from 1: two forms with the
+     * same values are not the same form. The screen starts each form afresh
+     * by it, and Android keeps an open picker of the form under it.
+     */
     val opening: Int = 0,
     /** The `id` of a record that Save makes now, the new meal or a new photo, or null: once it is stored, the Save was written. */
     val makes: String? = null,
@@ -115,8 +119,6 @@ data class MealFormScreen(
     val failed: Boolean = false,
     /** Today, the last day the date picker offers, also when the day changes while it is open. */
     val today: LocalDate = MealDays.FIRST,
-    /** Counts the forms opened. The screen starts each form afresh by it. */
-    val opening: Int = 0,
 ) {
     /** The photos it shows: the stored ones in photo order, without those removed, then its new photos in the order they were made. */
     val photos: List<FormPhoto>
@@ -189,7 +191,15 @@ class MealFormViewModel(
     private val afterClose: suspend () -> Unit = {},
 ) : ViewModel(), PhotoForm {
     private val form = MutableStateFlow<MealForm?>(null)
-    private val opened = MutableStateFlow(0)
+
+    /**
+     * The number of the last form that opened ([MealForm.opening]), also
+     * before a stop: the form that comes back keeps its number, and with it
+     * its open picker, and no other form gets that number. Written under
+     * [lock].
+     */
+    @Volatile
+    private var opened = saved.get<Int>(OPENING) ?: 0
     private val records = MealPhotos(repository)
 
     /** The photos of the open form. */
@@ -221,8 +231,7 @@ class MealFormViewModel(
         photos.shown,
         combine(mealUnread, askDiscard, ::Pair),
         today.reading,
-        opened,
-    ) { open, shown, (unread, asks), clock, opening ->
+    ) { open, shown, (unread, asks), clock ->
         val its = shown.of(open?.opening, MealLimits.MOST_PHOTOS_PER_MEAL)
         MealFormScreen(
             form = open,
@@ -230,14 +239,14 @@ class MealFormViewModel(
             askDiscard = asks,
             failed = !its.areKnown || its.areUnread || unread,
             today = clock.today,
-            opening = opening,
         )
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MealFormScreen())
 
     init {
         val kept = keptForm()
         val made = saved.get<String>(MAKES)
-        if (kept != null && made == null) restore(kept)
+        val before = opened
+        if (kept != null && made == null) restore(kept, before)
         // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it until a
         // read works. The last read is looked at again when the form changes: a form whose Save was writing when its
         // meal was deleted closes once the database refused that Save.
@@ -255,7 +264,7 @@ class MealFormViewModel(
         // The form, but not its new photos, outlives a stop of Meals. On the main thread: Android reads the saved state there.
         viewModelScope.launch {
             // Until it is known whether the Save was written, [saved] stays as it is, for another stop.
-            if (kept != null && made != null && mayComeBack(made)) restore(kept)
+            if (kept != null && made != null && mayComeBack(made)) restore(kept, before)
             combine(form, queue.state, ::Pair).collect { (open, now) -> keep(open, now.form) }
         }
         // The stored photos of the open meal, read again after each write; null while they cannot be read, until a read works.
@@ -276,7 +285,7 @@ class MealFormViewModel(
      */
     fun openNew(day: LocalDate?) {
         if (form.value != null) return
-        val opening = opened.value
+        val before = opened
         viewModelScope.launch(work) {
             val count = try {
                 repository.shownMealCount()
@@ -290,7 +299,7 @@ class MealFormViewModel(
             }
             val start = today.check().newMealStart(day)
             // Only if no other form opened meanwhile.
-            open(MealForm(null, MealKind.at(start.minuteOfDay), "", start.day, start.minuteOfDay, "", MealFormValues(MealKind.at(start.minuteOfDay), "", start, "")), opening)
+            open(MealForm(null, MealKind.at(start.minuteOfDay), "", start.day, start.minuteOfDay, "", MealFormValues(MealKind.at(start.minuteOfDay), "", start, "")), before)
         }
     }
 
@@ -302,7 +311,7 @@ class MealFormViewModel(
      */
     fun openEdit(meal: Meal) {
         if (form.value != null) return
-        val opening = opened.value
+        val before = opened
         viewModelScope.launch(work) {
             val stored = try {
                 repository.findMeal(meal.id)
@@ -311,7 +320,7 @@ class MealFormViewModel(
             } ?: return@launch
             val values = MealFormValues(stored.kind, stored.name, DayTime(stored.day, stored.minuteOfDay), stored.note)
             // Only if no other form opened meanwhile.
-            open(MealForm(stored.id, stored.kind, stored.name, stored.day, stored.minuteOfDay, stored.note, values), opening)
+            open(MealForm(stored.id, stored.kind, stored.name, stored.day, stored.minuteOfDay, stored.note, values), before)
         }
     }
 
@@ -443,10 +452,10 @@ class MealFormViewModel(
                 // The ViewModel went while the Save wrote: no form opens in it again.
                 cleared -> false.also { end(writing) }
                 form.compareAndSet(writing, refused) -> true.also { queue.thaw(writing.opening) }
-                opened.value == writing.opening && form.value == null -> true.also {
+                opened == writing.opening && form.value == null -> true.also {
                     queue.open(itsPhotos.copy(opening = next))
                     form.value = refused.copy(opening = next)
-                    opened.value = next
+                    opened = next
                 }
                 else -> false
             }
@@ -613,18 +622,18 @@ class MealFormViewModel(
 
     /**
      * Opens [next] with its photos, unless a form is open or another form
-     * opened since [since], the count of openings at the press: then it
-     * opens nothing. The look is under the lock, so a refused Save that
-     * opens its form again on another thread never comes between the look
-     * and the opening, and its form is never replaced.
+     * opened since [since], the last one at the press: then it opens
+     * nothing. The look is under the lock, so a refused Save that opens its
+     * form again on another thread never comes between the look and the
+     * opening, and its form is never replaced.
      */
     private fun open(next: MealForm, since: Int, itsPhotos: PhotosInForm = PhotosInForm(since + 1, next.mealId, stored = emptyList())) {
         synchronized(lock) {
-            if (form.value != null || opened.value != since) return
+            if (form.value != null || opened != since) return
             askDiscard.value = false
             queue.open(itsPhotos)
-            form.value = next.copy(opening = since + 1)
-            opened.value = since + 1
+            form.value = next.copy(opening = itsPhotos.opening)
+            opened = itsPhotos.opening
         }
     }
 
@@ -663,8 +672,8 @@ class MealFormViewModel(
      * Keeps [open] and its photos [now] in [saved], with whether it held a
      * new photo, a photo being made or an open camera, which a stop loses,
      * and while Save writes with the `id` of a record that it makes. A
-     * closed form keeps nothing there: what was typed leaves Android's saved
-     * state with it.
+     * closed form keeps only its number there ([opened]): what was typed
+     * leaves Android's saved state with it.
      */
     private fun keep(open: MealForm?, now: PhotosInForm?) {
         saved[OPEN] = open != null
@@ -672,6 +681,7 @@ class MealFormViewModel(
             FORM_KEYS.forEach { saved.remove<Any>(it) }
             return
         }
+        saved[OPENING] = open.opening
         saved[MEAL_ID] = open.mealId
         saved[KIND] = open.kind.code
         saved[NAME] = kept(open.name)
@@ -730,6 +740,8 @@ class MealFormViewModel(
                 DayTime(startDay, startMinute),
                 saved.get<String>(START_NOTE).orEmpty(),
             ),
+            // An older version kept no number: its form is the first one.
+            opening = opened.coerceAtLeast(1),
         )
     }
 
@@ -761,16 +773,17 @@ class MealFormViewModel(
     }
 
     /**
-     * Opens [kept], the form that [saved] kept, as the first form of this
-     * ViewModel, without its new photos. A picker that was open when Meals
-     * stopped stays open until its answer comes, and gives that answer to
-     * this form, also after another stop.
+     * Opens [kept], the form that [saved] kept, with its number, unless
+     * another form opened since [since]. It comes without its new photos. A
+     * photo picker that was open when Meals stopped stays open until its
+     * answer comes, and gives that answer to this form, also after another
+     * stop.
      */
-    private fun restore(kept: MealForm) = open(
+    private fun restore(kept: MealForm, since: Int) = open(
         kept,
-        since = 0,
+        since,
         PhotosInForm(
-            opening = 1,
+            opening = kept.opening,
             ownerId = kept.mealId,
             stored = emptyList(),
             removed = saved.get<ArrayList<String>>(REMOVED).orEmpty().toSet(),
@@ -781,6 +794,7 @@ class MealFormViewModel(
 
     private companion object {
         const val OPEN = "meal_form_open"
+        const val OPENING = "meal_form_opening"
         const val MEAL_ID = "meal_form_meal_id"
         const val KIND = "meal_form_kind"
         const val NAME = "meal_form_name"
