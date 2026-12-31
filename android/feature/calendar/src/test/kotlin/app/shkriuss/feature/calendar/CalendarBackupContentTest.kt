@@ -408,8 +408,11 @@ class CalendarBackupContentTest {
         assertEquals(phone.event(ID_3)?.timingKey, taken.single()[ID_3])
         assertEquals(occurrence(ID_1).toItem(eventCalendarId = null).timingKey, taken.single()[ID_1])
 
-        restore(encoded(standup, moved.deleted(), birthday.deleted()), into = telling)
-        assertEquals("nothing newer, and two deleted", emptyMap<String, String>(), taken.last())
+        restore(encoded(standup, moved), into = telling)
+        assertEquals("nothing newer, neither the event nor the single date", emptyMap<String, String>(), taken.last())
+
+        restore(encoded(moved.deleted(), birthday.deleted()), into = telling)
+        assertEquals("both are deleted", emptyMap<String, String>(), taken.last())
     }
 
     /** In one transaction: nothing of a backup stays when the storage refuses a record of it, whichever it is. */
