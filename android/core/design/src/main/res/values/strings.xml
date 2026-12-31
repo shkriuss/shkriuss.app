@@ -32,4 +32,12 @@
     <string name="shk_setting_spoken">%1$s, %2$s</string>
     <!-- The button of a snackbar that takes back what was just done, such as a deletion. -->
     <string name="shk_undo">Undo</string>
+    <!-- The title of the screen that lists what others made and the app contains, and the row in Settings that opens it. -->
+    <string name="shk_licences">Licences</string>
+    <!-- Above the list of Licences. The placeholder is the app's name, such as "Water". -->
+    <string name="shk_licences_intro">%1$s contains these parts made by others. Tap one to read its notice and its licence.</string>
+    <!-- Beside the list of Licences on a wide screen, while no part is open. -->
+    <string name="shk_choose_a_part">Choose a part.</string>
+    <!-- The heading over the notice of a part: whose it is and where it comes from. The text of its licence follows. -->
+    <string name="shk_licence_notice">Notice</string>
 </resources>

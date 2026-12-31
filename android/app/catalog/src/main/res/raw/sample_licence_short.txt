@@ -1,0 +1,7 @@
+Short Sample License
+
+This text is made up. It stands for the full text of a licence, which the screen shows as its source has it, with its own line ends
+and in its own language.
+
+1. This is the first point.
+2. This is the second point.

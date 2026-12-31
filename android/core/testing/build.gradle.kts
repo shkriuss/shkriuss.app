@@ -51,4 +51,7 @@ dependencies {
     // (TestSource, TestTarget). Compile only, for the same reason: a module
     // that tests its photos has them already.
     compileOnly(project(":core:photos"))
+    // An app's list of third-party parts (LicencesCheck). Compile only, for
+    // the same reason: a module that has such a list has the screen already.
+    compileOnly(project(":core:design"))
 }

@@ -1,0 +1,7 @@
+Sample clock
+
+Copyright 2026 The authors of the sample
+
+Licensed under the Short Sample License.
+
+Source: https://example.org/clock

@@ -187,12 +187,6 @@
     <string name="tasks_app_lock_on">On</string>
     <string name="tasks_app_lock_needs_repair">Needs repair</string>
 
-    <!-- Licences: every third-party part that ships in Tasks, and its notice and licence in full. -->
-    <string name="tasks_licences">Licences</string>
-    <string name="tasks_licences_intro">Tasks contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="tasks_choose_a_part">Choose a part.</string>
-    <string name="tasks_licence_notice">Notice</string>
-
     <!-- The line at the top of Today while an open task has a reminder to come and notifications cannot show, and its button. -->
     <string name="tasks_line_not_asked">Tasks may not show notifications yet.</string>
     <string name="tasks_line_denied">Notifications are off for Tasks. Your reminders are silent.</string>

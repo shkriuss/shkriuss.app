@@ -277,15 +277,15 @@ class EveryScreenIsBehindTheAppLockTest {
     @Config(application = AppLockOnBudgetApp::class)
     fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.budget_settings)
-        tap(R.string.budget_licences)
-        compose.waitForText(words(R.string.budget_licences_intro))
+        tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Budget"))
     }
 
     @Test
     @Config(application = AppLockOnBudgetApp::class)
     fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.budget_settings)
-        tap(R.string.budget_licences)
+        tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
     }

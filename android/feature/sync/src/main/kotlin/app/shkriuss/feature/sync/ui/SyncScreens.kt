@@ -17,8 +17,10 @@ import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.feature.sync.JoinStep
+import app.shkriuss.feature.sync.Licences
 import app.shkriuss.feature.sync.R
 import app.shkriuss.feature.sync.Stage
 
@@ -105,7 +107,7 @@ private fun Destinations(models: SyncModels, format: SyncFormat, versionName: St
                     thisPhoneName = state.name,
                 )
                 SyncDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.sync_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(models.settings, versionName, onLicences = { licencesOpen = true })
                 }

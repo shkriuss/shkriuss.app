@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkListItem
@@ -78,7 +79,7 @@ internal fun SettingsContent(model: SyncSettingsViewModel, versionName: String, 
 
         ShkSectionHeader(stringResource(R.string.sync_section_about))
         ShkListItem(headline = stringResource(R.string.sync_version), supportingText = versionName)
-        ShkListItem(headline = stringResource(R.string.sync_licences), onClick = onLicences)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
     // The question goes when Close is no longer offered, as when a run found this phone stopped.
     LaunchedEffect(screen.canClose) { if (!screen.canClose) closeQuestion = false }

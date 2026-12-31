@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.backup.R as BackupR
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -118,7 +119,7 @@ class BudgetBackupScreensTest {
         compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
         listOf(R.string.budget_section_money, BackupR.string.backup_section, R.string.budget_section_security, R.string.budget_section_about)
             .forEach { compose.onNode(hasText(words(it))).assert(isHeading()) }
-        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, R.string.budget_licences).forEach {
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, DesignR.string.shk_licences).forEach {
             compose.onNode(hasText(words(it)) and hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         }
     }
@@ -392,8 +393,8 @@ class BudgetBackupScreensTest {
     fun licencesListsEveryPartByNameAndATapShowsItsNoticeAndItsLicence() {
         openSettings()
 
-        compose.tap(R.string.budget_licences)
-        compose.waitForText(words(R.string.budget_licences_intro))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Budget"))
         listOf(
             "AndroidX libraries",
             "BIP-39 English word list",
@@ -408,16 +409,16 @@ class BudgetBackupScreensTest {
 
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.onNode(hasText(words(R.string.budget_licence_notice))).assert(isHeading())
+        compose.onNode(hasText(words(DesignR.string.shk_licence_notice))).assert(isHeading())
         compose.onNode(hasText("MIT License")).assert(isHeading())
         compose.onNode(hasText("Permission is hereby granted, free of charge", substring = true)).assertExists()
 
         // Back closes the notice, then Licences, then goes to Month.
         pressBack()
-        compose.waitForText(words(R.string.budget_licences_intro))
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Budget"))
         pressBack()
         compose.waitForText(words(R.string.budget_version))
-        assertNotShown(words(R.string.budget_licences_intro))
+        assertNotShown(words(DesignR.string.shk_licences_intro, "Budget"))
         pressBack()
         compose.waitForText(words(R.string.budget_month_empty_body))
     }
@@ -425,7 +426,7 @@ class BudgetBackupScreensTest {
     @Test
     fun theNoticeOfAndroidXNamesBudget() {
         openSettings()
-        compose.tap(R.string.budget_licences)
+        compose.tap(DesignR.string.shk_licences)
 
         compose.tap("AndroidX libraries")
 
@@ -437,8 +438,8 @@ class BudgetBackupScreensTest {
     fun onATabletTheNoticeOpensBesideTheList() {
         openSettings()
 
-        compose.tap(R.string.budget_licences)
-        compose.waitForText(words(R.string.budget_choose_a_part))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_choose_a_part))
 
         compose.tap("Tink for Java")
         compose.waitForText("Copyright 2017 Google Inc.", substring = true)
@@ -449,7 +450,7 @@ class BudgetBackupScreensTest {
         compose.onNode(hasText("END OF TERMS AND CONDITIONS", substring = true)).performScrollTo()
         compose.tap("Kotlin standard library")
         compose.waitForText("Copyright 2010-2024 JetBrains", substring = true)
-        compose.onNode(hasText(words(R.string.budget_licence_notice)) and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText(words(DesignR.string.shk_licence_notice)) and isHeading()).assertIsDisplayed()
     }
 }
 

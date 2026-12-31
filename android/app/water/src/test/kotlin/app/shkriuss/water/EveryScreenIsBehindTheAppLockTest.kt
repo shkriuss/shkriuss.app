@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
@@ -210,15 +211,15 @@ class EveryScreenIsBehindTheAppLockTest {
     @Config(application = AppLockOnWaterApp::class)
     fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.water_settings)
-        tap(R.string.water_licences)
-        compose.waitForText(words(R.string.water_licences_intro))
+        tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Water"))
     }
 
     @Test
     @Config(application = AppLockOnWaterApp::class)
     fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.water_settings)
-        tap(R.string.water_licences)
+        tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
     }

@@ -17,7 +17,7 @@ and its notice.
 | Part | Choice |
 |---|---|
 | What counts | What is in an app's release APK. A library that the build removes is listed here too, as not shipped. |
-| In the app | **Settings**, **Licences**: one entry for each part that ships, with its notice and the full text of its licence. Each app keeps its own list and texts (the owner's decision). |
+| In the app | **Settings**, **Licences**: one entry for each part that ships, with its notice and the full text of its licence. The screen is one for all apps, `ShkLicencesScreen` of `core/design`. Each app keeps its own list and texts (the owner's decision). |
 | Licence texts | In the app as files, byte for byte as their source has them. A test checks their SHA-256. |
 | How the list is made | From Gradle's list of the release runtime class path, then checked in the APK itself |
 | After a dependency change | Make the list again, and change this page, the app's list and its texts together |
@@ -38,8 +38,10 @@ Seven parts, in the release APK of Water `1.1.1`
 | [Tink for Java](#tink-for-java) | 1.24.0 | Apache-2.0 | All cryptography, in `core/crypto` |
 
 The app's list is `Licences` in `android/feature/water`. `LicencesTest`
-checks that it has these seven, each with a name, a notice and a licence
-text.
+checks that it has these seven, each with a name, a notice and the
+licence text of its source, and that no notice names another app. The
+check is the same for every app: `LicencesCheck` of `core/testing`
+([build.md](build.md#shared-test-helpers)).
 
 ## What ships in Reminders
 
@@ -51,6 +53,7 @@ Water's, and so is what R8 removes
 The app's list is `Licences` in `android/feature/reminders`, with its own
 notices and licence texts in that module's `res/raw`. The owner decided
 that each app keeps its own list, and that no shared module holds it.
+Only the screen that shows it is shared.
 `LicencesTest` of Reminders checks the seven, as Water's does.
 
 ## What ships in Tasks
@@ -139,7 +142,8 @@ In Catalog, Tink and Protocol Buffers are not in the APK either: Catalog
 never calls them. The published `catalog-v0.3.0.apk` shows this. From
 version 0.3.0, Catalog's sample recovery words come from the word list,
 so the word list and its `LICENSE.txt` are in Catalog's APK.
-Catalog has no Licences screen. That is [open](#open).
+Catalog has no list of what ships in it: its page **Licences screen**
+shows parts that are made up. That is [open](#open).
 
 ## The licence texts in the app
 
@@ -442,7 +446,8 @@ page names the version that was checked
    `android/feature/reminders`, in `android/feature/tasks`, in
    `android/feature/notes`, in `android/feature/budget`, in
    `android/feature/meals` and in `android/feature/sync`, and the files
-   in their `res/raw`, together. Each `LicencesTest` then needs the new count.
+   in their `res/raw`, together. Each `LicencesTest` then needs the new
+   part, with the name and the SHA-256 of its licence.
 
 ### What the APK of Water 1.1.1 holds
 
@@ -514,9 +519,10 @@ their SHA-256.
   the list is checked by hand, as above. A check would read the APK as
   the APK rules check does. That file is owner-only, so it is the owner's
   decision.
-- **Catalog has no Licences screen.** It ships the AndroidX libraries,
-  Compose, the Kotlin standard library, kotlinx.coroutines and the word
-  list. Whether the design gallery gets the screen is for the owner.
+- **Catalog does not list what ships in it.** It ships the AndroidX
+  libraries, Compose, the Kotlin standard library, kotlinx.coroutines
+  and the word list. Whether the design gallery gets such a list is for
+  the owner.
 - **Each later app** lists what ships in it, in the same way.
 
 ## How to add an entry

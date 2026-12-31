@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.KeyApp
 import app.shkriuss.core.security.SigningApps
@@ -775,8 +776,8 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun licences() {
         toSettings()
-        compose.tap(R.string.sync_licences)
-        compose.waitFor(hasText(words(R.string.sync_licences_intro)))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitFor(hasText(words(DesignR.string.shk_licences_intro, "Sync")))
         compose.captureWholeScreen("Licences", config)
     }
 
@@ -784,7 +785,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun theNoticeOfOnePartOfLicences() {
         toSettings()
-        compose.tap(R.string.sync_licences)
+        compose.tap(DesignR.string.shk_licences)
         compose.tap(R.string.sync_part_bip39)
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
         compose.captureWholeScreen("LicenceNotice", config)

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkErrorState
@@ -101,7 +102,7 @@ internal fun SettingsContent(
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)
-        ShkListItem(headline = stringResource(R.string.water_licences), onClick = onLicences)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
 
     // A dialog that Android brings back waits for the first read that works: its fields are in the unit of the settings.

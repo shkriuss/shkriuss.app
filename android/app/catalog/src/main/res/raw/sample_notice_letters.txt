@@ -1,0 +1,7 @@
+Sample letters with a name that is long enough to need a second line
+
+Copyright 2026 The authors of the sample
+
+Licensed under the Long Sample License, Version 2.0.
+
+Source: https://example.org/letters

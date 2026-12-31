@@ -235,12 +235,6 @@
     <string name="sync_section_about">About</string>
     <string name="sync_version">Version</string>
 
-    <!-- Licences: every third-party part that ships in Sync, and its notice and licence in full. -->
-    <string name="sync_licences">Licences</string>
-    <string name="sync_licences_intro">Sync contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="sync_choose_a_part">Choose a part.</string>
-    <string name="sync_licence_notice">Notice</string>
-
     <!-- Times. %1$s is a time of day, such as 14:05, or a day, such as Mon 16 Nov. -->
     <string name="sync_today_at">today at %1$s</string>
     <string name="sync_yesterday_at">yesterday at %1$s</string>

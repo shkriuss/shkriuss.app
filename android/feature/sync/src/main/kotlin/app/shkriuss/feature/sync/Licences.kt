@@ -2,23 +2,7 @@ package app.shkriuss.feature.sync
 
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
-
-/**
- * One third-party part that ships in Sync, for the Licences screen
- * (docs/apps/water/spec.md, "Licences", as docs/apps/sync/spec.md,
- * "As in Water", says). [name] is its name in the list.
- * [licence] is the name of its licence. [notice] is a raw resource with
- * its notice: whose it is and where it comes from, as read at its source.
- * [text] is a raw resource with the full text of its licence, byte for
- * byte as the source has it. [id] names it in saved state.
- */
-class LicensedPart(
-    val id: String,
-    @param:StringRes val name: Int,
-    @param:StringRes val licence: Int,
-    @param:RawRes val notice: Int,
-    @param:RawRes val text: Int,
-)
+import app.shkriuss.core.design.ShkLicensedPart
 
 /**
  * Every third-party part that ships in Sync, in the order the screen
@@ -39,13 +23,13 @@ class LicensedPart(
  */
 object Licences {
     /** The parts, sorted by name. */
-    val parts: List<LicensedPart> = listOf(
+    val parts: List<ShkLicensedPart> = listOf(
         apache("androidx", R.string.sync_part_androidx, R.raw.sync_notice_androidx),
-        LicensedPart("bip39", R.string.sync_part_bip39, R.string.sync_licence_name_mit, R.raw.sync_notice_bip39, R.raw.sync_licence_bip39),
+        ShkLicensedPart("bip39", R.string.sync_part_bip39, R.string.sync_licence_name_mit, R.raw.sync_notice_bip39, R.raw.sync_licence_bip39),
         apache("compose", R.string.sync_part_compose, R.raw.sync_notice_compose),
         apache("kotlin", R.string.sync_part_kotlin, R.raw.sync_notice_kotlin),
         apache("coroutines", R.string.sync_part_coroutines, R.raw.sync_notice_coroutines),
-        LicensedPart(
+        ShkLicensedPart(
             "protobuf",
             R.string.sync_part_protobuf,
             R.string.sync_licence_name_bsd_3_clause,
@@ -55,10 +39,7 @@ object Licences {
         apache("tink", R.string.sync_part_tink, R.raw.sync_notice_tink),
     )
 
-    /** The part with the ID [id], or null. */
-    fun part(id: String?): LicensedPart? = parts.firstOrNull { it.id == id }
-
     /** A part under the Apache License 2.0, whose text every such part shares. */
     private fun apache(id: String, @StringRes name: Int, @RawRes notice: Int) =
-        LicensedPart(id, name, R.string.sync_licence_name_apache_2_0, notice, R.raw.sync_licence_apache_2_0)
+        ShkLicensedPart(id, name, R.string.sync_licence_name_apache_2_0, notice, R.raw.sync_licence_apache_2_0)
 }

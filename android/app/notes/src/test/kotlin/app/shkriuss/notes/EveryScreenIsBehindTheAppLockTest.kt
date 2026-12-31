@@ -230,15 +230,15 @@ class EveryScreenIsBehindTheAppLockTest {
     @Config(application = AppLockOnNotesApp::class)
     fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         compose.tap(R.string.notes_settings)
-        compose.tap(R.string.notes_licences)
-        compose.waitForText(words(R.string.notes_licences_intro))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Notes"))
     }
 
     @Test
     @Config(application = AppLockOnNotesApp::class)
     fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         compose.tap(R.string.notes_settings)
-        compose.tap(R.string.notes_licences)
+        compose.tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
     }

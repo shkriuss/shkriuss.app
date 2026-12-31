@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkProgressDialog
 import app.shkriuss.core.design.ShkSnackbarHostState
@@ -23,6 +24,7 @@ import app.shkriuss.core.photos.PhotoView
 import app.shkriuss.core.photos.ViewedPhoto
 import app.shkriuss.core.photos.rememberPhotoActions
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
+import app.shkriuss.feature.meals.Licences
 import app.shkriuss.feature.meals.MealLimits
 import app.shkriuss.feature.meals.MealsSnackbars
 import app.shkriuss.feature.meals.R
@@ -109,7 +111,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
                     MealsDestination.TODAY -> TodayContent(models, inFront)
                     MealsDestination.HISTORY -> HistoryContent(models, inFront)
                     MealsDestination.SETTINGS -> if (licences) {
-                        LicencesContent(onBack = { licencesOpen = false })
+                        ShkLicencesScreen(stringResource(R.string.meals_app_name), Licences.parts, onBack = { licencesOpen = false })
                     } else {
                         SettingsContent(models, firstNeed, versionName, inFront, onLicences = { licencesOpen = true })
                     }

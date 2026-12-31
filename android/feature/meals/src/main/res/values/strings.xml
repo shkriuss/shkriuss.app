@@ -128,12 +128,6 @@
     <string name="meals_app_lock_on">On</string>
     <string name="meals_app_lock_needs_repair">Needs repair</string>
 
-    <!-- Licences: every third-party part that ships in Meals, and its notice and licence in full. -->
-    <string name="meals_licences">Licences</string>
-    <string name="meals_licences_intro">Meals contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="meals_choose_a_part">Choose a part.</string>
-    <string name="meals_licence_notice">Notice</string>
-
     <!-- Sizes, in steps of 1,000, as Android shows them. -->
     <string name="meals_size_b">%1$s B</string>
     <string name="meals_size_kb">%1$s kB</string>

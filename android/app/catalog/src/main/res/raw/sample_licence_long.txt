@@ -1,0 +1,37 @@
+                      Long Sample License
+                         Version 2.0
+
+This text is made up. It stands for a licence that is longer than the
+window. The lines end where they end at the source.
+
+1. Point 1 of the sample.
+
+   This paragraph belongs to point 1. It fills a few lines, so that the
+   whole of the text is longer than any window, and the notice scrolls to
+   the end of it.
+
+2. Point 2 of the sample.
+
+   This paragraph belongs to point 2. It fills a few lines, so that the
+   whole of the text is longer than any window, and the notice scrolls to
+   the end of it.
+
+3. Point 3 of the sample.
+
+   This paragraph belongs to point 3. It fills a few lines, so that the
+   whole of the text is longer than any window, and the notice scrolls to
+   the end of it.
+
+4. Point 4 of the sample.
+
+   This paragraph belongs to point 4. It fills a few lines, so that the
+   whole of the text is longer than any window, and the notice scrolls to
+   the end of it.
+
+5. Point 5 of the sample.
+
+   This paragraph belongs to point 5. It fills a few lines, so that the
+   whole of the text is longer than any window, and the notice scrolls to
+   the end of it.
+
+END OF THE SAMPLE

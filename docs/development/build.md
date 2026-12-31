@@ -363,8 +363,8 @@ second build must write the same mapping file, or the release stops. See
   `ShkSelectionControlSizeTest`, `ShkRadioGroupTest`,
   `ShkContentComponentsTest`, `ShkRowEdgeTest`,
   `ShkListItemTickBoxTest`, `ShkListItemImageTest`,
-  `ShkListItemProgressTest`, `ShkTextEditorTest`, `ShkTextPartsTest` and
-  `ShkUndoSnackbarTest`.
+  `ShkListItemProgressTest`, `ShkTextEditorTest`, `ShkTextPartsTest`,
+  `ShkUndoSnackbarTest` and `ShkLicencesScreenTest`.
   They check the contrast of every colour pair, how Material 3 is set
   up, and every `Shk*` component at font scale 1.0 and 2.0: its touch
   target, what TalkBack hears and announces, that long text wraps inside
@@ -379,6 +379,10 @@ second build must write the same mapping file, or the release stops. See
     the screenshot tests, 411 by 914 dp, with `@Config(qualifiers)`. On
     Robolectric's own smaller screen its long samples at font scale 2.0
     would not fit, and their text would be squeezed.
+  - `LicencesCheckTest` tries the check of an app's list of licences of
+    `core/testing` ([Shared test helpers](#shared-test-helpers)) on
+    sample parts, also with what must fail. It is here because
+    `core/testing` itself does not have the parts.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
   `DatabaseWithFilesTest`, `WriteAheadFileTest`, `RewriteTest`,
@@ -911,10 +915,11 @@ second build must write the same mapping file, or the release stops. See
     and deletes what a stopped restore put aside. A trigger that aborts
     every write to a table stands for a disk that refuses a write, and a
     table that is gone for a database that cannot be read. `WaterRemindersTest` has
-    four tests of `afterRestore`. `LicencesTest` checks that every part
-    has a name, a
-    notice and a licence text, and that each licence text has the
-    SHA-256 that [third-party.md](third-party.md) records.
+    four tests of `afterRestore`. `LicencesTest` gives the parts that
+    ship, with the name and the SHA-256 of each licence as
+    [third-party.md](third-party.md) records them, to `LicencesCheck`
+    ([Shared test helpers](#shared-test-helpers)). Every app has this
+    test.
     `BackupPartsTest` checks that the sections "Backup" and "Security" of
     Settings show nothing until the keys were read.
 - `app/water` has eight test classes on the JVM, and one on the
@@ -1022,7 +1027,7 @@ second build must write the same mapping file, or the release stops. See
     while one it did not take keeps its snooze. The screens of the app
     open the file picker only once the keys were read, and a start
     deletes what a stopped restore put aside.
-  - `BackupPartsTest` and `LicencesTest` are copies of Water's.
+  - `BackupPartsTest` is a copy of Water's.
 - `app/reminders` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its date and time
@@ -1098,7 +1103,7 @@ second build must write the same mapping file, or the release stops. See
     that a task the restore took counts from that moment, loses its
     notification and its snooze, or its entries when it came back
     done, while one it did not take keeps its snooze.
-  - `BackupPartsTest` and `LicencesTest` are copies of Reminders'.
+  - `BackupPartsTest` is a copy of Reminders'.
   - `TasksDatabaseTest` migrates a database of version 1 with rows to
     version 2, as Reminders' does.
   - `TasksSyncContentTest` sends a phone's lists and tasks through
@@ -1276,8 +1281,6 @@ second build must write the same mapping file, or the release stops. See
     question with when the backup was made in the phone's time zone, a
     restore, a restore that the database refuses, and the answers.
   - `BackupPartsTest` is a copy of Budget's.
-  - `LicencesTest` is a copy of Tasks'. It also checks that no notice
-    names another app of the suite.
   - `NotesSyncContentTest` sends a phone's notes and files through
     `core/sync-client` to another phone, on the real `NotesServices`: a
     batch of one phone becomes the page of the other, and the test moves
@@ -1592,8 +1595,6 @@ second build must write the same mapping file, or the release stops. See
     is off, also by what rounds up to 2 hours, sizes in steps of 1,000
     and in words, a code read one character at a time, and the
     device-code rule.
-  - `LicencesTest`, as Water's: the seven parts, their notices, and each
-    licence text by its SHA-256.
   - `SyncModelsTest`: the mark of a relaunch for a new configuration,
     which lives through it in memory and not into a new process, so that
     a new process of Sync takes a copied setup code back.
@@ -1748,8 +1749,6 @@ second build must write the same mapping file, or the release stops. See
     screens of the app open the file picker only once the keys were
     read, and a start deletes what a stopped restore put aside.
   - `BackupPartsTest` is a copy of Tasks'.
-  - `LicencesTest` is a copy of Tasks'. It also checks that no notice
-    names another app of the suite.
   - `BudgetSyncContentTest` sends a phone's categories, entries, limits
     and settings through `core/sync-client` to a second phone with the
     same recovery key, which takes them as they were and shows them at
@@ -1905,8 +1904,6 @@ second build must write the same mapping file, or the release stops. See
     meals and photos it holds, a restore, also of meals saved with a
     clock far off, and the refusals.
   - `BackupPartsTest` is a copy of Budget's.
-  - `LicencesTest` is a copy of Notes'. It also checks that no notice
-    names another app of the suite.
   - `MealsSyncContentTest`, a copy of Notes' `NotesSyncContentTest`
     for meals and photos, sends a phone's meals and photos, streams and
     all, through `core/sync-client` to a second phone with the same
@@ -2329,6 +2326,11 @@ what each `DamagedFileTest` calls: it starts the app, and fails unless
 the question shows with the app's words and nothing of the app's own,
 **Start empty** asks first, and all that was left stays as it was. The
 app must say which folder holds its files, or that it stores none.
+`LicencesCheck` is what each `LicencesTest` calls. It fails unless the
+app's list has the parts that ship and no other, each once and sorted by
+name; each notice says whose the part is and where it comes from, and
+names no other app; and each licence has the name and the SHA-256 of its
+source.
 `forgetDatabase` of `DamagedFiles.kt` deletes a database with the note
 that the app had it. A test that deletes a database and makes it again
 under the same name needs it: otherwise the app finds its file lost.
@@ -2386,13 +2388,12 @@ Why the helper lives in `core/testing`:
   apps by the build. Test fixtures of `core/security` would need a rule
   of their own in the APK rules check ([Test fixtures](#test-fixtures),
   point 5), which is owner-only.
-- `core/testing` names `core/security`, the test fixtures of
-  `core/crypto`, `core/backup`, `core/sync-client`, Activity Compose, the
-  Compose test library, Lifecycle's ViewModel and Robolectric as
-  `compileOnly`. A unit test that uses one of these helpers has what
-  that needs at run time already. The
-  tests on an emulator, which use `core/testing` too, get none of them
-  from it.
+- `core/testing` names `core/design`, `core/security`, the test fixtures
+  of `core/crypto`, `core/backup`, `core/sync-client`, `core/photos`,
+  Activity Compose, the Compose test library, Lifecycle's ViewModel and
+  Robolectric as `compileOnly`. A unit test that uses one of these
+  helpers has what that needs at run time already. The tests on an
+  emulator, which use `core/testing` too, get none of them from it.
 - Activity Compose comes before the Compose test library in its build
   file on purpose. In the other order Gradle reads the metadata of old
   AndroidX versions that `androidx.test:core` 1.5.0 asks for, which no

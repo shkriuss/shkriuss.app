@@ -15,8 +15,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
+import app.shkriuss.feature.reminders.Licences
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.TappedReminder
 
@@ -77,7 +79,7 @@ fun RemindersScreens(models: RemindersModels, versionName: String) {
                 RemindersDestination.UPCOMING -> UpcomingContent(models.upcoming, models.upcomingForm, models.notifications)
                 RemindersDestination.PAST -> PastContent(models.past, models.pastForm)
                 RemindersDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.reminders_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(models.databaseFile, models.keys, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }

@@ -1165,8 +1165,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun licences() {
         openSettings()
-        compose.tap(R.string.notes_licences)
-        compose.waitForText(words(R.string.notes_licences_intro))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Notes"))
         compose.captureWholeScreen("Licences", config, LIST)
     }
 
@@ -1174,7 +1174,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun theNoticeOfOnePartOfLicences() {
         openSettings()
-        compose.tap(R.string.notes_licences)
+        compose.tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
         compose.captureWholeScreen("LicenceNotice", config)
