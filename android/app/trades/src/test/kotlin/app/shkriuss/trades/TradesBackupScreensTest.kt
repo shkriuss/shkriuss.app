@@ -1,0 +1,271 @@
+package app.shkriuss.trades
+
+import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.backup.R as BackupR
+import app.shkriuss.core.security.CreateRecoveryKeyActivity
+import app.shkriuss.core.security.EnterRecoveryKeyActivity
+import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.security.SecurityActivity
+import app.shkriuss.core.testing.OtherContent
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.giveTheAppARecoveryKey
+import app.shkriuss.core.testing.openedForResult
+import app.shkriuss.core.testing.pickerDocuments
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
+import app.shkriuss.feature.trades.R
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The section Backup of Settings, a backup and a restore
+ * (docs/apps/trades/spec.md, "Backup contents", and Water's, "Backup and
+ * restore screens" and "The recovery key when first needed"), with the real
+ * activity on a phone, on Thursday 31 December 2026 at 23:59.
+ *
+ * Robolectric shows no file picker and no screen of core/security. The test
+ * reads which screen Trades opened, and closes it as the user would: with
+ * the picked document, or with nothing.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = UnlockedTradesApp::class, qualifiers = "w411dp-h914dp-normal-long-notround-port-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TradesBackupScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<TradesActivity>
+
+    @Before
+    fun aFilePicker() = pickerDocuments()
+
+    @After
+    fun closeTheScreen() {
+        testApp.test.work.open()
+        TestDocuments.onOpen = {}
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    private fun start(ready: String = words(R.string.trades_empty_title)) {
+        use24HourClock()
+        scenario = ActivityScenario.launch(TradesActivity::class.java)
+        compose.waitForText(ready)
+    }
+
+    private fun openSettings(ready: String = words(R.string.trades_empty_title)) {
+        start(ready)
+        compose.openSettings()
+    }
+
+    private fun assertNotShown(text: String) = compose.onAllNodes(hasText(text)).assertCountEquals(0)
+
+    /** The class of the screen of core/security that Trades opened for a result. */
+    private fun openedScreen(): String? = scenario.openedForResult()?.component?.className
+
+    private fun assets() = storedTrades().map { it.asset }
+
+    // The section.
+
+    @Test
+    fun withARecoveryKeyTheTwoRowsStandWithoutANote() {
+        openSettings()
+
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup)
+            .forEach { compose.onNode(hasText(words(it)) and hasClickAction()).assertExists() }
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
+    }
+
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun withoutARecoveryKeyTheNoteSaysWhenItIsSetUp() {
+        openSettings()
+
+        compose.onNode(hasText(words(BackupR.string.backup_note_no_key))).assertExists()
+    }
+
+    /** Else a row would say "Not set up" for a moment, in an app that has its recovery key. */
+    @Test
+    fun backupAndSecurityShowOnlyOnceTheKeysWereRead() {
+        testApp.test.work.close()
+        // The title of the list: its rows are read in the same place as the keys.
+        start(ready = words(R.string.trades_trades))
+        compose.destination(R.string.trades_settings)
+        compose.waitForText(words(R.string.trades_version))
+        assertNotShown(words(BackupR.string.backup_section))
+        assertNotShown(words(SecurityR.string.sec_settings_section))
+
+        testApp.test.work.open()
+
+        compose.waitForTheKeys()
+        compose.onNode(hasContentDescription("Recovery key, Set up")).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_section))).assertExists()
+    }
+
+    // A backup.
+
+    @Test
+    fun aBackupGoesToTheFilePickerWithTheSuggestedNameAndSaysHowManyTradesItHolds() {
+        seed {
+            newAapl()
+            newTrade("BTC", buy("0.5", "61250.75"))
+            deleteTrade(newTrade("MSFT", buy("4", "410.5")).id)
+        }
+        openSettings(ready = "AAPL")
+
+        val picker = compose.makeABackup(scenario)
+
+        assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
+        compose.waitForText(words(BackupR.string.backup_written_title))
+        compose.onNode(hasText("The backup is written and checked. It holds 2 trades.")).assertExists()
+        assertTrue(TestDocuments.file(BACKUP_NAME).length() > 0)
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_written_title))
+    }
+
+    @Test
+    fun aWipeThatTheStorageRefusesSaysThatNoBackupWasMade() {
+        seed { deleteTrade(newAapl().id) }
+        openSettings()
+        refuseWritesTo("trade")
+
+        compose.makeABackup(scenario)
+
+        compose.waitForText(words(BackupR.string.backup_not_written_title))
+        compose.onNode(hasText("Trades could not finish deleting some trades first. Try again.", substring = true)).assertExists()
+        assertEquals("no file was written", 0L, TestDocuments.file(BACKUP_NAME).length())
+    }
+
+    @Test
+    fun leavingTheFilePickerWritesNothingAndShowsNothing() {
+        openSettings()
+
+        compose.makeABackup(scenario, to = null)
+
+        assertNotShown(words(BackupR.string.backup_writing))
+        assertNotShown(words(BackupR.string.backup_written_title))
+        assertEquals(0L, TestDocuments.file(BACKUP_NAME).length())
+    }
+
+    // A restore.
+
+    @Test
+    fun aRestoreAsksFirstAndThenTheListShowsTheTrades() {
+        seed { newTrade("MSFT", buy("4", "410.5")) }
+        val backup = writeABackupOfAnotherPhone {
+            newAapl()
+            newTrade("BTC", buy("0.5", "61250.75"))
+        }
+        openSettings(ready = "MSFT")
+
+        compose.pickABackup(scenario, backup)
+
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+        // The date is in the phone's format; the phone of the test is set to American English.
+        val question = "Made on December 31, 2026, 23:59. It holds 2 trades. A restore cannot undo a deletion or an edit you made after the backup."
+        compose.onNode(hasText(question)).assertExists()
+        assertEquals("nothing is taken before the answer", listOf("MSFT"), assets())
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        compose.tap(BackupR.string.backup_ok)
+
+        assertEquals(setOf("AAPL", "BTC", "MSFT"), assets().toSet())
+        compose.destination(R.string.trades_trades)
+        listOf("AAPL", "BTC", "MSFT").forEach { compose.waitFor(rowMatcher("$it, ")) }
+    }
+
+    @Test
+    fun cancelAtTheQuestionRestoresNothing() {
+        val backup = writeABackupOfAnotherPhone { newAapl() }
+        openSettings()
+
+        compose.pickABackup(scenario, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+        compose.onNode(hasText("It holds 1 trade.", substring = true)).assertExists()
+        compose.tap(BackupR.string.backup_cancel)
+
+        assertNotShown(words(BackupR.string.backup_restore_question_title))
+        assertEquals(emptyList<String>(), assets())
+    }
+
+    @Test
+    fun aBackupOfANewerVersionOfTradesIsNamedAndNothingChanges() {
+        val backup = writeABackupOf(OtherContent(dataVersion = 2))
+        openSettings()
+
+        compose.pickABackup(scenario, backup)
+
+        compose.waitForText(words(BackupR.string.backup_refused_newer_title, "Trades"))
+        compose.tap(BackupR.string.backup_ok)
+        assertNotShown(words(BackupR.string.backup_refused_newer_title, "Trades"))
+    }
+
+    // The recovery key when first needed.
+
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun aBackupWithoutARecoveryKeyAsksForItAndGoesOnToTheFilePicker() {
+        openSettings()
+
+        compose.tap(BackupR.string.backup_make_backup)
+        compose.waitForText(words(SecurityR.string.sec_first_need_backup_text))
+        assertNull("nothing opens before the user chooses", scenario.openedForResult())
+        compose.tap(words(SecurityR.string.sec_first_need_create))
+        assertEquals(CreateRecoveryKeyActivity::class.java.name, openedScreen())
+        giveTheAppARecoveryKey()
+        compose.theOpenedScreenCloses(scenario)
+
+        val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
+        assertEquals(BACKUP_NAME, picker.getStringExtra(Intent.EXTRA_TITLE))
+        compose.waitFor(hasContentDescription("Recovery key, Set up"))
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+    }
+
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun aRestoreWithoutARecoveryKeyAsksForItsWordsAndGoesOnToTheFilePicker() {
+        openSettings()
+
+        compose.tap(BackupR.string.backup_restore_backup)
+        compose.waitForText(words(SecurityR.string.sec_first_need_enter_title))
+        compose.tap(words(SecurityR.string.sec_first_need_enter))
+        assertEquals(EnterRecoveryKeyActivity::class.java.name, openedScreen())
+        giveTheAppARecoveryKey()
+        compose.theOpenedScreenCloses(scenario)
+
+        compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
+    }
+
+    @Test
+    @Config(application = StoppedSetupTradesApp::class)
+    fun afterASetupThatStoppedTheNoteSaysSoAndABackupOffersToFinishIt() {
+        openSettings()
+        compose.onNode(hasText(words(BackupR.string.backup_note_unfinished))).assertExists()
+
+        compose.tap(BackupR.string.backup_make_backup)
+        compose.waitForText(words(SecurityR.string.sec_first_need_finish_title))
+        compose.tap(words(SecurityR.string.sec_first_need_open_security))
+
+        assertEquals(SecurityActivity::class.java.name, openedScreen())
+    }
+}

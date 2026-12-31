@@ -1289,9 +1289,9 @@ Two things leave Calendar's storage. They stay inside the phone:
 ## Trades (`app.shkriuss.trades`)
 
 Trades is in development. On its screens you type trades, their buys and
-sells, and the currency of new trades. It stores them on the phone. It
-makes no backup and does not sync yet. When it starts, it wipes what is
-still deleted.
+sells, and the currency of new trades. It stores them on the phone, and
+makes and restores backups. It does not sync yet. When it starts, it
+wipes what is still deleted.
 
 ### On the phone
 
@@ -1300,12 +1300,13 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `trades.db` | Trades' database folder | Three record tables ([spec.md](../apps/trades/spec.md#data)). `trade`, one row per trade: **its asset**, such as "AAPL", its currency, **why you opened it and what you learned**, and how often its buys and sells changed. `fill`, one row per buy or sell: the random ID of its trade, whether it is a buy or a sell, **its day and time, its quantity, its price and its fee**. `settings`, one row per settings record: the currency that new trades start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of assets, and the reasons and lessons.** A result is not stored: Trades works it out each time. | No backup yet |
-| The preferences file `app.shkriuss.core.security` | Trades' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Trades has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Trades' no-backup folder | As in Water. None of them exists before the recovery key is set up, and Trades has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The database `trades.db` | Trades' database folder | Three record tables ([spec.md](../apps/trades/spec.md#data)). `trade`, one row per trade: **its asset**, such as "AAPL", its currency, **why you opened it and what you learned**, and how often its buys and sells changed. `fill`, one row per buy or sell: the random ID of its trade, whether it is a buy or a sell, **its day and time, its quantity, its price and its fee**. `settings`, one row per settings record: the currency that new trades start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of assets, and the reasons and lessons.** A result is not stored: Trades works it out each time. | `trade`, `fill` and `settings`: yes, deleted rows only in their wiped form. The change numbers, `change_counter` and the `sync_` tables: no |
+| The preferences file `app.shkriuss.core.security` | Trades' preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Trades shows no notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
+| Key files, `shk-keys/` | Trades' no-backup folder | As in Water. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Trades' no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Trades' no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that was damaged, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The restore staging folder, `shk-restore/` | Trades' no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, assets, reasons, lessons, quantities and prices too, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Trades. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 - Trades stores no files: it never asks `core/crypto` for a file key.
 - **Deleted trades are wiped.** A deleted trade with its buys and sells,
@@ -1314,7 +1315,12 @@ Android Keystore holds.
   deletion marker: the random ID and the times, and of a buy or sell also
   the random ID of its trade
   ([spec.md](../apps/trades/spec.md#the-wiped-form)). A stop before a wipe
-  is mended at the next start.
+  is mended at the next start. Before a backup, Trades wipes too, and
+  makes no backup if it cannot. A restore wipes what it brings. A buy or
+  sell that a restore brings for a trade deleted here, and that is older
+  than the deletion, is deleted and wiped too, right after the restore. A
+  newer one stays in the database, shows nowhere, and goes into backups
+  ([spec.md](../apps/trades/spec.md#deleting-and-the-wipe)).
 - `trades.db` is opened with SQLite's `secure_delete` on, so the bytes a
   write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1324,15 +1330,16 @@ Android Keystore holds.
   hold rows and texts too, until SQLite writes them into `trades.db`.
   After a wipe, and at every start, Trades moves them into `trades.db` and
   cuts the write-ahead file to zero.
-- What a wipe cannot reach: old blocks that the flash storage keeps, of
-  `trades.db` and of its write-ahead file, under Android's file-based
-  encryption.
+- What a wipe cannot reach: a backup made before it, and old blocks that
+  the flash storage keeps, of `trades.db` and of its write-ahead file,
+  under Android's file-based encryption.
 
 Android also keeps some things for Trades, outside Trades' folders:
 
 - A picture of Trades' screen in the recent apps, which can show the
   names of assets, amounts, reasons and lessons. While the app lock is
-  on, the picture is blank.
+  on, or "Hide in recent apps and block screenshots" is on, the picture
+  is blank.
 - The saved state of Trades' screen while it waits in the background:
   the place that is open, a part of Licences, the random ID of the open
   trade, the date or time picker of the form, with the day or the time in
@@ -1353,9 +1360,41 @@ currencies, as in any app. Trades asks it not to learn it
 
 ### What leaves the phone, and how
 
-Nothing. Trades makes no backup and does not sync yet. Its courier
-provider answers no call, and the handover between apps gives nothing,
-since Trades keeps no recovery key
+1. **A backup file**, only when you make one, to the place you pick in
+   Android's file picker. That place can be a USB stick or a cloud
+   storage app. Trades suggests the name `trades-<date>.shkbackup`, for
+   example `trades-2026-12-24.shkbackup`.
+   - In the clear, at its start: that it is a backup of the suite, its
+     format version, the app name `trades`, and the short name (key ID)
+     of the recovery key it needs
+     ([backup-format.md](../architecture/backup-format.md)).
+   - Encrypted with the backup key of the recovery key: when it was
+     made, Trades' data version, every record of `trade`, `fill` and
+     `settings`, deleted ones too in their wiped form, with the assets,
+     the currencies, the reasons and lessons, and the days, times,
+     quantities, prices and fees of the buys and sells, and their counts
+     ([spec.md](../apps/trades/spec.md#backup-contents)).
+   - Not in it: the keysets, the recovery key, the preferences file,
+     change numbers, results.
+   - Its size shows roughly how many trades, buys and sells it holds, and
+     how long the texts are. The date is in the suggested name.
+2. **A restore** reads one file that you pick. It writes nothing outside
+   Trades.
+
+One more thing leaves Trades' storage. It stays inside the phone:
+
+3. **Keys to another app of the suite on the phone**, through the
+   handover between apps, as in Water: only when you allow it on Trades'
+   screen and answer the system prompt, only that app's own keysets, made
+   from the recovery key Trades keeps, and only to a data app of the
+   suite signed with exactly Trades' own current certificate
+   ([ADR 0041](../adr/0041-the-handover-between-apps.md)). The check of
+   four words, and the signature for the Sync app, work as in Water. Its
+   status provider says only whether Trades keeps the recovery key now,
+   and the short name of the key its keys come from, to such an app and
+   to the Sync app. Trades takes its own keys from a keeper the same way.
+
+Trades does not sync yet: its courier provider answers no call
 ([permissions.md](permissions.md#trades-appshkriusstrades)). Trades never
 looks up a price. It puts nothing on the clipboard itself and writes no
 log. Its text fields allow the usual copy and paste, so a text you copy
@@ -1366,6 +1405,9 @@ goes to the clipboard.
 - In Android's Settings, open **Apps**, then **Trades**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Trades does the same.
+- Backup files stay where you put them. Delete them there.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Shelf (`app.shkriuss.shelf`)
 

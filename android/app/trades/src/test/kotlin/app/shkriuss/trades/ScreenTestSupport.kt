@@ -17,6 +17,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
@@ -32,6 +33,7 @@ import app.shkriuss.feature.trades.Trade
 import app.shkriuss.feature.trades.TradeEdit
 import app.shkriuss.feature.trades.TradesRepository
 import app.shkriuss.feature.trades.Written
+import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
@@ -159,15 +161,22 @@ fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
 }
 
-/** Opens Settings, and waits until it shows the currency, which comes once the database was read. */
+/**
+ * Opens Settings, and waits until it shows all of its sections. The
+ * currency comes once the database was read, and Backup and Security once
+ * the keys were, on threads Compose does not wait for.
+ */
 fun ComposeTestRule.openSettings() {
     destination(R.string.trades_settings)
     waitFor(rowMatcher("${words(R.string.trades_currency)}, "))
+    waitForTheKeys()
 }
 
-/** Opens Licences from Settings. */
-fun ComposeTestRule.openLicences() {
-    openSettings()
-    tap(DesignR.string.shk_licences)
-    waitForText(words(DesignR.string.shk_licences_intro, "Trades"))
+/** Waits until Settings shows Backup and Security, which come once the keys were read. */
+fun ComposeTestRule.waitForTheKeys() = waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
