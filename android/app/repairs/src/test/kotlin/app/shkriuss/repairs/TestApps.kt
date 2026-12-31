@@ -15,6 +15,8 @@ import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -122,6 +124,16 @@ class LockedRepairsApp : LockedAppForTests(RepairsServices.APP_NAME), RepairsTes
 /** Repairs with the app lock on, and unlocked. */
 class AppLockOnRepairsApp : AppLockOnForTests(RepairsServices.APP_NAME), RepairsTestApp {
     override val test: RepairsForTests<AppLockOnRepairsApp> by lazy { RepairsForTests(this) }
+}
+
+/** Repairs with no recovery key yet, as right after it was installed. */
+class NewRepairsApp : NewAppForTests(RepairsServices.APP_NAME), RepairsTestApp {
+    override val test: RepairsForTests<NewRepairsApp> by lazy { RepairsForTests(this) }
+}
+
+/** Repairs after a setup of the recovery key that stopped half way. */
+class StoppedSetupRepairsApp : StoppedSetupAppForTests(RepairsServices.APP_NAME), RepairsTestApp {
+    override val test: RepairsForTests<StoppedSetupRepairsApp> by lazy { RepairsForTests(this) }
 }
 
 /**

@@ -103,9 +103,10 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
-  photos, its rules, its lists and totals, its reminders, its ViewModels,
-  and its screens, in the package `ui`. Its money is on `core/money`, its
-  photos are on `core/photos`, its reminders on `core/notify`. See
+  photos, its rules, its lists and totals, its reminders, its backup, its
+  ViewModels, and its screens, in the package `ui`. Its money is on
+  `core/money`, its photos are on `core/photos`, its reminders on
+  `core/notify`. See
   [apps/repairs/spec.md](../apps/repairs/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -2334,7 +2335,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-- `feature/repairs` has 18 test classes with 519 tests: the schema,
+- `feature/repairs` has 25 test classes with 598 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2366,20 +2367,59 @@ second build must write the same mapping file, or the release stops. See
   what they write and TalkBack reads, also with the marks of another
   region and in languages with another calendar (`RepairsFormatTest`), the
   words of each snackbar (`RepairsMessagesTest`), and the licences
-  (`LicencesTest`). The tests use a
-  database in memory, but for `RepairsDatabaseTest`. Each waits for the
-  state it expects.
-- `app/repairs` has 13 test classes:
+  (`LicencesTest`). The table of currencies of `core/money` is checked
+  against the one of each data version (`RepairsCurrenciesTest`). The
+  tests use a database in memory, but for `RepairsDatabaseTest`. Each
+  waits for the state it expects.
+  - `RepairsBackupTest`, `RestoredPhotosTest` and `RepairsKeysTest` use
+    real keys from `SoftwareKeysApp`, on phones of their own with Repairs'
+    real services (`RepairsPhone`), and a second phone with the same
+    recovery key.
+  - `RepairsBackupContentTest` checks the bytes of the spec's example and
+    of the wiped forms, texts and numbers at their limits, the list of
+    every record a page at a time, a deleted record that is not wiped,
+    which stops a backup, also one that is deleted right before the
+    records are read, that no stream goes while a backup is written, every
+    value, length and rule that a restore refuses, the newest edit that
+    wins, a restore that the database refuses in its last table, and the
+    order after the records: the reminders, the photos, the sweep.
+  - `RepairsBackupTest` goes through the shared steps of `core/backup`:
+    what a backup counts, the wipe and the capture files that come first,
+    also refused or with an Undo still open, the photo keys that move to
+    the recovery key first, a restore on another phone, byte for byte, one
+    that the storage refuses, the files that Repairs does not take, what a
+    start finds of a stopped restore, and what follows a restore at once,
+    with no new start: the wipe, and the alarm of a reminder, which is set
+    before the first photo moves in.
+  - `RestoredPhotosTest`: a photo that is missing, cut, damaged or not
+    readable is left out of a backup and counted; a restore brings one
+    that is missing or that a read found damaged, never a damaged copy,
+    and never puts anything in the place of a good one; what could not
+    move in is named, and the same backup again brings it.
+  - `RemindersAfterARestoreTest`: which entries count from the restore and
+    which keep their snooze and notification, a reminder that falls due
+    while the restore runs, a stop right after the records, and a full
+    disk under the file of the reminders.
+  - `RepairsKeysTest`: what Repairs gives the shared rows about the keys,
+    with a move of the file keys that ends, waits or cannot go on. While
+    it waits, the app lock cannot be turned on.
+  - `TwoPhonesBackupTest`: two phones change the same things, entries and
+    photos in a random order and restore each other's backups. After each
+    restore, every record is there once, with its newest edit, as the test
+    works it out itself, and so is the stream of every photo that is not
+    deleted.
+- `app/repairs` has 15 test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Meals'. It also locks the app
     over an open thing, Next, the thing dialog, new and to rename, a
     thing's menu, the question of Delete thing, the form, new and to edit,
     its dialog of things, its two date pickers, its time picker and its
     currency dialog, the question before a changed form closes, the photo
     view, its menu and the progress dialog of **Save a copy**, the
-    question for notifications, Licences with the notice of a part, and
-    the two questions about a damaged file. A tap on a reminder while
-    Repairs is locked opens the form after the prompt, and nothing before
-    it.
+    dialogs of backup and restore and the progress dialogs of a backup,
+    held open by the test, the question for notifications, Licences with
+    the notice of a part, and the two questions about a damaged file. A
+    tap on a reminder while Repairs is locked opens the form after the
+    prompt, and nothing before it.
   - `DamagedFileTest`, as in Meals, with the stream of a photo.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
     leaves the screen, and the deleted entry is wiped, but a turn of the
@@ -2440,17 +2480,32 @@ second build must write the same mapping file, or the release stops. See
     thing, in Other and one that is gone, after a turn of the phone and
     from the recent apps; the line about notifications for each state; and
     the question after a save with a next one.
-  - `RepairsSettingsTest`: Licences lists every part, a tap shows its
-    notice and its licence, the notice of AndroidX names Repairs, a turn
-    of the phone keeps the open notice, and Back closes the notice, then
-    Licences, then Settings.
+  - `RepairsSettingsTest`: the order of the sections; the rows "Recovery
+    key" and "App lock", what each says and opens, and the dialog for the
+    moment the recovery key is first needed for the app lock; Licences
+    lists every part, a tap shows its notice and its licence, the notice
+    of AndroidX names Repairs, a turn of the phone keeps the open notice,
+    and Back closes the notice, then Licences, then Settings.
+  - `RepairsBackupScreensTest`: the section "Backup", which shows only
+    once the keys were read, a backup and a restore through the file
+    picker, with the words that count the entries and the photos, the
+    check of the photos before anything is written, photos left out, a
+    photo whose key cannot move yet, the list, the entry, its photo and
+    its reminder after a restore, an open thing that the restore deletes,
+    a photo that comes with the same backup later, and the dialog for the
+    moment the recovery key is first needed, which goes on to the file
+    picker.
+  - `BackupScreenshotTest`: the screenshots of every dialog of a backup
+    and a restore.
   - `RepairsScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar, on the screen and on the sheet,
     also when the database cannot be read or refuses a Save, with every
     wrong field, with a photo not on this phone, being made, not read or
     not kept after a stop, with the line and the question about
     notifications, with the questions about a damaged, a lost and an
-    empty file, and with the Licences list and a notice. Each screen and
+    empty file, in Settings with a recovery key that is set up, not set
+    up, not finished or not readable and with an app lock that needs a
+    repair, and with the Licences list and a notice. Each screen and
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
@@ -2671,8 +2726,8 @@ refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
 `feature/budget`, `app/budget`, `feature/meals`, `app/meals`,
-`feature/trades`, `app/trades`, `feature/shelf` and `app/shelf` write and
-read backups through it.
+`feature/trades`, `app/trades`, `feature/shelf`, `app/shelf`,
+`feature/repairs` and `app/repairs` write and read backups through it.
 
 ### Tests that wait for a background thread
 

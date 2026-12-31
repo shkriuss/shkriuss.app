@@ -19,8 +19,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic and their screens, Calendar and Repairs also
-  their reminders, and Trades and Shelf also their backup. None of the
-  four syncs yet.
+  their reminders, and Trades, Shelf and Repairs also their backups. None
+  of the four syncs yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -272,7 +272,9 @@ What does not:
    has ended, and of a photo removed in the form right after the save: the
    names, the words, the days and times, the cost, the note and the
    wrapped keys are cleared, and the streams are removed
-   ([its spec](../apps/repairs/spec.md#deleting-and-the-wipe)).
+   ([its spec](../apps/repairs/spec.md#deleting-and-the-wipe)). Before a
+   backup, Repairs too wipes every deleted record first, and makes no
+   backup if it cannot.
    After a wipe, SQLite writes the database file anew, so that no old copy
    of a wiped row stays in it. In rare cases it cannot, such as for a file
    larger than 100 MB, and then the old copy can stay
@@ -1994,8 +1996,8 @@ Status: **Partly met.**
   - The data stays on the phone unless the user sets up sync, makes a
     backup or, in Notes, saves a copy of a file.
   - Backup and restore to a file of the user's choice exist in
-    `core/backup`. Water, Reminders, Tasks, Notes, Budget, Meals, Trades
-    and Shelf have the screens
+    `core/backup`. Water, Reminders, Tasks, Notes, Budget, Meals, Trades,
+    Shelf and Repairs have the screens
     ([Water's spec](../apps/water/spec.md#backup-and-restore-screens),
     [Reminders' spec](../apps/reminders/spec.md#as-in-water),
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
@@ -2003,7 +2005,8 @@ Status: **Partly met.**
     [Budget's spec](../apps/budget/spec.md#backup-contents),
     [Meals' spec](../apps/meals/spec.md#backup-contents),
     [Trades' spec](../apps/trades/spec.md#backup-contents),
-    [Shelf's spec](../apps/shelf/spec.md#backup-contents)). The
+    [Shelf's spec](../apps/shelf/spec.md#backup-contents),
+    [Repairs' spec](../apps/repairs/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
     everything a restore checks, so a backup that cannot be restored is
     found on the day it is made.
