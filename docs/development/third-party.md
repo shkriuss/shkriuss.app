@@ -7,8 +7,8 @@ and its notice.
   and Sync: everything that ships in the release APK of Water `1.1.1`,
   of Reminders `1.1.1`, of Tasks `1.1.1`, of Notes `1.1.2`, of Budget
   `1.1.2`, of Meals `1.0.1` and of Sync `1.1.1`, and the screen that
-  shows it in each app. Trades has no release yet; its list is complete
-  for the release APK that the repository builds.
+  shows it in each app. Trades and Repairs have no release yet; their
+  lists are complete for the release APKs that the repository builds.
   [How to check again](#how-to-check-again) says how to keep it right.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
@@ -115,6 +115,17 @@ notices and licence texts in that module's `res/raw`, as the owner
 decided for every app. `LicencesTest` of Trades checks the seven, as
 Water's does.
 
+## What ships in Repairs
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Its release runtime class path is the same as Meals',
+and so is what R8 removes ([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/repairs`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app. `LicencesTest` of Repairs checks the seven, as
+Water's does.
+
 ## What ships in Sync
 
 The same seven parts, in the same versions, in Sync's release APK. Its
@@ -132,8 +143,8 @@ Water's does.
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of
-Reminders, of Tasks, of Notes, of Budget, of Meals, of Trades and of
-Sync, and R8 removes all of them, because
+Reminders, of Tasks, of Notes, of Budget, of Meals, of Trades, of
+Repairs and of Sync, and R8 removes all of them, because
 nothing in these apps uses them. No class of theirs is
 named in the APK's dex files. They are not in the app's list.
 
@@ -173,6 +184,8 @@ three in `android/feature/reminders/src/main/res/raw/`, named
 `meals_licence_<part>.txt`, and in
 `android/feature/trades/src/main/res/raw/`, named
 `trades_licence_<part>.txt`, and in
+`android/feature/repairs/src/main/res/raw/`, named
+`repairs_licence_<part>.txt`, and in
 `android/feature/sync/src/main/res/raw/`, named
 `sync_licence_<part>.txt`. Each is byte for byte the file of its
 source. Each app's `LicencesTest` checks the SHA-256.
@@ -188,7 +201,8 @@ source. Each app's `LicencesTest` checks the SHA-256.
   `water_notice_<part>.txt`, `reminders_notice_<part>.txt`,
   `tasks_notice_<part>.txt`, `notes_notice_<part>.txt`,
   `budget_notice_<part>.txt`, `meals_notice_<part>.txt`,
-  `trades_notice_<part>.txt` and `sync_notice_<part>.txt`. They differ
+  `trades_notice_<part>.txt`, `repairs_notice_<part>.txt` and
+  `sync_notice_<part>.txt`. They differ
   only in the app they name. It says whose the part is, with the copyright
   lines read at the source, and where the source is. The notices are
   written for this project; only the copyright lines and Kotlin's
@@ -347,8 +361,8 @@ keysets. It is not a separate dependency.
 them as they come
 ([crypto-design.md](../security/crypto-design.md#the-library)). None of
 the four jars holds a licence text or a notice file. Three of them are
-not in the APK of Water, Reminders, Tasks, Notes, Budget, Meals, Trades
-or Sync; the fourth, AndroidX
+not in the APK of Water, Reminders, Tasks, Notes, Budget, Meals, Trades,
+Repairs or Sync; the fourth, AndroidX
 Annotation, is one of the [AndroidX libraries](#androidx-libraries).
 
 ### Gson
@@ -431,8 +445,8 @@ In the cloud environment, with dependency verification on:
 
 1. `./gradlew :app:<app>:dependencies --configuration
    releaseRuntimeClasspath`, from `android/`, for `water`, `reminders`,
-   `tasks`, `notes`, `budget`, `meals`, `trades` and `sync`. Each lists
-   110 modules, the same for all eight. They are
+   `tasks`, `notes`, `budget`, `meals`, `trades`, `repairs` and `sync`.
+   Each lists 110 modules, the same for all nine. They are
    the 14 projects of the two tables above.
 2. `./gradlew :app:<app>:assembleRelease`. Then the APK,
    `app/<app>/build/outputs/apk/release/`, is read as a zip file:
@@ -460,8 +474,8 @@ page names the version that was checked
 3. Change this page, `Licences` in `android/feature/water`, in
    `android/feature/reminders`, in `android/feature/tasks`, in
    `android/feature/notes`, in `android/feature/budget`, in
-   `android/feature/meals`, in `android/feature/trades` and in
-   `android/feature/sync`, and the files
+   `android/feature/meals`, in `android/feature/trades`, in
+   `android/feature/repairs` and in `android/feature/sync`, and the files
    in their `res/raw`, together. Each `LicencesTest` then needs the new
    part, with the name and the SHA-256 of its licence.
 

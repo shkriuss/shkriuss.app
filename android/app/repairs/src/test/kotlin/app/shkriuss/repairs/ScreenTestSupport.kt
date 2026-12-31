@@ -207,6 +207,13 @@ fun ComposeTestRule.openThing(name: String) {
     waitFor(hasContentDescription(words(R.string.repairs_add_entry)) or hasText(words(R.string.repairs_add_entry)))
 }
 
+/** Opens Licences from Settings. */
+fun ComposeTestRule.openLicences() {
+    destination(R.string.repairs_settings)
+    tap(DesignR.string.shk_licences)
+    waitForText(words(DesignR.string.shk_licences_intro, "Repairs"))
+}
+
 /** Opens the menu of the top bar in front. */
 fun ComposeTestRule.openMenu() = tap(hasContentDescription(words(DesignR.string.shk_more_options)))
 

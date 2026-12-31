@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkProgressDialog
 import app.shkriuss.core.design.ShkSnackbarHostState
@@ -24,6 +25,7 @@ import app.shkriuss.core.photos.FormPhotos
 import app.shkriuss.core.photos.PhotoView
 import app.shkriuss.core.photos.ViewedPhoto
 import app.shkriuss.core.photos.rememberPhotoActions
+import app.shkriuss.feature.repairs.Licences
 import app.shkriuss.feature.repairs.R
 import app.shkriuss.feature.repairs.RepairsLimits
 import app.shkriuss.feature.repairs.RepairsMessage
@@ -38,8 +40,8 @@ import app.shkriuss.feature.repairs.RepairsSnackbars
  *   when the user switches between them. Changing the destination ends the
  *   **Undo** of a snackbar.
  * - Back from Next or Settings goes to Things. The photo view, the form, a
- *   dialog, or a thing open in place of the list closes first. Back from
- *   the list leaves the app.
+ *   dialog, a thing open in place of the list, or Licences closes first.
+ *   Back from the list leaves the app.
  * - The entry form and the dialogs are drawn once, after the destinations,
  *   so each stays open over whatever shows. The photo view covers the
  *   window, and the form waits under it.
@@ -57,6 +59,7 @@ import app.shkriuss.feature.repairs.RepairsSnackbars
 @Composable
 fun RepairsScreens(models: RepairsModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(RepairsDestination.THINGS) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: RepairsDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
@@ -65,7 +68,7 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
     }
     LaunchedEffect(models) { models.closeCurrencyDialogWithForm() }
     LaunchedEffect(models) { models.reminders.unlocked() }
-    // Back from Next or Settings goes to Things. An open thing has its own Back, and so has the photo view.
+    // Back from Next or Settings goes to Things. An open thing, Licences and the photo view each have a Back of their own.
     BackHandler(enabled = destination != RepairsDestination.THINGS) { go(RepairsDestination.THINGS) }
     val snackbar = rememberShkSnackbarHostState()
     RepairsSnackbar(models.snackbars, snackbar)
@@ -89,11 +92,17 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
             selectedIndex = destination.ordinal,
             onSelect = { go(RepairsDestination.entries[it]) },
         ) {
-            saved.SaveableStateProvider(destination.name) {
+            val licences = destination == RepairsDestination.SETTINGS && licencesOpen
+            // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+            saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
                 when (destination) {
                     RepairsDestination.THINGS -> ThingsContent(models, inFront)
                     RepairsDestination.NEXT -> NextContent(models, inFront)
-                    RepairsDestination.SETTINGS -> SettingsContent(models, versionName, inFront)
+                    RepairsDestination.SETTINGS -> if (licences) {
+                        ShkLicencesScreen(stringResource(R.string.repairs_app_name), Licences.parts, onBack = { licencesOpen = false })
+                    } else {
+                        SettingsContent(models, versionName, inFront, onLicences = { licencesOpen = true })
+                    }
                 }
             }
         }
@@ -131,6 +140,9 @@ private fun ViewedPhotoOfForm(
         onBack = models.form::closePhoto,
     )
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 /** The three destinations of Repairs, in the order the navigation shows them. */
 private enum class RepairsDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {

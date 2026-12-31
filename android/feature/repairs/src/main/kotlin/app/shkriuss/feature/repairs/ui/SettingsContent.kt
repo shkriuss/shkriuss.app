@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -21,11 +22,11 @@ import app.shkriuss.feature.repairs.RepairsLimits
  * photos, 42 MB of 2 GB" or "No photos"; when they cannot be counted, the
  * words say so in its place, so the rest of Settings stays within reach.
  * Then About, with [versionName], the version name of the installed app,
- * such as `1.0.0`. The [snackbar] shows on it, or null while it shows
- * elsewhere.
+ * such as `1.0.0`, and Licences, which [onLicences] opens. The [snackbar]
+ * shows on it, or null while it shows elsewhere.
  */
 @Composable
-internal fun SettingsContent(models: RepairsModels, versionName: String, snackbar: ShkSnackbarHostState?) {
+internal fun SettingsContent(models: RepairsModels, versionName: String, snackbar: ShkSnackbarHostState?, onLicences: () -> Unit) {
     val photos by models.settings.photos.collectAsState()
     val format = rememberRepairsFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.repairs_settings)) }, scrollable = true, snackbarHostState = snackbar) {
@@ -47,5 +48,6 @@ internal fun SettingsContent(models: RepairsModels, versionName: String, snackba
         }
         ShkSectionHeader(stringResource(R.string.repairs_section_about))
         ShkListItem(headline = stringResource(R.string.repairs_version), supportingText = versionName)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
 }
