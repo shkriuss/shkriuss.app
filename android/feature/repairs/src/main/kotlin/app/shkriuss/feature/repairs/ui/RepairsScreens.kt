@@ -13,6 +13,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFileWords
+import app.shkriuss.core.backup.BackupFlow
+import app.shkriuss.core.backup.BackupWords
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
@@ -25,6 +28,7 @@ import app.shkriuss.core.photos.FormPhotos
 import app.shkriuss.core.photos.PhotoView
 import app.shkriuss.core.photos.ViewedPhoto
 import app.shkriuss.core.photos.rememberPhotoActions
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.repairs.Licences
 import app.shkriuss.feature.repairs.R
 import app.shkriuss.feature.repairs.RepairsLimits
@@ -42,9 +46,10 @@ import app.shkriuss.feature.repairs.RepairsSnackbars
  * - Back from Next or Settings goes to Things. The photo view, the form, a
  *   dialog, a thing open in place of the list, or Licences closes first.
  *   Back from the list leaves the app.
- * - The entry form and the dialogs are drawn once, after the destinations,
- *   so each stays open over whatever shows. The photo view covers the
- *   window, and the form waits under it.
+ * - The entry form and the dialogs, with those of a backup and a restore
+ *   ([BackupFlow]), are drawn once, after the destinations, so each stays
+ *   open over whatever shows. The photo view covers the window, and the
+ *   form waits under it.
  * - The one snackbar of Repairs shows on the sheet of the form while that
  *   is open, and else on the screen in front.
  * - A tap on a notification opens its thing and its entry once these
@@ -84,6 +89,7 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
     val inFront = snackbar.takeIf { !sheetShows }
     // Out here, so that a list is where it was after the photo view.
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     if (viewed != null) {
         ViewedPhotoOfForm(photos, viewed, models, around.couldNotRead, inFront, onSaveCopy = actions.saveCopy)
     } else {
@@ -101,7 +107,7 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
                     RepairsDestination.SETTINGS -> if (licences) {
                         ShkLicencesScreen(stringResource(R.string.repairs_app_name), Licences.parts, onBack = { licencesOpen = false })
                     } else {
-                        SettingsContent(models, versionName, inFront, onLicences = { licencesOpen = true })
+                        SettingsContent(models, versionName, inFront, firstNeed, onLicences = { licencesOpen = true })
                     }
                 }
             }
@@ -114,7 +120,23 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
     CurrencyDialogContent(models.currencyDialog)
     if (photos.isCopying) ShkProgressDialog(text = stringResource(R.string.repairs_saving_copy))
     NotificationQuestion(models.reminders)
+    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
+    BackupFlow(models.backup, firstNeed, RepairsBackupWords, goOnWithSync = {})
 }
+
+/** The words of Repairs in the dialogs of a backup and a restore, which `core/backup` draws. */
+private val RepairsBackupWords = BackupWords(
+    appName = R.string.repairs_app_name,
+    counted = R.plurals.repairs_entry_count,
+    notWiped = R.string.repairs_backup_not_wiped_text,
+    files = BackupFileWords(
+        counted = R.plurals.repairs_photo_count,
+        checking = R.string.repairs_backup_checking_photos,
+        leftOut = R.plurals.repairs_backup_left_out,
+        stillMoving = R.string.repairs_backup_photos_moving_text,
+        notMovedIn = R.string.repairs_restored_photos_left_text,
+    ),
+)
 
 /** The photo view, over the form: the photo at [index] of [photos]. */
 @Composable

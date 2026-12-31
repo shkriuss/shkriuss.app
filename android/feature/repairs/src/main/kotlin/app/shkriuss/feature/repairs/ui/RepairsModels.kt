@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.money.CurrencyDialogViewModel
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.StreamReader
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.feature.repairs.CurrencyOpener
 import app.shkriuss.feature.repairs.EntryFormViewModel
 import app.shkriuss.feature.repairs.NextViewModel
@@ -54,6 +56,12 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
     /** Settings: the section Photos. */
     val settings: SettingsViewModel
 
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel
+
+    /** Backup and restore, and the way on once the recovery key is there. */
+    val backup: BackupViewModel
+
     /** The entry form, with its photos and the photo view. */
     val form: EntryFormViewModel
 
@@ -65,7 +73,8 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
 
     init {
         // The ViewModels outlive this object when the phone is turned, so they hold the parts of the services only, and
-        // each other. The form asks for notifications, and a tap on one opens the form: the form finds the other here.
+        // each other. The form asks for notifications, and a tap on one opens the form: the form finds the other here. The
+        // backup reads the keys through the other, so that the rows of Settings follow.
         var reminders: RemindersViewModel? = null
         val provider = with(services) {
             ViewModelProvider(
@@ -76,6 +85,7 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
                     initializer { ThingDialogViewModel(repository, scope, work) }
                     initializer { NextViewModel(repository, now, work) }
                     initializer { SettingsViewModel(repository, work) }
+                    initializer { KeysViewModel(keys) }
                     initializer {
                         EntryFormViewModel(
                             repository,
@@ -101,7 +111,9 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
         next = provider[NextViewModel::class.java]
         settings = provider[SettingsViewModel::class.java]
         form = provider[EntryFormViewModel::class.java]
-        val withForm = with(services) {
+        val keys = provider[KeysViewModel::class.java]
+        this.keys = keys
+        val withOthers = with(services) {
             val form = form
             val thing = thing
             ViewModelProvider(
@@ -109,11 +121,13 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
                 viewModelFactory {
                     initializer { CurrencyDialogViewModel(form::currenciesInUse, now.reading) }
                     initializer { RemindersViewModel(this@with.reminders, repository, thing::open, form::openEdit, work) }
+                    initializer { BackupViewModel(backups, keys::read) }
                 },
             )
         }
-        currencyDialog = withForm[CurrencyDialogViewModel::class.java]
-        reminders = withForm[RemindersViewModel::class.java]
+        currencyDialog = withOthers[CurrencyDialogViewModel::class.java]
+        backup = withOthers[BackupViewModel::class.java]
+        reminders = withOthers[RemindersViewModel::class.java]
         this.reminders = reminders
     }
 
@@ -131,13 +145,15 @@ class RepairsModels(owner: ViewModelStoreOwner, services: RepairsServices) {
 
     /**
      * Reads again what can have changed while Repairs was away: whether
-     * notifications can show, and whether the photos of the form can be
-     * opened. The clock is read by [RepairsServices.onScreen]. The activity
-     * calls it each time it comes to the front.
+     * notifications can show, whether the photos of the form can be opened,
+     * and the recovery key and the app lock, as after a screen of
+     * `core/security`. The clock is read by [RepairsServices.onScreen]. The
+     * activity calls it each time it comes to the front.
      */
     fun check() {
         reminders.check()
         form.checkPhotos()
+        keys.refresh()
     }
 
     /** **New thing**. Once it is saved, it opens. */
