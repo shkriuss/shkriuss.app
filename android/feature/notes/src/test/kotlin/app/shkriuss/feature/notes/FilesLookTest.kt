@@ -176,6 +176,26 @@ class FilesLookTest {
         assertEquals(BackupStep.Written(count = 1, files = 2, leftOut = 1), backUp(phone))
     }
 
+    /** One look at the storage that fails says nothing against a file that the look found whole, at its first read or its second. */
+    @Test
+    fun aFileThatCannotBeLookedAtNowGoesInOnlyIfTheLookFoundItWhole() {
+        val (phone, files) = phoneWithThreeFiles()
+        val (whole, wholeAtItsSecondRead, cut) = files
+        phone.storage.failing[wholeAtItsSecondRead.record.id] = 1
+        phone.store.stream(cut.record.id).writeBytes(ByteArray(10))
+        val look = phone.services.filesLook
+        runBlocking { look.run { _, _ -> } }
+        files.map { phone.store.stream(it.record.id).toPath() }.forEach { stream ->
+            // A link to itself: every look at it fails.
+            Files.delete(stream)
+            Files.createSymbolicLink(stream, stream)
+        }
+
+        val goIn = files.associateWith { look.mayGoIntoABackup(it.record.id, it.size) }
+
+        assertEquals(mapOf(whole to true, wholeAtItsSecondRead to true, cut to false), goIn)
+    }
+
     // What a restore replaces.
 
     @Test

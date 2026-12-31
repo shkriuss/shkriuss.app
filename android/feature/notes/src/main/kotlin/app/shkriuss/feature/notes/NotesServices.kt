@@ -91,10 +91,10 @@ class NotesServices(
     /**
      * True while Notes is on the screen and the gate of the app lock is
      * open. Only then may something new load the file keys: an add starts,
-     * or an open note reads the states of its files. Away from the screen
-     * nothing new starts, also while the gate stays open, as it does with
-     * the app lock off (docs/security/crypto-design.md, "Keys in memory",
-     * point 5).
+     * an open note reads the states of its files, or a file opens for its
+     * image or a copy. Away from the screen nothing new starts, also while
+     * the gate stays open, as it does with the app lock off
+     * (docs/security/crypto-design.md, "Keys in memory", point 5).
      */
     val fileKeysUsable: Flow<Boolean> = combine(startedScreens, gateOpen) { started, open -> started > 0 && open }.distinctUntilChanged()
 
@@ -156,7 +156,7 @@ class NotesServices(
     )
 
     /** The state of each file, the images and **Save a copy**. */
-    val reader: FileReader = FileReader(repository, crypto.files, ::aKeysetIsDamaged, work)
+    val reader: FileReader = FileReader(repository, crypto.files, ::aKeysetIsDamaged, fileKeysUsable, work)
 
     /** The look through every file before a backup, and what was found of each stream. */
     internal val filesLook: FilesLook = FilesLook(repository, reader, fileKeysUsable, work)

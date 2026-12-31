@@ -210,7 +210,7 @@ class NotesAtTheLimitsTest {
         }
         models.clear()
 
-        val reader = FileReader(repository, ShkCrypto.create(context, NotesServices.APP_NAME).files, { false }, Dispatchers.IO)
+        val reader = FileReader(repository, ShkCrypto.create(context, NotesServices.APP_NAME).files, { false }, flowOf(true), Dispatchers.IO)
         val look = FilesLook(repository, reader, flowOf(true), Dispatchers.IO)
         timed(test, "the look through the files before a backup") { look.run { _, _ -> } }
         timed(test, "a backup") {
