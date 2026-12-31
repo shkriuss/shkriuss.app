@@ -118,6 +118,35 @@ class CurrencyDialogViewModelTest {
     }
 
     @Test
+    fun itOffersAndChoosesOnlyTheCurrenciesItIsOpenedWith() {
+        val dialog = dialog { setOf("USD", "GEL", "JPY") }
+        val twoPlaces = Currencies.codes.filter { Currencies.placesOf(it) == 2 }
+        dialog.open(Opener.FORM, "USD", twoPlaces.toSet(), chosen::add)
+        assertTrue(dialog.shown().offersOnlySome)
+        assertEquals("Without the yen, which is in use too", listOf("GEL", "USD"), dialog.shown().inUse.codes())
+        assertEquals(twoPlaces, dialog.shown().all.codes().sorted())
+        dialog.onSearchChange("jpy")
+        assertTrue("The search finds no other currency", dialog.shown().noMatch)
+        assertTrue("The dialog still says why", dialog.shown().offersOnlySome)
+        dialog.choose("JPY")
+        assertNotNull("A currency that is not offered is not chosen", dialog.state.value)
+        dialog.choose("EUR")
+        assertNull(dialog.state.value)
+        assertEquals(listOf("EUR"), chosen)
+    }
+
+    @Test
+    fun anOpeningWithAllCurrenciesAfterOneWithSomeOffersAll() {
+        val dialog = dialog { setOf("USD") }
+        dialog.open(Opener.FORM, "USD", setOf("USD"), chosen::add)
+        dialog.open(Opener.SETTINGS, "USD", chosen::add)
+        assertEquals(false, dialog.shown().offersOnlySome)
+        assertEquals(Currencies.codes, dialog.shown().all.codes().sorted())
+        dialog.choose("JPY")
+        assertEquals(listOf("JPY"), chosen)
+    }
+
+    @Test
     fun aRefusedReadLeavesTheFirstCurrencyInUse() {
         val dialog = dialog { throw SQLException("Not now") }
         dialog.open(Opener.FORM, "JPY", chosen::add)

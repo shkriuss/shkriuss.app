@@ -212,20 +212,33 @@ object MoneyFormat {
      * goes with it, in the language of [locale], "1,240.50 Georgian laris"
      * (docs/apps/budget/spec.md, "TalkBack", point 1). When Android has no
      * name, the code stands in its place.
+     */
+    fun spoken(minor: BigInteger, currency: String, locale: Locale): String = spoken(formatted(minor, currency, locale), currency, locale)
+
+    /**
+     * [price], such as that of one share, as TalkBack reads it, as
+     * [spoken] an amount: "100.00 US dollars", "1.08345 US dollars". A
+     * price can be finer than an amount: it has at least the decimal
+     * places of [currency], and more, up to [mostPlaces], only as needed.
+     */
+    fun spokenPrice(price: BigDecimal, currency: String, mostPlaces: Int, locale: Locale): String =
+        spoken(formatted(price, Precision.minMaxFraction(Currencies.placesOf(currency), mostPlaces), locale), currency, locale)
+
+    /**
+     * [number] with the full name of [currency].
      *
      * Android's plural pattern joins the two here. `NumberFormatter` with
      * `UnitWidth.FULL_NAME` would join them by itself, but it throws an
      * `AssertionError` in every language and region with a format of its
      * own for a currency, such as English in Germany, or Turkish.
      */
-    fun spoken(minor: BigInteger, currency: String, locale: Locale): String {
+    private fun spoken(number: FormattedNumber, currency: String, locale: Locale): String {
         val unit = try {
             android.icu.util.Currency.getInstance(currency)
         } catch (_: IllegalArgumentException) {
-            return amount(minor, currency, locale)
+            return "$number $currency"
         }
         val language = ULocale.forLocale(locale)
-        val number = formatted(minor, currency, locale)
         val plural = PluralRules.forLocale(language).select(number)
         val name = unit.getName(language, android.icu.util.Currency.PLURAL_LONG_NAME, plural, null)
         return CurrencyPluralInfo.getInstance(language).getCurrencyPluralPattern(plural)
@@ -236,10 +249,11 @@ object MoneyFormat {
     /** [minor] units of [currency], from the exact value, with exactly the table's decimal places. */
     private fun formatted(minor: BigInteger, currency: String, locale: Locale): FormattedNumber {
         val places = Currencies.placesOf(currency)
-        return NumberFormatter.withLocale(locale)
-            .precision(Precision.fixedFraction(places))
-            .format(BigDecimal(minor, places))
+        return formatted(BigDecimal(minor, places), Precision.fixedFraction(places), locale)
     }
+
+    private fun formatted(value: BigDecimal, precision: Precision, locale: Locale): FormattedNumber =
+        NumberFormatter.withLocale(locale).precision(precision).format(value)
 
     /** Where the number stands in a plural pattern of ICU, "#,##0.00 ¤¤¤". */
     private val PATTERN_NUMBER = Regex("[#0](?:[#0.,]*[#0])?")

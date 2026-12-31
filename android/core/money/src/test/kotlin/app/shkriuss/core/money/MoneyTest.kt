@@ -1,6 +1,7 @@
 package app.shkriuss.core.money
 
 import android.icu.util.ULocale
+import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -181,6 +182,21 @@ class MoneyTest {
         val total = BigInteger.valueOf(MOST).multiply(BigInteger.valueOf(100_000))
         assertTrue(MoneyFormat.spoken(total, "GEL", Locale.US).startsWith("999,999,999,999,000.00 "))
         assertEquals("92,233,720,368,547,758.08 Georgian laris", MoneyFormat.spoken(PAST_64_BITS, "GEL", Locale.US).lowercaseName())
+    }
+
+    @Test
+    fun talkBackReadsAPriceWithTheCurrencysPlacesAndMoreOnlyAsNeeded() {
+        fun spoken(price: String, currency: String, locale: Locale = Locale.US) =
+            MoneyFormat.spokenPrice(BigDecimal(price), currency, mostPlaces = 8, locale)
+        assertEquals("100.00 US dollars", spoken("100.00000000", "USD"))
+        assertEquals("1.08345 US dollars", spoken("1.08345000", "USD"))
+        assertEquals("0.00000001 US dollars", spoken("0.00000001", "USD"))
+        assertEquals("1,250 Japanese yen", spoken("1250.00000000", "JPY"))
+        assertEquals("1,250.5 Japanese yen", spoken("1250.50000000", "JPY"))
+        assertEquals("9,999,999,999.99999999 US dollars", spoken("9999999999.99999999", "USD"))
+        // The plural goes with the number as it shows.
+        assertEquals("1 Paraguayan guarani", spoken("1.00000000", "PYG"))
+        assertEquals("1.240,505 euros", spoken("1240.50500000", "EUR", Locale.forLanguageTag("en-DE")))
     }
 
     /**

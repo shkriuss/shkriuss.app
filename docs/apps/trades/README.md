@@ -20,10 +20,10 @@ Decisions:
 
 Code:
 
-- `android/feature/trades`: the data and logic. The screens, backup and
-  restore and sync come next.
-- `android/app/trades`: the app. Until the screens come, it shows one
-  line.
+- `android/feature/trades`: the data, the logic and the screens. The
+  recovery key and the app lock in Settings, Licences, backup and restore,
+  and sync are not built yet.
+- `android/app/trades`: the app, which shows the screens.
 - What changed:
   [CHANGELOG.md](../../../android/app/trades/CHANGELOG.md).
 - How the modules fit together:

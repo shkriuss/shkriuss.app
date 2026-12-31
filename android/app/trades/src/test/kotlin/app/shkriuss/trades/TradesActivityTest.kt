@@ -2,7 +2,6 @@ package app.shkriuss.trades
 
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.feature.trades.Dealing
 import app.shkriuss.feature.trades.FillContent
 import app.shkriuss.feature.trades.NewTrade
@@ -27,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = UnlockedTradesApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TradesActivityTest {
-    private val test: TestTrades = ApplicationProvider.getApplicationContext<UnlockedTradesApp>().test
+    private val test: TestTrades = testApp.test
     private val region: Locale = Locale.getDefault()
 
     @After

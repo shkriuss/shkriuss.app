@@ -4,52 +4,48 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import app.shkriuss.core.design.ShkScreen
-import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.design.ShkTopBar
-import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.trades.tradesServices
+import app.shkriuss.feature.trades.ui.TradesDamagedFile
+import app.shkriuss.feature.trades.ui.TradesModels
+import app.shkriuss.feature.trades.ui.TradesScreens
 
 /**
- * The one activity of Trades. All of its content is inside [AppLockGate]:
- * while the app is locked, nothing of it is drawn.
- * `EveryScreenIsBehindTheAppLockTest` checks it.
+ * The one activity of Trades. All of its content, with every sheet, dialog
+ * and menu, is inside [DataAppGate], inside [ShkTheme]: while the app is
+ * locked, nothing of it is drawn, and while the database file is damaged,
+ * one question stands in its place. `EveryScreenIsBehindTheAppLockTest`
+ * checks it.
  *
  * Each time Trades comes to the front it reads the clock and the phone's
  * region again. When it leaves the screen, the Undo of the snackbar ends
- * (docs/apps/trades/spec.md, "Deleting and the wipe", point 4).
+ * (docs/apps/trades/spec.md, "Deleting and the wipe", point 4), but not
+ * when it is only made again for a turn of the phone.
  */
 class TradesActivity : ComponentActivity() {
+    private lateinit var models: TradesModels
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        models = TradesModels(this, tradesServices)
+        val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { TradesPlaceholder() }
+                DataAppGate(tradesServices.databaseFile, TradesDamagedFile) { TradesScreens(models, versionName) }
             }
         }
     }
 
     override fun onStart() {
         super.onStart()
-        tradesServices.now.check()
-        tradesServices.repository.checkRegion()
+        models.check()
     }
 
     override fun onStop() {
         // A turn of the phone also stops the activity, to make it again. Trades stays on the screen, and so does its Undo.
-        if (!isChangingConfigurations) tradesServices.snackbars.endUndo()
+        if (!isChangingConfigurations) models.leftScreen()
         super.onStop()
-    }
-}
-
-/** Stands in for the screens of Trades until they are built. They delete it, with its two strings and its screenshots. */
-@Composable
-internal fun TradesPlaceholder() {
-    ShkScreen(scrollable = true, topBar = { ShkTopBar(title = stringResource(R.string.placeholder_title)) }) {
-        ShkText(stringResource(R.string.placeholder_line))
     }
 }
