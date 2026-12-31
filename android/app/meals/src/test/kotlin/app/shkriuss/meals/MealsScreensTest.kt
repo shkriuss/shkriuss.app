@@ -57,6 +57,7 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.MealChanges
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.R
+import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.ui.MealsFormat
 import java.io.FileNotFoundException
 import java.time.LocalDate
@@ -271,6 +272,42 @@ class MealsScreensTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatOpensAgainShowsThatItsSaveWasRefused() {
+        start()
+        openANewMeal()
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    @Test
+    fun underALongNoteAFormThatOpensAgainShowsThatItsSaveWasRefused() {
+        start()
+        openANewMeal()
+        compose.onNode(field(words(R.string.meals_note))).performTextReplacement("Egg\n".repeat(40) + "Tea")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form opens again, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
+    private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
+        refuseWritesTo(MealEntity.TABLE)
+        testApp.test.databaseWork.close()
+        scrollToSave()
+        compose.tap(R.string.meals_save)
+        swipeTheSheetDown()
+        compose.waitForGone(field(words(R.string.meals_what_you_ate)))
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.meals_not_saved))
+        assertShowsWhole(hasText(words(R.string.meals_not_saved)))
+        assertShowsWhole(hasText(words(R.string.meals_save)) and hasClickAction())
+    }
+
     /** The words of the note stand next to Save: nothing has to scroll. */
     @Test
     @Config(qualifiers = SIDEWAYS_PHONE)
@@ -345,6 +382,32 @@ class MealsScreensTest {
         theNextDayComes()
 
         Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { pickTheNextDay() }
+    }
+
+    /** Android keeps the open picker under the number of its form, so the form must come back with that number, and no other may get it. */
+    @Test
+    fun aPickerComesBackAfterAStopWithItsFormAndOverNoOther() {
+        afterAStop(
+            before = {
+                // The second form: the number of the first is also that of the first after a start.
+                openANewMeal()
+                closeTheForm()
+                openANewMeal()
+                compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+                compose.tap(rowMatcher("${words(R.string.meals_time)}, "))
+                compose.onNode(hourOfThePicker).performTextReplacement("10")
+            },
+        ) {
+            compose.waitFor(hourOfThePicker and hasText("10"))
+            compose.tap(DesignR.string.shk_ok)
+            compose.waitForGone(hourOfThePicker)
+            compose.waitFor(readsAs("${words(R.string.meals_time)}, 10:05"))
+            compose.onNode(field(words(R.string.meals_what_you_ate))).assert(hasText("Khachapuri"))
+            closeTheForm()
+            openANewMeal()
+            compose.waitForTheWork()
+            compose.onNode(hourOfThePicker).assertDoesNotExist()
+        }
     }
 
     // History and a day.
@@ -461,7 +524,8 @@ class MealsScreensTest {
         cameraOfTheFirst.returnsTo(first)
 
         compose.waitFor(photo)
-        assertEquals(emptyList<String>(), testApp.test.services.camera.folder.list().orEmpty().toList())
+        // The photo shows a moment before its capture file goes.
+        compose.waitUntil("no capture file is left", GONE_MILLIS) { testApp.test.services.camera.folder.list().isNullOrEmpty() }
     }
 
     /** One of two open cameras. Robolectric keeps the starts of both screens in one queue, so each remembers its own. */
@@ -807,6 +871,20 @@ class MealsScreensTest {
         assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
     }
 
+    private fun openANewMeal() {
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+    }
+
+    /** Presses the form's **Cancel**, and waits until its sheet is gone. */
+    private fun closeTheForm() {
+        compose.tap(R.string.meals_cancel)
+        compose.waitForGone(field(words(R.string.meals_what_you_ate)))
+    }
+
+    /** The field of the hour in the open time picker. */
+    private val hourOfThePicker by lazy { field(words(DesignR.string.shk_hour)) }
+
     /** Opens the date picker of a new meal. It does not take the next day yet. */
     private fun openTheDatePicker() {
         compose.tap(R.string.meals_add_meal)
@@ -903,6 +981,9 @@ private const val COLOUR_TOLERANCE = 24
 
 /** How many pixels of a plate's colour show that a row draws its photo. */
 private const val PLATE_PIXELS = 50
+
+/** How long a file may take to go. It goes at once, but a busy machine can be slow. */
+private const val GONE_MILLIS = 30_000L
 
 /** How long a row may take to decode its photo once the stream is here. */
 private const val DRAW_MILLIS = 5_000L
