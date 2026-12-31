@@ -3,6 +3,7 @@ package app.shkriuss.core.design
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -48,8 +49,12 @@ class ShkUndoSnackbarTest {
     /** What an app holds of a snackbar: equal to another only if both are the same showing. */
     private data class Showing(val words: String, val offersUndo: Boolean, val number: Int)
 
-    /** The snackbar that the app shows now. */
-    private var current by mutableStateOf<Showing?>(null)
+    /**
+     * The snackbar that the app shows now. An equal one that is put here
+     * reaches the screen too: a plain state would drop it, and the step
+     * with it could not fail.
+     */
+    private var current by mutableStateOf<Showing?>(null, referentialEqualityPolicy())
 
     /** Words after those of every snackbar, which change with something else on the screen. */
     private var ending by mutableStateOf("")

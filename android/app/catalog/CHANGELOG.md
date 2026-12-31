@@ -5,6 +5,12 @@ development.
 
 ## Unreleased
 
+- **Lists** shows the row of a setting: with its value, with a short unit
+  that TalkBack reads in words, and with long text.
+- **Empty, loading and error states** shows the line for an error in a
+  form, with one line and with long text.
+- **Snackbars**: under "Try it", a second note takes the place of the
+  first one's snackbar at once, as in the apps.
 - **Recovery key screens** show the security screen of an app that lost a
   key file and does not keep the recovery key, with the button for a user
   who does not have the words, and the same button after a reset of the
