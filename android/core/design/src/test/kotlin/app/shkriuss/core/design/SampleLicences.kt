@@ -28,7 +28,7 @@ internal class SampleLicences {
         id: String,
         name: String = "Part $id",
         licence: String = "Sample License",
-        notice: String = "Copyright its author\n\nSource: https://example.org/$id\n\nIn Water: all of it.\n",
+        notice: String = "$name\n\nCopyright its author\n\nSource: https://example.org/$id\n\nIn Water: all of it.\n",
         text: String = "The text of the licence of $id.\n",
     ) = ShkLicensedPart(id, added(name), added(licence), added(notice), added(text))
 
