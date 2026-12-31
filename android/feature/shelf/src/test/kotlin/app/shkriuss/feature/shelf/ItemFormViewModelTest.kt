@@ -1,5 +1,6 @@
 package app.shkriuss.feature.shelf
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
@@ -596,6 +597,34 @@ class ItemFormViewModelTest(private val threads: Threads) {
         back.save()
         back.awaitClosed()
         assertEquals(content("Big drill", spot = "Box 1", pieces = 2), shelf.find(id)?.content)
+    }
+
+    /** Android keeps the open chooser under the number of its form: another form with that number would open with it. */
+    @Test
+    fun aFormKeepsItsNumberAfterAStopAndNoOtherGetsIt() {
+        val saved = SavedStateHandle()
+        val form = parts.form(saved)
+        form.openNew()
+        val first = form.awaitForm().opening
+        form.cancel()
+        form.awaitClosed()
+        form.openNew()
+        val second = form.awaitForm().opening
+        assertNotEquals(first, second)
+        form.onNameChange("Drill")
+        eventually { saved.get<Bundle>("itemForm")?.getBundle("fields")?.getString("name") == "Drill" }
+
+        val again = saved.afterAStop()
+        val back = parts.form(again)
+        assertEquals(second, back.awaitForm().opening)
+        back.cancel()
+        back.awaitClosed()
+        eventually { again.keepsNoForm() }
+
+        // Also after a stop with no form open.
+        val later = parts.form(again.afterAStop())
+        later.openNew()
+        assertTrue(later.awaitForm().opening !in setOf(first, second))
     }
 
     @Test

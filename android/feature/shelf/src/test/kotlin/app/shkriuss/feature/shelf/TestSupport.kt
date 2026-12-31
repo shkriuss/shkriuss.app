@@ -305,8 +305,8 @@ internal class ShelfParts(private val work: CoroutineDispatcher = HeldWork()) {
 }
 
 /**
- * True if nothing of a form is kept. The name of the entry stays, with
- * null: AndroidX passes over an empty handle, and keeps the copy of the
- * last turn of the phone in its place.
+ * True if nothing of a form is kept but its number. The name of the entry
+ * stays, with null: AndroidX passes over an empty handle, and keeps the
+ * copy of the last turn of the phone in its place.
  */
-internal fun SavedStateHandle.keepsNoForm(): Boolean = keys() == setOf("itemForm") && get<Bundle>("itemForm") == null
+internal fun SavedStateHandle.keepsNoForm(): Boolean = "itemForm" in keys() && get<Bundle>("itemForm") == null

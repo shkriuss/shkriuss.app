@@ -686,6 +686,37 @@ class ShelfScreensTest {
         )
     }
 
+    /** Android keeps the open chooser under the number of its form, so the form must come back with that number, and no other may get it. */
+    @Test
+    fun theChooserComesBackAfterAStopWithItsFormAndOverNoOther() {
+        seed { newItem("Lamp", newChair().storageRoom) }
+        compose.stoppedByAndroid(
+            before = {
+                // The second form: the number of the first is also that of the first after a start.
+                compose.openItem("Lamp, ")
+                compose.tap(R.string.shelf_cancel)
+                compose.waitForGone(field(words(R.string.shelf_name)))
+                compose.openItem("Folding chair, ")
+                compose.openTheChooser()
+            },
+            after = {
+                compose.waitFor(inTheChooser("Storage room"))
+                compose.tap(inTheDialog(R.string.shelf_cancel))
+                compose.waitForGone(DIALOG)
+                compose.onNode(field(words(R.string.shelf_name)) and hasText("Folding chair")).assertExists()
+                compose.tap(R.string.shelf_cancel)
+                compose.waitForGone(field(words(R.string.shelf_name)))
+                repeat(3) {
+                    compose.openItem("Lamp, ")
+                    compose.waitForTheWork()
+                    compose.onNode(DIALOG).assertDoesNotExist()
+                    compose.tap(R.string.shelf_cancel)
+                    compose.waitForGone(field(words(R.string.shelf_name)))
+                }
+            },
+        )
+    }
+
     /**
      * Android gives the screen of a turned phone a copy of what was kept.
      * It keeps that copy for a ViewModel that keeps nothing any more, so a
@@ -807,6 +838,26 @@ class ShelfScreensTest {
         // Back goes to the form.
         pressBack()
         compose.waitFor(title(words(R.string.shelf_edit_item)))
+    }
+
+    /** The photo view takes the place of the whole screen. The list behind the form must not start at its top again. */
+    @Test
+    fun theListStaysWhereItWasBehindThePhotoView() {
+        seed {
+            repeat(60) { newItem("Box ${it + 100}") }
+            newItem("Lamp", photos = listOf(newPhoto()))
+        }
+        start(ready = "Box 100")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(rowMatcher("Lamp"))
+        compose.openItem("Lamp")
+        compose.openPhoto(1, count = 1)
+        pressBack()
+        compose.waitFor(title(words(R.string.shelf_edit_item)))
+        compose.tap(R.string.shelf_cancel)
+        compose.waitForGone(field(words(R.string.shelf_name)))
+
+        compose.onNode(rowMatcher("Lamp")).assertIsDisplayed()
+        compose.onNode(rowMatcher("Box 100")).assertDoesNotExist()
     }
 
     /** Android stops Shelf in the background while the form is open, and brings it back later with its saved state alone. */

@@ -78,7 +78,9 @@ class ItemFormViewModel(
     private val records = ItemPhotos(repository)
     private val photos = PhotoQueue(records, adds, camera, { snackbars.tell(ShelfMessage.PhotoNotAdded(it)) }, writes, work, afterClose)
     private val views = PhotosOnScreen(photos, records, reader, fileKeysUsable, { snackbars.tell(ShelfMessage.Copied(it)) }, writes, work)
-    private var openings = 0
+
+    /** How many forms opened, also before a stop: Android keeps the open chooser of a form under the number of that form. */
+    private var openings = saved[OPENINGS] ?: 0
     private var reading: Job? = null
 
     /** What the form shows. */
@@ -91,7 +93,7 @@ class ItemFormViewModel(
     private val form: Flow<ItemForm?> = screen.map { it.form }.distinctUntilChanged()
 
     init {
-        val kept = saved.get<Bundle>(FORM)?.let(KeptForm::of)
+        val kept = saved.get<Bundle>(FORM)?.let { KeptForm.of(it, openings) }
         if (kept != null && kept.makes == null) bringBack(kept)
         // On the main thread, where Android reads what is kept.
         viewModelScope.launch {
@@ -166,7 +168,7 @@ class ItemFormViewModel(
         }
     }
 
-    private fun bringBack(kept: KeptForm) = show(kept.form.copy(opening = ++openings), kept.photos)
+    private fun bringBack(kept: KeptForm) = show(kept.form, kept.photos)
 
     /** Until it is known whether the Save that made [id] was written, [saved] stays as it is, for another stop. Another form that opens meanwhile takes its place. */
     private suspend fun bringBackUnlessWritten(kept: KeptForm, id: String) {
@@ -190,10 +192,16 @@ class ItemFormViewModel(
      * keeps null, and never removes the entry: AndroidX passes over a
      * [SavedStateHandle] with nothing in it, and would keep the form as it
      * was at the last turn of the phone. That form would come back after a
-     * stop.
+     * stop. The number of the last form stays too, so that no other form
+     * gets it.
      */
     private fun keep(open: ItemForm?, now: PhotosInForm?) {
-        if (open == null) saved[FORM] = null else if (now != null) saved[FORM] = KeptForm.toBundle(open, now)
+        if (open == null) {
+            saved[FORM] = null
+        } else if (now != null) {
+            saved[FORM] = KeptForm.toBundle(open, now)
+            saved[OPENINGS] = open.opening
+        }
     }
 
     /** The user typed in **Name**. */
@@ -404,6 +412,9 @@ class ItemFormViewModel(
     private companion object {
         /** Where Android keeps the open form. */
         const val FORM = "itemForm"
+
+        /** Where Android keeps the number of the last form that opened. */
+        const val OPENINGS = "openings"
     }
 }
 

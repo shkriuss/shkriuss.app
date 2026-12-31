@@ -97,7 +97,7 @@ data class ItemForm(
     val isSaving: Boolean = false,
     /** True if the sheet was swiped away while Save writes. It shows again only if the Save is refused. */
     val isAway: Boolean = false,
-    /** Which form this is, counted from 1. The screen starts each one afresh. */
+    /** Which form this is, counted from 1. The screen starts each one afresh. It keeps its number after a stop. */
     val opening: Int = 0,
     /** The `id` of a record that a running Save makes: the new item, or the first new photo. Null if it makes none. */
     internal val makes: String? = null,
@@ -180,18 +180,19 @@ internal class KeptForm(
             it.putString(MAKES, open.makes)
         }
 
-        /** What [toBundle] kept, or null if it is not whole. */
-        fun of(kept: Bundle): KeptForm? {
+        /** What [toBundle] kept, or null if it is not whole. It opens again as the form [opening], the number that it had. */
+        fun of(kept: Bundle, opening: Int): KeptForm? {
             val itemId = kept.getString(ITEM)
             return KeptForm(
                 form = ItemForm(
                     itemId,
                     first = kept.getBundle(FIRST)?.toContent() ?: return null,
                     fields = kept.getBundle(FIELDS)?.toFields() ?: return null,
+                    opening = opening,
                 ),
                 makes = kept.getString(MAKES),
                 photos = PhotosInForm(
-                    opening = 0,
+                    opening,
                     ownerId = itemId,
                     stored = if (itemId == null) emptyList() else null,
                     removed = kept.getStringArrayList(REMOVED).orEmpty().toSet(),
