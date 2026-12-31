@@ -632,8 +632,11 @@ class BudgetScreensTest {
     @Test
     fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() {
         val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        // Until the first read of the month is in, Add an entry does nothing.
+        val monthIsRead = words(R.string.budget_month_empty_body)
         val state = Bundle()
         Robolectric.buildActivity(BudgetActivity::class.java).setup().use { first ->
+            compose.waitForText(monthIsRead)
             compose.tap(R.string.budget_add_entry)
             compose.tap(rowMatcher("${words(R.string.budget_date)}, "))
             compose.waitFor(picker)
@@ -645,6 +648,7 @@ class BudgetScreensTest {
         }
 
         Robolectric.buildActivity(BudgetActivity::class.java).setup(state).use {
+            compose.waitForText(monthIsRead)
             compose.openNewEntry()
             compose.waitForIdle()
             compose.onAllNodes(picker).assertCountEquals(0)
