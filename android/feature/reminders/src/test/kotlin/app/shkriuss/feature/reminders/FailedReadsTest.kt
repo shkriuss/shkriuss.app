@@ -130,7 +130,7 @@ class FailedReadsTest {
 
         assertEquals(deleted, past.state.await { it.failed }.snackbar)
         database.acceptReadsOfShown(ReminderEntity.TABLE)
-        past.undo()
+        past.undo(checkNotNull(deleted))
         past.state.await { it.loaded && it.snackbar == null }
         assertNotNull(runBlocking { repository.find(pills.id) })
     }

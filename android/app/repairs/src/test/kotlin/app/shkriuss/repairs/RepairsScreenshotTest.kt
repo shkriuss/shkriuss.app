@@ -521,6 +521,23 @@ class RepairsScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun licences() {
+        start()
+        compose.openLicences()
+        compose.captureWholeScreen("Licences", config, LIST)
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        start()
+        compose.openLicences()
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+        compose.captureWholeScreen("LicenceNotice", config)
+    }
+
+    @Test
     fun settingsWhenTheDatabaseCannotBeRead() {
         startWithoutTheTable()
         compose.destination(R.string.repairs_settings)

@@ -16,6 +16,13 @@ year. Its specification is
   row **Recovery key** then says "Could not be read now", and a tap on
   it opens the screen that says what to do. Before, the three sections
   were missing, and nothing said why.
+- **Undo** in a message now always brings back the reminders of that
+  message. Before, if you deleted two reminders one right after the
+  other, **Undo** could, very rarely, bring back the other one, or the
+  second message went away at once, with its **Undo**.
+- If Android stopped Reminders in the background while you were choosing
+  a date or a time, that choice opened again over the next reminder you
+  opened. Now it does not.
 
 ## 1.1.1 (2026-12-30)
 

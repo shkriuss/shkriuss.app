@@ -148,6 +148,8 @@
     <string name="repairs_no_photos">No photos</string>
     <string name="repairs_section_about">About</string>
     <string name="repairs_version">Version</string>
+    <!-- The app's name on the Licences screen of core/design. -->
+    <string name="repairs_app_name">Repairs</string>
 
     <!-- The snackbars. -->
     <string name="repairs_entry_added">Entry added</string>

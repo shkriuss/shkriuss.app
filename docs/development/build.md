@@ -980,7 +980,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 313 tests: the occurrences
+- `feature/reminders` has 17 test classes with 316 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1005,7 +1005,8 @@ second build must write the same mapping file, or the release stops. See
   form opened meanwhile. A trigger that aborts every write to the
   table stands for a disk that refuses a write: a refused save keeps the
   form open, and a refused delete, **Delete all** or Undo changes
-  nothing and says so.
+  nothing and says so. A snackbar that is undone or goes only once a
+  newer one has come leaves that one, with its Undo.
   - `RemindersDatabaseTest` migrates a database of version 1 with rows
     to version 2, as Water's does.
   - `RemindersSyncContentTest` sends a phone's reminders through
@@ -2259,7 +2260,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-- `feature/repairs` has 17 test classes with 518 tests: the schema,
+- `feature/repairs` has 18 test classes with 519 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2289,20 +2290,22 @@ second build must write the same mapping file, or the release stops. See
   (`RepairsRemindersTest`); and the line about notifications, the question
   for them and a tap on one (`RemindersViewModelTest`). For the screens:
   what they write and TalkBack reads, also with the marks of another
-  region and in languages with another calendar (`RepairsFormatTest`), and
-  the words of each snackbar (`RepairsMessagesTest`). The tests use a
+  region and in languages with another calendar (`RepairsFormatTest`), the
+  words of each snackbar (`RepairsMessagesTest`), and the licences
+  (`LicencesTest`). The tests use a
   database in memory, but for `RepairsDatabaseTest`. Each waits for the
   state it expects.
-- `app/repairs` has 12 test classes:
+- `app/repairs` has 13 test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Meals'. It also locks the app
     over an open thing, Next, the thing dialog, new and to rename, a
     thing's menu, the question of Delete thing, the form, new and to edit,
     its dialog of things, its two date pickers, its time picker and its
     currency dialog, the question before a changed form closes, the photo
     view, its menu and the progress dialog of **Save a copy**, the
-    question for notifications, and the two questions about a damaged
-    file. A tap on a reminder while Repairs is locked opens the form after
-    the prompt, and nothing before it.
+    question for notifications, Licences with the notice of a part, and
+    the two questions about a damaged file. A tap on a reminder while
+    Repairs is locked opens the form after the prompt, and nothing before
+    it.
   - `DamagedFileTest`, as in Meals, with the stream of a photo.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
     leaves the screen, and the deleted entry is wiped, but a turn of the
@@ -2363,15 +2366,20 @@ second build must write the same mapping file, or the release stops. See
     thing, in Other and one that is gone, after a turn of the phone and
     from the recent apps; the line about notifications for each state; and
     the question after a save with a next one.
+  - `RepairsSettingsTest`: Licences lists every part, a tap shows its
+    notice and its licence, the notice of AndroidX names Repairs, a turn
+    of the phone keeps the open notice, and Back closes the notice, then
+    Licences, then Settings.
   - `RepairsScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar, on the screen and on the sheet,
     also when the database cannot be read or refuses a Save, with every
     wrong field, with a photo not on this phone, being made, not read or
     not kept after a stop, with the line and the question about
-    notifications, and with the questions about a damaged, a lost and an
-    empty file. Each screen and form is captured to its end. The date
-    picker shows a month that is over, because Material's picker marks the
-    real today in the month it shows.
+    notifications, with the questions about a damaged, a lost and an
+    empty file, and with the Licences list and a notice. Each screen and
+    form is captured to its end. The date picker shows a month that is
+    over, because Material's picker marks the real today in the month it
+    shows.
 
 ### Instrumented tests
 

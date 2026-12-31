@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -235,6 +236,14 @@ class ReminderFormViewModel(
     private val snackbar = MutableStateFlow<FormSnackbar?>(null)
     private val opened = MutableStateFlow(0)
 
+    /**
+     * Tells this ViewModel from the one of an earlier run of Reminders, for
+     * what the screen keeps ([app.shkriuss.feature.reminders.ui.ListAndForm]).
+     * Its hash code cannot: Android may count those up from the same start
+     * in each run.
+     */
+    val id: UUID = UUID.randomUUID()
+
     /** What the form shows. The line "Next" follows the clock and this phone's entries. */
     val state: StateFlow<FormScreen> =
         combine(form, snackbar, now.reading, opened, repository.entries) { open, shown, reading, opening, entries ->
@@ -441,14 +450,16 @@ class ReminderFormViewModel(
     }
 
     /**
-     * Undo in the snackbar "Reminder deleted": the reminder comes back,
-     * counting from now. An Undo that the database refuses changes nothing,
-     * and the snackbar says so.
+     * Undo in [pressed], the snackbar "Reminder deleted" that showed it:
+     * its own reminder comes back, counting from now. It goes, unless a
+     * newer snackbar has taken its place meanwhile: that one stays, with
+     * its Undo. An Undo that the database refuses changes nothing, and the
+     * snackbar says so.
      */
-    fun undo() {
-        val shown = snackbar.value as? FormSnackbar.Deleted ?: return
-        snackbar.value = null
-        viewModelScope.launch(work) { changing { repository.bringBack(listOf(shown.reminderId)) } }
+    fun undo(pressed: FormSnackbar) {
+        if (pressed !is FormSnackbar.Deleted) return
+        snackbar.compareAndSet(pressed, null)
+        viewModelScope.launch(work) { changing { repository.bringBack(listOf(pressed.reminderId)) } }
     }
 
     /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */
@@ -459,9 +470,9 @@ class ReminderFormViewModel(
         null
     }
 
-    /** The snackbar went away without Undo. */
-    fun snackbarDismissed() {
-        snackbar.value = null
+    /** [gone], the snackbar that showed, went away without Undo. A newer snackbar that took its place meanwhile stays. */
+    fun snackbarDismissed(gone: FormSnackbar) {
+        snackbar.compareAndSet(gone, null)
     }
 
     /** "Reminder set for ...": when the rule shows [reminder] next, as the phone's clock shows it. None if it does not show again. */

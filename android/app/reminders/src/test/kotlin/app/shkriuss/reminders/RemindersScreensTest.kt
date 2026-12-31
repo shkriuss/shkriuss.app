@@ -1,6 +1,7 @@
 package app.shkriuss.reminders
 
 import android.content.Intent
+import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -68,6 +69,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -430,6 +432,43 @@ class RemindersScreensTest {
         assertEquals(listOf("Pills"), storedReminders().map { it.title })
     }
 
+    /**
+     * **Undo** pressed in the moment the next delete ends, before the
+     * screen shows its snackbar: the reminder of the snackbar on screen
+     * comes back, not the one just deleted, whose own Undo then shows.
+     * Beside the list, the form leaves the snackbar in reach.
+     */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun undoPressedAsTheNextDeleteEndsBringsBackItsOwnReminder() {
+        seed {
+            addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60))
+            addSaved("Gym", Schedule(Repeat.WEEKLY, TODAY, 18 * 60 + 30, MONDAY_WEDNESDAY_FRIDAY))
+        }
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap("Gym")
+        compose.waitForText(words(R.string.reminders_edit_reminder))
+
+        // From here on no frame is drawn, so the first snackbar is still on screen when the second delete has ended.
+        compose.mainClock.autoAdvance = false
+        compose.tap(R.string.reminders_delete)
+        compose.waitUntil(5_000) { storedReminders().isEmpty() }
+        // The ViewModel hears of it a moment after the database has it.
+        Thread.sleep(A_MOMENT)
+        compose.tap(DesignR.string.shk_undo)
+        compose.mainClock.autoAdvance = true
+
+        compose.waitUntil(5_000) { storedReminders().isNotEmpty() }
+        assertEquals(listOf("Pills"), storedReminders().map { it.title })
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitForText("Gym")
+        assertEquals(setOf("Pills", "Gym"), storedReminders().map { it.title }.toSet())
+    }
+
     @Test
     fun cancelClosesTheFormAndWritesNothing() {
         seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
@@ -585,6 +624,49 @@ class RemindersScreensTest {
     private fun scrolled(node: SemanticsMatcher): Float =
         compose.onNode(node).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
+    /** On a phone, where the form is a sheet. */
+    @Test
+    fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() = aPickerIsOpenAtATurnAndThenAtAStop()
+
+    /** On a tablet, where the form is beside the list. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun aPickerStaysOverItsFormBesideTheListAfterATurnAndIsGoneAfterAStop() = aPickerIsOpenAtATurnAndThenAtAStop()
+
+    /**
+     * A date picker is open when the phone is turned, and stays. Then
+     * Android stops Reminders in the background, and brings it back later
+     * with its saved state alone. No form is open then, and the next one
+     * opens without the picker.
+     */
+    private fun aPickerIsOpenAtATurnAndThenAtAStop() {
+        seed {
+            addSaved("Pills", Schedule(Repeat.MONTHLY, LocalDate.of(2100, 6, 10), 9 * 60))
+            addSaved("Gym", Schedule(Repeat.MONTHLY, LocalDate.of(2100, 6, 20), 9 * 60))
+        }
+        use24HourClock()
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val state = Bundle()
+        Robolectric.buildActivity(RemindersActivity::class.java).setup().use { first ->
+            compose.tap("Pills")
+            compose.tap(R.string.reminders_date)
+            compose.waitFor(picker)
+            first.recreate()
+            compose.waitFor(picker)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(RemindersActivity::class.java).setup(state).use {
+            compose.waitForText("Gym")
+            compose.onNode(hasText(words(R.string.reminders_edit_reminder))).assertDoesNotExist()
+            compose.tap("Gym")
+            compose.field(words(R.string.reminders_title)).assert(hasText("Gym"))
+            compose.waitForIdle()
+            compose.onNode(picker).assertDoesNotExist()
+        }
+    }
+
     @Test
     @Config(qualifiers = TABLET)
     fun eachListKeepsItsOpenForm() {
@@ -662,6 +744,9 @@ private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
 /** Monday, Wednesday and Friday, as "Gym" in the spec's examples. */
 private val MONDAY_WEDNESDAY_FRIDAY: Int = Weekdays.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+
+/** Long enough for the end of a write to reach a ViewModel, in milliseconds. */
+private const val A_MOMENT = 200L
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
