@@ -445,7 +445,8 @@ meals needs none of these keys. You notice it when:
 
 First restart the phone and open Meals again. If the fault passed,
 everything works as usual. If not, update Meals if there is a newer
-version: version 1.0.0 does not always have a button for the 24 words.
+version: version 1.0.0 does not always have a button for the 24 words,
+and in rare cases version 1.0.1 and older ones refuse the right words.
 
 If you had a recovery key, your 24 words bring the keys back:
 
