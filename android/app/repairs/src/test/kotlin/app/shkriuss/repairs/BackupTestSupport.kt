@@ -108,18 +108,28 @@ fun writeABackupOfAnotherPhone(write: suspend OtherPhone.() -> Unit): Uri {
     }
 }
 
-/** Taps **Make a backup** in Settings and picks [to] in the file picker that Repairs opens, or leaves the picker with null. */
-fun ComposeTestRule.makeABackup(scenario: ActivityScenario<RepairsActivity>, to: Uri? = TestDocuments.uri(BACKUP_NAME)): Intent =
-    pick(scenario, BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, to)
+/** Taps **Make a backup** in Settings and picks [to] in the file picker that Repairs opens, or leaves the picker with null. [whilePicking] runs while that is open. */
+fun ComposeTestRule.makeABackup(
+    scenario: ActivityScenario<RepairsActivity>,
+    to: Uri? = TestDocuments.uri(BACKUP_NAME),
+    whilePicking: () -> Unit = {},
+): Intent = pick(scenario, BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, to, whilePicking)
 
-/** Taps **Restore a backup** in Settings and picks [from] in the file picker that Repairs opens. */
-fun ComposeTestRule.pickABackup(scenario: ActivityScenario<RepairsActivity>, from: Uri): Intent =
-    pick(scenario, BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, from)
+/** Taps **Restore a backup** in Settings and picks [from] in the file picker that Repairs opens. [whilePicking] runs while that is open. */
+fun ComposeTestRule.pickABackup(scenario: ActivityScenario<RepairsActivity>, from: Uri, whilePicking: () -> Unit = {}): Intent =
+    pick(scenario, BackupR.string.backup_restore_backup, Intent.ACTION_OPEN_DOCUMENT, from, whilePicking)
 
 /** What Repairs asked the file picker for. */
-private fun ComposeTestRule.pick(scenario: ActivityScenario<RepairsActivity>, @StringRes row: Int, action: String, picked: Uri?): Intent {
+private fun ComposeTestRule.pick(
+    scenario: ActivityScenario<RepairsActivity>,
+    @StringRes row: Int,
+    action: String,
+    picked: Uri?,
+    whilePicking: () -> Unit,
+): Intent {
     tap(row)
     val asked = waitForOpened(scenario) { it.action == action }
+    whilePicking()
     theOpenedScreenCloses(scenario, picked = picked)
     return asked
 }

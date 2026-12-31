@@ -96,15 +96,29 @@ class RemindersAfterARestoreTest {
     }
 
     @Test
-    fun aNextOneThatIsGoneOrAnEntryThatIsDeletedTakesItsReminderAlong() {
-        listOf(oilChange(changed = "2027-12-24T09:10", next = null), oilChange(changed = "2027-12-24T09:11", deleted = true)).forEach { newer ->
-            restore(oilChange(changed = "2027-12-24T09:${if (newer.record.deletedAt == null) "01" else "10"}"))
-            if (newer.record.deletedAt == null) phone.passTo("2027-12-24T09:05")
-            restore(newer)
-            assertNull(phone.textOf(ID))
-            assertEquals(emptyList<String>(), phone.alarms())
-            assertEquals(emptyMap<String, Any?>(), phone.disk.lines.filterKeys { it.endsWith(ID) })
-        }
+    fun aNextOneThatIsGoneTakesItsReminderAlong() = assertTakesItsReminderAlong { oilChange(changed = it, next = null) }
+
+    @Test
+    fun anEntryThatIsDeletedTakesItsReminderAlong() = assertTakesItsReminderAlong { oilChange(changed = it, deleted = true) }
+
+    /** Restores the entry [without] its reminder, once while that is still to come, and once while it shows. No new start mends it. */
+    private fun assertTakesItsReminderAlong(without: (changed: String) -> EntryEntity) {
+        restore(oilChange())
+        assertEquals(listOf("2027-12-24T09:00"), phone.alarms())
+        restore(without("2027-12-20T11:10"))
+        assertNoReminderIsLeft()
+
+        restore(oilChange(changed = "2027-12-20T11:20"))
+        phone.passTo("2027-12-24T09:05")
+        assertEquals("Due today", phone.textOf(ID))
+        restore(without("2027-12-24T09:10"))
+        assertNoReminderIsLeft()
+    }
+
+    private fun assertNoReminderIsLeft() {
+        assertNull(phone.textOf(ID))
+        assertEquals(emptyList<String>(), phone.alarms())
+        assertEquals(emptyMap<String, Any?>(), phone.disk.lines.filterKeys { it.endsWith(ID) })
     }
 
     @Test

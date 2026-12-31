@@ -193,6 +193,14 @@ class BackupScreenshotTest(private val config: ScreenshotConfig) {
         captureOnce(words(R.string.repairs_backup_not_wiped_text), "BackupNotWiped")
     }
 
+    /** Repairs cannot use its keys once the place for the backup is picked. */
+    @Test
+    fun noKeysForABackup() {
+        openSettings()
+        compose.makeABackup(scenario) { keyFileCannotBeRead("backup") }
+        captureOnce(words(BackupR.string.backup_no_keys_text, "Repairs"), "BackupNoKeys")
+    }
+
     @Test
     fun notWritten() {
         TestDocuments.onOpen = { mode -> if (mode == "wt") throw FileNotFoundException("the storage app refuses") }
@@ -317,6 +325,15 @@ class BackupScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.pickABackup(scenario, writeABackupOf(OtherContent(dataVersion = 1), keysOfOtherWords(RepairsServices.APP_NAME)))
         captureOnce(words(BackupR.string.backup_refused_other_key_title), "RestoreOtherKey")
+    }
+
+    /** Repairs cannot use its keys once the backup is picked. */
+    @Test
+    fun noKeysForARestore() {
+        openSettings()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1))
+        compose.pickABackup(scenario, backup) { keyFileCannotBeRead("backup") }
+        captureOnce(words(BackupR.string.backup_refused_no_keys_title), "RestoreNoKeys")
     }
 
     @Test

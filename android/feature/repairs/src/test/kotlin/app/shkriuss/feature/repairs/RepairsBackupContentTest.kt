@@ -223,6 +223,10 @@ class RepairsBackupContentTest {
         val things = listOf("", "a".repeat(61), " Car", "Car ", "Ca\nr").associate { "the name \"$it\"" to RepairsBackupCodec.encode(car.copy(name = it)) } +
             ("a name that is not UTF-8" to BackupRecord("thing", car.record, "0002 c328".fromHex()))
 
+        // On its own too: a photo with a wrong entry would else be refused because that entry is not in the backup.
+        (entries + things + photos).forEach { (what, record) ->
+            assertThrows("Took $what", UnreadableBackupException::class.java) { RepairsBackupCodec.decode(record) }
+        }
         (entries + things).forEach { (what, record) -> assertRefused(what, listOf(record)) }
         photos.forEach { (what, record) -> assertRefused(what, encoded(oilChange) + record) }
     }
