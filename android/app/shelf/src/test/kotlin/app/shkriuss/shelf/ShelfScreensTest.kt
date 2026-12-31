@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Bundle
 import android.provider.MediaStore
 import android.text.InputType
 import android.view.View
@@ -16,10 +17,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -227,6 +231,31 @@ class ShelfScreensTest {
 
         compose.waitForGone(hasText(words(R.string.shelf_item_deleted)))
         compose.waitUntil(30_000) { storedName(chair.item) == "" }
+    }
+
+    /** A sheet covers the bottom of the screen under it, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItInReach() {
+        seed { newChair().also { newItem("Lamp") } }
+        start(ready = "Lamp")
+        compose.openItem("Folding chair, ")
+        compose.tap(R.string.shelf_delete)
+        compose.waitForText(words(R.string.shelf_item_deleted))
+        compose.waitForGone(rowMatcher("Folding chair, "))
+        compose.openItem("Lamp, ")
+        compose.type(R.string.shelf_spot, "On the desk")
+
+        // In the window of the sheet, and there alone.
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        compose.waitFor(hasText(words(R.string.shelf_item_deleted)) and hasAnyAncestor(sheet))
+        compose.onAllNodes(hasText(words(R.string.shelf_item_deleted))).assertCountEquals(1)
+        compose.tap(hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet))
+
+        compose.waitUntil(30_000) { storedItems().size == 2 }
+        // What was typed stays.
+        compose.onNode(field(words(R.string.shelf_spot)) and hasText("On the desk")).assertExists()
+        compose.tap(R.string.shelf_cancel)
+        compose.waitFor(rowMatcher("Folding chair, "))
     }
 
     @Test
@@ -648,7 +677,7 @@ class ShelfScreensTest {
     @Test
     fun aFormThatClosedAfterATurnDoesNotComeBackAfterAStop() {
         listOf(R.string.shelf_save, R.string.shelf_cancel).forEach { closes ->
-            compose.stoppedByAndroid(
+            val kept = compose.stoppedByAndroid(
                 before = { activity ->
                     compose.openNewItem()
                     compose.type(R.string.shelf_name, "Drill")
@@ -663,6 +692,8 @@ class ShelfScreensTest {
                     compose.onNode(field(words(R.string.shelf_name))).assertDoesNotExist()
                 },
             )
+            // Nor does Android keep the words of a form that is closed: its item may be deleted meanwhile.
+            assertTrue(textsIn(kept).none { "Drill" in it })
         }
         assertEquals("Saved once", 1, storedItems().size)
     }
@@ -811,6 +842,16 @@ class ShelfScreensTest {
     }
 
     private fun resolver() = ApplicationProvider.getApplicationContext<Application>().contentResolver
+
+    /** Every text in [kept], at any depth. */
+    private fun textsIn(kept: Any?): List<String> = when (kept) {
+        is CharSequence -> listOf(kept.toString())
+        is Bundle -> kept.keySet().flatMap { @Suppress("DEPRECATION") textsIn(kept.get(it)) }
+        is Map<*, *> -> kept.values.flatMap(::textsIn)
+        is Iterable<*> -> kept.flatMap(::textsIn)
+        is Array<*> -> kept.flatMap(::textsIn)
+        else -> emptyList()
+    }
 
     /** Nothing shows [text]. */
     private fun assertNoText(text: String) {

@@ -258,10 +258,10 @@ fun ComposeTestRule.swipeTheSheetDown() {
 
 /**
  * Android stops Shelf in the background while [before] left it as it is,
- * and brings it back later with its saved state alone. [after] runs while
- * it shows again.
+ * and brings it back later with its saved state alone, which this returns.
+ * [after] runs while it shows again.
  */
-fun ComposeTestRule.stoppedByAndroid(before: (ShelfActivity) -> Unit, after: () -> Unit) {
+fun ComposeTestRule.stoppedByAndroid(before: (ShelfActivity) -> Unit, after: () -> Unit): Bundle {
     val state = Bundle()
     Robolectric.buildActivity(ShelfActivity::class.java).setup().use { first ->
         before(first.get())
@@ -269,6 +269,7 @@ fun ComposeTestRule.stoppedByAndroid(before: (ShelfActivity) -> Unit, after: () 
         first.saveInstanceState(state)
     }
     Robolectric.buildActivity(ShelfActivity::class.java).setup(state).use { after() }
+    return state
 }
 
 /** [stoppedByAndroid] while the form of a new item, Folding chair, holds a new photo. */

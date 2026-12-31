@@ -585,7 +585,7 @@ class ItemFormViewModelTest(private val threads: Threads) {
         form.onNameChange("Drill")
         eventually { saved.keys().isNotEmpty() }
         form.cancel()
-        eventually { saved.keys().isEmpty() }
+        eventually { saved.keepsNoForm() }
     }
 
     @Test
@@ -615,7 +615,7 @@ class ItemFormViewModelTest(private val threads: Threads) {
         form.awaitClosed()
         val back = parts.form(kept)
         stays { back.form == null }
-        eventually { kept.keys().isEmpty() }
+        eventually { kept.keepsNoForm() }
         assertEquals(1, items().size)
     }
 

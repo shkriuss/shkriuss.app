@@ -843,7 +843,7 @@ class ItemFormPhotosTest {
         }
         form.awaitClosed()
         val back = parts.form(kept)
-        eventually { kept.keys().isEmpty() }
+        eventually { kept.keepsNoForm() }
         stays { back.state.value.form == null }
         assertEquals(2, shelf.find(id)?.photos?.size)
     }

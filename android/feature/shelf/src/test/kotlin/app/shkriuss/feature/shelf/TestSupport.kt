@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf
 
 import android.content.Context
+import android.os.Bundle
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -302,3 +303,10 @@ internal class ShelfParts(private val work: CoroutineDispatcher = HeldWork()) {
         const val PHOTO_BYTES = 2_400
     }
 }
+
+/**
+ * True if nothing of a form is kept. The name of the entry stays, with
+ * null: AndroidX passes over an empty handle, and keeps the copy of the
+ * last turn of the phone in its place.
+ */
+internal fun SavedStateHandle.keepsNoForm(): Boolean = keys() == setOf("itemForm") && get<Bundle>("itemForm") == null
