@@ -6,10 +6,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.HistoryViewModel
-import app.shkriuss.feature.water.KeysViewModel
 import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsViewModel
 import app.shkriuss.feature.water.WaterServices

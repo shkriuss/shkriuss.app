@@ -160,17 +160,6 @@
     -->
     <string name="water_app_name">Water</string>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="water_section_security">Security</string>
-    <string name="water_recovery_key">Recovery key</string>
-    <string name="water_recovery_key_not_set_up">Not set up</string>
-    <string name="water_recovery_key_unfinished">Setup not finished</string>
-    <string name="water_recovery_key_set_up">Set up</string>
-    <string name="water_app_lock">App lock</string>
-    <string name="water_app_lock_off">Off</string>
-    <string name="water_app_lock_on">On</string>
-    <string name="water_app_lock_needs_repair">Needs repair</string>
-
     <!-- How many drinks a backup holds, in the dialogs of core/backup: "2 drinks". -->
     <plurals name="water_drink_count">
         <item quantity="one">%s drink</item>

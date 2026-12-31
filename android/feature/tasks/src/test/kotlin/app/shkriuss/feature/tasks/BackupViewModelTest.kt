@@ -19,6 +19,10 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.security.AppLockLine
+import app.shkriuss.core.security.KeysNow
+import app.shkriuss.core.security.KeysViewModel
+import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestDocuments
@@ -854,6 +858,7 @@ class BackupViewModelTest {
 
         keys.refresh()
         assertEquals(before, rows)
+        assertNull("a screen opened now has no rows yet", runBlocking { setup.services.keys.now() })
         model.goOn(RecoveryKeyNeed.RESTORE)
         assertEquals(before, rows)
         assertEquals("the open document screen opens all the same", BackupOpen.Document, state.open)

@@ -27,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.sync.CourierCall
@@ -63,7 +64,6 @@ import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.AddProblem
 import app.shkriuss.feature.notes.CopyResult
-import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NotesListViewModel
 import app.shkriuss.feature.notes.NotesMessage
 import app.shkriuss.feature.notes.NotesServices

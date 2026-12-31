@@ -112,17 +112,6 @@
         <item quantity="other">%1$s reminders</item>
     </plurals>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="reminders_section_security">Security</string>
-    <string name="reminders_recovery_key">Recovery key</string>
-    <string name="reminders_recovery_key_not_set_up">Not set up</string>
-    <string name="reminders_recovery_key_unfinished">Setup not finished</string>
-    <string name="reminders_recovery_key_set_up">Set up</string>
-    <string name="reminders_app_lock">App lock</string>
-    <string name="reminders_app_lock_off">Off</string>
-    <string name="reminders_app_lock_on">On</string>
-    <string name="reminders_app_lock_needs_repair">Needs repair</string>
-
     <!-- The line at the top of Upcoming while a reminder is upcoming and notifications cannot show, and its button. -->
     <string name="reminders_line_not_asked">Reminders may not show notifications yet.</string>
     <string name="reminders_line_denied">Notifications are off for Reminders. Your reminders are silent.</string>

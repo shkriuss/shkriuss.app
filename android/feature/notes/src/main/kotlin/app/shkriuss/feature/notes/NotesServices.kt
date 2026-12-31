@@ -10,6 +10,8 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
@@ -193,8 +195,12 @@ class NotesServices(
         work,
     )
 
-    /** What Settings shows about the recovery key and the app lock. */
-    val keys: NotesKeys = NotesKeys(crypto, keyMove, work)
+    /**
+     * What Settings shows about the recovery key and the app lock. Notes
+     * stores files, so only its own move ends a pending move of the file
+     * keys, once every file key is sealed again.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { keyMove.run() })
 
     /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
     internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)

@@ -151,7 +151,7 @@ class NotesBackupScreensTest {
         assertNotShown(words(BackupR.string.backup_note_unfinished))
         compose.onNode(hasContentDescription("Recovery key, Set up") and hasClickAction()).assertExists()
         compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
-        listOf(R.string.notes_section_files, BackupR.string.backup_section, R.string.notes_section_security, R.string.notes_section_about).forEach {
+        listOf(R.string.notes_section_files, BackupR.string.backup_section, SecurityR.string.sec_settings_section, R.string.notes_section_about).forEach {
             compose.onNode(hasText(words(it))).assert(isHeading())
         }
         listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, DesignR.string.shk_licences).forEach {
@@ -199,10 +199,10 @@ class NotesBackupScreensTest {
     fun recoveryKeyAlwaysOpensTheSecurityScreenAndAppLockItsScreen() {
         openSettings()
 
-        compose.tap(R.string.notes_recovery_key)
+        compose.tap(SecurityR.string.sec_settings_recovery_key)
         scenario.onActivity { assertEquals(SecurityActivity::class.java.name, shadowOf(it).nextStartedActivity.component?.className) }
 
-        compose.tap(R.string.notes_app_lock)
+        compose.tap(SecurityR.string.sec_settings_app_lock)
         compose.waitUntil(5_000) {
             var opened: Intent? = null
             scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
@@ -448,7 +448,7 @@ class NotesBackupScreensTest {
     fun theAppLockWithNoRecoveryKeyAsksFirstAndNotNowClosesIt() {
         openSettings()
 
-        compose.tap(R.string.notes_app_lock)
+        compose.tap(SecurityR.string.sec_settings_app_lock)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         compose.onNode(hasText(words(SecurityR.string.sec_first_need_app_lock_text))).assertExists()
         compose.tap(words(SecurityR.string.sec_first_need_not_now))

@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import app.shkriuss.core.design.ShkTheme
+import app.shkriuss.core.security.AppLockLine
+import app.shkriuss.core.security.KeysNow
+import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.water.ui.BackupAndSecuritySections
 import org.junit.Rule

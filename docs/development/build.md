@@ -499,7 +499,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 18 test classes with 193 tests. They are the items of
+- `core/backup` has 18 test classes with 195 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -696,7 +696,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 36 test classes with 420 tests
+- `core/security` has 39 test classes with 443 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -772,13 +772,22 @@ second build must write the same mapping file, or the release stops. See
   - `DamagedFileGateTest` draws the question about a damaged file and
     its section of Settings, and counts the new starts of the app, which
     would end the test.
+  - `DataAppGateTest` draws a sample screen in the one gate of an app
+    with a database, with the app lock on and a file that is damaged, and
+    answers the system prompt.
+  - `SettingsKeysTest` reads what Settings shows about the keys of a real
+    app, for an app of each kind (`UnreadKeys`), with key files that are
+    deleted, cut or cannot be read, and with a move of the file keys that
+    fails or is slow. `SecuritySectionTest` draws the section "Security"
+    with each state, and reads the words for TalkBack and which screen
+    each row starts from Robolectric.
   - `AppLockContentTest` draws the app lock screen with the app lock on,
     and checks that an app without notifications gets no choice about
     their text. It draws the lock screen of an app that cannot tell
     whether its app lock is on, and taps its button to the words.
   - `AppLockWatcherTest`, `AppLockGateTest`, `AppLockViewModelsTest`,
-    `FlowViewModelsTest` and `HandoverViewModelsTest` cut the `file-key`
-    keyset file after its first bytes, so that no Lock key can be named.
+    `FlowViewModelsTest`, `HandoverViewModelsTest` and
+    `SettingsKeysTest` cut the `file-key` keyset file after its first bytes, so that no Lock key can be named.
     `AppLockWatcherTest` also starts a new watcher as after Android
     stopped the app. A screen of its own keeps what it was last told
     about Android's picture of it, which Robolectric does not record. To
@@ -851,7 +860,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 309 tests: the units, the
+- `feature/water` has 17 test classes with 305 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -967,7 +976,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 316 tests: the occurrences
+- `feature/reminders` has 17 test classes with 312 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1058,7 +1067,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 18 test classes with 402 tests: the dates of each
+- `feature/tasks` has 18 test classes with 398 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1166,7 +1175,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 20 test classes with 421 tests: the limits of every
+- `feature/notes` has 20 test classes with 417 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1672,7 +1681,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 16 test classes with 269 tests: the schema,
+- `feature/budget` has 16 test classes with 265 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1824,7 +1833,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 357 tests: the schema,
+- `feature/meals` has 16 test classes with 353 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of

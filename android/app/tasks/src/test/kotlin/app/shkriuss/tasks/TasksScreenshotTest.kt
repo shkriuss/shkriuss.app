@@ -26,6 +26,7 @@ import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -52,7 +53,6 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
-import app.shkriuss.feature.tasks.KeysViewModel
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.Repeat

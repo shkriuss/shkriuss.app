@@ -235,10 +235,10 @@ class MealsBackupScreensTest {
     fun recoveryKeyAlwaysOpensTheSecurityScreenAndAppLockItsScreen() {
         openSettings()
 
-        compose.tap(R.string.meals_recovery_key)
+        compose.tap(SecurityR.string.sec_settings_recovery_key)
         scenario.onActivity { assertEquals(SecurityActivity::class.java.name, shadowOf(it).nextStartedActivity.component?.className) }
 
-        compose.tap(R.string.meals_app_lock)
+        compose.tap(SecurityR.string.sec_settings_app_lock)
         compose.waitUntil(5_000) {
             var opened: Intent? = null
             scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
@@ -590,7 +590,7 @@ class MealsBackupScreensTest {
     fun theAppLockWithNoRecoveryKeyAsksFirstAndNotNowClosesIt() {
         openSettings()
 
-        compose.tap(R.string.meals_app_lock)
+        compose.tap(SecurityR.string.sec_settings_app_lock)
         compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
         compose.onNode(hasText(words(SecurityR.string.sec_first_need_app_lock_text))).assertExists()
         compose.onNode(hasText(words(SecurityR.string.sec_first_need_other_app))).assertExists()
@@ -694,7 +694,7 @@ class MealsBackupScreensTest {
             R.string.meals_section_photos,
             BackupR.string.backup_section,
             SyncR.string.appsync_section,
-            R.string.meals_section_security,
+            SecurityR.string.sec_settings_section,
             R.string.meals_section_about,
         )
     }

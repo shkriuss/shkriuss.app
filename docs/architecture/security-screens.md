@@ -9,7 +9,9 @@ them. They build on `core/crypto` and follow
 The module also holds the protection against other apps
 ([Overlays and accessibility services](#overlays-and-accessibility-services)),
 the dialog for the moment the key is first needed
-([The recovery key when first needed](#the-recovery-key-when-first-needed))
+([The recovery key when first needed](#the-recovery-key-when-first-needed)),
+the section "Security" of an app's Settings
+([What Settings shows about the keys](#what-settings-shows-about-the-keys))
 and the handover between apps
 ([The handover between apps](#the-handover-between-apps)).
 Water is the first app that uses the module.
@@ -137,6 +139,42 @@ More:
 - The three buttons of the first form use the third button of
   `ShkDialog` in `core/design`
   ([design-system.md](../development/design-system.md#optional-parts-for-backup-and-the-recovery-key)).
+
+## What Settings shows about the keys
+
+The section "Security" of an app's Settings has the rows "Recovery key"
+and "App lock". The words and what a tap opens are in
+[Water's specification](../apps/water/spec.md#what-settings-shows-before-it).
+The parts are in `SettingsKeys.kt` and `SecuritySectionContent.kt`:
+
+1. An app has one `SettingsKeys`. It first lets a pending move of the
+   file keys end or go on
+   ([crypto-design.md](../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key)),
+   then reads the recovery key, then the app lock. One read runs at a
+   time.
+2. The app says how its file keys move (`moveFileKeys`). There is no
+   default: an end that comes too early deletes the key that the app's
+   files need.
+   - An app that stores no files gives
+     `BackupRunner.finishPendingFileKeyMove` of `core/backup`.
+   - An app that stores files gives its own move, which ends only once
+     every file key is sealed with the new key.
+3. The app says what shows while its keys cannot be read
+   (`UnreadKeys`). The apps differ:
+   - `KEEP_WHAT_SHOWED`, in Water, Reminders, Tasks, Notes and Budget:
+     both rows keep what they showed. Until the keys were read once,
+     Settings leaves out Backup, Sync and Security.
+   - `SAY_SO`, in Meals: the row "Recovery key" keeps what it showed, or
+     says "Could not be read now" if it showed nothing yet. The row "App
+     lock" is read all the same. A move of the file keys that cannot go on
+     now changes neither row.
+4. `KeysViewModel` holds what was read last. The app calls `refresh`
+   each time its screen starts. `BackupViewModel` waits for its `read`
+   before it goes on after the recovery key was first needed.
+5. `SecuritySectionContent` draws the section. `BackupSectionContent` of
+   `core/backup` takes the state of the recovery key for its note. The
+   app draws both only once there is something to show, so that no row
+   says "Not set up" for a moment in an app that has its key.
 
 ## The handover between apps
 
@@ -470,7 +508,8 @@ user guide says so honestly ([app-lock.md](../user/app-lock.md)).
    `onCreate`, before any screen starts. It hands it out as
    `SecurityHost.appLock`.
 2. Every screen of the app puts its content in `AppLockGate`, inside
-   `ShkTheme`.
+   `ShkTheme`. An app with a database uses `DataAppGate` instead, which
+   holds `AppLockGate`.
 3. If the app uses `core/notify`, it passes
    `hidesText = appLock::hidesNotificationText` to `Notify`, and
    `onTextHidden = { notify.hideShownText() }` to the watcher. An app
@@ -478,7 +517,9 @@ user guide says so honestly ([app-lock.md](../user/app-lock.md)).
    screen then leaves out the switch "Show the text in notifications",
    which would do nothing there. Neither has a default, so no app can
    forget them.
-4. Its settings open `SecurityScreens.appLockIntent`, through
+4. The row "App lock" of its settings
+   ([What Settings shows about the keys](#what-settings-shows-about-the-keys))
+   opens `SecurityScreens.appLockIntent`, through
    `RecoveryKeyFirstNeed` with `RecoveryKeyNeed.APP_LOCK`
    ([The recovery key when first needed](#the-recovery-key-when-first-needed)).
    The security screen has a button for it too.
@@ -514,20 +555,19 @@ class WaterActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ShkTheme {
-                AppLockGate {
-                    DamagedFileGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
-                }
+                DataAppGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
             }
         }
     }
 }
 ```
 
-`DamagedFileGate` shows the question about a damaged database file in
-place of the app's screens
-([data.md](data.md#a-damaged-file)). It is always inside `AppLockGate`:
-the question tells which app holds records, and its answers change
-them. The dialogs of the question and of the section "Damaged file" in
+`DataAppGate` draws the app lock first, then the question about a
+damaged database file in place of the app's screens
+([data.md](data.md#a-damaged-file)). The question tells which app holds
+records, and its answers change them. So only `DataAppGate` can draw it
+(`DamagedFileGate` is internal), and no app can ask it outside the app
+lock. The dialogs of the question and of the section "Damaged file" in
 Settings (`DamagedFileSection`) are checked behind the app lock in each
 app, as every other dialog is.
 
@@ -923,6 +963,20 @@ file says that.
   the app, both buttons, the dialog of **Start empty**, a check that
   finds the file fine, and the section of Settings with its deletion,
   which takes the kept file keys with the last file.
+- `DataAppGateTest`: the app lock, then the question about a damaged
+  file, then the app. While the app is locked, only the lock screen
+  shows, also if the damage is found meanwhile.
+- `SettingsKeysTest`: what Settings knows about the keys, for each kind
+  of `UnreadKeys`, with real cryptography on the stand-in for the
+  Keystore: no recovery key, a setup that stopped, a key, a `record`
+  whose bytes cannot be read; the app lock off, on, locked, after a
+  reset, and with a key file that nobody can read, with and without a
+  screen lock; keys that cannot be read at first or later; the move of
+  the file keys before each read, one that fails, and one that takes
+  long.
+- `SecuritySectionTest`: the words of each state, as they show and as
+  TalkBack reads them, the size of the rows, and what a tap on each
+  opens, with and without a recovery key.
 - `DialogShieldTest`: the four dialogs take the shield of their screen. A
   dialog over a screen without one has none.
 - `ManifestTest`: the module asks for exactly `USE_BIOMETRIC` and

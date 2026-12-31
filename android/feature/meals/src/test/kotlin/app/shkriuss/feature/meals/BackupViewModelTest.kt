@@ -12,6 +12,10 @@ import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.security.AppLockLine
+import app.shkriuss.core.security.KeysNow
+import app.shkriuss.core.security.KeysViewModel
+import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.jpeg
@@ -167,7 +171,7 @@ class BackupViewModelTest {
         hideRecord()
         keys.refresh()
         keys.state.await { it != null }
-        assertEquals("Nobody can tell how it stands", KeysNow(recoveryKey = null, appLock = AppLockLine.OFF), rows)
+        assertEquals("Nobody can tell how it stands", KeysNow(recoveryKey = RecoveryKeyLine.NOT_READ, appLock = AppLockLine.OFF), rows)
 
         Files.delete(record.toPath())
         record.writeBytes(whole)

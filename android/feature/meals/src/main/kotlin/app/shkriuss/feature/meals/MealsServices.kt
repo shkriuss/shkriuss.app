@@ -16,6 +16,8 @@ import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
@@ -196,8 +198,12 @@ class MealsServices(
         work,
     )
 
-    /** What Settings shows about the recovery key and the app lock. */
-    val keys: MealsKeys = MealsKeys(crypto, keyMove, work)
+    /**
+     * What Settings shows about the recovery key and the app lock. Meals
+     * stores photos, so only its own move ends a pending move of the file
+     * keys, once every photo key is sealed again.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { keyMove.run() })
 
     /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
     internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)

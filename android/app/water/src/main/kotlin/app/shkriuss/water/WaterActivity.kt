@@ -5,8 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.security.AppLockGate
-import app.shkriuss.core.security.DamagedFileGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.water.ui.WaterDamagedFile
 import app.shkriuss.feature.water.ui.WaterModels
 import app.shkriuss.feature.water.ui.WaterScreens
@@ -14,7 +13,7 @@ import app.shkriuss.feature.water.waterServices
 
 /**
  * The one activity of Water (docs/apps/water/spec.md, "Navigation"). All
- * of its content, with every sheet and dialog, is inside [AppLockGate],
+ * of its content, with every sheet and dialog, is inside [DataAppGate],
  * inside [ShkTheme]: while the app is locked, nothing of it is drawn.
  * `EveryScreenIsBehindTheAppLockTest` checks it.
  */
@@ -28,9 +27,7 @@ class WaterActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate {
-                    DamagedFileGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
-                }
+                DataAppGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
             }
         }
     }

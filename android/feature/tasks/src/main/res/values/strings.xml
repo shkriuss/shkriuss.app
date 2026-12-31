@@ -176,17 +176,6 @@
         <item quantity="other">%1$s tasks</item>
     </plurals>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="tasks_section_security">Security</string>
-    <string name="tasks_recovery_key">Recovery key</string>
-    <string name="tasks_recovery_key_not_set_up">Not set up</string>
-    <string name="tasks_recovery_key_unfinished">Setup not finished</string>
-    <string name="tasks_recovery_key_set_up">Set up</string>
-    <string name="tasks_app_lock">App lock</string>
-    <string name="tasks_app_lock_off">Off</string>
-    <string name="tasks_app_lock_on">On</string>
-    <string name="tasks_app_lock_needs_repair">Needs repair</string>
-
     <!-- The line at the top of Today while an open task has a reminder to come and notifications cannot show, and its button. -->
     <string name="tasks_line_not_asked">Tasks may not show notifications yet.</string>
     <string name="tasks_line_denied">Notifications are off for Tasks. Your reminders are silent.</string>

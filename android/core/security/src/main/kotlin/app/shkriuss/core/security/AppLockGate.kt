@@ -24,6 +24,8 @@ import app.shkriuss.core.design.ShkScreen
  * setContent { ShkTheme { AppLockGate { WaterScreen(model) } } }
  * ```
  *
+ * An app with a database uses [DataAppGate] instead, which holds this one.
+ *
  * While the app is locked, [content] is not composed: nothing of it is
  * drawn, and TalkBack cannot reach it. The lock screen shows instead, and
  * the system prompt unlocks the app. The saved state of [content] is

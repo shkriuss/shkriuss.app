@@ -11,6 +11,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
@@ -90,8 +92,12 @@ class WaterServices(
         work,
     )
 
-    /** What Settings shows about the recovery key and the app lock. */
-    val keys: WaterKeys = WaterKeys(crypto, backups, work)
+    /**
+     * What Settings shows about the recovery key and the app lock. A pending
+     * move of the file keys ends whenever they are read, because Water
+     * stores no files.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { backups.finishPendingFileKeyMove() })
 
     /**
      * Water's records, as sync hands them over. After the last page of a

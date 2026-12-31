@@ -6,8 +6,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.tasks.KeysViewModel
 import app.shkriuss.feature.tasks.ListNameViewModel
 import app.shkriuss.feature.tasks.ListViewModel
 import app.shkriuss.feature.tasks.ListsViewModel
