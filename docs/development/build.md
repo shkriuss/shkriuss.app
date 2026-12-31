@@ -2388,13 +2388,12 @@ Why the helper lives in `core/testing`:
   apps by the build. Test fixtures of `core/security` would need a rule
   of their own in the APK rules check ([Test fixtures](#test-fixtures),
   point 5), which is owner-only.
-- `core/testing` names `core/security`, the test fixtures of
-  `core/crypto`, `core/backup`, `core/sync-client`, Activity Compose, the
-  Compose test library, Lifecycle's ViewModel and Robolectric as
-  `compileOnly`. A unit test that uses one of these helpers has what
-  that needs at run time already. The
-  tests on an emulator, which use `core/testing` too, get none of them
-  from it.
+- `core/testing` names `core/design`, `core/security`, the test fixtures
+  of `core/crypto`, `core/backup`, `core/sync-client`, `core/photos`,
+  Activity Compose, the Compose test library, Lifecycle's ViewModel and
+  Robolectric as `compileOnly`. A unit test that uses one of these
+  helpers has what that needs at run time already. The tests on an
+  emulator, which use `core/testing` too, get none of them from it.
 - Activity Compose comes before the Compose test library in its build
   file on purpose. In the other order Gradle reads the metadata of old
   AndroidX versions that `androidx.test:core` 1.5.0 asks for, which no
