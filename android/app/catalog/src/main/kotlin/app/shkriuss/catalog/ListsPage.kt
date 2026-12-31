@@ -13,17 +13,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDivider
 import app.shkriuss.core.design.ShkListItem
+import app.shkriuss.core.design.ShkMark
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSettingRow
 import app.shkriuss.core.design.R as DesignR
 
 /**
- * The list item in every state, with a tick box, a small image and a
- * progress bar too, the row of a setting, the section header alone, long
- * and above list items, and the divider between list items. The pressed state shows when the
- * owner touches a list item that can be tapped. Nothing here does
- * anything when tapped.
+ * The list item in every state, with a tick box, a small image, a
+ * progress bar and a mark too, the row of a setting, the section header
+ * alone, long and above list items, and the divider between list items.
+ * The pressed state shows when the owner touches a list item that can be
+ * tapped. Nothing here does anything when tapped.
  */
 @Composable
 fun ListsPage(modifier: Modifier = Modifier) {
@@ -131,6 +132,24 @@ fun ListsPage(modifier: Modifier = Modifier) {
                         supportingText = stringResource(R.string.sample_food_spent),
                         onClick = {},
                         progress = SAMPLE_PROGRESS,
+                    )
+                },
+                // The mark is decorative: the row's words name the calendar.
+                ComponentState(R.string.state_with_mark) {
+                    ShkListItem(
+                        headline = stringResource(R.string.sample_standup),
+                        supportingText = stringResource(R.string.sample_standup_line),
+                        onClick = {},
+                        mark = ShkMark.Blue,
+                    )
+                },
+                ComponentState(R.string.state_with_mark_and_tick_box) {
+                    ShkListItem(
+                        headline = stringResource(R.string.sample_calendar_work),
+                        onClick = {},
+                        checked = true,
+                        onCheckedChange = {},
+                        mark = ShkMark.Blue,
                     )
                 },
             ),

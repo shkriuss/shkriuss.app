@@ -110,7 +110,8 @@ class ComponentPagesTest {
         // empty and error states, have no disabled state. Top bars: one
         // action. Destinations and the list and detail have none. Dialogs:
         // the confirm button turned off. Menus: one row. Date pickers: OK
-        // while nothing is chosen. Time pickers: OK while the time is
+        // while nothing is chosen. Month grids: the two days after the last
+        // one that can be chosen. Time pickers: OK while the time is
         // impossible. Sheets and snackbars have no disabled state.
         val expected = mapOf(
             CatalogPage.Buttons to 4,
@@ -131,6 +132,7 @@ class ComponentPagesTest {
             CatalogPage.Snackbars to 0,
             CatalogPage.Menus to 1,
             CatalogPage.DatePickers to 1,
+            CatalogPage.MonthGrids to 2,
             CatalogPage.TimePickers to 1,
         )
         assertEquals("every component page is checked", COMPONENT_PAGES.toSet(), expected.keys)
@@ -271,8 +273,10 @@ class ComponentPagesTest {
     @Test
     fun theListItemsWithATickBoxSayTheirStateAndOfferTheTick() {
         open(CatalogPage.Lists)
-        compose.onAllNodes(IS_TICK_BOX).assertCountEquals(2)
+        compose.onAllNodes(IS_TICK_BOX).assertCountEquals(3)
         listOf(
+            // The one with a mark after its box.
+            Triple(R.string.sample_calendar_work, DesignR.string.shk_ticked, DesignR.string.shk_clear_tick),
             Triple(R.string.sample_buy_bread, DesignR.string.shk_not_ticked, DesignR.string.shk_tick),
             Triple(R.string.sample_call_dentist, DesignR.string.shk_ticked, DesignR.string.shk_clear_tick),
         ).forEach { (headline, state, action) ->
@@ -489,6 +493,32 @@ class ComponentPagesTest {
 
         val due = LocalDate.of(2026, 3, 20).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.US))
         compose.onNode(hasText(compose.activity.getString(R.string.sample_due_on, due))).assertExists()
+    }
+
+    @Test
+    fun monthGridToTryChoosesTheDayTapped() {
+        open(CatalogPage.MonthGrids)
+        // The grid to try is the last on the page. The samples above it show the same month.
+        fun day(words: String) = compose.onAllNodes(hasContentDescription(words)).onLast()
+        val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        val silent = SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected)
+
+        day("Thursday, March 12, 3 events").performScrollTo().assert(selected)
+        day("Tuesday, March 3, public holiday").performScrollTo().assert(silent).performClick().assert(selected)
+        day("Thursday, March 12, 3 events").assert(silent)
+    }
+
+    @Test
+    fun aMarkIsNoItemOfItsOwnAndEveryColourHasItsName() {
+        open(CatalogPage.SelectionControls)
+        listOf(R.string.color_mark_teal, R.string.color_mark_grey).forEach { name ->
+            compose.onNode(hasText(text(name)) and hasClickAction() and hasParent(IS_GROUP))
+                .performScrollTo()
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+                .performClick()
+                .assertIsSelected()
+        }
+        compose.onNode(hasText(text(R.string.color_mark_teal)) and hasClickAction()).assertIsNotSelected()
     }
 
     @Test

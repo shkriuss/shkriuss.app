@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.shkriuss.core.design.ShkColors
+import app.shkriuss.core.design.ShkMark
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkShapes
 import app.shkriuss.core.design.ShkSpacing
@@ -34,8 +36,8 @@ import java.util.Locale
 
 /**
  * The colour tokens of the theme in use, and the contrast of every text
- * colour, the outline and the divider on every background, as the
- * contrast test checks them.
+ * colour, the outline, the divider and every mark on every background, as
+ * the contrast test checks them.
  */
 @Composable
 fun ColorsPage(modifier: Modifier = Modifier) {
@@ -64,6 +66,15 @@ fun ColorsPage(modifier: Modifier = Modifier) {
                 .padding(ShkSpacing.Large),
         ) {
             ContrastLine(R.string.color_text_on_accent, colors.textOnAccent, colors.accent)
+        }
+
+        SectionHeading(stringResource(R.string.colors_marks_heading))
+        ShkText(stringResource(R.string.colors_marks_intro), color = colors.textSecondary)
+        Spacer(Modifier.height(ShkSpacing.Medium))
+        AdaptiveGrid(items = ShkMark.entries, wideColumns = 3) { mark, itemModifier -> MarkRow(mark, itemModifier) }
+        Spacer(Modifier.height(ShkSpacing.Medium))
+        AdaptiveGrid(items = backgroundTokens(colors), wideColumns = 3) { background, itemModifier ->
+            MarksCard(background, colors, itemModifier)
         }
     }
 }
@@ -102,6 +113,17 @@ private fun textTokens(colors: ShkColors): List<ColorToken> = listOf(
 /** A swatch with the token's name, code name and value. TalkBack reads it as one item. */
 @Composable
 private fun TokenRow(token: ColorToken, modifier: Modifier = Modifier) {
+    SwatchRow(token.color, stringResource(token.label), stringResource(token.code), modifier)
+}
+
+/** A swatch with a mark's name, code name and value, as [TokenRow]. */
+@Composable
+private fun MarkRow(mark: ShkMark, modifier: Modifier = Modifier) {
+    SwatchRow(ShkTheme.colors.mark(mark), stringResource(mark.label), stringResource(R.string.token_mark, mark.name), modifier)
+}
+
+@Composable
+private fun SwatchRow(color: Color, name: String, code: String, modifier: Modifier) {
     Row(
         modifier = modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -109,13 +131,13 @@ private fun TokenRow(token: ColorToken, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(40.dp)
-                .background(token.color, ShkShapes.Field)
+                .background(color, ShkShapes.Field)
                 .border(1.dp, ShkTheme.colors.outline, ShkShapes.Field),
         )
         Spacer(Modifier.width(ShkSpacing.Medium))
         TokenLabel(
-            name = stringResource(token.label),
-            detail = stringResource(R.string.colors_token_value, stringResource(token.code), hex(token.color)),
+            name = name,
+            detail = stringResource(R.string.colors_token_value, code, hex(color)),
         )
     }
 }
@@ -161,10 +183,44 @@ private fun PairsCard(
     }
 }
 
+/** A background with every mark on it, as a list item draws it, each with its name and its contrast. */
+@Composable
+private fun MarksCard(background: ColorToken, colors: ShkColors, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(background.color, ShkShapes.Card)
+            .border(1.dp, colors.outline, ShkShapes.Card)
+            .padding(ShkSpacing.Large),
+        verticalArrangement = Arrangement.spacedBy(ShkSpacing.ExtraSmall),
+    ) {
+        ShkText(stringResource(background.label), style = ShkTextStyle.Subtitle, color = colors.text)
+        ShkMark.entries.forEach { mark ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(12.dp).background(colors.mark(mark), CircleShape))
+                Spacer(Modifier.width(ShkSpacing.Small))
+                ContrastLine(mark.label, colors.text, background.color, contrastOf = colors.mark(mark))
+            }
+        }
+    }
+}
+
+/** The name of a mark's colour, for people. */
+internal val ShkMark.label: Int
+    @StringRes get() = when (this) {
+        ShkMark.Teal -> R.string.color_mark_teal
+        ShkMark.Blue -> R.string.color_mark_blue
+        ShkMark.Purple -> R.string.color_mark_purple
+        ShkMark.Pink -> R.string.color_mark_pink
+        ShkMark.Red -> R.string.color_mark_red
+        ShkMark.Orange -> R.string.color_mark_orange
+        ShkMark.Green -> R.string.color_mark_green
+        ShkMark.Grey -> R.string.color_mark_grey
+    }
+
 /**
  * A colour's name and its contrast with [background], drawn in [color].
- * For the outline and the divider, the text is drawn in the text colour
- * and [contrastOf] names the colour whose contrast is shown.
+ * For the outline, the divider and a mark, the text is drawn in the text
+ * colour and [contrastOf] names the colour whose contrast is shown.
  */
 @Composable
 private fun ContrastLine(

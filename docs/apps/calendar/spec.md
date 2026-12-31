@@ -1107,7 +1107,7 @@ As in Water and Tasks, and:
 | Module | Change |
 |---|---|
 | `core/design` | `ShkMonthGrid`, a month of days with a chosen one, today, dots and a line for each day, as [Month](#month) says. It holds no event and no text of the app. |
-| `core/design` | Eight mark colours, by the names of [`colour`](#table-calendar), each with a value for the light and the dark theme, at least 3:1 on every background, checked by the unit test of the tokens. Only for marks, never for text. `ShkListItem` and `ShkRadioGroup` get an optional mark at the start. [ADR 0017](../../adr/0017-design-system-tokens.md) fixes the palette, so the pull request that adds them brings a decision record with the values, for the owner. |
+| `core/design` | Eight mark colours, by the names of [`colour`](#table-calendar), each with a value for the light and the dark theme, at least 3:1 on every background, checked by the unit test of the tokens. Only for marks, never for text. `ShkListItem` and `ShkRadioGroup` get an optional mark at the start. The values are in [ADR 0060](../../adr/0060-eight-colours-for-marks.md). |
 | `android/settings.gradle.kts` | The include lines of Calendar's two modules, with the owner's sentence |
 | The APK rules check | Calendar's allow list of the five permissions, with the owner's sentence |
 
@@ -1200,7 +1200,8 @@ Choices this page made without a decision by the owner on that point.
 13. The list of feasts: Easter, the twelve great feasts, and six Georgian
     ones. The English names of the holidays.
 14. Public holidays from 2020 on, the first year that the tests check.
-15. The eight colours, by name. Their values come with the build.
+15. The eight colours, by name. Their values:
+    [ADR 0060](../../adr/0060-eight-colours-for-marks.md).
 16. The words of every screen, dialog and notification.
 17. A fixed binary content. The type names are the table names.
 18. A changed date that lost against another phone's is deleted and wiped
