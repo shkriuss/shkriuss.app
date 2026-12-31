@@ -374,9 +374,9 @@ cannot allow a phone to join a server: update Notes first. It works as
   it, only the key on this phone opens them, and you can make no backup.
   If a fault of the phone's storage takes that key away, they never open
   again.
-- Update Notes if you have 1.1.0 or 1.0.0. In very rare cases, these
-  versions could delete a key themselves, when the phone's storage
-  failed for a moment while Notes started
+- Update Notes if your version is older than 1.1.3. In very rare cases,
+  older versions could delete a key themselves, when the phone's storage
+  failed for a moment, or gave wrong data, while Notes started
   ([If Notes cannot use its keys](#if-notes-cannot-use-its-keys)).
 - **App lock** makes Notes ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
@@ -440,8 +440,8 @@ was lost before that.
 
 Notes keeps its keys in a few small files on this phone. A fault of the
 phone's storage can damage them or take them away, and in very rare cases
-Notes 1.1.0 and 1.0.0 could delete one themselves. The text of your notes
-needs none of these keys. You notice it when:
+Notes 1.1.2 and older versions could delete a key themselves. The text of
+your notes needs none of these keys. You notice it when:
 
 - each file says "Notes cannot open its files now. Open Recovery key in
   Settings.", or

@@ -22,9 +22,11 @@ damaged copy of an attached file in the place of a good one.
   still needed. Without a recovery key, the files in your notes then
   never opened again. Now Notes deletes no key for that. We know of no
   such case.
-- If the phone cannot read the recovery key that it keeps, and a key file
-  of Notes is missing too, Notes now takes your 24 words when they are
-  right. Before, it could refuse them.
+- If the phone cannot read the recovery key that it keeps, and another key
+  file of Notes is missing or cannot be read either, Notes now takes your
+  24 words when they are right. You can also turn on the app lock while
+  the phone cannot read that recovery key. Before, Notes could refuse
+  both.
 - If a tool gave the phone a language or a calendar that Android's
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Notes closed each time you opened it. Now it stays open.
