@@ -60,6 +60,8 @@
     <string name="page_menus_summary">A short list of actions that opens from a button.</string>
     <string name="page_date_pickers_title">Date pickers</string>
     <string name="page_date_pickers_summary">Choosing a day, on a calendar or by typing it.</string>
+    <string name="page_month_grids_title">Month grids</string>
+    <string name="page_month_grids_summary">A month of days with one chosen, with marks for what they hold.</string>
     <string name="page_time_pickers_title">Time pickers</string>
     <string name="page_time_pickers_summary">Choosing a time of day by typing the hour and the minute.</string>
     <string name="page_recovery_key_title">Recovery key screens</string>
@@ -95,6 +97,8 @@
     <string name="colors_pairs_heading">Text on backgrounds</string>
     <string name="colors_pairs_intro">Every text colour needs at least 4.5:1 on every background. The outline needs at least 3:1. The divider, a decorative line, needs at least 1.5:1 and less than the outline.</string>
     <string name="colors_accent_heading">Text on accent</string>
+    <string name="colors_marks_heading">Marks</string>
+    <string name="colors_marks_intro">Eight colours for the round marks in lists, radio buttons and the month grid. Never for text. Each needs at least 3:1 on every background. The words beside a mark always say what it stands for.</string>
     <!-- A token's code name and its value, for example "accent · #00695C". -->
     <string name="colors_token_value">%1$s · %2$s</string>
     <!-- A colour's name and its contrast with the background, for example "Text 18.34:1". -->
@@ -113,6 +117,17 @@
     <string name="color_error">Error</string>
     <string name="color_success">Success</string>
     <string name="color_warning">Warning</string>
+    <!-- The eight colours of a mark, also as the choices of the sample radio group. -->
+    <string name="color_mark_teal">Teal</string>
+    <string name="color_mark_blue">Blue</string>
+    <string name="color_mark_purple">Purple</string>
+    <string name="color_mark_pink">Pink</string>
+    <string name="color_mark_red">Red</string>
+    <string name="color_mark_orange">Orange</string>
+    <string name="color_mark_green">Green</string>
+    <string name="color_mark_grey">Grey</string>
+    <!-- A mark's name in code, such as ShkMark.Teal. -->
+    <string name="token_mark" translatable="false">ShkMark.%1$s</string>
 
     <!-- Type page. -->
     <string name="type_intro">Six styles in the system font. Text grows with the font size setting.</string>
@@ -285,6 +300,28 @@
     <string name="sample_file_name">ticket.jpg</string>
     <string name="sample_file_size">2.4 MB</string>
     <string name="state_with_progress">With a progress bar under the text</string>
+    <!-- The samples of the round mark at the start of a row. -->
+    <string name="state_with_mark">With a mark</string>
+    <string name="state_with_mark_and_tick_box">With a tick box and a mark</string>
+    <string name="state_try_marks">With marks. Try it: tap a row to choose it</string>
+    <string name="sample_standup">Standup</string>
+    <string name="sample_standup_line">14:00 – 15:00 · Room 2 · Work</string>
+    <string name="sample_calendar_work">Work</string>
+    <!-- Month grid. -->
+    <string name="month_grid_intro">March 2026 with made-up marks, and the last month that can be chosen. Only the grid under Try it changes when tapped.</string>
+    <string name="month_grid_title">Month grid</string>
+    <string name="month_grid_use">What a month holds, day by day, and a way to go to one of its days. To pick a date for a form, use the date picker. TalkBack reads the words of each day, not its dots, its plus or its line.</string>
+    <string name="state_month_marks">Today, another day chosen, dots, a plus and lines</string>
+    <string name="state_month_end">Today chosen, and days that cannot be chosen</string>
+    <string name="state_try_month">Try it: tap a day to choose it</string>
+    <!-- What TalkBack reads of a day in the samples: the date, then each thing that applies, one after the other. -->
+    <string name="sample_day_and">%1$s, %2$s</string>
+    <string name="sample_day_holiday">public holiday</string>
+    <string name="sample_day_today">today</string>
+    <plurals name="sample_events">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
     <string name="state_title_announced">With a title TalkBack says each time it changes</string>
     <string name="sample_month">December 2026</string>
     <string name="sample_food">Food</string>

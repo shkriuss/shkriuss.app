@@ -5,6 +5,11 @@ development.
 
 ## Unreleased
 
+- **Month grids**, a new page: a month of days with today, a chosen day,
+  dots, a "+" and lines, days that cannot be chosen, and one to try.
+- **Colours** shows the eight colours of the marks and their contrast.
+- **Lists** shows a list item with a mark, alone and after a tick box.
+- **Selection controls** has radio buttons with marks to try.
 - **Licences screen**, a new page: the screen that every app opens from
   its Settings, with three parts that are made up.
 - **Lists** shows the row of a setting: with its value, with a short unit

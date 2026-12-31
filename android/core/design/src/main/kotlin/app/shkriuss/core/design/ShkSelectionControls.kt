@@ -149,6 +149,10 @@ fun ShkSwitch(
  * TalkBack reads [text], "radio button", whether it is selected, and its
  * place in the group. Long text wraps, and the radio button grows with
  * the font size, as an icon next to text does.
+ *
+ * [mark] is optional: a round dot between the button and its text, for a
+ * choice of a colour, such as the colour of a calendar. TalkBack reads
+ * nothing for it, so [text] names the colour.
  */
 @Composable
 fun ShkRadioButton(
@@ -157,6 +161,7 @@ fun ShkRadioButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    mark: ShkMark? = null,
 ) {
     val colors = ShkTheme.colors
     SelectionRow(
@@ -179,6 +184,7 @@ fun ShkRadioButton(
                 unselectedColor = colors.textSecondary,
             ),
         )
+        if (mark != null) RowMark(mark, alpha = if (enabled) 1f else DisabledContentAlpha)
         SelectionText(text, enabled, Modifier.weight(1f))
     }
 }

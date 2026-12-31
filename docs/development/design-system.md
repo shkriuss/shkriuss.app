@@ -15,6 +15,7 @@ in [ADR 0017](../adr/0017-design-system-tokens.md). The components:
   and the list-and-detail scaffold.
 - The dialog and the progress dialog, the bottom sheet, the snackbar,
   the menu, and the date and time pickers.
+- The month grid.
 
 See [Components](#components), [Window sizes](#window-sizes) and
 [Windows of their own](#windows-of-their-own). Some components have
@@ -49,6 +50,7 @@ optional parts that Water uses
 |---|---|
 | `ShkTheme.kt` | `ShkTheme`, the theme every screen is drawn in, and `ShkTheme.colors`. It also sets up Material 3 from the tokens. |
 | `ShkColors.kt` | `ShkColors`, the colour tokens, and their light and dark values. |
+| `ShkMark.kt` | `ShkMark`, the eight colours of a mark by name, and `RowMark`, the dot at the start of a row, internal to `core/design`. |
 | `ShkText.kt` | `ShkText` and `ShkTextStyle`, the six text styles. `ShkText` can stop at a number of lines with "…", and draw ranges bold. |
 | `ShkShapes.kt` | `ShkShapes`, the four shapes. |
 | `ShkSpacing.kt` | `ShkSpacing`, the spacing steps, screen margins and the touch target. |
@@ -77,6 +79,7 @@ optional parts that Water uses
 | `ShkSnackbar.kt` | `ShkSnackbarHostState`, `rememberShkSnackbarHostState` and `ShkSnackbarResult`. `ShkScreen` shows the snackbars. `ShkUndoSnackbar`, which shows the snackbar an app holds, with **Undo**, and tells the app how it went. |
 | `ShkMenu.kt` | `ShkMenu` and `ShkMenuItem`. |
 | `ShkDatePicker.kt` | `ShkDatePicker`. |
+| `ShkMonthGrid.kt` | `ShkMonthGrid`, a month of days with one chosen, `ShkMonthDay`, one of its days, and `ShkMonthGridMinWidth`, the narrowest window it fits in. |
 | `ShkDateTimeFormat.kt` | `shkDateTimeFormatter`, which writes dates and times in the phone's language, in every language. |
 | `ShkTimePicker.kt` | `ShkTimePicker`, and `TimeFields`, the rules of its fields, internal to `core/design`. |
 | `ShkInPlace.kt` | `ShkInPlace`, the opt-in that marks the functions that draw a dialog, a sheet, a snackbar, a menu or a picker in place on a page. Only the Catalog uses them. See [Windows of their own](#windows-of-their-own). |
@@ -134,6 +137,32 @@ The lowest text pair is `success` on `surfaceHigh` in the light theme,
 theme, 3.30:1. The lowest divider pair is `divider` on `surfaceHigh` in
 the light theme, 1.57:1. The Catalog's Colours page shows every pair with
 its contrast.
+
+### Marks
+
+A mark is a small round dot that shows at a glance which group a thing
+belongs to, such as the calendar of an event. It has one of eight colours
+([ADR 0060](../adr/0060-eight-colours-for-marks.md)):
+
+| `ShkMark` | Light | Dark |
+|---|---|---|
+| `Teal` | `#00695C` | `#5FD6C2` |
+| `Blue` | `#1F5FD1` | `#78AAFC` |
+| `Purple` | `#6A1B9A` | `#AC6BF7` |
+| `Pink` | `#C2188B` | `#F06AB8` |
+| `Red` | `#BA1A1A` | `#E93D2B` |
+| `Orange` | `#C96200` | `#F2A34B` |
+| `Green` | `#388E3C` | `#9BE85A` |
+| `Grey` | `#3F4244` | `#868B8A` |
+
+1. Pass a name to a component, such as `mark = ShkMark.Blue`. The
+   component draws the dot in the value of the theme.
+2. Never use these colours for text, for a fill or for a line. Each is at
+   least 3:1 on the three backgrounds, which is enough for a mark and not
+   for text. The lowest is orange on `surfaceHigh` in the light theme,
+   3.29:1.
+3. Never let the colour be the only sign. Say in words beside it what it
+   stands for. TalkBack reads nothing for a mark.
 
 ## Type
 
@@ -367,6 +396,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkUndoSnackbar` | Every snackbar that can have **Undo**. The app holds which snackbar shows, and hears once whether **Undo** was tapped or the snackbar went away. All of it must be said, without a default: the words, whether there is an **Undo**, and what follows either way. | A message without **Undo** on a screen that never shows one: `show` of `ShkSnackbarHostState` is enough. |
 | `ShkMenu` | A short list of actions that opens from a button, such as Rename and Delete behind "More options" in a top bar (`menuItems`). | More than about six actions, or actions that need a second line: use a sheet. The main action of a screen. |
 | `ShkDatePicker` | Choosing one day, such as when a task is due. | A range of days. It picks one. |
+| `ShkMonthGrid` | What a month holds, day by day, and a way to go to one of its days, as in Calendar. | Picking a date for a form: use the date picker. A window narrower than 336 dp: show a list of days. |
 | `ShkTimePicker` | Choosing a time of day, such as when a reminder rings. | A length of time, such as 20 minutes: use a text field or a slider. |
 
 Material 3 also has input chips (a removable tag) and suggestion chips.
@@ -484,6 +514,7 @@ The dialog, the sheet, the snackbar, the menu and the pickers:
 | Snackbar | `text` (Material 3's inverse surface) | Message `background` in `Body`. The action is a text button in the other theme's `accent`. | None | `Field`, 12 dp | Fills the width inside the screen margins, at most 600 dp, in the middle. At least 48 dp tall. |
 | Menu | `surfaceHigh` | Rows `text` in `Label`, icons `textSecondary`. A row that deletes is `error`. | `outline`, 1 dp | `Card`, 16 dp | As wide as its widest row, 112 to 280 dp. Rows at least 48 dp tall. |
 | Date picker | `surfaceHigh`, as a dialog | Title `textSecondary` in `Label`. The chosen date `text` in `Headline`. Days `text`; the chosen day `textOnAccent` on a circle in `accent`; today ringed in `accent`. | As a dialog, and a line in `divider` under the date | `Sheet`, 28 dp | 360 dp wide, the width Material 3's month needs. |
+| Month grid | None: it is part of the screen | Numbers `text` in `Body`, in the months beside it `textSecondary`. The chosen day `textOnAccent` on a circle in `accent`. Names of the weekdays and the "+" `textSecondary`. Dots in the colours of the marks. | Today's ring `accent`, 2 dp. The line across a day `textSecondary`, 3 dp. | Circle. Pressed: `Field`, 12 dp. | Seven equal columns, each at least 48 dp. A day is 53 dp tall at font scale 1.0. Circle 28 dp, ring 36 dp, growing with the text. Dots and "+" 6 dp, 8 dp at most. |
 | Time picker | `surfaceHigh`, as a dialog | Title `text` in `Title`. The hour and the minute `text` in `Headline`, in text fields. AM and PM are radio buttons. | As a dialog | `Sheet`, 28 dp | 280 to 560 dp wide. |
 
 - Every pair in the six tables is one the contrast tests already check,
@@ -795,6 +826,30 @@ page.
 | `ShkProgressCircle` | New | A circle in `accent` that turns while work is under way, 40 dp at every font size, as the loading state's circle. TalkBack reads its `label`, such as "Adding a photo", and "in progress" as one item. It is not a live region: the screen says in words, once, what has started. |
 | `ShkBottomSheet` | `snackbarHostState` | While the sheet is open, the snackbars of that state show at its bottom, over its content, inside the margins and clear of the navigation bar and the keyboard, as on a screen. For a tall sheet, such as a form, whose messages would otherwise show under it. Pass the state to the sheet only while it is visible, and not to the screen under it then, so each snackbar shows in one place and TalkBack announces it once. The default, none, leaves every other sheet as it is. |
 
+### Parts for Calendar's screens
+
+Calendar's screens use a new component and one part of two others
+([Calendar's specification](../apps/calendar/spec.md#changes-to-shared-modules)).
+Without a mark, every row is as it was. Each has a sample in the Catalog:
+the grid on its own page, the marks on the Lists, Selection controls and
+Colours pages.
+
+| Component | Part | What it does |
+|---|---|---|
+| `ShkMonthGrid` | New | The names of the weekdays, and under them a row for each week of a month. The app gives whole weeks of `ShkMonthDay`, from the first day of the week where the phone is, and changes the chosen day when a tap calls `onChoose`. Under its number a day has a dot for each of its first three `marks`, a "+" with `hasMore`, and a line across it with `hasLine`. Today has a ring, the chosen day is filled, and a day that is both shows both. The grid knows no event and no holiday: `spoken` is all that TalkBack reads of a day, in the app's words. |
+| `ShkListItem` | `mark` | A round dot before the text, and after a tick box, such as the colour of an event's calendar. 12 dp, growing with the text as an icon does. |
+| `ShkRadioButton` | `mark` | The same dot between the button and its text, for a choice of a colour. The text names the colour. |
+
+1. The grid reaches 8 dp past the edges of its space, as rows do. In a
+   window under 352 dp it reaches further, up to the edges of the window at
+   336 dp, so that seven days keep 48 dp each. Show a list of days in a
+   narrower one.
+2. The names of the weekdays are short, "Mon". Where the short names don't
+   fit side by side, all are one letter. TalkBack skips them: the words of
+   each day name its weekday.
+3. The line follows the dots, or the number when there are none, so it is
+   always nearer to its own day than to the day below.
+
 ### Optional part for the user's own text
 
 Reminders' title field, and Tasks' title and list name fields, use one
@@ -821,6 +876,8 @@ screen, so the Catalog has no sample.
 | Refusing a time (`refuse` gives words) | Time picker: it stays open and shows the words under the fields. |
 | Keeping the dialog open (`closesDialog = false`) | A button of a dialog: a tap only calls it. |
 | With an icon at the end (`trailingIcon` given) | List item. |
+| With a mark (`mark` given) | List item, radio button. |
+| Today, chosen, of another month, with dots, a "+" and a line, not to be chosen (`enabled = false`) | A day of the month grid. |
 | With a bar under the text (`progress` given) | List item. Past 1 the bar shows full. |
 | Collapsed (`expanded = false`) | Extended floating action button. |
 | Tappable (`onClick` given) | Card, list item. A card that can be tapped has no disabled state: when it cannot be opened, leave out `onClick` (owner decision). |
@@ -1123,6 +1180,8 @@ pair with the WCAG 2.2 formula, in both themes:
 4. `outline` on `background`, `surface` and `surfaceHigh`: at least 3:1.
 5. `divider` on `background`, `surface` and `surfaceHigh`: at least 1.5:1,
    and less than the outline on the same background.
+6. Each of the eight marks on `background`, `surface` and `surfaceHigh`: at
+   least 3:1. No two are the same.
 
 It also checks the formula against known values (black on white is 21:1,
 `#767676` on white is 4.54:1), and that every colour token is in one of
@@ -1359,6 +1418,28 @@ nothing else moves; it is drawn as wide as the text, filled in
 proportion from the start, and full past the end. The row is drawn in
 software and checked pixel by pixel.
 
+`ShkMarkTest` checks the marks at font scale 1.0 and 2.0: each is drawn in
+its colour, 12 dp wide and growing with the text, before the text of a
+list item, after its tick box, and between a radio button and its text. It
+dims with its row, TalkBack hears nothing of it, and a row without one
+starts where it did.
+
+`ShkMonthGridTest` checks the month grid at font scale 1.0 and 2.0:
+
+1. Each day is at least 48 by 48 dp in a window of 336 dp, inside the
+   window, and no two overlap. In a wider one the grid reaches 8 dp past
+   its space.
+2. TalkBack reads each day as one button with the app's words, only the
+   chosen one as selected, and neither the numbers nor the names of the
+   weekdays.
+3. A tap chooses a day, also one of the month beside it, and not one that
+   is turned off.
+4. The fill, the ring, both together, the dots in their order, the "+" and
+   the line are drawn on their days only, and inside them. From right to
+   left, the dots begin at the right.
+5. All days are equally tall. The names of the weekdays are short, and one
+   letter where the short ones don't fit, as in French at 2.0 in 336 dp.
+
 `ShkWindowWidthTest` checks that window widths split at 600 and 840 dp,
 and that `ShkWindowWidth.current` follows the window: compact on the
 screenshot phone, medium on the tablet held upright, expanded on the
@@ -1502,17 +1583,17 @@ and shows its error past 20 characters, the slider moves and says its
 new value, and the progress bar fills and empties and says its value in
 words. On Cards, exactly one card, the selected sample, is read as
 selected. On Lists, exactly one list item, the selected sample, is
-read as selected, the two rows with a tick box say "Not ticked" and
+read as selected, the rows with a tick box say "Not ticked" or
 "Ticked" and offer "Tick" and "Clear the tick", and the row with a
 progress bar is one item with no progress bar in it. A tick box is checked as
 part of its row: its touch target is inside its row's and in no other.
 A text editor has no label: what TalkBack reads for it is its hint
-while it is empty, then its text. On Navigation, a tap selects a destination and shows
-its name as the title. On List and detail, a tap on a note opens it in
-place of the list, and the back gesture, then Back in its top bar, closes
-it and leaves the page open. On Dialogs, Bottom sheets, Snackbars,
-Menus, Date pickers and Time pickers, it opens each component under
-"Try it" in its window and uses it: the dialog's Delete
+while it is empty, then its text. On Navigation, a tap selects a
+destination and shows its name as the title. On List and detail, a tap on
+a note opens it in place of the list, and the back gesture, then Back in
+its top bar, closes it and leaves the page open. On Month grids, a tap on a
+day chooses it. On Dialogs, Bottom sheets, Snackbars, Menus, Date pickers
+and Time pickers, it opens each component under "Try it" in its window and uses it: the dialog's Delete
 and Cancel, a row of the sheet, the snackbar's Undo, a row of the top
 bar's menu, a date typed in the date picker (the test window is too
 narrow for the month), and an impossible hour, then a time, in the time
@@ -1529,7 +1610,7 @@ Tokens:
 
 1. **Colours**: every token with its code name and value, then every text
    colour and the outline on each background with its contrast, then text
-   on accent.
+   on accent, and the eight marks on each background.
 2. **Type**: each style shown in itself, with its use, size, line height
    and weight; then a text cut at two lines, and a range in bold.
 3. **Shape**: each shape as a raised surface, with its use and radius.
@@ -1554,7 +1635,7 @@ Components:
    error, and one to try, whose boxes a tap ticks.
 9. **Selection controls**: the checkbox, the switch and the radio button,
    each off, on, disabled, on and disabled, and with a long label, then a
-   few of each to try.
+   few of each to try, and the eight marks as a choice.
 10. **Sliders**: the slider without steps, with steps, disabled and with
     a long label, then one to try.
 11. **Progress bars**: the progress bar empty, part of the way, full and
@@ -1566,9 +1647,10 @@ Components:
 13. **Lists**: the list item with one line, with supporting text, with an
     icon, with trailing text, tappable, disabled, selected, with long
     text, with an icon at the end, with a tick box open and ticked,
-    with a small image, and with a progress bar under the text; the row
-    of a setting with its value, with a short unit that TalkBack reads in
-    words, and with long text; the section header with one line, with
+    with a small image, with a progress bar under the text, and with a
+    mark, alone and after a tick box; the row of a setting with its
+    value, with a short unit that TalkBack reads in words, and with long
+    text; the section header with one line, with
     long text and above list items; the divider between list items.
 14. **Empty, loading and error**: the empty state with an icon and a
     button, answering a search (announced), with a title only and with
@@ -1608,14 +1690,17 @@ Components:
 22. **Date pickers**: the picker with nothing chosen, with a date chosen,
     with an earliest and a latest date, typing the date, and with a long
     title, each on March 2026, then one to try.
-23. **Time pickers**: the picker with the 12-hour clock, with the 24-hour
+23. **Month grids**: March 2026 with today, another day chosen, dots, a "+"
+    and lines, December 2100 with today chosen and days that cannot be
+    chosen, then one to try.
+24. **Time pickers**: the picker with the 12-hour clock, with the 24-hour
     clock, with an impossible time and with a long title, then one to
     try, which follows the phone's clock setting, and last a time refused
     with its reason.
 
 Shared screens:
 
-24. **Recovery key screens**: every state of the screens of
+25. **Recovery key screens**: every state of the screens of
     `core/security`, with sample words that are no real key: the
     security screen with no key yet, set up and kept with keys in
     StrongBox, with no screen lock and keys in software, and with a setup
@@ -1626,23 +1711,23 @@ Shared screens:
     and Back returns to the list. A switch blocks screenshots as in an
     app; it is off by default
     ([security-screens.md](../architecture/security-screens.md#catalog)).
-25. **App lock screens**: every state of the lock screen, the app lock
+26. **App lock screens**: every state of the lock screen, the app lock
     screen, its dialogs, the notices, and turning the app lock on, with
     sample data
     ([security-screens.md](../architecture/security-screens.md#catalog)).
-26. **Recovery key when first needed**: the four forms of the dialog an
+27. **Recovery key when first needed**: the four forms of the dialog an
     app shows when a backup, a restore or the app lock first needs the
     recovery key: for a backup, for the app lock, for a restore, and
     after a setup that stopped. Each opens on a screen of its own, drawn
     in place, and Back returns to the list. Their buttons do nothing:
     Catalog holds no keys
     ([security-screens.md](../architecture/security-screens.md#the-recovery-key-when-first-needed)).
-27. **Licences screen**: the Licences screen of every app, with three
+28. **Licences screen**: the Licences screen of every app, with three
     parts, notices and licences that are made up. It opens full window,
     and Back returns to the page. It does not show what Catalog itself
     contains ([third-party.md](third-party.md#open)).
 
-The samples of pages 18 to 23 are drawn in place
+The samples of pages 18 to 22 and 24 are drawn in place
 ([Windows of their own](#windows-of-their-own)); only the one under "Try
 it" opens a window. The date picker samples show a month in the past, so
 they do not change with today's date, and no day in them is marked as
@@ -1816,13 +1901,17 @@ while the snackbar shows, so it does not go away before the capture.
 25. On Date pickers, under "Try it", tap "Choose a due date". March 2026
     opens, with the 12th chosen. Tap another day and OK. Tap the pencil to
     type a date instead. With TalkBack on, each day is read in full.
-26. On Time pickers, under "Try it", tap "Choose a reminder time". Type 13
+26. On Month grids, under "Try it", tap a day: the filled circle moves to
+    it, and today keeps its ring. With TalkBack on, each day is read as one
+    item, such as "Thursday 12 March, 3 events, button, selected". The dots
+    and the lines are not read.
+27. On Time pickers, under "Try it", tap "Choose a reminder time". Type 13
     as the hour: an error shows under it and OK turns off. Type 7, choose
     PM and tap OK: the line under the button says 7:05 PM or the time you
     typed. Turn on "Use 24-hour format" in the system settings, open it
     again: AM and PM are gone, and the hour takes 0 to 23. The last
     sample shows a refused time, with its reason in red under the fields.
-27. Set the display size to the largest in the system settings and open
+28. Set the display size to the largest in the system settings and open
     the date picker under "Try it". If the window is too narrow for the
     month, it offers typing the date, with no pencil. Nothing is cut off.
 
