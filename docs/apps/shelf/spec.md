@@ -396,14 +396,14 @@ that no record names, and the next start removes it.
 | Action | Writes, in order | If Shelf stops in between |
 |---|---|---|
 | Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, but no new photo, as in [Meals](../meals/spec.md#stopped-between-two-writes): "Shelf was stopped, so the new photos were not kept. Add them again." |
-| Save an item | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. The next start does the rest. |
+| Save an item | One transaction; then the wipe of removed photos, their streams; with new or removed photos, the checkpoint | After the transaction it is saved. The next start does the rest. |
 | **New place** from the form, then Save | One transaction each | The place is saved. The item is not, until its own Save. |
 | **New place**, **Rename** | One transaction | Done. |
 | **Delete**, **Delete place**, **Undo** | One transaction | Done. After a delete, **Undo** is gone, and the next start wipes. |
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |
 | The file key move | One transaction per photo | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. |
-| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone". Restoring the same backup again brings it. |
+| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it, a damaged one only once a read found the damage again. |
 
 ### A write fails
 
@@ -508,12 +508,15 @@ Wiped: `0000`, then
 
 1. Writing is as in [Meals](../meals/spec.md#backup-contents), point 1:
    the wipe first, and if it fails, no backup: "Shelf could not finish
-   deleting some items first. Try again." A photo whose stream is not on
-   the phone, or has the wrong length, goes in without its stream, and
-   is counted: "2 photos are not on this phone or are damaged, and are
-   not in this backup." A photo whose item is not on this phone is left
-   out, record and stream. An item whose place is not on this phone goes
-   in as it is stored. New photos have no record and are not in it.
+   deleting some items first. Try again." Then Shelf reads every photo to
+   its end and checks it, as Meals does: "Checking your photos · 40%".
+   The stream of a photo that is not on the phone, has the wrong length,
+   is damaged, or could not be read is left out, and counted: "2 photos
+   are missing or damaged on this phone, or cannot be read, and are not
+   in this backup. Keep your older backups: they may still hold them."
+   Its record still goes in. A photo whose item is not on this phone is
+   left out, record and stream. An item whose place is not on this phone
+   goes in as it is stored. New photos have no record and are not in it.
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at any of these:
    - another type name, or a length other than its fields give;
@@ -535,7 +538,8 @@ Wiped: `0000`, then
      one's, comes twice, or whose length is not that of a stream of its
      `size`.
 3. Then the streams move in and Shelf sweeps, as in
-   [Notes](../notes/spec.md#after-a-restore). The screens show the
+   [Notes](../notes/spec.md#after-a-restore): also in the place of a
+   photo that Shelf found damaged since it started. The screens show the
    restored records at once. A form, dialog or open place whose record
    the restore deleted closes.
 4. An item with a name of 10 bytes, a spot of 10 and a note of 20 takes
@@ -751,5 +755,5 @@ Choices this page made without a decision by the owner on that point.
    when Android stops the app while the form or the camera is open,
    which camera apps work, and wide colours
    ([Meals](../meals/spec.md#open), points 3, 4 and 6).
-6. **A damaged stream of the right length**, **a new recovery key** and
-   **a backup that Android stops**, as Notes' open items 7, 9 and 3.
+6. **A damaged wrapped key**, **a new recovery key** and **a backup that
+   Android stops**, as Notes' open items 7, 9 and 3.

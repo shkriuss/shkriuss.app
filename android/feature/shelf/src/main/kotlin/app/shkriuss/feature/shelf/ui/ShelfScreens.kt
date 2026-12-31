@@ -14,6 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFileWords
+import app.shkriuss.core.backup.BackupFlow
+import app.shkriuss.core.backup.BackupWords
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
@@ -25,6 +28,7 @@ import app.shkriuss.core.photos.PhotoActions
 import app.shkriuss.core.photos.PhotoView
 import app.shkriuss.core.photos.ViewedPhoto
 import app.shkriuss.core.photos.rememberPhotoActions
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.shelf.ItemFormScreen
 import app.shkriuss.feature.shelf.Licences
 import app.shkriuss.feature.shelf.R
@@ -51,7 +55,8 @@ import app.shkriuss.feature.shelf.ShelfSnackbars
  *   it shows, otherwise on the screen in front.
  * - Android's camera, its photo picker and "create document" are started
  *   here, once, so their answers do not depend on which screen shows, and
- *   come back after the app lock, which keeps this saved state.
+ *   come back after the app lock, which keeps this saved state. So are the
+ *   dialogs and the file pickers of a backup and a restore ([BackupFlow]).
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open place, the form and the dialogs
@@ -84,6 +89,7 @@ fun ShelfScreens(models: ShelfModels, versionName: String) {
     // One place at a time, so TalkBack announces each snackbar once.
     val inFront = snackbar.takeIf { !sheetShows }
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     if (form.isPhotoViewed) {
         ViewedPhotoOf(form, models, actions, inFront)
     } else {
@@ -101,7 +107,7 @@ fun ShelfScreens(models: ShelfModels, versionName: String) {
                     ShelfDestination.SETTINGS -> if (licences) {
                         ShkLicencesScreen(stringResource(R.string.shelf_app_name), Licences.parts, onBack = { licencesOpen = false })
                     } else {
-                        SettingsContent(models, versionName, inFront, onLicences = { licencesOpen = true })
+                        SettingsContent(models, versionName, inFront, firstNeed, onLicences = { licencesOpen = true })
                     }
                 }
             }
@@ -115,7 +121,23 @@ fun ShelfScreens(models: ShelfModels, versionName: String) {
     PlaceDialogs(models.places.dialog)
     PlaceDialogs(models.form.placeDialog)
     if (form.photos.isCopying) ShkProgressDialog(text = stringResource(R.string.shelf_saving_copy))
+    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
+    BackupFlow(models.backup, firstNeed, ShelfBackupWords, goOnWithSync = {})
 }
+
+/** The words of Shelf in the dialogs of a backup and a restore, which `core/backup` draws. */
+private val ShelfBackupWords = BackupWords(
+    appName = R.string.shelf_app_name,
+    counted = R.plurals.shelf_item_count,
+    notWiped = R.string.shelf_backup_not_wiped_text,
+    files = BackupFileWords(
+        counted = R.plurals.shelf_photo_count,
+        checking = R.string.shelf_backup_checking_photos,
+        leftOut = R.plurals.shelf_backup_left_out,
+        stillMoving = R.string.shelf_backup_photos_moving_text,
+        notMovedIn = R.string.shelf_restored_photos_left_text,
+    ),
+)
 
 /** The key of the saved state of Licences. No destination has this name. */
 private const val LICENCES_KEY = "licences"

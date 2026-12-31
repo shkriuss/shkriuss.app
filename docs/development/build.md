@@ -98,8 +98,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   the package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
-  its rules, its lists and search, its ViewModels, and its screens, in the
-  package `ui`. Its photos are on `core/photos`. See
+  its rules, its lists and search, its backup, its ViewModels, and its
+  screens, in the package `ui`. Its photos are on `core/photos`. See
   [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
@@ -2201,7 +2201,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 12 test classes with 262 tests: the schema,
+- `feature/shelf` has 17 test classes with 334 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2221,18 +2221,46 @@ second build must write the same mapping file, or the release stops. See
   each of two forms, the picker, the limits, the photo view and **Save a
   copy** (`ItemFormPhotosTest`); the licences (`LicencesTest`); what the
   screens write and TalkBack
-  reads, also in German (`ShelfFormatTest`); and the words of each snackbar
-  and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
+  reads, also in German (`ShelfFormatTest`); the words of each snackbar
+  and of a photo that cannot be opened (`ShelfMessagesTest`); and what
+  Shelf gives the shared rows about the keys, with the move of the file
+  keys that goes on when they are read (`ShelfKeysTest`). They use a
   database in memory, but for `ShelfDatabaseTest`. Each waits for the state
   it expects.
-- `app/shelf` has eight test classes:
+  - The tests of backup and restore use real keys from `SoftwareKeysApp`,
+    on phones of their own with Shelf's real services (`ShelfPhone`).
+  - `ShelfBackupContentTest` checks the bytes of the spec's example and
+    of the wiped forms, texts, numbers and keys at their limits, more
+    records than a backup reads at a time, an item whose place is not on
+    the phone, a photo whose item is not on the phone, which is left out,
+    a deleted record that is not wiped, which stops a backup, also one
+    that is deleted right before the records are read, the newest edit
+    that wins, a photo that cannot move in, the sweep after a restore, a
+    restore that the storage refuses, and every value, length and rule
+    that a restore refuses.
+  - `PhotosLookTest`, as Meals': the check of every photo before a backup,
+    which waits while Shelf is locked or away, and what a restore does with
+    a photo that is damaged here, in the backup, or in both.
+  - `TwoPhonesBackupTest`: two phones change the same places, items and
+    photos in a random order and restore each other's backups. After each
+    restore, every record is there once, with its newest edit, as the test
+    works it out itself, and every photo opens.
+  - `ShelfBackupTest` goes through the shared steps of `core/backup`: what
+    a backup counts, the wipe that comes first, also refused or with an
+    Undo still open, the keys of photos made before the recovery key, a
+    restore from another phone, one that the storage refuses, the sweep
+    that is part of a restore, also refused, the files that Shelf does not
+    take, what a start finds of a stopped restore, and the file picker,
+    which opens only once the keys were read.
+- `app/shelf` has eleven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Meals'. It also locks
     the app over the form, new and to edit, its dialog "Place" and the
     dialog of a new place over it, the question before a changed form
     closes, the dialogs and the menu of a place, the photo view and its
-    menu, the progress dialog of **Save a copy**, held open by the test, a
-    snackbar on the sheet, Licences with the notice of a part, and the
-    questions about a damaged file.
+    menu, the progress dialog of **Save a copy** and of a backup, held
+    open by the test, the dialogs of backup and restore, a snackbar on the
+    sheet, Licences with the notice of a part, and the questions about a
+    damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `ShelfActivityTest`: the Undo of the snackbar ends when Shelf leaves
     the screen, and the deleted item is wiped, but a turn of the phone
@@ -2263,12 +2291,27 @@ second build must write the same mapping file, or the release stops. See
     sheet. When an item or a place is deleted elsewhere, its form or its
     question goes. It also checks that the keyboard is asked not to learn
     any field.
+  - `ShelfSettingsTest`: the order of the sections, and the rows "Recovery
+    key" and "App lock", what each says and opens, and the dialog for the
+    moment the recovery key is first needed for the app lock.
+  - `ShelfBackupScreensTest`: the section "Backup", which shows only once
+    the keys were read, a backup and a restore through the file picker,
+    with the words that count the items and photos, the check of the
+    photos, photos left out of a backup, one that a restore could not move
+    in and that the same backup brings later, a wipe that the storage
+    refuses, the items with their photos after a restore, and the dialog
+    for the moment the recovery key is first needed, which goes on to the
+    file picker.
+  - `BackupScreenshotTest`: the screenshots of every dialog of a backup
+    and a restore.
   - `ShelfScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also with nothing yet, when the database
     cannot be read or refuses a save, with every wrong field, with a photo
     not on this phone, being made, not read or not kept after a stop, with
     the snackbars on the screen and on the sheet, with the questions about
-    a damaged, a lost and an empty file, and with the Licences list and a
+    a damaged, a lost and an empty file, in Settings with a recovery key
+    that is set up, not set up, not finished or not readable and with an
+    app lock that needs a repair, and with the Licences list and a
     notice. Each screen and form is
     captured to its end. An image waits until the database and the
     services are idle, so each photo is decoded.
@@ -2624,7 +2667,8 @@ refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
 `feature/budget`, `app/budget`, `feature/meals`, `app/meals`,
-`feature/trades` and `app/trades` write and read backups through it.
+`feature/trades`, `app/trades`, `feature/shelf` and `app/shelf` write and
+read backups through it.
 
 ### Tests that wait for a background thread
 

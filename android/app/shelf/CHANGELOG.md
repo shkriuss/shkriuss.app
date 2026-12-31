@@ -24,11 +24,27 @@ Not released yet.
   Android's photo picker. A tap on a photo shows it large, with zoom and
   **Save a copy**. Photos are made, encrypted, read and copied with the
   code that Meals uses.
-- **Settings** says how much room the photos take, and has the version and
-  **Licences**: the parts made by others that Shelf contains, each with
-  its notice and its licence.
+- **Settings** says how much room the photos take, and has backup and
+  restore, the recovery key, the app lock, the version, and **Licences**:
+  the parts made by others that Shelf contains, each with its notice and
+  its licence.
+- **Make a backup** writes one encrypted file with every item, place and
+  photo to the place you pick, and reads it again to check it. Shelf first
+  checks every photo, and says how many are missing or damaged and so not
+  in the backup. What you deleted before is wiped first, so the new backup
+  does not hold it.
+- **Restore a backup** checks the whole file, says when it was made and
+  how many items and photos it holds, and asks. Of each record the newer
+  edit stays, so nothing is lost and nothing is there twice, also when you
+  restore the same file again. If the file is damaged or there is no room
+  for it, nothing changes. A photo that is missing on the phone, or that
+  Shelf found damaged, comes back from the backup.
+- The **recovery key** comes when it is first needed: for a backup, a
+  restore or the **app lock**. One made in another app of the suite works
+  here too. The keys of the photos you already have are then moved to it,
+  so your backups open on another phone.
 - If the file with the items is damaged or gone, Shelf says so, and asks
-  before it starts empty.
+  before it starts empty. Then you can restore your latest backup.
 - TalkBack reads each item and each place as one item: "Folding chair,
   Storage room, Box 3, top shelf, 2 pieces".
 - Everything Shelf stores is on the phone: places, items and the records
@@ -39,14 +55,13 @@ Not released yet.
   was deleted is wiped, and the files of the photos are removed. At every
   start Shelf wipes what a stop left.
 - Every screen, sheet, dialog and menu of Shelf is behind the app lock,
-  and a test checks it for each. The recovery key, the app lock, backup
-  and sync have no place in Settings yet.
+  and a test checks it for each. Shelf does not sync yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#shelf-appshkriussshelf)).
   No camera permission, no network, no notifications, no storage.
 - No other app can reach any part of Shelf but its screen, the two parts
   of the handover between apps and the courier provider of sync. The
-  handover gives nothing, since Shelf keeps no recovery key yet, and the
-  courier provider answers nothing until Shelf syncs. The camera provider
-  is not exported, and opens only the file of a photo that Shelf waits
-  for.
+  handover gives another app of the suite its keys only when you allow it
+  on Shelf's screen, and the courier provider answers nothing until Shelf
+  syncs. The camera provider is not exported, and opens only the file of a
+  photo that Shelf waits for.

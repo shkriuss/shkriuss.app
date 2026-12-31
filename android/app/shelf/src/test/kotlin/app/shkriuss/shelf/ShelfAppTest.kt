@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -50,16 +51,16 @@ class ShelfAppTest {
         started = app
         val jobs = app.shelf.scope.coroutineContext.job
         val before = jobs.children.toSet()
-        // Only the start's own job. The key move waits for as long as the app lives, and with a damaged or lost database the
+        // Only the start's own jobs. The key move waits for as long as the app lives, and with a damaged or lost database the
         // sweep leaves a job behind that cuts the write-ahead file again after 1, 5 and 30 seconds. While this turn lasts,
-        // the sweep waits, so the start's job is there and the other one is not.
+        // the sweep waits, so the start's jobs are there and the other one is not.
         val ofTheStart = runBlocking {
             app.shelf.snackbars.inTurn {
                 instrumentation.callApplicationOnCreate(app)
-                (jobs.children.toSet() - before).single()
+                (jobs.children.toSet() - before).toList()
             }
         }
-        runBlocking { withTimeout(60_000) { ofTheStart.join() } }
+        runBlocking { withTimeout(60_000) { ofTheStart.joinAll() } }
         return app
     }
 
