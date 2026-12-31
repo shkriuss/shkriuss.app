@@ -2101,7 +2101,8 @@ second build must write the same mapping file, or the release stops. See
   - `TradesActivityTest`: the Undo of the snackbar ends when Trades leaves
     the screen, and the deleted trade is wiped, but a turn of the phone
     keeps it; the year and the phone's region are right at once when
-    Trades comes back.
+    Trades comes back; what another app sends along when it starts Trades
+    opens nothing and does not close Trades.
   - `TradesManifestTest` names everything Trades' merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Trades' screen, with the launcher's intent filter and no
@@ -2120,7 +2121,8 @@ second build must write the same mapping file, or the release stops. See
     not come, Results with its years, and the settings currency. It
     checks the words of a trade, a delete and a currency that the disk
     refuses, a form swiped away while its Save still writes, a form on a
-    phone that is turned, and that two quick presses open one form. When a trade or a buy is deleted
+    phone that is turned, a form and an open trade that come back after
+    Android stopped Trades, and that two quick presses open one form. When a trade or a buy is deleted
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,

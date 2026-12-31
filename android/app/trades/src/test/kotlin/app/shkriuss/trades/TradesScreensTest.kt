@@ -1,6 +1,7 @@
 package app.shkriuss.trades
 
 import android.app.Application
+import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -55,6 +56,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -497,6 +499,28 @@ class TradesScreensTest {
         compose.waitForGone(field(words(R.string.trades_quantity)))
         // And the trade is still open.
         compose.waitFor(rowMatcher("Bought 0.5 "))
+    }
+
+    /** Android stops Trades in the background, and brings it back later with its saved state alone. */
+    @Test
+    fun aFormAndTheOpenTradeComeBackAfterAStop() {
+        seed { newTrade("BTC", buy("0.5", "61250.75")) }
+        use24HourClock()
+        val state = Bundle()
+        Robolectric.buildActivity(TradesActivity::class.java).setup().use { first ->
+            compose.openTrade("BTC")
+            compose.openNewFill()
+            type(R.string.trades_quantity, "0.25")
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(TradesActivity::class.java).setup(state).use {
+            compose.waitFor(field(words(R.string.trades_quantity)) and hasText("0.25", substring = true))
+            compose.tap(R.string.trades_cancel)
+            compose.waitForGone(field(words(R.string.trades_quantity)))
+            compose.waitFor(rowMatcher("Bought 0.5 "))
+        }
     }
 
     // The form of a trade.

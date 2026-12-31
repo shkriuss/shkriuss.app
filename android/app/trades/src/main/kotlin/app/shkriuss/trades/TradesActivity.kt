@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.trades.tradesServices
@@ -22,9 +25,20 @@ import app.shkriuss.feature.trades.ui.TradesScreens
  * region again. When it leaves the screen, the Undo of the snackbar ends
  * (docs/apps/trades/spec.md, "Deleting and the wipe", point 4), but not
  * when it is only made again for a turn of the phone.
+ *
+ * Any app can start it, and it reads nothing of the intent that did.
  */
 class TradesActivity : ComponentActivity() {
     private lateinit var models: TradesModels
+
+    /**
+     * What a ViewModel gets when it is made, without the extras of the
+     * intent. AndroidX puts them where a `SavedStateHandle` starts from, so
+     * another app could open a form with its own words in it, or close
+     * Trades with a value of the wrong kind.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).also { it[DEFAULT_ARGS_KEY] = Bundle() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
