@@ -61,8 +61,8 @@ import app.shkriuss.feature.repairs.TextLimits
 import app.shkriuss.feature.repairs.TextProblem
 import java.time.LocalDate
 
-/** The open form, and what stands around its fields. */
-private class ShownForm(val form: EntryForm, val around: EntryFormScreen)
+/** The open form, and what stands around its fields. A data class: the sheet draws again only if one of the two changed. */
+private data class ShownForm(val form: EntryForm, val around: EntryFormScreen)
 
 /**
  * The entry form, a bottom sheet over the screen that opened it, at every
@@ -236,18 +236,16 @@ private fun NextOneFields(form: EntryForm, canAdd: Boolean, model: EntryFormView
         ShkTextButton(text = stringResource(R.string.repairs_add_next_one), onClick = model::addNext, enabled = canAdd)
         return
     }
-    val day = format.formDate(next.day)
-    val time = format.time(next.minute)
     FieldItem(
         name = stringResource(R.string.repairs_next_day),
-        value = day,
-        spoken = stringResource(R.string.repairs_next_day_spoken, day),
+        value = format.formDate(next.day),
+        spokenName = stringResource(R.string.repairs_next_day_spoken),
         onClick = { onOpen(FormPart.NEXT_DAY) },
     )
     FieldItem(
         name = stringResource(R.string.repairs_next_time),
-        value = time,
-        spoken = stringResource(R.string.repairs_next_time_spoken, time),
+        value = format.time(next.minute),
+        spokenName = stringResource(R.string.repairs_next_time_spoken),
         onClick = { onOpen(FormPart.NEXT_TIME) },
     )
     if (form.problems.nextHasPassed) ShkErrorLine(stringResource(R.string.repairs_time_has_passed))
@@ -382,9 +380,10 @@ internal fun DiscardDialog(model: EntryFormViewModel) {
     )
 }
 
-/** One field of the form with its [value] under its [name]. TalkBack reads both, [spoken]: "Date, Thu, 24 Dec 2026". */
+/** One field of the form with its [value] under its [name]. TalkBack reads both: "Date, Thu, 24 Dec 2026". It names the field [spokenName]. */
 @Composable
-private fun FieldItem(name: String, value: String, onClick: () -> Unit, spoken: String = stringResource(R.string.repairs_spoken_parts, name, value)) {
+private fun FieldItem(name: String, value: String, onClick: () -> Unit, spokenName: String = name) {
+    val spoken = stringResource(R.string.repairs_spoken_parts, spokenName, value)
     ShkListItem(
         headline = name,
         supportingText = value,
