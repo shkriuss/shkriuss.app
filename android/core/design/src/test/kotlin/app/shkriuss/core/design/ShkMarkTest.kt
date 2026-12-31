@@ -2,6 +2,7 @@ package app.shkriuss.core.design
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasText
@@ -105,9 +106,11 @@ class ShkMarkTest(private val fontScale: Float) {
                 }
             }
         }
+        val dimmed = LightShkColors.markBlue.copy(alpha = DisabledContentAlpha).compositeOver(LightShkColors.background)
         listOf(NAME, OTHER).forEach { name ->
-            val row = compose.onNode(hasText(name)).fetchSemanticsNode()
-            assertNull("The mark of $name is at full strength", compose.drawnIn(row.boundsInRoot).boxOf(LightShkColors.markBlue))
+            val drawn = compose.drawnIn(compose.onNode(hasText(name)).fetchSemanticsNode().boundsInRoot)
+            assertNull("The mark of $name is at full strength", drawn.boxOf(LightShkColors.markBlue))
+            assertNotNull("$name shows no mark", drawn.boxOf(dimmed))
         }
     }
 

@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -51,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
  * - the ring, the fill, the dots, the "+" and the line are drawn on their
  *   days only, and inside them,
  * - the names of the weekdays are short, or one letter where they don't
- *   fit.
+ *   fit, and stand over their own days, also in weeks that begin with Sunday.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -228,6 +230,13 @@ class ShkMonthGridTest(private val fontScale: Float) {
         assertEquals(if (fontScale == 1f) short else listOf("L", "M", "M", "J", "V", "S", "D"), weekdaysInTheirColumns())
     }
 
+    @Test
+    fun aWeekThatBeginsWithSundayHasItsNameFirst() {
+        show(startsWith = DayOfWeek.SUNDAY)
+        assertEquals("2026-02-22", words(days().first()))
+        assertEquals(listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), weekdaysInTheirColumns())
+    }
+
     /** The names that show, from the first column to the last. Each is inside its own, clear of the next. */
     private fun weekdaysInTheirColumns(): List<String> {
         val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
@@ -247,12 +256,12 @@ class ShkMonthGridTest(private val fontScale: Float) {
 
     private fun text(node: SemanticsNode): String = node.config[SemanticsProperties.Text].single().text
 
-    private fun show(width: Dp = 412.dp, onChoose: (LocalDate) -> Unit = {}) {
+    private fun show(width: Dp = 412.dp, startsWith: DayOfWeek = DayOfWeek.MONDAY, onChoose: (LocalDate) -> Unit = {}) {
         compose.setContent {
             ShkTheme(darkTheme = false) {
                 // A screen of this width, with the margin of a narrow one.
                 Box(Modifier.requiredWidth(width).padding(horizontal = ShkSpacing.ScreenMargin)) {
-                    ShkMonthGrid(weeks = march(LocalDate.parse(CHOSEN)), onChoose = onChoose)
+                    ShkMonthGrid(weeks = march(LocalDate.parse(CHOSEN), startsWith), onChoose = onChoose)
                 }
             }
         }
@@ -309,9 +318,14 @@ class ShkMonthGridTest(private val fontScale: Float) {
         /** The first days of the weeks of March 2026, from Monday 23 February. */
         private val MARCH = (0L..5L).map { LocalDate.of(2026, 2, 23).plusWeeks(it) }
 
-        /** March 2026. The words of a day are its date, so a test can name it. The last day is turned off. */
-        private fun march(chosen: LocalDate): List<List<ShkMonthDay>> = MARCH.map { monday ->
-            (0L..6L).map { monday.plusDays(it) }.map { day ->
+        /**
+         * March 2026, in weeks that begin with [startsWith]. The words of a
+         * day are its date, so a test can name it. Sunday 5 April is turned
+         * off.
+         */
+        private fun march(chosen: LocalDate, startsWith: DayOfWeek = DayOfWeek.MONDAY): List<List<ShkMonthDay>> = MARCH.map { monday ->
+            val first = monday.with(TemporalAdjusters.previousOrSame(startsWith))
+            (0L..6L).map { first.plusDays(it) }.map { day ->
                 ShkMonthDay(
                     day = day,
                     spoken = "$day",
