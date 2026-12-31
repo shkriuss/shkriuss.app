@@ -169,11 +169,12 @@ A bottom sheet at every width, "New item" or "Edit item":
 1. **Name**: one line. The keyboard does not open by itself, so a photo
    can come first.
 2. **Place**: the name, or "No place". A tap opens a dialog, "Place",
-   with No place and each shown place, by name, as a `ShkRadioGroup`. A
-   tap on one chooses it and closes the dialog. Its buttons are **New
-   place**, which opens the place dialog and chooses the new place once
-   it is saved, and **Cancel**. A place made there stays, also when the
-   form is cancelled.
+   with No place and each shown place, by name. A tap on one chooses it
+   and closes the dialog. The dialog is a list that builds only the rows
+   in view, takes at most half the height of the window, and opens with
+   the chosen place in view. Its buttons are **New place**, which opens
+   the place dialog and chooses the new place once it is saved, and
+   **Cancel**. A place made there stays, also when the form is cancelled.
 3. **Exact spot**: one line, optional. Under it "Such as Box 3, top
    shelf"; an error takes the place of these words. Choosing another
    place keeps the spot as it is typed.
@@ -653,8 +654,7 @@ The rest exists too, as Meals uses it: the writes of `core/data`, the
 streams of `core/sync-client`, the progress of `core/backup`,
 `FileCrypto`, and
 `ShkListItem`, `ShkBottomSheet` with its snackbar, `ShkProgressCircle`,
-`ShkRadioGroup`, `ShkListDetailScaffold` and `ShkTextField` in
-`core/design`.
+`ShkListDetailScaffold` and `ShkTextField` in `core/design`.
 
 ## Out of scope for version 1
 
@@ -753,9 +753,3 @@ Choices this page made without a decision by the owner on that point.
    ([Meals](../meals/spec.md#open), points 3, 4 and 6).
 6. **A damaged stream of the right length**, **a new recovery key** and
    **a backup that Android stops**, as Notes' open items 7, 9 and 3.
-7. **The Place dialog with many places.** It builds a row for every
-   place each time it opens, and it opens at the top, where the chosen
-   place can be out of view. Tasks and Budget do the same, with at most
-   100 rows. 500 rows are not measured. The build settles it, for
-   example with a list that builds only the rows in view. No format
-   depends on it.

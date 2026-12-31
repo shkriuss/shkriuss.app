@@ -708,8 +708,8 @@ and device-to-device transfer are turned off.
 
 Two permissions, from `core/security`, for the recovery key screens and
 the app lock. No notifications, no alarms, no network and no storage
-permission. As in Meals, photos are to come in through the system camera
-and the photo picker, so Shelf has no camera permission, and must never
+permission. As in Meals, photos come in through the system camera and
+the photo picker, so Shelf has no camera permission, and must never
 declare it: Android refuses the system camera to an app that declares
 that permission without holding it
 ([spec.md](../apps/shelf/spec.md#permissions)).
@@ -739,9 +739,8 @@ authority `app.shkriuss.shelf.camera`, is not exported and has
 `grantUriPermissions`. It is the one of
 [Meals](#meals-appshkriussmeals), with the same code: it opens nothing
 but Shelf's capture files, only for the camera app that Shelf started, and
-only while this run of Shelf waits for it. No screen of Shelf starts the
-camera yet, so it opens nothing today. `ShelfManifestTest` checks that it
-is not exported, grants addresses, and has no intent filter and no
+only while this run of Shelf waits for it. `ShelfManifestTest` checks that
+it is not exported, grants addresses, and has no intent filter and no
 permission. `CameraProviderTest` checks what it opens and refuses.
 
 Other components that libraries add, none of them a permission:
@@ -777,7 +776,9 @@ Other components that libraries add, none of them a permission:
   the status provider and the courier provider are the only exported
   parts of Shelf's merged manifest, and unless the three parts of the
   suite have no permission. `ShelfActivity` has no intent filter but the
-  launcher's.
+  launcher's. It reads nothing of the intent that starts it: what another
+  app sends along opens no form and no place, and does not close Shelf.
+  `ShelfActivityTest` checks it.
 
 Shelf stores its data in its own database and its photos in its
 no-backup files folder. Its backup is to be the backup file of the suite
