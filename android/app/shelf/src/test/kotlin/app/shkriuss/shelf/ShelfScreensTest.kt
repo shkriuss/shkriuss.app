@@ -885,9 +885,6 @@ class ShelfScreensTest {
         compose.waitFor(rowMatcher("Folding chair, "))
     }
 
-    // The keyboard.
-
-    /** What is typed is the user's own: the keyboard is asked not to learn it, and may still suggest. A form is a sheet and the place dialog a window of its own. */
     @Test
     fun licencesListsEveryPartByNameAndATapShowsItsNoticeAndItsLicence() {
         start()
@@ -933,6 +930,9 @@ class ShelfScreensTest {
         compose.waitForText(words(DesignR.string.shk_licences_intro, "Shelf"))
     }
 
+    // The keyboard.
+
+    /** What is typed is the user's own: the keyboard is asked not to learn it, and may still suggest. A form is a sheet and the place dialog a window of its own. */
     @Test
     fun theKeyboardIsAskedNotToLearnWhatIsTyped() {
         start()
