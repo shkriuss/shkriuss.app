@@ -125,17 +125,6 @@
     <!-- In a dialog of core/backup, under the title of a backup that was not written: the wipe of what was deleted failed first. -->
     <string name="budget_backup_not_wiped_text">Budget could not finish deleting some entries or categories first. Try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="budget_section_security">Security</string>
-    <string name="budget_recovery_key">Recovery key</string>
-    <string name="budget_recovery_key_not_set_up">Not set up</string>
-    <string name="budget_recovery_key_unfinished">Setup not finished</string>
-    <string name="budget_recovery_key_set_up">Set up</string>
-    <string name="budget_app_lock">App lock</string>
-    <string name="budget_app_lock_off">Off</string>
-    <string name="budget_app_lock_on">On</string>
-    <string name="budget_app_lock_needs_repair">Needs repair</string>
-
     <!-- The snackbars. -->
     <string name="budget_entry_deleted">Entry deleted</string>
     <string name="budget_category_deleted">Category deleted</string>

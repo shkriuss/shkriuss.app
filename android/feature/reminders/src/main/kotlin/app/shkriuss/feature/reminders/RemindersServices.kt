@@ -11,6 +11,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
@@ -119,8 +121,12 @@ class RemindersServices(
         work,
     )
 
-    /** What Settings shows about the recovery key and the app lock. */
-    val keys: RemindersKeys = RemindersKeys(crypto, backups, work)
+    /**
+     * What Settings shows about the recovery key and the app lock. A pending
+     * move of the file keys ends whenever they are read, because Reminders
+     * stores no files.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { backups.finishPendingFileKeyMove() })
 
     /**
      * Sync in Reminders: its state in the `sync_` tables of [database], its

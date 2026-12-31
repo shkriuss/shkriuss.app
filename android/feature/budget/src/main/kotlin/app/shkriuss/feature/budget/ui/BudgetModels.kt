@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.money.CurrencyDialogViewModel
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.budget.BudgetNow
 import app.shkriuss.feature.budget.BudgetServices
@@ -16,7 +17,6 @@ import app.shkriuss.feature.budget.CategoryViewModel
 import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.EntriesViewModel
 import app.shkriuss.feature.budget.EntryFormViewModel
-import app.shkriuss.feature.budget.KeysViewModel
 import app.shkriuss.feature.budget.LimitDialogViewModel
 import app.shkriuss.feature.budget.MonthViewModel
 import app.shkriuss.feature.budget.SettingsViewModel

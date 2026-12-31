@@ -115,19 +115,6 @@
     <!-- After the text of a restore that ended. -->
     <string name="meals_restored_photos_left_text">Some photos could not be moved in. Restore the same backup again to bring them.</string>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="meals_section_security">Security</string>
-    <string name="meals_recovery_key">Recovery key</string>
-    <string name="meals_recovery_key_not_set_up">Not set up</string>
-    <string name="meals_recovery_key_unfinished">Setup not finished</string>
-    <string name="meals_recovery_key_set_up">Set up</string>
-    <!-- Android could not read the key file just now. A tap on the row opens the screen that says what to do. -->
-    <string name="meals_recovery_key_not_read">Could not be read now</string>
-    <string name="meals_app_lock">App lock</string>
-    <string name="meals_app_lock_off">Off</string>
-    <string name="meals_app_lock_on">On</string>
-    <string name="meals_app_lock_needs_repair">Needs repair</string>
-
     <!-- Sizes, in steps of 1,000, as Android shows them. -->
     <string name="meals_size_b">%1$s B</string>
     <string name="meals_size_kb">%1$s kB</string>

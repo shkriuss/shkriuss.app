@@ -27,6 +27,7 @@ import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
@@ -88,7 +89,7 @@ class BackupFlowTest {
     private lateinit var app: FakeApp
     private lateinit var model: BackupViewModel
     private lateinit var firstNeed: RecoveryKeyFirstNeedState
-    private var note by mutableStateOf<BackupNote?>(null)
+    private var recoveryKey by mutableStateOf(RecoveryKeyLine.SET_UP)
 
     /** How often the app read its keys for [model], and how often it was told to go on with sync. */
     private var keyReads = 0
@@ -115,7 +116,7 @@ class BackupFlowTest {
         compose.setContent {
             WithLists {
                 firstNeed = rememberRecoveryKeyFirstNeedState()
-                Column { BackupSectionContent(note, firstNeed) }
+                Column { BackupSectionContent(recoveryKey, firstNeed) }
                 BackupFlow(model, firstNeed, words, goOnWithSync = { syncs++ })
             }
         }
@@ -148,12 +149,29 @@ class BackupFlowTest {
     @Test
     fun theNoteIsTextAndTheRowsStayEnabledUnderIt() {
         show()
-        listOf(BackupNote.NO_RECOVERY_KEY to NO_KEY, BackupNote.SETUP_NOT_FINISHED to UNFINISHED).forEach { (now, words) ->
-            note = now
+        listOf(RecoveryKeyLine.NOT_SET_UP to NO_KEY, RecoveryKeyLine.UNFINISHED to UNFINISHED).forEach { (now, words) ->
+            recoveryKey = now
             compose.waitForIdle()
 
             compose.onNode(hasText(words)).assert(!hasClickAction())
             compose.onAllNodes(hasText(NO_KEY) or hasText(UNFINISHED)).assertCountEquals(1)
+            compose.onAllNodes(hasClickAction() and isEnabled()).assertCountEquals(2)
+        }
+    }
+
+    /** An app that has its recovery key is never told that it has none, also while nobody can tell. */
+    @Test
+    fun noNoteShowsWithARecoveryKeyOrWhileItCannotBeRead() {
+        show()
+        listOf(RecoveryKeyLine.SET_UP, RecoveryKeyLine.NOT_READ).forEach { now ->
+            recoveryKey = RecoveryKeyLine.NOT_SET_UP
+            compose.waitForIdle()
+            compose.onNode(hasText(NO_KEY)).assertExists()
+
+            recoveryKey = now
+            compose.waitForIdle()
+
+            compose.onAllNodes(hasText(NO_KEY) or hasText(UNFINISHED)).assertCountEquals(0)
             compose.onAllNodes(hasClickAction() and isEnabled()).assertCountEquals(2)
         }
     }

@@ -14,8 +14,7 @@ dependencies {
     // core/data, so the module shows core/data to the app.
     api(project(":core:data"))
     // AppName, the name of the app in keys and backups
-    // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it,
-    // and BudgetKeys reads the recovery key and the app lock through it.
+    // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it.
     implementation(project(":core:crypto"))
     // Backup and restore: the shared steps, dialogs and words, which Budget
     // gives its records and its wipe (BudgetBackupContent, BudgetBackup).

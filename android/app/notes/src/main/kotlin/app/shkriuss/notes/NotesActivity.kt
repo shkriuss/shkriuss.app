@@ -5,8 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.security.AppLockGate
-import app.shkriuss.core.security.DamagedFileGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.notes.notesServices
 import app.shkriuss.feature.notes.ui.NotesDamagedFile
 import app.shkriuss.feature.notes.ui.NotesModels
@@ -15,7 +14,7 @@ import app.shkriuss.feature.notes.ui.NotesScreens
 /**
  * The one activity of Notes (docs/apps/notes/spec.md, "As in Water and
  * Tasks", navigation). All of its content, with every dialog and menu, is
- * inside [AppLockGate], inside [ShkTheme]: while the app is locked,
+ * inside [DataAppGate], inside [ShkTheme]: while the app is locked,
  * nothing of it is drawn. `EveryScreenIsBehindTheAppLockTest` checks it.
  *
  * It tells `NotesServices` when it is on the screen, because a picked file
@@ -33,9 +32,7 @@ class NotesActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate {
-                    DamagedFileGate(notesServices.databaseFile, NotesDamagedFile) { NotesScreens(models, versionName) }
-                }
+                DataAppGate(notesServices.databaseFile, NotesDamagedFile) { NotesScreens(models, versionName) }
             }
         }
     }

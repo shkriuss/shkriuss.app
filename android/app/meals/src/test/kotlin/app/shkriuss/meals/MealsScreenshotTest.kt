@@ -23,6 +23,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.sync.CourierCall
@@ -58,7 +59,6 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
-import app.shkriuss.feature.meals.KeysViewModel
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.R

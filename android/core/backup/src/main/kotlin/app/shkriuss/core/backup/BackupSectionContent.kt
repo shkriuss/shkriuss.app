@@ -11,22 +11,15 @@ import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.RecoveryKeyNeed
-
-/** The note at the top of the section "Backup", while the app has no recovery key (docs/apps/water/spec.md, "What Settings shows before it"). */
-enum class BackupNote {
-    /** The app has no recovery key: the user sets it up with the first backup. */
-    NO_RECOVERY_KEY,
-
-    /** A setup of the recovery key stopped half way. */
-    SETUP_NOT_FINISHED,
-}
 
 /**
  * The section "Backup" of an app's Settings (docs/apps/water/spec.md,
- * "Settings screen"), the same in every app that uses [BackupFlow]:
- * [note], if the app has no recovery key yet, and the rows **Make a
- * backup** and **Restore a backup**.
+ * "Settings screen"), the same in every app that uses [BackupFlow]: a
+ * note, while [recoveryKey] says that the app has no recovery key or that
+ * its setup stopped half way, and the rows **Make a backup** and **Restore
+ * a backup**.
  *
  * Both need the recovery key. Each starts [firstNeed] with what it is for:
  * with the key there, [BackupFlow] goes on at once; without it, the dialog
@@ -36,17 +29,17 @@ enum class BackupNote {
  * note could show for a moment in an app that has its recovery key.
  */
 @Composable
-fun ColumnScope.BackupSectionContent(note: BackupNote?, firstNeed: RecoveryKeyFirstNeedState) {
+fun ColumnScope.BackupSectionContent(recoveryKey: RecoveryKeyLine, firstNeed: RecoveryKeyFirstNeedState) {
     ShkSectionHeader(stringResource(R.string.backup_section))
+    val note = when (recoveryKey) {
+        RecoveryKeyLine.NOT_SET_UP -> R.string.backup_note_no_key
+        RecoveryKeyLine.UNFINISHED -> R.string.backup_note_unfinished
+        RecoveryKeyLine.SET_UP, RecoveryKeyLine.NOT_READ -> null
+    }
     if (note != null) {
         // Text, not a button.
         ShkText(
-            text = stringResource(
-                when (note) {
-                    BackupNote.NO_RECOVERY_KEY -> R.string.backup_note_no_key
-                    BackupNote.SETUP_NOT_FINISHED -> R.string.backup_note_unfinished
-                },
-            ),
+            text = stringResource(note),
             color = ShkTheme.colors.textSecondary,
             modifier = Modifier.padding(bottom = ShkSpacing.Small),
         )

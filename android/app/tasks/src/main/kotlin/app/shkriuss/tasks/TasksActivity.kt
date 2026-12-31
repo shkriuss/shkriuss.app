@@ -6,8 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.security.AppLockGate
-import app.shkriuss.core.security.DamagedFileGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.tasks.tasksServices
 import app.shkriuss.feature.tasks.ui.TasksDamagedFile
 import app.shkriuss.feature.tasks.ui.TasksModels
@@ -16,7 +15,7 @@ import app.shkriuss.feature.tasks.ui.TasksScreens
 /**
  * The one activity of Tasks (docs/apps/tasks/spec.md, "As in Water and
  * Reminders", navigation). All of its content, with every sheet and
- * dialog, is inside [AppLockGate], inside [ShkTheme]: while the app is
+ * dialog, is inside [DataAppGate], inside [ShkTheme]: while the app is
  * locked, nothing of it is drawn. `EveryScreenIsBehindTheAppLockTest`
  * checks it.
  *
@@ -40,9 +39,7 @@ class TasksActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate {
-                    DamagedFileGate(tasksServices.databaseFile, TasksDamagedFile) { TasksScreens(models, versionName) }
-                }
+                DataAppGate(tasksServices.databaseFile, TasksDamagedFile) { TasksScreens(models, versionName) }
             }
         }
     }

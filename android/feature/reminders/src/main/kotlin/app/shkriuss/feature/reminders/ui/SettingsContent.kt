@@ -11,10 +11,10 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.DamagedFileSection
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.reminders.KeysViewModel
 import app.shkriuss.feature.reminders.R
 
 /**

@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -45,7 +46,6 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
-import app.shkriuss.feature.reminders.KeysViewModel
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.Repeat

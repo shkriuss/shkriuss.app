@@ -248,6 +248,19 @@
     <string name="sec_first_need_finish_text">Setting up your recovery key did not finish.</string>
     <string name="sec_first_need_open_security">Open the security screen</string>
 
+    <!-- The section Security of an app's Settings. Each row shows its state under its name. -->
+    <string name="sec_settings_section">Security</string>
+    <string name="sec_settings_recovery_key">Recovery key</string>
+    <string name="sec_settings_recovery_key_not_set_up">Not set up</string>
+    <string name="sec_settings_recovery_key_unfinished">Setup not finished</string>
+    <string name="sec_settings_recovery_key_set_up">Set up</string>
+    <!-- Android could not read the key file just now. A tap on the row opens the screen that says what to do. -->
+    <string name="sec_settings_recovery_key_not_read">Could not be read now</string>
+    <string name="sec_settings_app_lock">App lock</string>
+    <string name="sec_settings_app_lock_off">Off</string>
+    <string name="sec_settings_app_lock_on">On</string>
+    <string name="sec_settings_app_lock_needs_repair">Needs repair</string>
+
     <!-- A keeper's handover screen, where another app asks for its keys (ADR 0041). -->
     <string name="sec_handover_title">Give %1$s its keys</string>
     <string name="sec_handover_working">Making the keys</string>

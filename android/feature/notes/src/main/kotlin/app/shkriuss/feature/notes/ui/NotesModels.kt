@@ -8,8 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
-import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NoteImages
 import app.shkriuss.feature.notes.NoteViewModel
 import app.shkriuss.feature.notes.NotesListViewModel

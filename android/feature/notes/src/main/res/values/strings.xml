@@ -178,17 +178,6 @@
     <!-- After the text of a restore that ended. -->
     <string name="notes_restored_files_left_text">Some files could not be moved in. Restore the same backup again to bring them.</string>
 
-    <!-- Security, in Settings. Each row shows its state under its name. -->
-    <string name="notes_section_security">Security</string>
-    <string name="notes_recovery_key">Recovery key</string>
-    <string name="notes_recovery_key_not_set_up">Not set up</string>
-    <string name="notes_recovery_key_unfinished">Setup not finished</string>
-    <string name="notes_recovery_key_set_up">Set up</string>
-    <string name="notes_app_lock">App lock</string>
-    <string name="notes_app_lock_off">Off</string>
-    <string name="notes_app_lock_on">On</string>
-    <string name="notes_app_lock_needs_repair">Needs repair</string>
-
     <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
     <string name="notes_damaged_title">The file with your notes is damaged</string>
     <string name="notes_damaged_body">Notes cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Notes.</string>

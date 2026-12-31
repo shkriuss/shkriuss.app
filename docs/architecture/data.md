@@ -576,7 +576,8 @@ No app of the suite does that (ADR 0051).
    end of an open transaction still reaches SQLite, which takes back what
    the transaction wrote.
 3. `DamagedFileGate` of `core/security` shows the question in place of
-   the app's screens, inside `AppLockGate`. The words and the steps are in
+   the app's screens, inside the app lock (`DataAppGate`). The words and
+   the steps are in
    [Water's specification](../apps/water/spec.md#a-damaged-file).
 4. **Try again** runs `PRAGMA integrity_check` on a connection that only
    reads. If SQLite finds nothing, the mark goes.

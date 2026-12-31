@@ -14,11 +14,11 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.DamagedFileSection
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.notes.FilesLine
-import app.shkriuss.feature.notes.KeysViewModel
 import app.shkriuss.feature.notes.NoteLimits
 import app.shkriuss.feature.notes.R
 import app.shkriuss.feature.notes.SettingsViewModel

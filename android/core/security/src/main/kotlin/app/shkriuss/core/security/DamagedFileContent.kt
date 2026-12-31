@@ -34,11 +34,9 @@ import kotlin.system.exitProcess
 /**
  * Shows an app's [content], or, while its database [file] is damaged, one
  * question in its place: **Try again** or **Start empty**. Every app with a
- * database puts its screens in it, inside [AppLockGate]:
- *
- * ```kotlin
- * AppLockGate { DamagedFileGate(services.databaseFile, WaterDamagedFile) { WaterScreens(models) } }
- * ```
+ * database has it around its screens through [DataAppGate], which puts it
+ * inside [AppLockGate]. Only that one draws it, so that no app can ask the
+ * question outside the app lock.
  *
  * So the question is behind the app lock as every other screen is, and no
  * screen of the app shows records that it could read only in part, or
@@ -47,7 +45,7 @@ import kotlin.system.exitProcess
  * the user chose (docs/architecture/data.md, "A damaged file").
  */
 @Composable
-fun DamagedFileGate(file: DatabaseFile, words: DamagedFileWords, content: @Composable () -> Unit) {
+internal fun DamagedFileGate(file: DatabaseFile, words: DamagedFileWords, content: @Composable () -> Unit) {
     val isDamaged by file.isDamaged.collectAsState()
     // Also while all is well: it reads what was put aside, so that the section of Settings is there when Settings opens.
     val model = damagedFileViewModel(file)

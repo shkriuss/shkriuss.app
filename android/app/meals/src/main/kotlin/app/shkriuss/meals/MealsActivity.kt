@@ -5,8 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.security.AppLockGate
-import app.shkriuss.core.security.DamagedFileGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.meals.mealsServices
 import app.shkriuss.feature.meals.ui.MealsDamagedFile
 import app.shkriuss.feature.meals.ui.MealsModels
@@ -16,7 +15,7 @@ import app.shkriuss.feature.meals.ui.MealsScreens
  * The one activity of Meals (docs/apps/meals/spec.md, "As in Water, Tasks
  * and Notes", navigation). All of its content, with every sheet, dialog
  * and menu, the photo view and the system screens it starts, is inside
- * [AppLockGate], inside [ShkTheme]: while the app is locked, nothing of it
+ * [DataAppGate], inside [ShkTheme]: while the app is locked, nothing of it
  * is drawn. `EveryScreenIsBehindTheAppLockTest` checks it. Each time Meals
  * comes to the front it reads the clock, so today is right at once, the
  * form reads the states of its photos again, and photos may be made from
@@ -34,9 +33,7 @@ class MealsActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate {
-                    DamagedFileGate(mealsServices.databaseFile, MealsDamagedFile) { MealsScreens(models, versionName) }
-                }
+                DataAppGate(mealsServices.databaseFile, MealsDamagedFile) { MealsScreens(models, versionName) }
             }
         }
     }

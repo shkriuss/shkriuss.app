@@ -19,6 +19,7 @@ import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -47,7 +48,6 @@ import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeTo
-import app.shkriuss.feature.water.KeysViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.WaterReminders
