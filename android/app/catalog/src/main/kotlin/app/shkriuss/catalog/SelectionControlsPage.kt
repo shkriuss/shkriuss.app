@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkCheckbox
+import app.shkriuss.core.design.ShkMark
 import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
 import app.shkriuss.core.design.ShkScreen
@@ -71,6 +72,7 @@ fun SelectionControlsPage(modifier: Modifier = Modifier) {
                     FixedRadioButton(R.string.sample_long_radio, selected = false)
                 },
                 ComponentState(R.string.state_try_radio) { RadioButtonsToTry() },
+                ComponentState(R.string.state_try_marks) { MarksToTry() },
             ),
         )
     }
@@ -132,6 +134,17 @@ private fun RadioButtonsToTry() {
     ShkRadioGroup {
         units.forEachIndexed { index, unit ->
             ShkRadioButton(text = stringResource(unit), selected = chosen == index, onClick = { chosen = index })
+        }
+    }
+}
+
+/** The eight marks, each beside its name, as the colour of a calendar is chosen. */
+@Composable
+private fun MarksToTry() {
+    var chosen by rememberSaveable { mutableStateOf(ShkMark.Teal) }
+    ShkRadioGroup {
+        ShkMark.entries.forEach { mark ->
+            ShkRadioButton(text = stringResource(mark.label), selected = chosen == mark, onClick = { chosen = mark }, mark = mark)
         }
     }
 }

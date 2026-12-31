@@ -15,7 +15,7 @@ import org.junit.Test
  * - text and secondary text on the selection fill of the text editor,
  *   the accent at [SelectionAlpha] over the background where the editor
  *   is drawn: at least 4.5:1,
- * - the outline on every background: at least 3:1,
+ * - the outline and the eight marks on every background: at least 3:1,
  * - the divider on every background: at least 1.5:1, and less than the
  *   outline. A divider is decorative, so WCAG asks no contrast of it; the
  *   floor keeps it visible on every surface, and the ceiling keeps it
@@ -57,6 +57,20 @@ class ShkColorsContrastTest {
     }
 
     @Test
+    fun everyMarkIsAtLeast3To1OnEveryBackground() {
+        assertEveryPairIsAtLeast(MIN_OUTLINE, MARKS.flatMap { mark -> BACKGROUNDS.map { background -> mark to background } })
+    }
+
+    @Test
+    fun everyMarkHasAColourOfItsOwn() {
+        THEMES.forEach { (theme, colors) ->
+            val shown = ShkMark.entries.map { colors.mark(it) }
+            assertEquals("$theme theme: two marks look the same", shown.size, shown.toSet().size)
+            assertEquals("$theme theme: each mark shows its own token", MARKS.map { it.of(colors) }, shown)
+        }
+    }
+
+    @Test
     fun everyDividerPairIsAtLeast1_5To1() {
         assertEveryPairIsAtLeast(MIN_DIVIDER, BACKGROUNDS.map { background -> DIVIDER to background })
     }
@@ -83,7 +97,7 @@ class ShkColorsContrastTest {
 
     @Test
     fun everyColourTokenIsInAGroup() {
-        val grouped = (TEXT + BACKGROUNDS + OUTLINE + DIVIDER + TEXT_ON_ACCENT + ACCENT).map { it.name }.toSet()
+        val grouped = (TEXT + BACKGROUNDS + MARKS + OUTLINE + DIVIDER + TEXT_ON_ACCENT + ACCENT).map { it.name }.toSet()
         assertEquals(
             "Put every colour token in a group in ShkColorsContrastTest, so its contrast is checked.",
             colourTokenNames(),
@@ -143,6 +157,18 @@ class ShkColorsContrastTest {
             Token("background") { it.background },
             Token("surface") { it.surface },
             Token("surfaceHigh") { it.surfaceHigh },
+        )
+
+        /** The colours of the marks, in the order of [ShkMark]. Never for text. */
+        val MARKS = listOf(
+            Token("markTeal") { it.markTeal },
+            Token("markBlue") { it.markBlue },
+            Token("markPurple") { it.markPurple },
+            Token("markPink") { it.markPink },
+            Token("markRed") { it.markRed },
+            Token("markOrange") { it.markOrange },
+            Token("markGreen") { it.markGreen },
+            Token("markGrey") { it.markGrey },
         )
 
         val OUTLINE = Token("outline") { it.outline }
