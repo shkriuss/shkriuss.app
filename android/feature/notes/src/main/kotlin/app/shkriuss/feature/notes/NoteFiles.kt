@@ -161,12 +161,18 @@ enum class CopyResult {
  * saving a copy"). A stream is checked segment by segment as it is read,
  * and is whole only when it has ended without an error. Nothing Notes
  * decrypts is written anywhere but into the document the user chose.
+ *
+ * A key is opened only while [fileKeysUsable] is true: while Notes is on
+ * the screen and the gate of the app lock is open. A read that comes to
+ * its turn later, as an image after the ones before it, waits until then
+ * (docs/security/crypto-design.md, "Keys in memory", point 5).
  */
 class FileReader(
     private val repository: NotesRepository,
     private val files: FileCrypto,
     /** True if a keyset file is damaged: then no file opens until the recovery key repairs it or the files are given up. */
     private val keysetIsDamaged: () -> Boolean,
+    private val fileKeysUsable: Flow<Boolean>,
     private val work: CoroutineContext,
     /** Opens the stream of the file with this `id` for reading. Tests pass one that fails. */
     private val openStream: (fileId: String) -> InputStream = repository.store::open,
@@ -247,9 +253,7 @@ class FileReader(
             !mayBeWhole && !isHere -> FileState.NOT_ON_PHONE
             !mayBeWhole || isFoundDamaged(file.id) -> FileState.DAMAGED
             else -> try {
-                val wrapped = repository.wrappedKeyOf(file.id) ?: return@withContext FileState.NOT_ON_PHONE
-                files.unwrap(file.id, wrapped)
-                FileState.READY
+                if (keyOf(file.id) == null) FileState.NOT_ON_PHONE else FileState.READY
             } catch (refused: BlobException) {
                 stateOf(refused.answer)
             }
@@ -265,8 +269,7 @@ class FileReader(
     suspend fun open(file: NoteFile): InputStream = openNoticing(file)
 
     private suspend fun openNoticing(file: NoteFile): Noticing = withContext(work) {
-        val wrapped = repository.wrappedKeyOf(file.id) ?: throw FileNotFoundException("The file is deleted")
-        val key = files.unwrap(file.id, wrapped)
+        val key = keyOf(file.id) ?: throw FileNotFoundException("The file is deleted")
         val replacedBefore = replacedSoFar(file.id)
         val input = openStream(file.id)
         val decrypting = try {
@@ -277,6 +280,20 @@ class FileReader(
             throw failed
         }
         Noticing(decrypting) { markDamaged(file.id, replacedBefore) }
+    }
+
+    /**
+     * The file key of the file [fileId], or null if the file is deleted. It
+     * waits until Notes may use the file keys, and asks again right before
+     * it opens the key.
+     */
+    private suspend fun keyOf(fileId: String): FileKey? {
+        while (true) {
+            fileKeysUsable.first { it }
+            val wrapped = repository.wrappedKeyOf(fileId) ?: return null
+            // Notes can leave the screen during the read. When it is back, the key may be sealed anew: it is read again.
+            if (fileKeysUsable.first()) return files.unwrap(fileId, wrapped)
+        }
     }
 
     /** How a read of a stream from its start to its end went ([readThrough]). */
@@ -306,7 +323,9 @@ class FileReader(
      * whatever a read before said: a fault of the storage can pass. When
      * the file's key cannot be used, for example because it was given up,
      * its stream is read as it is stored, so that one that cannot be read
-     * is found all the same.
+     * is found all the same. It does not wait for the keys as [open] does:
+     * `FilesLook` calls it only while they may be used, and stops it when
+     * that ends.
      */
     internal suspend fun readThrough(fileId: String, size: Long, read: (bytes: Long) -> Unit): ReadThrough = withContext(work) {
         val replacedBefore = replacedSoFar(fileId)

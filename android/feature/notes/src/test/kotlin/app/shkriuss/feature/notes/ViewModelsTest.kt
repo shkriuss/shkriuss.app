@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -73,7 +74,7 @@ class ViewModelsTest {
     private val adds: FileAdds by lazy {
         FileAdds(repository, crypto.files, MutableStateFlow(true), Mutex(), { problems += it }, { "File" }, scope, Dispatchers.IO, afterLastAdd = { snackbars.lookAgain(it) })
     }
-    private val reader by lazy { FileReader(repository, crypto.files, { false }, Dispatchers.IO) }
+    private val reader by lazy { FileReader(repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) }
 
     /** The pauses asked for, and the way to end the one that waits. */
     private val pauses = CopyOnWriteArrayList<Long>()
@@ -1630,6 +1631,44 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aDeleteThatWaitsForItsTurnGoesOnWhenTheScreenGoes() {
+        val id = phone.note("Trip", "Secret")
+        val store = ViewModelStore()
+        val note = ViewModelProvider.create(store, viewModelFactory { initializer { open(id) } })[NoteViewModel::class]
+        note.state.await { !it.loading }
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        // Other work holds the turn, so the delete waits for it.
+        val other = scope.launch { snackbars.inTurn { started.complete(Unit); release.await() } }
+        runBlocking { started.await() }
+
+        note.delete()
+        // Notes leaves the screen, and Android ends its activity.
+        snackbars.endUndo()
+        store.clear()
+        release.complete(Unit)
+        runBlocking { other.join() }
+
+        eventually { stored(id)?.let(NoteRules::isWiped) == true }
+        assertNull("No snackbar shows after the leave", snackbars.current.value)
+    }
+
+    @Test
+    fun aPinGoesOnWhenTheScreenGoesBeforeItsWorkStarts() {
+        val id = phone.note("Trip", "Plan")
+        val held = Held()
+        val store = ViewModelStore()
+        val screen = viewModelFactory { initializer { NoteViewModel(repository, adds, reader, snackbars, id, scope, held.dispatcher, wait) { elapsed } } }
+        val note = ViewModelProvider.create(store, screen)[NoteViewModel::class]
+        held.runUntil { !note.state.value.loading }
+
+        note.setPinned(shownPinned = false)
+        store.clear()
+
+        held.runUntil { stored(id)?.pinned == true }
+    }
+
+    @Test
     fun anUndoThatEndedCountsAsOpenUntilItsWipeIsDone() {
         val id = phone.note("Trip", "Secret")
         val held = Held()
@@ -1786,7 +1825,7 @@ class ViewModelsTest {
         val usable = MutableStateFlow(true)
         // Notes leaves the screen as the read of the first file starts.
         val reads = CountedReads { usable.value = false }
-        val slowReader = FileReader(repository, crypto.files, { false }, reads)
+        val slowReader = FileReader(repository, crypto.files, { false }, flowOf(true), reads)
 
         val note = models.started(NoteViewModel(repository, adds, slowReader, snackbars, id, scope, Dispatchers.IO, wait, usable) { elapsed })
 

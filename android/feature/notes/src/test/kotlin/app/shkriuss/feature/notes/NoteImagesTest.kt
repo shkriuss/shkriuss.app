@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,7 +46,7 @@ class NoteImagesTest {
     private val crypto by lazy { cryptoIn(File(folder, "shk-keys")).crypto }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val adds by lazy { FileAdds(phone.repository, crypto.files, MutableStateFlow(true), Mutex(), {}, { "File" }, scope, Dispatchers.IO) }
-    private val images by lazy { NoteImages(FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO), Dispatchers.IO) }
+    private val images by lazy { NoteImages(FileReader(phone.repository, crypto.files, { false }, flowOf(true), Dispatchers.IO), Dispatchers.IO) }
 
     @After
     fun close() {
@@ -133,7 +134,7 @@ class NoteImagesTest {
         val open = java.util.concurrent.atomic.AtomicInteger()
         val most = java.util.concurrent.atomic.AtomicInteger()
         val counting = NoteImages(
-            FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO) { fileId ->
+            FileReader(phone.repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) { fileId ->
                 most.accumulateAndGet(open.incrementAndGet(), ::maxOf)
                 Thread.sleep(50)
                 object : java.io.FilterInputStream(phone.store.open(fileId)) {
