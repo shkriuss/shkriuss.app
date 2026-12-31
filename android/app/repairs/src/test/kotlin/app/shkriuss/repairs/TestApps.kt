@@ -26,6 +26,8 @@ import app.shkriuss.feature.repairs.RepairsHost
 import app.shkriuss.feature.repairs.RepairsReminders
 import app.shkriuss.feature.repairs.RepairsServices
 import app.shkriuss.feature.repairs.data.RepairsDatabase
+import java.io.FileInputStream
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.map
@@ -56,6 +58,9 @@ class RepairsForTests<T>(
     /** The phone's clock: noon in UTC on [TODAY]. It stands still until a test moves it. */
     val clock: TestClock = TestClock(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli())
 
+    /** True while the storage fails each photo that is read to show it. */
+    @Volatile var photosCannotBeRead: Boolean = false
+
     /** Everything of Repairs. */
     val services: RepairsServices = RepairsServices(
         context = app,
@@ -69,6 +74,7 @@ class RepairsForTests<T>(
         notify = { notify },
         work = work,
         zone = { ZoneOffset.UTC },
+        openStream = { file -> if (photosCannotBeRead) throw IOException("The storage of the test fails") else FileInputStream(file) },
     )
 
     /** The alarms and the notifications. */

@@ -1,14 +1,17 @@
 package app.shkriuss.repairs
 
+import android.app.Activity
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -27,9 +30,12 @@ import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.pickedAnswer
+import app.shkriuss.core.testing.readsAs
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.repairs.EntryContent
 import app.shkriuss.feature.repairs.EntryKind
@@ -42,6 +48,8 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 
 /** The app class of the test. */
 val testApp: RepairsTestApp
@@ -112,6 +120,40 @@ fun plate(colour: Int): ByteArray {
 fun damageTheStreamOf(id: String) {
     val stream = testApp.repairs.repository.files.store.stream(id)
     stream.writeBytes(stream.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+}
+
+/** The square of photo [number] of [count] in the form, once it can be opened: "Photo 2 of 3". */
+fun photoOf(number: Int, count: Int): SemanticsMatcher = readsAs(photoName(number, count))
+
+/** How the photo [number] of [count] is called: "Photo 2 of 3". */
+fun photoName(number: Int, count: Int): String = words(R.string.repairs_photo_of, "$number", "$count")
+
+/** The photo view shows a photo that it could read: it offers **Zoom in** and **Zoom out**. */
+val hasZoomActions: SemanticsMatcher = SemanticsMatcher("offers Zoom in and Zoom out") { node ->
+    node.config.getOrNull(SemanticsActions.CustomActions)?.map { it.label } == listOf(words(R.string.repairs_zoom_in), words(R.string.repairs_zoom_out))
+}
+
+/**
+ * Android stops Repairs in the background while the form of a new entry,
+ * Oil change, holds a new photo, and brings it back later with its saved
+ * state alone. [back] runs while Repairs shows again. Repairs holds one
+ * thing at least.
+ */
+fun ComposeTestRule.afterAStopWithANewPhotoInTheForm(thing: String, back: () -> Unit) {
+    val state = Bundle()
+    Robolectric.buildActivity(RepairsActivity::class.java).setup().use { first ->
+        waitForText(thing)
+        openThing(thing)
+        openNewEntry()
+        type(R.string.repairs_what_was_done, "Oil change")
+        tap(R.string.repairs_choose_photos)
+        val opened = shadowOf(first.get()).nextStartedActivityForResult
+        shadowOf(first.get()).receiveResult(opened.intent, Activity.RESULT_OK, pickedAnswer(document("plate.jpg", plate(Color.RED))))
+        waitFor(photoOf(1, 1))
+        waitForTheWork()
+        first.saveInstanceState(state)
+    }
+    Robolectric.buildActivity(RepairsActivity::class.java).setup(state).use { back() }
 }
 
 /** Runs [statements] on the database of the test. */
