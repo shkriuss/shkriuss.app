@@ -97,7 +97,7 @@ class WaterServices(
      * move of the file keys ends whenever they are read, because Water
      * stores no files.
      */
-    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { backups.finishPendingFileKeyMove() })
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { backups.finishPendingFileKeyMove() })
 
     /**
      * Water's records, as sync hands them over. After the last page of a

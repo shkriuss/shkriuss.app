@@ -199,6 +199,12 @@ private fun isTheFilesLine(): SemanticsMatcher {
         hasText(words(app.shkriuss.feature.notes.R.string.notes_could_not_open))
 }
 
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
+}
+
 /** The backup file of the tests, as Notes suggests its name on the day of [THE_TIME]. */
 const val BACKUP_NAME = "notes-2026-11-24.shkbackup"
 

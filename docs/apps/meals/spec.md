@@ -43,7 +43,7 @@ phone, with no account and no network, and encrypts every photo.
 | Part | What differs in Meals |
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `MealsActivity`. Three destinations: **Today** (the start), **History** and **Settings**. Back from an open day goes to History. |
-| [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Sync, Security and About, as in Notes. While Meals cannot read how the recovery key stands, its row keeps what it showed, or says "Could not be read now" if it showed nothing yet. |
+| [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Sync, Security and About, as in Notes. |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Meals": "It holds 420 meals and 310 photos." The file: `meals-2026-12-19.shkbackup`. "Checking your photos" first, and a progress bar, as in [Notes](../notes/spec.md#writing). |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Meals keeps its own list and texts, as Tasks does. |
 | [The database](../water/spec.md#the-database) | `meals.db`, version 1, the tables [`meal`](#table-meal), [`photo`](#table-photo), `change_counter` and the seven `sync_` tables of `core/sync-client` from the start ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)). No repair of record times: no version of Meals stamped a time outside the limits. |

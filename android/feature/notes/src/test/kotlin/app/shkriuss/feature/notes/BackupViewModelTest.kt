@@ -183,7 +183,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun keysThatCannotBeReadNowLeaveTheRowsAsTheyWere() = runBlocking {
+    fun aRecoveryKeyThatNobodyCanLookAtSaysSoAndNeverTakesBackWhatItsRowSaid() = runBlocking {
         keys.read()
         val before = checkNotNull(rows)
 
@@ -191,10 +191,10 @@ class BackupViewModelTest {
         assertTrue(phone.keysFolder.mkdirs())
         val record = keyFile("record").toPath()
         Files.createSymbolicLink(record, record)
-        assertNull(phone.services.keys.now())
+        assertEquals("in Settings opened now", KeysNow(recoveryKey = RecoveryKeyLine.NOT_READ, appLock = AppLockLine.OFF), phone.services.keys.now())
         keys.read()
 
-        assertEquals("with no rows, Settings would show no Backup, no Sync and no Security", before, rows)
+        assertEquals("a row that showed more keeps it", before, rows)
     }
 
     @Test

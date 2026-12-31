@@ -860,7 +860,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 305 tests: the units, the
+- `feature/water` has 17 test classes with 306 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -964,8 +964,9 @@ second build must write the same mapping file, or the release stops. See
     lock on.
   - `WaterScreensTest`: what the screens do and what TalkBack hears,
     with the switch of sync, the pokes after each write and **Open Sync**.
-  - `WaterBackupScreensTest`: the rows of Backup and Security and what
-    each opens, the first-need dialog and "go on after", a backup and a
+  - `WaterBackupScreensTest`: the rows of Backup and Security, also
+    while the recovery key cannot be read, and what each opens, the
+    first-need dialog and "go on after", a backup and a
     restore on the screen through `TestDocuments`, the answers, that the
     file picker waits until the keys were read, the Licences screen,
     where a notice beside the list opens at its top, TalkBack labels and
@@ -976,7 +977,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 312 tests: the occurrences
+- `feature/reminders` has 17 test classes with 313 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1067,7 +1068,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 18 test classes with 398 tests: the dates of each
+- `feature/tasks` has 18 test classes with 399 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1681,7 +1682,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 16 test classes with 265 tests: the schema,
+- `feature/budget` has 16 test classes with 266 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
