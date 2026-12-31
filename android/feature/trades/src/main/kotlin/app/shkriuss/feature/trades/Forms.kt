@@ -202,9 +202,13 @@ abstract class FormViewModel<T, F> internal constructor(
         if (open == null) saved.remove<Bundle>(name) else saved[name] = kept(open).apply { putString(MAKES, open.makes) }
     }
 
+    /** True while the form is open, and from the press that opens it. */
+    internal val isTaken: Boolean
+        get() = form.value != null || reading?.isActive == true
+
     /** Opens the form that [read] gives, unless one is open or being read already. With null none opens. If the database cannot be read, a snackbar says so. */
     internal fun openWith(read: suspend () -> OpenForm<T, F>?) {
-        if (form.value != null || reading?.isActive == true) return
+        if (isTaken) return
         val opening = ++openings
         reading = viewModelScope.launch(work) {
             try {

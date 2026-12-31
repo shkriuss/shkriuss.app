@@ -88,7 +88,7 @@ private fun ListPane(screen: TradesScreen, models: TradesModels, format: TradesF
     var buttonHeight by remember { mutableIntStateOf(0) }
     ShkScreen(
         topBar = { ShkTopBar(title = stringResource(R.string.trades_trades)) },
-        floatingActionButton = { AddButton(R.string.trades_new_trade, onClick = models.newTradeForm::open, onHeight = { buttonHeight = it }) },
+        floatingActionButton = { AddButton(R.string.trades_new_trade, onClick = models::openNewTrade, onHeight = { buttonHeight = it }) },
         snackbarHostState = snackbar,
     ) {
         val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large

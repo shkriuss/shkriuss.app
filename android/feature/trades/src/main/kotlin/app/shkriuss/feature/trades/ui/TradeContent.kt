@@ -59,7 +59,7 @@ internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: Trade
     ShkScreen(
         topBar = { ShkTopBar(title = title, onBack = onBack, menuItems = if (trade == null) emptyList() else tradeMenu(trade, models)) },
         floatingActionButton = {
-            AddButton(R.string.trades_add_fill, onClick = { models.fillForm.openNew(screen.id) }, onHeight = { buttonHeight = it })
+            AddButton(R.string.trades_add_fill, onClick = { models.openNewFill(screen.id) }, onHeight = { buttonHeight = it })
         },
         snackbarHostState = snackbar,
     ) {
@@ -70,7 +70,7 @@ internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: Trade
                 modifier = Modifier.weight(1f).padding(bottom = room),
             )
             trade != null -> {
-                val edit = { models.tradeForm.open(trade.id) }
+                val edit = { models.openTradeForm(trade.id) }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     item(key = CARD_KEY) { SumsCard(format.cardTitle(trade.sums), format.cardLines(trade.sums), format.cardSpoken(trade.sums)) }
                     item(key = REASON_KEY) { TradeTextCard(R.string.trades_reason, trade.reason, R.string.trades_no_reason, edit) }
@@ -78,7 +78,7 @@ internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: Trade
                     // With none, the card says so already.
                     if (trade.fills.isNotEmpty()) item(key = FILLS_KEY) { ShkSectionHeader(stringResource(R.string.trades_fills)) }
                     items(trade.fills, key = { it.id }) { fill ->
-                        FillItem(fill, trade.currency, format, onEdit = { models.fillForm.openEdit(trade.id, fill.id) })
+                        FillItem(fill, trade.currency, format, onEdit = { models.openFill(trade.id, fill.id) })
                     }
                     roomForButton(room)
                 }
@@ -90,7 +90,7 @@ internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: Trade
 /** The menu of a trade: **Edit** and **Delete trade**. */
 @Composable
 private fun tradeMenu(trade: Trade, models: TradesModels): List<ShkMenuItem> = listOf(
-    ShkMenuItem(text = stringResource(R.string.trades_edit), onClick = { models.tradeForm.open(trade.id) }),
+    ShkMenuItem(text = stringResource(R.string.trades_edit), onClick = { models.openTradeForm(trade.id) }),
     ShkMenuItem(text = stringResource(R.string.trades_delete_trade), onClick = models.trade::delete, destructive = true),
 )
 

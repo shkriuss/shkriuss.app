@@ -132,14 +132,17 @@ internal enum class FormField(val isWrong: (FormProblems) -> Boolean) {
 internal class FieldPlaces {
     private val places = FormField.entries.associateWith { BringIntoViewRequester() }
 
-    /** Marks the place of [field]. */
-    fun modifier(field: FormField): Modifier = Modifier.bringIntoViewRequester(places.getValue(field))
+    /** The place of [field], for its [placeOf]. */
+    fun of(field: FormField): BringIntoViewRequester = places.getValue(field)
 
     /** Scrolls to the first wrong field of [problems], with its words, if there is one. */
     suspend fun showFirstOf(problems: FormProblems) {
-        FormField.entries.firstOrNull { it.isWrong(problems) }?.let { places.getValue(it).bringIntoView() }
+        FormField.entries.firstOrNull { it.isWrong(problems) }?.let { of(it).bringIntoView() }
     }
 }
+
+/** Marks where [field] is, in [places]. */
+internal fun Modifier.placeOf(field: FormField, places: FieldPlaces): Modifier = bringIntoViewRequester(places.of(field))
 
 /** The [FieldPlaces] of [form]. After each Save that a wrong field refused, the first one comes into sight. */
 @Composable

@@ -38,6 +38,7 @@ import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.readsAs
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.tapAsTalkBack
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForText
@@ -406,6 +407,44 @@ class TradesScreensTest {
             compose.waitForGone(field(words(R.string.trades_asset)))
             assertNoText(words(R.string.trades_discard_question))
         }
+    }
+
+    /** The sheet of a form that closed still slides down. A choice of a currency would have no form left to go to. */
+    @Test
+    fun theCurrencyDialogDoesNotOpenFromAFormThatIsClosing() {
+        seed { newAapl() }
+        start(ready = "AAPL")
+        listOf({ compose.openNewTrade() }, { compose.openTrade("AAPL").also { compose.openTradeForm() } }).forEach { open ->
+            open()
+            // Frame by frame, while the sheet still shows.
+            compose.mainClock.autoAdvance = false
+            compose.onNode(hasText(words(R.string.trades_cancel)) and hasClickAction()).tapAsTalkBack()
+            repeat(3) { compose.mainClock.advanceTimeByFrame() }
+            compose.onNode(rowMatcher("${words(R.string.trades_currency)}, ")).tapAsTalkBack()
+            compose.mainClock.autoAdvance = true
+            compose.waitForGone(hasText(words(R.string.trades_save)))
+            compose.onNode(field(words(MoneyR.string.money_search_currencies))).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun afterTwoQuickPressesOnlyTheFormOfTheFirstOpens() {
+        seed { newAapl() }
+        start(ready = "AAPL")
+        compose.tap(rowMatcher("AAPL, "))
+        compose.waitFor(rowMatcher("Bought 10 "))
+        // The first form waits for the database, so that the second press comes before it shows.
+        testApp.test.databaseWork.close()
+        compose.tap(hasContentDescription(words(R.string.trades_new_trade)))
+        compose.tap(hasContentDescription(words(R.string.trades_add_fill)))
+        testApp.test.databaseWork.open()
+
+        compose.waitFor(field(words(R.string.trades_asset)))
+        compose.tap(R.string.trades_cancel)
+        compose.waitForGone(field(words(R.string.trades_asset)))
+        compose.waitForIdle()
+        compose.onNode(field(words(R.string.trades_quantity))).assertDoesNotExist()
     }
 
     /** The user swiped it away, so it does not come back while Save writes, nor after. */

@@ -84,7 +84,7 @@ internal fun FillFieldsPart(
         value = fields.quantity,
         onValueChange = input::onQuantityChange,
         label = stringResource(R.string.trades_quantity),
-        modifier = places.modifier(FormField.QUANTITY),
+        modifier = Modifier.placeOf(FormField.QUANTITY, places),
         supportingText = around.held?.let(format::heldNow),
         errorText = problems.quantity?.let(words::quantityProblem),
         keyboardOptions = NUMBER,
@@ -95,7 +95,7 @@ internal fun FillFieldsPart(
         value = fields.price,
         onValueChange = input::onPriceChange,
         label = stringResource(R.string.trades_price),
-        modifier = places.modifier(FormField.PRICE),
+        modifier = Modifier.placeOf(FormField.PRICE, places),
         errorText = problems.price?.let { words.priceProblem(it, around.currency) },
         keyboardOptions = NUMBER,
         suffix = around.currency,
@@ -116,7 +116,7 @@ internal fun FillFieldsPart(
         value = fields.fee,
         onValueChange = input::onFeeChange,
         label = stringResource(R.string.trades_fee),
-        modifier = places.modifier(FormField.FEE),
+        modifier = Modifier.placeOf(FormField.FEE, places),
         errorText = problems.fee?.let { words.feeProblem(it, around.currency) },
         keyboardOptions = NUMBER.copy(imeAction = ImeAction.Done),
         suffix = around.currency,
@@ -129,7 +129,7 @@ internal fun FillFieldsPart(
         value = format.date(fields.time.toLocalDate()),
         onClick = { open = FillPicker.DATE },
     )
-    Column(places.modifier(FormField.TIME)) {
+    Column(Modifier.placeOf(FormField.TIME, places)) {
         ShkSettingRow(
             name = stringResource(R.string.trades_time),
             value = format.time(fields.time.toLocalTime()),

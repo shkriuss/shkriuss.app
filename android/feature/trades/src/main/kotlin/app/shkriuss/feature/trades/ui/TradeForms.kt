@@ -58,12 +58,15 @@ private fun NewTradeFormFields(shown: NewTradeFormScreen, form: OpenForm<Unit, N
     val asset = remember { FocusRequester() }
     // Not when the form comes back with something in it, as after Keep editing: the keyboard would cover it again.
     LaunchedEffect(Unit) { if (!form.isChanged) asset.requestFocus() }
-    AssetField(fields.asset, model::onAssetChange, form.problems.asset, places.modifier(FormField.ASSET).focusRequester(asset))
+    AssetField(fields.asset, model::onAssetChange, form.problems.asset, Modifier.placeOf(FormField.ASSET, places).focusRequester(asset))
     Spacer(Modifier.height(ShkSpacing.Small))
     ShkSettingRow(
         name = stringResource(R.string.trades_currency),
         value = rememberTradesFormat().currencyRow(fields.currency),
-        onClick = { models.currencyDialog.open(CurrencyOpener.NEW_TRADE_FORM, form.first.currency, model::onCurrencyChange) },
+        onClick = {
+            // The sheet of a form that closed still slides down: a choice would have nothing left to go to.
+            if (model.isTaken) models.currencyDialog.open(CurrencyOpener.NEW_TRADE_FORM, form.first.currency, model::onCurrencyChange)
+        },
     )
     Spacer(Modifier.height(ShkSpacing.Small))
     FillFieldsPart(
@@ -81,7 +84,7 @@ private fun NewTradeFormFields(shown: NewTradeFormScreen, form: OpenForm<Unit, N
         fields.reason,
         model::onReasonChange,
         form.problems.reason,
-        places.modifier(FormField.REASON),
+        Modifier.placeOf(FormField.REASON, places),
     )
     FormEnd(form, model, notSaved = stringResource(R.string.trades_trade_not_saved))
 }
@@ -104,13 +107,15 @@ private fun TradeFormFields(form: TradeForm, models: TradesModels) {
     val model = models.tradeForm
     val fields = form.fields
     val places = rememberFieldPlaces(form)
-    AssetField(fields.asset, model::onAssetChange, form.problems.asset, places.modifier(FormField.ASSET))
+    AssetField(fields.asset, model::onAssetChange, form.problems.asset, Modifier.placeOf(FormField.ASSET, places))
     Spacer(Modifier.height(ShkSpacing.Small))
     ShkSettingRow(
         name = stringResource(R.string.trades_currency),
         value = rememberTradesFormat().currencyRow(fields.currency),
         onClick = {
-            models.currencyDialog.open(CurrencyOpener.TRADE_FORM, form.first.currency, only = form.currencies, model::onCurrencyChange)
+            if (model.isTaken) {
+                models.currencyDialog.open(CurrencyOpener.TRADE_FORM, form.first.currency, only = form.currencies, model::onCurrencyChange)
+            }
         },
     )
     Spacer(Modifier.height(ShkSpacing.Small))
@@ -120,7 +125,7 @@ private fun TradeFormFields(form: TradeForm, models: TradesModels) {
         fields.reason,
         model::onReasonChange,
         form.problems.reason,
-        places.modifier(FormField.REASON),
+        Modifier.placeOf(FormField.REASON, places),
     )
     Spacer(Modifier.height(ShkSpacing.Small))
     LongTextField(
@@ -129,7 +134,7 @@ private fun TradeFormFields(form: TradeForm, models: TradesModels) {
         fields.lesson,
         model::onLessonChange,
         form.problems.lesson,
-        places.modifier(FormField.LESSON),
+        Modifier.placeOf(FormField.LESSON, places),
     )
     FormEnd(form, model, notSaved = stringResource(R.string.trades_trade_not_saved))
 }

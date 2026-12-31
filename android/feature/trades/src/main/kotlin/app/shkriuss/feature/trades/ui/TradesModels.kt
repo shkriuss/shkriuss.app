@@ -106,6 +106,23 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
         snackbars.endUndo()
     }
 
+    /** **New trade**. */
+    internal fun openNewTrade() = openForm { newTradeForm.open() }
+
+    /** **Edit** of the trade [id], or a tap on its reason or lesson. */
+    internal fun openTradeForm(id: String) = openForm { tradeForm.open(id) }
+
+    /** **Add a buy or sell** in the trade [tradeId]. */
+    internal fun openNewFill(tradeId: String) = openForm { fillForm.openNew(tradeId) }
+
+    /** A tap on the buy or sell [fillId] of the trade [tradeId]. */
+    internal fun openFill(tradeId: String, fillId: String) = openForm { fillForm.openEdit(tradeId, fillId) }
+
+    /** One form at a time: after two quick presses on different buttons, only the first one's form opens. */
+    private fun openForm(open: () -> Unit) {
+        if (listOf(newTradeForm, tradeForm, fillForm).none { it.isTaken }) open()
+    }
+
     /**
      * Runs while the screens show. A currency dialog that a form opened
      * closes when the form closes, as when its trade is deleted elsewhere:
