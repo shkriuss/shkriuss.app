@@ -86,6 +86,17 @@ class TradesSettingsTest {
     }
 
     @Test
+    fun aTurnOfThePhoneKeepsLicencesAndItsOpenNotice() {
+        compose.tap("Tink for Java")
+        compose.waitForText("Copyright 2017 Google Inc.", substring = true)
+        scenario.recreate()
+
+        compose.waitForText("Copyright 2017 Google Inc.", substring = true)
+        pressBack()
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Trades"))
+    }
+
+    @Test
     fun theNoticeOfAndroidXNamesTrades() {
         compose.tap("AndroidX libraries")
 

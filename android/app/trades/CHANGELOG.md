@@ -44,8 +44,8 @@ Not released yet.
   ends, what was deleted is wiped. At every start Trades wipes what a stop
   left.
 - Every screen, sheet, dialog and menu of Trades is behind the app lock,
-  and a test checks it for each. The recovery key, the app lock, Licences,
-  backup and sync have no place in Settings yet.
+  and a test checks it for each. The recovery key, the app lock, backup and
+  sync have no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#trades-appshkriusstrades)).
   No network, no notifications, no storage. Trades never looks up a

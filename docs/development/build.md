@@ -2130,8 +2130,9 @@ second build must write the same mapping file, or the release stops. See
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
   - `TradesSettingsTest`: Licences lists every part, a tap shows its
-    notice and its licence, the notice of AndroidX names Trades, and Back
-    closes the notice, then Licences, then Settings.
+    notice and its licence, the notice of AndroidX names Trades, an open
+    notice stays when the phone is turned, and Back closes the notice,
+    then Licences, then Settings.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar of a delete on the screen and on
     the sheet of a form, also when the database cannot be read or refuses
