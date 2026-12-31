@@ -322,7 +322,8 @@ not a library.
   each app shows a copy of it, `water_licence_bip39.txt`,
   `reminders_licence_bip39.txt`, `tasks_licence_bip39.txt`,
   `notes_licence_bip39.txt`, `budget_licence_bip39.txt`,
-  `meals_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
+  `meals_licence_bip39.txt`, `trades_licence_bip39.txt`,
+  `repairs_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
   the same.
 
 ## Tink for Java

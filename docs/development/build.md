@@ -2292,8 +2292,9 @@ second build must write the same mapping file, or the release stops. See
     from the recent apps; the line about notifications for each state; and
     the question after a save with a next one.
   - `RepairsSettingsTest`: Licences lists every part, a tap shows its
-    notice and its licence, the notice of AndroidX names Repairs, and Back
-    closes the notice, then Licences, then Settings.
+    notice and its licence, the notice of AndroidX names Repairs, a turn
+    of the phone keeps the open notice, and Back closes the notice, then
+    Licences, then Settings.
   - `RepairsScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar, on the screen and on the sheet,
     also when the database cannot be read or refuses a Save, with every

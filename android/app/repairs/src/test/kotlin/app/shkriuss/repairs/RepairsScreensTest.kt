@@ -840,7 +840,11 @@ class RepairsScreensTest {
         compose.waitFor(readsAs("Next time, 08:31"))
     }
 
-    /** Its day is before the first one of the picker. So the picker chooses none, and nobody can choose a day that has passed with one press. */
+    /**
+     * Its day is before the first one of the picker. So the picker chooses
+     * none, and nobody can choose a day that has passed with one press. It
+     * then opens on the month of the real clock, so no day is tapped here.
+     */
     @Test
     fun theDatePickerOfAnOverdueNextOneOpensWithNoDayChosen() {
         seed { newEntry(newThing("Car"), day = TODAY.minusDays(20), next = NextOne(TODAY.minusDays(2), 540)) }
@@ -851,8 +855,8 @@ class RepairsScreensTest {
         compose.waitFor(aDatePicker)
         compose.onNode(aDatePicker).assertIsNotEnabled()
 
-        chooseTheDay("28 December 2026")
-        compose.waitFor(readsAs("Next day, Mon, 28 Dec 2026"))
+        closeThePicker()
+        compose.waitFor(readsAs("Next day, Tue, 22 Dec 2026"))
     }
 
     /** The picker offers no year before this one. */
