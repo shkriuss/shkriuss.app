@@ -190,6 +190,14 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) { compose.openLicences() }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) { compose.openTheNoticeOfTheWordList() }
+
     /** Opens the form of the chair, then its photo. */
     private fun openThePhotoView() {
         compose.openItem("Folding chair, ")

@@ -38,7 +38,7 @@ class RemindersViewModelTest {
     private val failures = CopyOnWriteArrayList<Throwable>()
 
     private fun model(): RemindersViewModel =
-        models.started(RemindersViewModel(phone.reminders, chosenDay, { sheets += it }, Dispatchers.Unconfined + CoroutineExceptionHandler { _, failure -> failures += failure }))
+        models.started(RemindersViewModel(phone.reminders, chosenDay, Dispatchers.Unconfined + CoroutineExceptionHandler { _, failure -> failures += failure }))
 
     @After
     fun close() {
@@ -117,15 +117,15 @@ class RemindersViewModelTest {
         phone.passTo("2026-11-18T14:00")
         now.check()
         val model = model()
-        model.unlocked()
+        model.unlocked { sheets += it }
         assertEquals("No tap", emptyList<Occurrence>(), sheets)
         model.tapped(id)
         assertEquals("Behind the app lock nothing moves", day("2026-11-18"), chosenDay.current.chosen)
-        model.unlocked()
+        model.unlocked { sheets += it }
         eventually { sheets.isNotEmpty() }
         assertEquals(EventRef(id, day("2026-11-19")), sheets.single().ref)
         assertEquals(day("2026-11-19"), chosenDay.current.chosen)
-        model.unlocked()
+        model.unlocked { sheets += it }
         stays { sheets.size == 1 }
     }
 
@@ -136,7 +136,7 @@ class RemindersViewModelTest {
         phone.passTo("2026-11-19T14:30")
         val model = model()
         model.tapped(id)
-        model.unlocked()
+        model.unlocked { sheets += it }
         eventually { sheets.isNotEmpty() }
         assertEquals(day("2026-11-19"), chosenDay.current.chosen)
     }
@@ -151,14 +151,14 @@ class RemindersViewModelTest {
         for (tapped in listOf(id, "no-item-has-this-id")) {
             chosenDay.choose(day("2026-12-24"))
             model.tapped(tapped)
-            model.unlocked()
+            model.unlocked { sheets += it }
             assertEquals(day("2026-11-18"), chosenDay.current.chosen)
         }
         val dentist = phone.addDentist()
         phone.database.refuseReadsOfShown("event")
         chosenDay.choose(day("2026-12-24"))
         model.tapped(dentist)
-        model.unlocked()
+        model.unlocked { sheets += it }
         stays { chosenDay.current.chosen == day("2026-11-18") && sheets.isEmpty() }
         assertEquals(emptyList<Throwable>(), failures.toList())
     }

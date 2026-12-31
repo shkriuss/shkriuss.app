@@ -485,10 +485,13 @@ A reminder is a number of minutes before the start.
 5. The handler also writes the original day that the reminder is about,
    with `showing`. A snooze is about the same day. If two reminders of one
    item fall on one moment, it is about the occurrence that starts first.
-6. An item with no moment after its mark, no snooze and no notification on
-   screen needs no values. They are dropped. A moment of the last minute
-   counts here too, also one that is dealt with: a start counts from a
-   minute before (point 3). So does each moment of an occurrence with a
+6. An item with no moment after its mark, no snooze and no notification
+   needs no values. They are dropped. A start forgets a notification that
+   is not on screen any more only once its reminder was due more than a day
+   ago: Android's own snooze, which is off unless the user turns it on,
+   takes one away and brings the same one back later. A moment of the last
+   minute counts here too, also one that is dealt with: a start counts from
+   a minute before (point 3). So does each moment of an occurrence with a
    record of its own, until a minute after it, because its **Undo** can
    bring it back.
 7. Holidays never remind.

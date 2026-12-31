@@ -129,6 +129,8 @@
     <string name="shelf_no_photos">No photos</string>
     <string name="shelf_section_about">About</string>
     <string name="shelf_version">Version</string>
+    <!-- The app's name on the Licences screen of core/design. -->
+    <string name="shelf_app_name">Shelf</string>
 
     <!-- Sizes, in steps of 1,000, as Android shows them. -->
     <string name="shelf_size_b">%1$s B</string>

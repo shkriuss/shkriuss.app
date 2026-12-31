@@ -4,7 +4,8 @@ Some apps of the suite remind you at a time you set: Water, Reminders,
 Tasks, Calendar and Repairs. This page says when a reminder shows, and when it
 cannot.
 
-Water, Reminders and Tasks have reminders now. How to use Water's
+Water, Reminders and Tasks have reminders now. Calendar and Repairs are
+not released yet. How to use Water's
 reminders is in [its guide](water.md#reminders). What Reminders does
 and what Tasks does are [below](#what-reminders-does).
 

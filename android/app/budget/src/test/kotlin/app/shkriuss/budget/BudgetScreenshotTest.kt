@@ -363,7 +363,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun theFormWithItsErrors() {
         seed { setCurrency("GEL") }
         start()
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.505")
         compose.onNode(field(words(R.string.budget_note))).performTextInput("A long note about the market. ".repeat(4))
         compose.tap(R.string.budget_save)
@@ -377,7 +377,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         seed { setCurrency("GEL") }
         start()
         refuseWritesTo(EntryEntity.TABLE)
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.50")
         compose.onNode(field(words(R.string.budget_note))).performTextInput("Bread")
         compose.tap(R.string.budget_save)
@@ -391,7 +391,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         seed { setCurrency("GEL") }
         keep100000Entries()
         start()
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.50")
         compose.tap(R.string.budget_save)
         compose.waitForText("Budget keeps 100,000 entries. Delete some to add more.")

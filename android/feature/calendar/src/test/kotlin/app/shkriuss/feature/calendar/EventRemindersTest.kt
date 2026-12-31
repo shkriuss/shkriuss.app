@@ -365,6 +365,16 @@ class EventRemindersTest {
     }
 
     @Test
+    fun aSnoozeDealsOnlyWithItsOwnReminder() {
+        val id = phone.addDentist(reminders = listOf(10, 15))
+        phone.passTo("2026-11-16T13:45")
+        // The alarm of the second one is due, but the press comes first.
+        phone.setClock("2026-11-16T13:50")
+        snooze(id)
+        assertEquals(listOf("Mon 16 Nov 13:50 Dentist: 14:00"), phone.passTo("2026-11-16T13:50"))
+    }
+
+    @Test
     fun aSecondPressKeepsTheFirstEnd() {
         val id = phone.addDentist()
         phone.passTo("2026-11-16T13:45")
@@ -499,18 +509,37 @@ class EventRemindersTest {
     }
 
     @Test
-    fun whatIsNotOnScreenAnyMoreIsForgottenAtAStart() {
+    fun whatIsNotOnScreenAnyMoreIsForgottenAtAStartOnceItIsADayOld() {
         val dentist = phone.addDentist()
         val standup = phone.addStandup()
         phone.passTo("2026-11-16T13:45")
         listOf(dentist, standup).forEach(device::swipe)
-        assertEquals(setOf(dentist, standup), phone.remembered().keys)
+        val shown = phone.millis("2026-11-16T13:45")
+        phone.setClock("2026-11-17T13:45")
         phone.start()
-        assertEquals("What is dealt with stays for a minute", mapOf(dentist to null, standup to null), phone.remembered().mapValues { it.value.showing })
-        phone.setClock("2026-11-16T13:46")
+        assertEquals("Android's own snooze can still bring them back", mapOf(dentist to shown, standup to shown), phone.remembered().mapValues { it.value.showing })
+        phone.setClock("2026-11-17T13:46")
         phone.start()
-        assertEquals("Nothing is to come for the one that is over", setOf(standup), phone.remembered().keys)
+        assertEquals("Nothing is to come for the one that is over", mapOf(standup to null), phone.remembered().mapValues { it.value.showing })
         assertEquals("A tap that started Calendar still finds both", listOf(NOV_16, NOV_16), listOf(dentist, standup).map(phone::tapOpens))
+    }
+
+    /** Android's own snooze, which the user can turn on in Settings: it takes the notification away and brings the same one back. */
+    @Test
+    fun aNotificationThatAndroidSnoozedKeepsItsButtonAndStaysAlsoIfCalendarStartsMeanwhile() {
+        val id = phone.addDentist()
+        phone.passTo("2026-11-16T13:45")
+        val comesBack = device.stillShowing(id)
+        device.swipe(id)
+        phone.setClock("2026-11-16T13:50")
+        phone.start()
+        phone.setClock("2026-11-16T14:00")
+        comesBack()
+        phone.start()
+        assertNotNull("Another start keeps it", device.shown(id))
+        snooze(id)
+        assertNull(device.shown(id))
+        assertEquals(listOf("Mon 16 Nov 14:10 Dentist: Started at 14:00"), phone.passTo("2026-11-16T18:00"))
     }
 
     @Test
@@ -563,6 +592,14 @@ class EventRemindersTest {
         phone.beforeTheNextOneShows = { showing = onDisk().of(id)?.showing }
         phone.passTo("2026-11-16T13:45")
         assertEquals(phone.millis("2026-11-16T13:45"), showing)
+    }
+
+    @Test
+    fun whatComesDueWhileAnotherOneShowsIsShownToo() {
+        val id = phone.addDentist(reminders = listOf(10, 15))
+        phone.beforeTheNextOneShows = { phone.setClock("2026-11-16T13:50") }
+        phone.passTo("2026-11-16T13:50")
+        assertEquals(phone.millis("2026-11-16T13:50"), device.shown(id)?.atMillis)
     }
 
     @Test
@@ -650,6 +687,30 @@ class EventRemindersTest {
         phone.setClock("2026-11-16T13:46")
         phone.addDentist()
         assertEquals("Its reminder passed before the save", emptyList<String>(), phone.passTo("2026-11-16T13:59"))
+    }
+
+    @Test
+    fun aSaveOfNothingKeepsWhatTheOneBeforeItCountsFrom() {
+        val id = phone.addStandup(reminders = emptyList())
+        phone.setClock("2026-11-16T13:44:59")
+        phone.whileTheWorkerIsBusy {
+            phone.addDentist()
+            phone.setClock("2026-11-16T13:45:01")
+            phone.database.refuseReadsOfShown("occurrence")
+            assertEquals(Saved.NoChange, runBlocking { phone.repository.changeEvent(id, titled("Standup")) })
+            phone.database.acceptReadsOfShown("occurrence")
+        }
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
+    }
+
+    @Test
+    fun aClockSetBackBeforeASaveIsFollowedCountsFromTheNewTime() {
+        phone.setClock("2026-11-16T13:50")
+        phone.whileTheWorkerIsBusy {
+            phone.addDentist()
+            phone.setClock("2026-11-16T10:00")
+        }
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
     }
 
     @Test

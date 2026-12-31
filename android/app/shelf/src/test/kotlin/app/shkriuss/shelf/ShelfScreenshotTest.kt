@@ -517,6 +517,21 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
 
+    @Test
+    fun licences() {
+        start()
+        compose.openLicences()
+        compose.captureWholeScreen("Licences", config, LIST)
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        start()
+        compose.openTheNoticeOfTheWordList()
+        compose.captureWholeScreen("LicenceNotice", config)
+    }
+
     // The damaged file.
 
     /** The question in place of every screen, while `shelf.db` is damaged. */

@@ -37,6 +37,7 @@ import app.shkriuss.core.testing.rename
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.shelf.ItemContent
 import app.shkriuss.feature.shelf.NO_PLACE
@@ -203,6 +204,20 @@ fun ComposeTestRule.type(label: Int, text: String) {
 /** Taps the destination with the words of string [label] in the navigation. */
 fun ComposeTestRule.destination(label: Int) =
     tap(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+
+/** Opens Licences from Settings. */
+fun ComposeTestRule.openLicences() {
+    destination(R.string.shelf_settings)
+    tap(DesignR.string.shk_licences)
+    waitForText(words(DesignR.string.shk_licences_intro, "Shelf"))
+}
+
+/** Opens Licences, and in it the word list, whose licence is the shortest. */
+fun ComposeTestRule.openTheNoticeOfTheWordList() {
+    openLicences()
+    tap("BIP-39 English word list")
+    waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+}
 
 /** Presses **Add an item**, and waits for its form. */
 fun ComposeTestRule.openNewItem() {

@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -882,6 +883,51 @@ class ShelfScreensTest {
         compose.onNode(hasText(words(R.string.shelf_version))).assertExists()
         pressBack()
         compose.waitFor(rowMatcher("Folding chair, "))
+    }
+
+    @Test
+    fun licencesListsEveryPartByNameAndATapShowsItsNoticeAndItsLicence() {
+        start()
+        compose.openLicences()
+        listOf(
+            "AndroidX libraries",
+            "BIP-39 English word list",
+            "Jetpack Compose and Material 3",
+            "Kotlin standard library",
+            "kotlinx.coroutines",
+            "Protocol Buffers, inside Tink",
+            "Tink for Java",
+        ).forEach { compose.onNode(hasText(it) and hasClickAction()).assertExists() }
+
+        compose.tap("AndroidX libraries")
+        compose.waitForText("In Shelf: Activity", substring = true)
+        compose.onNode(hasText("Apache License 2.0")).assert(isHeading())
+    }
+
+    @Test
+    fun backClosesTheNoticeThenLicencesThenGoesToItems() {
+        start()
+        compose.openTheNoticeOfTheWordList()
+
+        val intro = words(DesignR.string.shk_licences_intro, "Shelf")
+        pressBack()
+        compose.waitForText(intro)
+        pressBack()
+        compose.waitForText(words(R.string.shelf_version))
+        assertNoText(intro)
+        pressBack()
+        compose.waitForText(words(R.string.shelf_no_items_yet))
+    }
+
+    @Test
+    fun licencesAndItsOpenNoticeStayWhenThePhoneIsTurned() {
+        start()
+        compose.openTheNoticeOfTheWordList()
+        scenario.recreate()
+
+        compose.waitFor(title("BIP-39 English word list"))
+        pressBack()
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Shelf"))
     }
 
     // The keyboard.

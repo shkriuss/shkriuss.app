@@ -89,8 +89,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   on `core/photos`. See [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/feature/calendar/`: the data and logic of Calendar: its
   database, with the committed schemas in `schemas/`, its rules, with
-  the repeats, the time zones and the Georgian holidays, its reminders,
-  and its ViewModels. See
+  the repeats, the time zones and the Georgian holidays, its reminders
+  and its ViewModels, and its screens, in the package `ui`. See
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
@@ -2014,7 +2014,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 23 test classes with 351 tests: the schema,
+- `feature/calendar` has 25 test classes with 392 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -2031,11 +2031,13 @@ second build must write the same mapping file, or the release stops. See
   refuses (`CalendarRepositoryTest`); the one snackbar and the end of its
   Undo (`CalendarSnackbarsTest`); what every start does
   (`CalendarServicesTest`); the time zones and their search
-  (`TimeZonesTest`); the fields of the form (`EventFieldsTest`); the
-  ViewModels (`EventFormViewModelTest`, `EventSheetViewModelTest`,
-  `MonthAndUpcomingTest`, `SettingsAndDialogTest`,
-  `RemindersViewModelTest`); and each of them while the database cannot be
-  read for a moment (`FailedReadsTest`). The reminders:
+  (`TimeZonesTest`); the fields of the form (`EventFieldsTest`); how
+  dates, times, repeats and reminders read (`CalendarFormatTest`); the
+  licences (`LicencesTest`); the ViewModels (`EventFormViewModelTest`,
+  `EventSheetViewModelTest`, `MonthAndUpcomingTest`,
+  `SettingsAndDialogTest`, `RemindersViewModelTest`); and each of them
+  while the database cannot be read for a moment (`FailedReadsTest`). The
+  reminders:
   - `RemindingItemTest`: when an event or a changed date reminds, also
     3,000 random ones in seven time zones, against a count day by day.
   - `ReminderMemoryTest`: what this phone remembers, a value outside its
@@ -2052,9 +2054,26 @@ second build must write the same mapping file, or the release stops. See
   The tests use a database in memory, but for `CalendarDatabaseTest`. Each
   waits for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/calendar` has six test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+- `app/calendar` has eleven test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also locks
+    the app over the event sheet and its questions, the form, new, to edit
+    and for one date, each dialog and picker of the form, the question for
+    notifications, the dialog of a calendar with its question, and
+    Licences with the notice of a part.
+  - `DamagedFileTest`, as in Water.
+  - `MonthAndUpcomingScreensTest`, `EventScreensTest` and
+    `SettingsScreensTest`: what the screens do and what TalkBack hears, on
+    a phone, on a tablet and in a very narrow window. They check that the
+    keyboard is asked not to learn a title, a place, a note, a calendar's
+    name or a search for a time zone, that a sheet that opens while a
+    snackbar shows has its **Undo**, that a picker of a form that ended
+    when Android stopped Calendar does not open in the next form, and that
+    the text of a deleted event is wiped once its snackbar is gone. Licences lists every part, a tap
+    shows its notice and its licence, and Back closes the notice, then
+    Licences, then Settings.
+  - `CalendarNotificationsTest`: a tap on a reminder, which opens its day
+    and its sheet, also after a turn of the phone and from Recents, the
+    line in Month and Upcoming, and the question for notifications.
   - `CalendarActivityTest`: the Undo of the snackbar ends when Calendar
     leaves the screen, and the deleted event is wiped, but a turn of the
     phone keeps it; today is right at once when Calendar comes back.
@@ -2072,8 +2091,9 @@ second build must write the same mapping file, or the release stops. See
     `core/security`, and as the only exported parts Calendar's screen, the
     two parts of the handover and the courier provider, with the queries
     for the Sync app's courier.
-  - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
-    that Calendar shows until its screens come.
+  - `CalendarScreenshotTest`: the screenshots of every screen, sheet and
+    dialog, on a day in November 2026 in Tbilisi. Material's date picker
+    marks the real today, which that month never holds again.
 - `feature/trades` has 14 test classes with 196 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
@@ -2146,7 +2166,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 11 test classes with 261 tests: the schema,
+- `feature/shelf` has 12 test classes with 262 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2164,7 +2184,8 @@ second build must write the same mapping file, or the release stops. See
   each once with all work on the thread of the press and once on others
   (`ItemFormViewModelTest`); its photos, with the camera, also one of
   each of two forms, the picker, the limits, the photo view and **Save a
-  copy** (`ItemFormPhotosTest`); what the screens write and TalkBack
+  copy** (`ItemFormPhotosTest`); the licences (`LicencesTest`); what the
+  screens write and TalkBack
   reads, also in German (`ShelfFormatTest`); and the words of each snackbar
   and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
   database in memory, but for `ShelfDatabaseTest`. Each waits for the state
@@ -2175,7 +2196,8 @@ second build must write the same mapping file, or the release stops. See
     dialog of a new place over it, the question before a changed form
     closes, the dialogs and the menu of a place, the photo view and its
     menu, the progress dialog of **Save a copy**, held open by the test, a
-    snackbar on the sheet, and the questions about a damaged file.
+    snackbar on the sheet, Licences with the notice of a part, and the
+    questions about a damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `ShelfActivityTest`: the Undo of the snackbar ends when Shelf leaves
     the screen, and the deleted item is wiped, but a turn of the phone
@@ -2193,8 +2215,10 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question before a changed form
     closes, **Take a photo** and **Choose photos**, a document that is no
     photo, Save while a photo is made, the photo view with **Save a
-    copy**, the list that stays where it was behind it, and the line of
-    the photos in Settings. It checks the words of
+    copy**, the list that stays where it was behind it, the line of the
+    photos in Settings, and Licences with every part, whose Back closes
+    the notice first, and which stays when the phone is turned. It checks
+    the words of
     an item, a place and a delete that the disk refuses, a form swiped
     away while its Save still writes, a form on a phone that is turned, a
     form and an open place that come back after Android stopped Shelf, the
@@ -2208,8 +2232,9 @@ second build must write the same mapping file, or the release stops. See
     four standard configurations, also with nothing yet, when the database
     cannot be read or refuses a save, with every wrong field, with a photo
     not on this phone, being made, not read or not kept after a stop, with
-    the snackbars on the screen and on the sheet, and with the questions
-    about a damaged, a lost and an empty file. Each screen and form is
+    the snackbars on the screen and on the sheet, with the questions about
+    a damaged, a lost and an empty file, and with the Licences list and a
+    notice. Each screen and form is
     captured to its end. An image waits until the database and the
     services are idle, so each photo is decoded.
   - `CameraProviderTest`: the camera provider of `core/photos`, as

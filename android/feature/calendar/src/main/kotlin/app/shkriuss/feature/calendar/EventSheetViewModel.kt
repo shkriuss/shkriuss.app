@@ -6,13 +6,13 @@ import androidx.lifecycle.viewModelScope
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -65,10 +65,12 @@ data class EventSheet(
  *
  * **Edit** closes the sheet and gives the form that it means to [openForm].
  * **Delete** closes the sheet at once, so a second press does nothing, and
- * offers **Undo** in [snackbars].
+ * offers **Undo** in [snackbars]. It is written in [deletes], a scope that
+ * lives as long as the app: the sheet is gone by then, so a delete that
+ * waits for other work must not go with the screen.
  *
- * Every change runs in [work] on top of the ViewModel's scope. Tests pass
- * `Dispatchers.Unconfined`.
+ * Every other change runs in [work] on top of the ViewModel's scope. Tests
+ * pass `Dispatchers.Unconfined`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventSheetViewModel(
@@ -76,6 +78,7 @@ class EventSheetViewModel(
     private val snackbars: CalendarSnackbars,
     now: CalendarNow,
     private val openForm: (FormTarget) -> Unit,
+    private val deletes: CoroutineScope,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val open = MutableStateFlow<EventRef?>(null)
@@ -172,7 +175,7 @@ class EventSheetViewModel(
         val eventId = opened.item.eventId
         // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
-        viewModelScope.launch(work) {
+        deletes.launch {
             try {
                 snackbars.offer(pressed, deleting = eventId) {
                     if (all) {

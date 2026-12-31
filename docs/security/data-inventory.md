@@ -1175,11 +1175,9 @@ the clipboard.
 
 ## Calendar (`app.shkriuss.calendar`)
 
-Calendar is in development. Its data, its rules and its reminders are in
-place, but its screens are not: it shows one line, behind the app lock,
-and nothing can be typed into it yet. So it has no event to remind of. It
-makes no backup and does not sync. When it starts, it wipes what is still
-deleted, and sets the alarms of its events.
+Calendar is in development. Its data, its reminders and its screens are in
+place. It makes no backup and does not sync yet. When it starts, it wipes
+what is still deleted, and sets the alarms of its events.
 
 ### On the phone
 
@@ -1189,7 +1187,7 @@ Android Keystore holds.
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
 | The database `calendar.db` | Calendar's database folder | Four record tables ([spec.md](../apps/calendar/spec.md#data)). `calendar`, one row per calendar the user made: **its name**, its colour, and whether it is shown. `event`, one row per event: the random ID of its calendar, **its title, place and note**, its days and times, **the name of its time zone**, such as `Asia/Tbilisi`, its repeat, and when it reminds. `occurrence`, one row for each single date of a repeating event that was changed or deleted alone: the random ID of the event, that date and, if it was changed, **a title, place and note**, days, times, time zone and reminders of its own. `settings`, one row per settings record: whether My calendar, the public holidays and the feasts are shown. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of calendars, and the titles, places and notes of events.** | No backup yet |
-| The preferences file `app.shkriuss.calendar` | Calendar's preferences folder | For each event with a reminder, and each single date that was changed, by its random ID: when it takes place and when it reminds, as these entries were written for them (`for.<id>`, made of its days, times, repeat, reminders and **the name of its time zone**), its mark (`mark.<id>`, a time), the end of its snooze (`snooze.<id>`), the time of its notification on screen (`showing.<id>`) and the day these two are about (`day.<id>`) ([spec.md](../apps/calendar/spec.md#on-this-phone-only)). IDs, times, numbers and names of time zones only. Never a title, a place or a note. An entry goes when its event is deleted, or when nothing of it is on screen or still to come. | No |
+| The preferences file `app.shkriuss.calendar` | Calendar's preferences folder | For each event with a reminder, and each single date that was changed, by its random ID: when it takes place and when it reminds, as these entries were written for them (`for.<id>`, made of its days, times, repeat, reminders and **the name of its time zone**), its mark (`mark.<id>`, a time), the end of its snooze (`snooze.<id>`), the time of its notification on screen (`showing.<id>`) and the day these two are about (`day.<id>`) ([spec.md](../apps/calendar/spec.md#on-this-phone-only)). IDs, times, numbers and names of time zones only. Never a title, a place or a note. An entry goes when its event is deleted, or when nothing of it is still to come and its notification is gone: if the user swiped it away, at the first start more than a day after its reminder was due. | No |
 | The preferences file `app.shkriuss.core.notify` | Calendar's preferences folder | For each alarm, named by the random ID of its event or single date: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
 | The preferences file `app.shkriuss.core.security` | Calendar's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Calendar has no screen that changes them yet. | No |
 | Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Calendar has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
@@ -1233,7 +1231,22 @@ Android also keeps some things for Calendar, outside Calendar's folders:
   its place. If the user turned on Android's notification history, Android
   keeps the notifications of the last 24 hours there, with those words,
   also after the notification is gone or the event is deleted.
-- A picture of Calendar's screen in the recent apps, as for Water.
+- A picture of Calendar's screen in the recent apps, which can show
+  titles, places, notes and the names of calendars. While the app lock is
+  on, or "Hide in recent apps and block screenshots" is on, the picture is
+  blank.
+- The saved state of Calendar's screen while it waits in the background:
+  the place that is open, a part of Licences, the picker or list of the
+  form that is open, with the date or time in an open picker, and how far
+  each list is scrolled. Never a title, a place, a note, a name or a
+  search: the chosen day, the open event, the form and the dialogs live
+  only while Calendar runs.
+
+The keyboard app sees what is typed into a title, a place, a note, the
+name of a calendar or the search of time zones, as in any app. Calendar
+asks it not to learn them, so that it keeps no words of them in its own
+dictionary (`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore
+the request ([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 
@@ -1409,10 +1422,10 @@ Android also keeps some things for Shelf, outside Shelf's folders:
   of items and places, spots, notes and photos. While the app lock is on,
   the picture is blank.
 - The saved state of Shelf's screen while it waits in the background: the
-  place that is open in the navigation, the random ID of the open place,
-  whether the dialog "Place" of the form is open, the random ID of the
-  photo whose copy is being saved, how far each list is scrolled, and
-  how many forms were opened.
+  place that is open in the navigation, a part of Licences, the random ID
+  of the open place, whether the dialog "Place" of the form is open, the
+  random ID of the photo whose copy is being saved, how far each list is
+  scrolled, and how many forms were opened.
   While the form is open, also what it holds: **the name, the spot, the
   number and the note** as typed and as the form opened with them, of a
   typed text at most the first 10,000 characters, the random IDs of the

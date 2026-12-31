@@ -263,8 +263,11 @@ class EventReminders internal constructor(
     /**
      * Removes each notification that is not the one its item shows now
      * (spec, "The notification", point 4). Android removes them all when
-     * the phone restarts, and the user can swipe one away: at a start, what
-     * is not on screen any more is forgotten.
+     * the phone restarts, and the user can swipe one away: a start forgets
+     * what is not on screen any more once it was due a day ago. Not before:
+     * Android's own snooze takes a notification away and brings the same
+     * one back up to some hours later. Its button has to work then, and
+     * the next start has to keep it.
      *
      * With no mark of the item on this phone, a time that is one of its
      * reminders counts as the one it shows: the disk may have refused the
@@ -283,7 +286,8 @@ class EventReminders internal constructor(
         }
         if (timeChanged) return@inTurn
         val stillThere = onScreen.mapTo(HashSet()) { it.key }
-        memory.keep(memory.all().filter { (id, item) -> item.showing != null && id !in stillThere }.mapValues { (_, item) -> item.copy(showing = null) })
+        val isOver = memory.all().filter { (id, item) -> id !in stillThere && item.showing != null && item.showing < clock.millis - A_DAY }
+        memory.keep(isOver.mapValues { (_, item) -> item.copy(showing = null) })
     }
 
     /**
@@ -373,5 +377,6 @@ class EventReminders internal constructor(
         internal const val SNOOZE = "snooze"
         internal const val SNOOZE_MINUTES = 10
         private const val A_MINUTE = 60_000L
+        private const val A_DAY = 24 * 60 * A_MINUTE
     }
 }

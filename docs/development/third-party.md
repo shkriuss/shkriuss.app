@@ -10,6 +10,7 @@ and its notice.
   shows it in each app. Trades and Repairs have no release yet; their
   lists are complete for the release APKs that the repository builds.
   [How to check again](#how-to-check-again) says how to keep it right.
+  Calendar has no release yet either; its list is complete in the same way.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
 
@@ -103,6 +104,18 @@ notices and licence texts in that module's `res/raw`, as the owner
 decided for every app. `LicencesTest` of Meals checks the seven, as
 Water's does.
 
+## What ships in Calendar
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Its release runtime class path is the same as
+Tasks', and so is what R8 removes
+([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/calendar`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app. `LicencesTest` of Calendar checks the seven, as
+Water's does.
+
 ## What ships in Trades
 
 The same seven parts, in the same versions, in the release APK that the
@@ -140,13 +153,33 @@ notices and licence texts in that module's `res/raw`, as the owner
 decided for every app. `LicencesTest` of Sync checks the seven, as
 Water's does.
 
+## What ships in Shelf
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Shelf has no release yet. Its release runtime class
+path is the same as Meals', and so is what R8 removes
+([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/shelf`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app: `shelf_notice_<part>.txt` and
+`shelf_licence_<part>.txt`. `LicencesTest` of Shelf checks the seven, as
+Water's does.
+
+What the rest of this page says of the other apps holds for Shelf too:
+what is on the class path and [not in the
+APK](#on-the-class-path-not-in-the-apk), the copy of the word list's
+licence, and [how to check again](#how-to-check-again), where `shelf`
+is one more `<app>`.
+
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of
 Reminders, of Tasks, of Notes, of Budget, of Meals, of Trades, of
 Repairs and of Sync, and R8 removes all of them, because
 nothing in these apps uses them. No class of theirs is
-named in the APK's dex files. They are not in the app's list.
+named in the APK's dex files. They are not in the app's list. The same
+is true of Calendar.
 
 | Library | Version | Licence | Who brings it |
 |---|---|---|---|
@@ -182,6 +215,8 @@ three in `android/feature/reminders/src/main/res/raw/`, named
 `budget_licence_<part>.txt`, and in
 `android/feature/meals/src/main/res/raw/`, named
 `meals_licence_<part>.txt`, and in
+`android/feature/calendar/src/main/res/raw/`, named
+`calendar_licence_<part>.txt`, and in
 `android/feature/trades/src/main/res/raw/`, named
 `trades_licence_<part>.txt`, and in
 `android/feature/repairs/src/main/res/raw/`, named
@@ -200,6 +235,7 @@ source. Each app's `LicencesTest` checks the SHA-256.
 - The notice of each part is a file of its own in the same folder,
   `water_notice_<part>.txt`, `reminders_notice_<part>.txt`,
   `tasks_notice_<part>.txt`, `notes_notice_<part>.txt`,
+  `calendar_notice_<part>.txt`,
   `budget_notice_<part>.txt`, `meals_notice_<part>.txt`,
   `trades_notice_<part>.txt`, `repairs_notice_<part>.txt` and
   `sync_notice_<part>.txt`. They differ
@@ -321,6 +357,7 @@ not a library.
   Both files are packed into the app together. The Licences screen of
   each app shows a copy of it, `water_licence_bip39.txt`,
   `reminders_licence_bip39.txt`, `tasks_licence_bip39.txt`,
+  `calendar_licence_bip39.txt`,
   `notes_licence_bip39.txt`, `budget_licence_bip39.txt`,
   `meals_licence_bip39.txt`, `trades_licence_bip39.txt`,
   `repairs_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
@@ -365,6 +402,7 @@ the four jars holds a licence text or a notice file. Three of them are
 not in the APK of Water, Reminders, Tasks, Notes, Budget, Meals, Trades,
 Repairs or Sync; the fourth, AndroidX
 Annotation, is one of the [AndroidX libraries](#androidx-libraries).
+The same is true of Calendar.
 
 ### Gson
 
@@ -449,6 +487,7 @@ In the cloud environment, with dependency verification on:
    `tasks`, `notes`, `budget`, `meals`, `trades`, `repairs` and `sync`.
    Each lists 110 modules, the same for all nine. They are
    the 14 projects of the two tables above.
+   `calendar` lists the same 110.
 2. `./gradlew :app:<app>:assembleRelease`. Then the APK,
    `app/<app>/build/outputs/apk/release/`, is read as a zip file:
    - the class names in its dex files, by package. The seven libraries of
@@ -474,6 +513,7 @@ page names the version that was checked
    [What ships in Water](#what-ships-in-water) covers.
 3. Change this page, `Licences` in `android/feature/water`, in
    `android/feature/reminders`, in `android/feature/tasks`, in
+   `android/feature/calendar`, in
    `android/feature/notes`, in `android/feature/budget`, in
    `android/feature/meals`, in `android/feature/trades`, in
    `android/feature/repairs` and in `android/feature/sync`, and the files

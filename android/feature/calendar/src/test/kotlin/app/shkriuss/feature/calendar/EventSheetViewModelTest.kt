@@ -1,8 +1,10 @@
 package app.shkriuss.feature.calendar
 
+import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -88,6 +90,32 @@ class EventSheetViewModelTest {
         assertNull(parts.event(id))
         undo()
         eventually { parts.event(id) != null }
+    }
+
+    /** A tap on a notification ends the open screen, also while a delete waits for its turn. */
+    @Test
+    fun aDeleteIsNotLostWhenTheScreenGoesWhileItWaits() {
+        val dentist = parts.add(newEvent("Dentist", once(allDay(NOV_16))))
+        open("2026-11-16")
+        parts.whileAnotherWriteHasItsTurn {
+            sheet.delete()
+            sheet.viewModelScope.cancel()
+        }
+        eventually { parts.event(dentist) == null }
+        assertEquals(Undo.Action.EVENT_DELETED, shownUndo().action)
+    }
+
+    @Test
+    fun aDeleteOfOneDateIsNotLostEither() {
+        val standup = parts.addStandup()
+        open("2026-11-19")
+        ask(WhichDates.DELETE)
+        parts.whileAnotherWriteHasItsTurn {
+            sheet.onlyThisDate()
+            sheet.viewModelScope.cancel()
+        }
+        eventually { parts.opened(standup, "2026-11-19") == null }
+        assertEquals(Undo.Action.DATE_DELETED, shownUndo().action)
     }
 
     @Test

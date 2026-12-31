@@ -145,6 +145,15 @@ fun ComposeTestRule.openCategory(name: String) {
     waitFor(hasText(name) and isHeading())
 }
 
+/**
+ * Taps **Add an entry** and waits for the form. It opens only once its
+ * categories are read, on a thread that Compose does not wait for.
+ */
+fun ComposeTestRule.openNewEntry() {
+    tap(R.string.budget_add_entry)
+    waitFor(field(words(R.string.budget_amount)))
+}
+
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:30". */
 fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
