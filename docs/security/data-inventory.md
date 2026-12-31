@@ -1050,15 +1050,15 @@ Android also keeps some things for Meals, outside Meals' folders:
 - The saved state of Meals' screen while it waits in the background:
   the place that is open, the open day of History, a part of Licences, the date or time
   picker of the form, the random ID of the photo whose copy is being
-  saved, and how far each list is scrolled. While the form is open,
-  also what it holds: the kind, **the name**, the date, the time and
+  saved, how far each list is scrolled, and how many forms were opened.
+  While the form is open, also what it holds: the kind, **the name**, the date, the time and
   **the note** as typed and as the form opened with them, of a typed
   name and note at most the first 10,000 characters, the random
   IDs of the meal and of the photos removed in it, while it saves the
   random ID of a meal or photo that it makes, whether new photos
   were lost, and whether the photo picker is open. So Meals can open the form again as it was
   ([spec.md](../apps/meals/spec.md#the-meal-form)). A form that
-  closes takes all of it out. An address of a
+  closes takes out all that it held. An address of a
   picked photo or of the place chosen for a copy only when the picker
   answers while Meals is locked: the answer waits there until the
   system prompt, and an address can hold a file name

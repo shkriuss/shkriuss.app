@@ -19,6 +19,16 @@ again with search. Its specification is
   Notes now ignores them. Before, such an app could close Notes at its
   start, or make it open a note. It could not read anything, and with
   the app lock on, that note showed only after you unlocked Notes.
+- **Delete note**, **Pin** and **Unpin** no longer get lost without a
+  word when the screen of Notes closes right after your tap, while Notes
+  is still busy with other work. Only if Android ends Notes itself in
+  that moment does the note stay as it was.
+- If some files cannot move to your recovery key yet, the message "No
+  backup was made" now also tells you to remove the files that can no
+  longer be opened. Before, it named only the damaged ones.
+- With the app lock off, Notes now opens no key for your files after you
+  leave it, until you come back. Before, an image that still waited for
+  its turn could open one.
 
 ## 1.1.2 (2026-12-29)
 

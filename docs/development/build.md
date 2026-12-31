@@ -1180,7 +1180,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 20 test classes with 417 tests: the limits of every
+- `feature/notes` has 20 test classes with 422 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1203,7 +1203,8 @@ second build must write the same mapping file, or the release stops. See
   storage before their last row goes, a look at the storage that failed
   once and calls no file missing, the folder of the streams, when the
   file keys may be used, also with a second screen
-  of Notes over the first, the limit of 1 GB, the first file on a full
+  of Notes over the first, a read that waits for them until Notes is
+  back, the limit of 1 GB, the first file on a full
   phone and the move of the file keys to the recovery key, with software
   keys on the real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
@@ -1346,7 +1347,8 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet: a new note, saving and a refused save,
     a question over Settings that shows the note again when it is
     dismissed, search, Pin, Delete note and Undo, also after the phone
-    is turned, an open note that comes back after a stop, what another
+    is turned, an open note that comes back after a stop, a closed one
+    that does not, a file picker that was open over a stop, what another
     app sends along when it starts Notes, which opens nothing and does
     not close Notes,
     the end of an Undo when the destination changes and when Notes
@@ -1840,7 +1842,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 353 tests: the schema,
+- `feature/meals` has 16 test classes with 356 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1870,8 +1872,9 @@ second build must write the same mapping file, or the release stops. See
   it took a photo, the next photo that waits until the file of a camera
   that gave none is gone, a copy saved by the photo's ID after the photo
   view went, a copy that goes on after its form closed, a closed form
-  that leaves nothing in the saved state, the saved state of an open
-  form that follows its photos, an open form that reads its photos again
+  that leaves nothing typed in the saved state, the saved state of an open
+  form that follows its photos, a form that comes back with its number,
+  which no other form gets, an open form that reads its photos again
   once a stream moved in, the photos of a Save, which nothing takes away
   while it writes, and which go if it finds its meal deleted, a form
   whose Save was written just before a stop, which does not come back, a
@@ -1902,6 +1905,7 @@ second build must write the same mapping file, or the release stops. See
     out, the new photos of an open form, which are not in it, a deleted
     meal and a deleted photo not yet wiped, each of which stops a
     backup, also one that is deleted right before the records are read,
+    the lock that keeps every photo here while a backup is written,
     every limit and rule that a restore refuses, the newest edit that wins, a
     missing photo of a meal that **Undo** brought back after the backup, a
     photo that cannot move in, a photo that a read found damaged and that
@@ -1985,9 +1989,11 @@ second build must write the same mapping file, or the release stops. See
     Undo that ends at a change of place and wipes the meal, the question
     before a changed form closes and none for an unchanged one, a time
     that has not come yet, a refused Save that scrolls to the wrong name
-    or time, on a phone held sideways and under a long note, a meal
+    or time, on a phone held sideways and under a long note, there too a
+    Save that the database refuses after its form was swiped away, a meal
     saved with a clock far off, the date picker that takes the new day,
-    also while it is open and after a stop, History with a day open in
+    also while it is open and after a stop, the time picker that comes
+    back after a stop with its form, History with a day open in
     place and Back, also after a stop, what another app sends along when
     it starts Meals, which opens nothing and does not close Meals,
     **Take a photo** through the camera provider, also with a camera that
