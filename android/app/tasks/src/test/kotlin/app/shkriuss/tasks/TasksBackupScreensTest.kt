@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.backup.R as BackupR
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.security.AppLockActivity
 import app.shkriuss.core.security.CreateRecoveryKeyActivity
@@ -114,7 +115,7 @@ class TasksBackupScreensTest {
         listOf(BackupR.string.backup_section, R.string.tasks_section_security, R.string.tasks_section_about).forEach {
             compose.onNode(hasText(words(it))).assert(isHeading())
         }
-        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, R.string.tasks_licences).forEach {
+        listOf(BackupR.string.backup_make_backup, BackupR.string.backup_restore_backup, DesignR.string.shk_licences).forEach {
             compose.onNode(hasText(words(it)) and hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         }
     }
@@ -377,8 +378,8 @@ class TasksBackupScreensTest {
     fun licencesListsEveryPartByNameAndATapShowsItsNoticeAndItsLicence() {
         openSettings()
 
-        compose.tap(R.string.tasks_licences)
-        compose.waitForText(words(R.string.tasks_licences_intro))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Tasks"))
         listOf(
             "AndroidX libraries",
             "BIP-39 English word list",
@@ -393,16 +394,16 @@ class TasksBackupScreensTest {
 
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.onNode(hasText(words(R.string.tasks_licence_notice))).assert(isHeading())
+        compose.onNode(hasText(words(DesignR.string.shk_licence_notice))).assert(isHeading())
         compose.onNode(hasText("MIT License")).assert(isHeading())
         compose.onNode(hasText("Permission is hereby granted, free of charge", substring = true)).assertExists()
 
         // Back closes the notice, then Licences, then goes to Today.
         pressBack()
-        compose.waitForText(words(R.string.tasks_licences_intro))
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Tasks"))
         pressBack()
         compose.waitForText(words(R.string.tasks_version))
-        assertNotShown(words(R.string.tasks_licences_intro))
+        assertNotShown(words(DesignR.string.shk_licences_intro, "Tasks"))
         pressBack()
         compose.waitFor(hasText(words(R.string.tasks_add)) or hasContentDescription(words(R.string.tasks_add)))
     }
@@ -412,8 +413,8 @@ class TasksBackupScreensTest {
     fun onATabletTheNoticeOpensBesideTheList() {
         openSettings()
 
-        compose.tap(R.string.tasks_licences)
-        compose.waitForText(words(R.string.tasks_choose_a_part))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_choose_a_part))
 
         compose.tap("Tink for Java")
         compose.waitForText("Copyright 2017 Google Inc.", substring = true)
@@ -424,7 +425,7 @@ class TasksBackupScreensTest {
         compose.onNode(hasText("END OF TERMS AND CONDITIONS", substring = true)).performScrollTo()
         compose.tap("Kotlin standard library")
         compose.waitForText("Copyright 2010-2024 JetBrains", substring = true)
-        compose.onNode(hasText(words(R.string.tasks_licence_notice)) and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText(words(DesignR.string.shk_licence_notice)) and isHeading()).assertIsDisplayed()
     }
 
     /** Due on the day of the tests, with no repeat and no reminder. */

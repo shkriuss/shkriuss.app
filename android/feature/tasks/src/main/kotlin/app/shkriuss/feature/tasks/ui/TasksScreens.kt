@@ -15,8 +15,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
+import app.shkriuss.feature.tasks.Licences
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.TappedTask
 
@@ -84,7 +86,7 @@ fun TasksScreens(models: TasksModels, versionName: String) {
                 TasksDestination.TODAY -> TodayContent(models.today, models.todayForm, models.notifications)
                 TasksDestination.LISTS -> ListsContent(models.lists, models.list, models.listName, models.listForm)
                 TasksDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.tasks_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(models.databaseFile, models.keys, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }

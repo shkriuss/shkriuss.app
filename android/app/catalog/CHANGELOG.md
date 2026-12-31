@@ -5,6 +5,8 @@ development.
 
 ## Unreleased
 
+- **Licences screen**, a new page: the screen that every app opens from
+  its Settings, with three parts that are made up.
 - **Lists** shows the row of a setting: with its value, with a short unit
   that TalkBack reads in words, and with long text.
 - **Empty, loading and error states** shows the line for an error in a

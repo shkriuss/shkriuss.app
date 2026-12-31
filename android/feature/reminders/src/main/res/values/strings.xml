@@ -123,12 +123,6 @@
     <string name="reminders_app_lock_on">On</string>
     <string name="reminders_app_lock_needs_repair">Needs repair</string>
 
-    <!-- Licences: every third-party part that ships in Reminders, and its notice and licence in full. -->
-    <string name="reminders_licences">Licences</string>
-    <string name="reminders_licences_intro">Reminders contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="reminders_choose_a_part">Choose a part.</string>
-    <string name="reminders_licence_notice">Notice</string>
-
     <!-- The line at the top of Upcoming while a reminder is upcoming and notifications cannot show, and its button. -->
     <string name="reminders_line_not_asked">Reminders may not show notifications yet.</string>
     <string name="reminders_line_denied">Notifications are off for Reminders. Your reminders are silent.</string>

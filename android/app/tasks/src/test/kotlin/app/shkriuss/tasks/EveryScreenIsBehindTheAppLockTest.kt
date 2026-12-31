@@ -249,15 +249,15 @@ class EveryScreenIsBehindTheAppLockTest {
     @Config(application = AppLockOnTasksApp::class)
     fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.tasks_settings)
-        tap(R.string.tasks_licences)
-        compose.waitForText(words(R.string.tasks_licences_intro))
+        tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Tasks"))
     }
 
     @Test
     @Config(application = AppLockOnTasksApp::class)
     fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
         tap(R.string.tasks_settings)
-        tap(R.string.tasks_licences)
+        tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
     }

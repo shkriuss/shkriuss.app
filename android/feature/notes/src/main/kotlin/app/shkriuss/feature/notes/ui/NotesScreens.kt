@@ -16,11 +16,13 @@ import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
+import app.shkriuss.feature.notes.Licences
 import app.shkriuss.feature.notes.NoteViewModel
 import app.shkriuss.feature.notes.NotesSnackbars
 import app.shkriuss.feature.notes.OpenNoteViewModel
@@ -79,7 +81,7 @@ fun NotesScreens(models: NotesModels, versionName: String) {
             when (destination) {
                 NotesDestination.NOTES -> NotesContent(models, snackbar)
                 NotesDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.notes_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(models.databaseFile, models.settings, models.keys, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
                 }

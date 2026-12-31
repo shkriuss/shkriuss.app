@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -72,6 +73,6 @@ internal fun SettingsContent(
 
         ShkSectionHeader(stringResource(R.string.budget_section_about))
         ShkListItem(headline = stringResource(R.string.budget_version), supportingText = versionName)
-        ShkListItem(headline = stringResource(R.string.budget_licences), onClick = onLicences)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
 }

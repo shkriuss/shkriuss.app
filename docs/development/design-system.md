@@ -71,6 +71,7 @@ optional parts that Water uses
 | `ShkLists.kt` | `ShkListItem`, `ShkSettingRow`, the row of a setting with its value, `ShkDivider` and `ShkSectionHeader`. |
 | `ShkContentStates.kt` | `ShkEmptyState`, `ShkLoadingState`, `ShkErrorState`, and `ShkStateAction`, the button of a state. |
 | `ShkErrorLine.kt` | `ShkErrorLine`, one line that says what went wrong. |
+| `ShkLicencesScreen.kt` | `ShkLicencesScreen`, the whole screen Licences, and `ShkLicensedPart`, one part in its list. |
 | `ShkDialog.kt` | `ShkDialog` and `ShkDialogAction`, a question in a window and one of its buttons, up to three. `ShkProgressDialog`, a dialog with a progress circle, or a bar and the percent, and no button. `DialogPanel` and `DialogButtons`, the panel and the buttons of every dialog, the pickers included, are internal to `core/design`. |
 | `ShkBottomSheet.kt` | `ShkBottomSheet`. |
 | `ShkSnackbar.kt` | `ShkSnackbarHostState`, `rememberShkSnackbarHostState` and `ShkSnackbarResult`. `ShkScreen` shows the snackbars. `ShkUndoSnackbar`, which shows the snackbar an app holds, with **Undo**, and tells the app how it went. |
@@ -358,6 +359,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkTopBar` | The top of every screen: its title, Back when it was opened from another screen, and up to three actions for the whole screen, such as search. Pass it as the `topBar` of `ShkScreen`. | An action that needs words. Use a button in the content. |
 | `ShkNavigationScaffold` | Switching between the three to five main places of an app, such as Today, History and Settings. It wraps all of the app's screens. | Going deeper, from a list to one item. Use `ShkListDetailScaffold` and Back. An app with one place needs none. |
 | `ShkListDetailScaffold` | A list and one item from it, such as notes and the open note. | A list whose items do not open. Use list items on a `ShkScreen`. |
+| `ShkLicencesScreen` | The screen that Settings opens under **Licences**, in every app. The app gives its name, its own list of parts and what Back does. Each part is a `ShkLicensedPart`, with its notice and its licence text as files of the app ([third-party.md](third-party.md)). The row in Settings has the same words, `shk_licences`. | Anything else. It is one whole screen, not a component. |
 | `ShkDialog` | A question to answer before going on, such as "Delete this note?" before something that cannot be undone. | News that needs no answer: use a snackbar. More than a few choices or fields: use a sheet or a screen. |
 | `ShkProgressDialog` | Work the user started, must wait for and cannot stop, such as "Writing the backup". | Content that is on its way: use a loading state in the screen. Work the user may stop: use a dialog with a way out. |
 | `ShkBottomSheet` | A few actions or a short form about what is on the screen, such as what to do with a note. Actions that need a second line of text. | A question that needs an answer: use a dialog. A few short actions: a menu is lighter. |
@@ -1411,6 +1413,18 @@ tablet held sideways.
    With the list composed in place, without moving its state, the
    one-pane-to-two-panes check fails.
 
+`ShkLicencesScreenTest` checks the Licences screen, with sample parts:
+
+1. The list names the app, and each part with its licence, in the order
+   that the app gives.
+2. Compact and medium: a tap shows the notice and the full licence text
+   in place of the list, each under a heading. Back closes the notice
+   first, and then the screen.
+3. Expanded: the notice opens beside the list, at its top, and its part
+   is marked in the list. Back closes the screen.
+4. An open part stays open when Android makes the screen again. A part
+   that an update took out of the list does not.
+
 The tests of the dialog, the sheet, the snackbar, the menu and the
 pickers run at font scale 1.0 and 2.0, on the screen of the screenshot
 phone:
@@ -1623,6 +1637,10 @@ Shared screens:
     in place, and Back returns to the list. Their buttons do nothing:
     Catalog holds no keys
     ([security-screens.md](../architecture/security-screens.md#the-recovery-key-when-first-needed)).
+27. **Licences screen**: the Licences screen of every app, with three
+    parts, notices and licences that are made up. It opens full window,
+    and Back returns to the page. It does not show what Catalog itself
+    contains ([third-party.md](third-party.md#open)).
 
 The samples of pages 18 to 23 are drawn in place
 ([Windows of their own](#windows-of-their-own)); only the one under "Try
@@ -1677,6 +1695,11 @@ in the four standard configurations: `RecoveryKey<State>_<config>.png`.
 configurations: `FirstNeedBackup`, `FirstNeedAppLock`, `FirstNeedRestore`
 and `FirstNeedFinish`. The page itself is
 `RecoveryKeyFirstNeedPage_<config>.png`.
+
+`LicencesScreenshotTest` opens the Licences screen from its page, and
+captures the list and the notice of one part to their ends in the four
+standard configurations: `LicencesList` and `LicencesNotice`. The page
+itself is `LicencesScreenPage_<config>.png`.
 
 `OpenComponentsScreenshotTest` opens the dialog, the sheet, the menu,
 the pickers and the snackbar from "Try it", the way a user does, and

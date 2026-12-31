@@ -136,12 +136,6 @@
     <string name="budget_app_lock_on">On</string>
     <string name="budget_app_lock_needs_repair">Needs repair</string>
 
-    <!-- Licences: every third-party part that ships in Budget, and its notice and licence in full. -->
-    <string name="budget_licences">Licences</string>
-    <string name="budget_licences_intro">Budget contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="budget_choose_a_part">Choose a part.</string>
-    <string name="budget_licence_notice">Notice</string>
-
     <!-- The snackbars. -->
     <string name="budget_entry_deleted">Entry deleted</string>
     <string name="budget_category_deleted">Category deleted</string>

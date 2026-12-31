@@ -77,6 +77,17 @@
     <string name="sample_first_need_finish">After a setup that stopped</string>
     <string name="sample_first_need_backup_keeper">Before a backup, with another app that keeps the key</string>
     <string name="sample_first_need_restore_keeper">Before a restore, with another app that keeps the key</string>
+    <string name="page_licences_title">Licences screen</string>
+    <string name="page_licences_summary">What others made and an app contains, with each notice and licence.</string>
+    <string name="licences_intro">The screen that every app opens from its Settings, from core/design. Each app gives it its own list. The parts, notices and licences here are made up. They are not what Catalog contains.</string>
+    <string name="sample_licences_open">Licences with three sample parts</string>
+    <!-- Stands for the name of the app in "Water contains these parts made by others." -->
+    <string name="sample_licences_app">This sample</string>
+    <string name="sample_part_clock">Sample clock</string>
+    <string name="sample_part_letters">Sample letters with a name that is long enough to need a second line</string>
+    <string name="sample_part_numbers">Sample numbers</string>
+    <string name="sample_licence_short_name">Short Sample License</string>
+    <string name="sample_licence_long_name">Long Sample License 2.0</string>
 
     <!-- Colours page. -->
     <string name="colors_intro">The palette of the theme in use. Turn dark theme on or off in the system settings to see the other one.</string>

@@ -925,8 +925,8 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun licences() {
         startInSettings()
-        compose.tap(R.string.meals_licences)
-        compose.waitForText(words(R.string.meals_licences_intro))
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Meals"))
         compose.captureWholeScreen("Licences", config, LIST)
     }
 
@@ -934,7 +934,7 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun theNoticeOfOnePartOfLicences() {
         startInSettings()
-        compose.tap(R.string.meals_licences)
+        compose.tap(DesignR.string.shk_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
         compose.captureWholeScreen("LicenceNotice", config)

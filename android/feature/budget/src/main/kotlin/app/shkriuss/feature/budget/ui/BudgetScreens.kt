@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
@@ -23,6 +24,7 @@ import app.shkriuss.core.money.CurrencyDialogContent
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.budget.BudgetMessage
 import app.shkriuss.feature.budget.BudgetSnackbars
+import app.shkriuss.feature.budget.Licences
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.offeredUndo
 
@@ -83,7 +85,7 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
                 BudgetDestination.MONTH -> MonthContent(models, snackbar)
                 BudgetDestination.ENTRIES -> EntriesContent(models, snackbar)
                 BudgetDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.budget_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(models, versionName, snackbar, firstNeed, onLicences = { licencesOpen = true })
                 }

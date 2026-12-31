@@ -16,4 +16,8 @@ dependencies {
     // For the back gesture in ShkListDetailScaffold. Material 3 already
     // brings it at run time; the apps use the same version.
     implementation(libs.activity.compose)
+
+    // The check of an app's list for the Licences screen (LicencesCheck). It
+    // reads this module's ShkLicensedPart, so its own tests are here.
+    testImplementation(project(":core:testing"))
 }

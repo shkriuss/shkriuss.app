@@ -189,12 +189,6 @@
     <string name="notes_app_lock_on">On</string>
     <string name="notes_app_lock_needs_repair">Needs repair</string>
 
-    <!-- Licences: every third-party part that ships in Notes, and its notice and licence in full. -->
-    <string name="notes_licences">Licences</string>
-    <string name="notes_licences_intro">Notes contains these parts made by others. Tap one to read its notice and its licence.</string>
-    <string name="notes_choose_a_part">Choose a part.</string>
-    <string name="notes_licence_notice">Notice</string>
-
     <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
     <string name="notes_damaged_title">The file with your notes is damaged</string>
     <string name="notes_damaged_body">Notes cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Notes.</string>

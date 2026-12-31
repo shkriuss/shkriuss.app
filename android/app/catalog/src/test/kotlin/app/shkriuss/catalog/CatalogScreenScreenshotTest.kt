@@ -167,6 +167,11 @@ class CatalogScreenScreenshotTest(private val config: ScreenshotConfig) {
         captureWholePage(CatalogPage.RecoveryKeyFirstNeed, "RecoveryKeyFirstNeedPage")
     }
 
+    @Test
+    fun licencesScreenPage() {
+        captureWholePage(CatalogPage.LicencesScreen, "LicencesScreenPage")
+    }
+
     private fun captureWholePage(page: CatalogPage, name: String) {
         compose.onNode(hasText(compose.activity.getString(page.title))).performScrollTo().tapAsTalkBack()
         compose.captureWholeScreen(name, config)

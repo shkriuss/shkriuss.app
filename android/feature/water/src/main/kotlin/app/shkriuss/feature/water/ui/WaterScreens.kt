@@ -13,8 +13,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
+import app.shkriuss.feature.water.Licences
 import app.shkriuss.feature.water.R
 
 /**
@@ -57,7 +59,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
                 WaterDestination.TODAY -> TodayContent(models.today, models.reminders)
                 WaterDestination.HISTORY -> HistoryContent(models.history, models.openDay)
                 WaterDestination.SETTINGS -> if (licences) {
-                    LicencesContent(onBack = { licencesOpen = false })
+                    ShkLicencesScreen(stringResource(R.string.water_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(
                         databaseFile = models.databaseFile,

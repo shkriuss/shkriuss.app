@@ -707,8 +707,11 @@ For backup, the recovery key and the app lock, two more:
 11. On the security screen, the sentence about another app's recovery
     key names that screen's button, **I have a recovery key**
     ([The recovery key](#the-recovery-key)).
-12. Licences is copied into Reminders: its own list, screen and texts in
-    `feature/reminders`, as Water has them. No shared module for it.
+12. Reminders keeps its own list for Licences, with its notices and
+    licence texts, in `feature/reminders`, as Water has them. No shared
+    module holds a list. The screen that shows it is one for all apps,
+    in `core/design`
+    ([ADR 0054](../../adr/0054-repeated-app-code-moves-into-core.md#licences)).
 
 For the title, one more:
 
