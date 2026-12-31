@@ -1,5 +1,6 @@
 package app.shkriuss.feature.shelf
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
@@ -422,6 +423,28 @@ class ItemFormViewModelTest(private val threads: Threads) {
     }
 
     @Test
+    fun aSaveRefusedInTheMomentOfTheSwipeBringsTheFormBack() {
+        if (threads != Threads.THE_SAME) return
+        val form = newItem()
+        form.onNameChange("Drill")
+        database.refuseWrites("item")
+        held.hold()
+        form.save()
+        // Runs inside the swipe, right after it found that Save writes.
+        val refusal = CoroutineScope(Dispatchers.Unconfined).launch {
+            form.state.first { it.form?.isAway == true }
+            held.release()
+            eventually { form.form?.isSaving == false }
+        }
+        form.dismiss()
+        assertTrue(refusal.isCompleted)
+        val back = checkNotNull(form.form) { "What was typed is lost" }
+        assertEquals("Drill", back.fields.name)
+        assertEquals(SaveProblem.NOT_SAVED, back.saveProblem)
+        assertFalse(back.isAway)
+    }
+
+    @Test
     fun aFormClosesOnceItsItemIsDeletedElsewhere() {
         val id = shelf.add(content("Drill"))
         val form = edit(id)
@@ -576,6 +599,34 @@ class ItemFormViewModelTest(private val threads: Threads) {
         assertEquals(content("Big drill", spot = "Box 1", pieces = 2), shelf.find(id)?.content)
     }
 
+    /** Android keeps the open chooser under the number of its form: another form with that number would open with it. */
+    @Test
+    fun aFormKeepsItsNumberAfterAStopAndNoOtherGetsIt() {
+        val saved = SavedStateHandle()
+        val form = parts.form(saved)
+        form.openNew()
+        val first = form.awaitForm().opening
+        form.cancel()
+        form.awaitClosed()
+        form.openNew()
+        val second = form.awaitForm().opening
+        assertNotEquals(first, second)
+        form.onNameChange("Drill")
+        eventually { saved.get<Bundle>("itemForm")?.getBundle("fields")?.getString("name") == "Drill" }
+
+        val again = saved.afterAStop()
+        val back = parts.form(again)
+        assertEquals(second, back.awaitForm().opening)
+        back.cancel()
+        back.awaitClosed()
+        eventually { again.keepsNoForm() }
+
+        // Also after a stop with no form open.
+        val later = parts.form(again.afterAStop())
+        later.openNew()
+        assertTrue(later.awaitForm().opening !in setOf(first, second))
+    }
+
     @Test
     fun aClosedFormLeavesNothingWithAndroid() {
         val saved = SavedStateHandle()
@@ -585,7 +636,7 @@ class ItemFormViewModelTest(private val threads: Threads) {
         form.onNameChange("Drill")
         eventually { saved.keys().isNotEmpty() }
         form.cancel()
-        eventually { saved.keys().isEmpty() }
+        eventually { saved.keepsNoForm() }
     }
 
     @Test
@@ -615,7 +666,7 @@ class ItemFormViewModelTest(private val threads: Threads) {
         form.awaitClosed()
         val back = parts.form(kept)
         stays { back.form == null }
-        eventually { kept.keys().isEmpty() }
+        eventually { kept.keepsNoForm() }
         assertEquals(1, items().size)
     }
 

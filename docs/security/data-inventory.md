@@ -1398,11 +1398,10 @@ goes to the clipboard.
 
 ## Shelf (`app.shkriuss.shelf`)
 
-Shelf is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing can
-be typed and no photo added yet. It makes no backup and does not sync.
-When it starts, it sweeps: it wipes what is still deleted and removes the
-streams that no photo needs.
+Shelf is in development. On its screens you type places and items, and
+add photos. It stores them on the phone. It makes no backup and does not
+sync yet. When it starts, it sweeps: it wipes what is still deleted and
+removes the streams that no photo needs.
 
 ### On the phone
 
@@ -1413,7 +1412,7 @@ Android Keystore holds.
 |---|---|---|---|
 | The database `shelf.db` | Shelf's database folder | Three record tables ([spec.md](../apps/shelf/spec.md#data)). `place`, one row per place: **its name**. `item`, one row per item: **its name**, the random ID of its place, **the exact spot in it**, how many there are, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its item, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of places, and the names, spots and notes of items.** | No backup yet |
 | The streams of the photos, `photos/` | Shelf's no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
-| The files of the camera, `camera/<random UUID>.jpg` | Shelf's no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Shelf's camera provider ([permissions.md](permissions.md#shelf-appshkriussshelf)). Made empty when the camera is to start, with a new name each time. No screen of Shelf starts it yet. Cut to zero and removed once Shelf has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start. | No |
+| The files of the camera, `camera/<random UUID>.jpg` | Shelf's no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Shelf's camera provider ([permissions.md](permissions.md#shelf-appshkriussshelf)). Made empty when the camera is to start, with a new name each time. Cut to zero and removed once Shelf has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start. | No |
 | The preferences file `app.shkriuss.core.security` | Shelf's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Shelf has no screen that changes them yet. | No |
 | Key files, `shk-keys/` | Shelf's no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Shelf has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Shelf's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
@@ -1441,21 +1440,66 @@ Android Keystore holds.
   the streams, of `shelf.db` and of its write-ahead file, under Android's
   file-based encryption.
 
-Android also keeps a picture of Shelf's screen in the recent apps, as for
-Water.
+To show a photo, Shelf decrypts it in memory only. A decrypted photo is
+never written to storage, but as a copy that you ask for. Which photos a
+read found damaged stays in memory, by their random IDs, until Shelf
+stops. A search stays in memory too.
+
+Android also keeps some things for Shelf, outside Shelf's folders:
+
+- A picture of Shelf's screen in the recent apps, which can show the names
+  of items and places, spots, notes and photos. While the app lock is on,
+  the picture is blank.
+- The saved state of Shelf's screen while it waits in the background: the
+  place that is open in the navigation, the random ID of the open place,
+  whether the dialog "Place" of the form is open, the random ID of the
+  photo whose copy is being saved, how far each list is scrolled, and
+  how many forms were opened.
+  While the form is open, also what it holds: **the name, the spot, the
+  number and the note** as typed and as the form opened with them, of a
+  typed text at most the first 10,000 characters, the random IDs of the
+  item, of its place and of the photos removed in it, while it saves the
+  random ID of an item or photo that it makes, whether new photos were
+  lost, whether the photo picker is open, and the address of the file of
+  an open camera, whose name is random. So Shelf can open the form
+  again as it was ([spec.md](../apps/shelf/spec.md#stopped-between-two-writes)).
+  A form that closes takes all of it out. Never a search, and never the
+  name typed into the dialog of a place: they live only while Shelf runs.
+  An address of a picked photo or of the place chosen for a copy only when
+  the picker answers while Shelf is locked, as in
+  [Meals](#meals-appshkriussmeals).
+
+The keyboard app sees what is typed into a form, a place's name or the
+search, as in any app. Shelf asks it not to learn them
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore the request
+([threat-model.md](threat-model.md#out-of-scope), point 3).
+
+The camera app sees the photo it takes, as it would for any app. Shelf
+gives it read and write access to the file for that one photo only, and
+takes it back when the camera returns.
 
 ### What leaves the phone, and how
 
-Nothing. Shelf makes no backup and does not sync yet, and no screen of it
-saves a copy of a photo yet. Its courier provider answers no call, and
-the handover between apps gives nothing, since Shelf keeps no recovery
-key ([permissions.md](permissions.md#shelf-appshkriussshelf)).
+**A copy of a photo**, only when you tap **Save a copy** in the photo
+view, decrypted, to the place you pick in Android's "create document"
+screen, named after the item, such as `shelf-Folding chair-2.jpg`: the
+storage app you pick sees **the start of the item's name**. The copy is
+the photo as Shelf keeps it: shrunk, with no place, time or camera details
+([spec.md](../apps/shelf/spec.md#photos)).
+
+Nothing else. Shelf makes no backup and does not sync yet. Its courier
+provider answers no call, and the handover between apps gives nothing,
+since Shelf keeps no recovery key
+([permissions.md](permissions.md#shelf-appshkriussshelf)). It puts nothing
+on the clipboard itself and writes no log. Its text fields allow the usual
+copy and paste, so a text you copy goes to the clipboard.
 
 ### How to delete it
 
 - In Android's Settings, open **Apps**, then **Shelf**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Shelf does the same.
+- Copies of photos stay where you put them. Delete them there.
 
 ## Repairs (`app.shkriuss.repairs`)
 

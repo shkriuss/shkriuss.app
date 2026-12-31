@@ -1,6 +1,7 @@
 package app.shkriuss.notes
 
 import android.content.Intent
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.ScreenshotConfig
@@ -55,6 +57,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -308,6 +311,15 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         assertTrue(storedNotes().isEmpty())
     }
 
+    /** Android stops Notes in the background, and brings it back later with its saved state alone. */
+    @Test
+    fun anOpenNoteComesBackAfterAStop() {
+        seed { addNote("Trip", "Passport") }
+        val state = whatAndroidKeepsOf("Trip")
+
+        Robolectric.buildActivity(NotesActivity::class.java).setup(state).use { compose.waitFor(IS_EDITABLE and hasText("Passport")) }
+    }
+
     @Test
     fun theSectionsAreHeadingsAndARowReadsHowManyFilesItsNoteHas() {
         val trip = seed {
@@ -325,6 +337,29 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         openNote("Trip")
         compose.waitFor(rowMatcher("plan.pdf"))
         compose.onNode(hasText(words(R.string.notes_files))).assert(isHeading())
+    }
+
+    // What another app sends along when it starts Notes.
+
+    @Test
+    fun valuesOfTheWrongKindFromAnotherAppDoNotCloseNotes() {
+        seed { addNote("Trip", "Passport") }
+        val names = everyValueOf(whatAndroidKeepsOf("Trip")).keySet()
+
+        start(extras = Bundle().apply { names.forEach { putBundle(it, Bundle()) } })
+    }
+
+    @Test
+    fun valuesFromAnotherAppOpenNoNote() {
+        val trip = seed { addNote("Trip", "Passport") }
+        val kept = everyValueOf(whatAndroidKeepsOf("Trip"))
+        assertTrue("Android did not keep the note", trip in kept.toString())
+
+        start(extras = kept)
+
+        compose.waitFor(rowMatcher("Trip"))
+        compose.waitForIdle()
+        compose.onNode(IS_EDITABLE and hasText("Passport")).assertDoesNotExist()
     }
 
     // Formatting.
@@ -621,10 +656,22 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         compose.waitForText("2 files, 4.8 MB of 1 GB")
     }
 
-    private fun start() {
+    /** Starts Notes. With [extras], another app starts it, and sends them along. */
+    private fun start(extras: Bundle = Bundle()) {
         use24HourClock()
-        scenario = ActivityScenario.launch(NotesActivity::class.java)
+        scenario = ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext(), NotesActivity::class.java).putExtras(extras))
         compose.waitFor(hasContentDescription(words(R.string.notes_new_note)) or hasText(words(R.string.notes_new_note)))
+    }
+
+    /** What Android keeps of Notes while the note [title] is open, when it stops Notes in the background. */
+    private fun whatAndroidKeepsOf(title: String): Bundle {
+        val state = Bundle()
+        Robolectric.buildActivity(NotesActivity::class.java).setup().use { first ->
+            openNote(title)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+        return state
     }
 
     /** The state the open note holds for its one file, read from its ViewModel: the screen does not draw while Notes is away. */

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -85,6 +86,11 @@ fun refuseWrites() = runBlocking {
 /** The phone's "Use 24-hour format", as in the spec's examples: "14:05". */
 fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
+}
+
+/** Every value of [state] and of the bundles in it, side by side: what Android keeps of Notes, as another app can send it along. */
+fun everyValueOf(state: Bundle): Bundle = Bundle(state).apply {
+    state.keySet().forEach { name -> state.getBundle(name)?.let { putAll(everyValueOf(it)) } }
 }
 
 /** A file the picker gives: [bytes] under [name] and [type]. With [hold], a read waits until the test lets it go on. */
