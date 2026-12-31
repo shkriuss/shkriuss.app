@@ -40,6 +40,7 @@ import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.NewEntry
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.BudgetDatabase
+import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -161,6 +162,12 @@ fun ComposeTestRule.waitForSettings() {
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
     waitForText(words(R.string.budget_version))
+}
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** The backup file of the tests, as Budget suggests its name on the day of [THE_TIME]. */

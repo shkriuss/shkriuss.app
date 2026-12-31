@@ -19,6 +19,7 @@ import app.shkriuss.feature.reminders.ClockReading
 import app.shkriuss.feature.reminders.Reminder
 import app.shkriuss.feature.reminders.RemindersRepository
 import app.shkriuss.feature.reminders.Schedule
+import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -64,6 +65,12 @@ fun ComposeTestRule.waitForSettings() {
     waitForText(words(BackupR.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
+}
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** The backup file of the tests, as Reminders suggests its name on the day of [THE_TIME]. */

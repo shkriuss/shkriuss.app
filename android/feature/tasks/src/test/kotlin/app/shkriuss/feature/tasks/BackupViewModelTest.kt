@@ -34,6 +34,7 @@ import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.ui.TasksModels
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
@@ -849,23 +850,38 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun keysThatCannotBeReadNowLeaveTheRowsAsTheyAreAndDoNotStopTheWayOn() {
+    fun aMoveOfTheFileKeysThatCannotGoOnNowHidesNothingAndDoesNotStopTheWayOn() {
         keys.refresh()
-        val before = rows
-        assertEquals(RecoveryKeyLine.NOT_SET_UP, before?.recoveryKey)
+        assertEquals(RecoveryKeyLine.NOT_SET_UP, rows?.recoveryKey)
         aFileKeyFromBeforeTheRecoveryKey()
         setup.keys.keysetReadFails = { name -> name == "file-key-old" }
 
         keys.refresh()
-        assertEquals(before, rows)
-        assertNull("a screen opened now has no rows yet", runBlocking { setup.services.keys.now() })
+        assertEquals("the recovery key is read all the same", KeysNow(recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), rows)
+        assertTrue("the move waits", crypto.setup.fileKeyMoveIsPending())
         model.goOn(RecoveryKeyNeed.RESTORE)
-        assertEquals(before, rows)
         assertEquals("the open document screen opens all the same", BackupOpen.Document, state.open)
 
         setup.keys.keysetReadFails = null
         keys.refresh()
-        assertEquals("the next read shows them", RecoveryKeyLine.SET_UP, rows?.recoveryKey)
+        assertFalse("the next read ends the move", crypto.setup.fileKeyMoveIsPending())
+    }
+
+    /** The security screen, behind the row, says what to do. */
+    @Test
+    fun aRecoveryKeyThatNobodyCanLookAtSaysSoAndNeverTakesBackWhatItsRowSaid() {
+        keys.refresh()
+        val before = checkNotNull(rows)
+
+        // For a moment, Android cannot say whether Tasks has its recovery key: the file leads to itself.
+        val record = keyFile("record")
+        assertTrue(checkNotNull(record.parentFile).mkdirs())
+        Files.createSymbolicLink(record.toPath(), record.toPath())
+        val inSettingsOpenedNow = runBlocking { setup.services.keys.now() }
+        assertEquals(KeysNow(recoveryKey = RecoveryKeyLine.NOT_READ, appLock = AppLockLine.OFF), inSettingsOpenedNow)
+        keys.refresh()
+
+        assertEquals("a row that showed more keeps it", before, rows)
     }
 
     @Test

@@ -187,6 +187,24 @@ class NotesBackupScreensTest {
         assertEquals(SecurityActivity::class.java.name, openedScreen())
     }
 
+    /** Broken storage: Android cannot say whether Notes has its recovery key. The row says so, and its screen says what to do. */
+    @Test
+    fun whileTheRecoveryKeyCannotBeReadItsRowSaysSoAndNothingIsLeftOut() {
+        keyFileCannotBeRead("record")
+        openSettings()
+
+        compose.onNode(hasContentDescription("Recovery key, Could not be read now") and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
+        compose.waitForText(words(SyncR.string.appsync_switch))
+
+        compose.tap(SecurityR.string.sec_settings_recovery_key)
+        scenario.onActivity { assertEquals(SecurityActivity::class.java.name, shadowOf(it).nextStartedActivity.component?.className) }
+    }
+
     @Test
     @Config(application = AppLockOnNotesApp::class)
     fun withTheAppLockOnTheRowSaysOn() {

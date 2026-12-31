@@ -22,7 +22,8 @@ internal val RemindersBackupWords: BackupWords = BackupWords(
  * "Settings screen", as docs/apps/reminders/spec.md, "As in Water", says),
  * with [between] them, the section "Sync". Nothing of them shows until the
  * keys were read once, so no row says "Not set up" for a moment in an app
- * that has its recovery key.
+ * that has its recovery key. While the recovery key cannot be read, its row
+ * says that, and everything else shows.
  */
 @Composable
 internal fun ColumnScope.BackupAndSecuritySections(

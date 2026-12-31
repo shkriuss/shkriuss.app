@@ -200,7 +200,7 @@ class NotesServices(
      * stores files, so only its own move ends a pending move of the file
      * keys, once every file key is sealed again.
      */
-    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { keyMove.run() })
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { keyMove.run() })
 
     /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
     internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)

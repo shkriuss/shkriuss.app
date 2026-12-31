@@ -21,6 +21,7 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.water.WaterRepository
 import app.shkriuss.feature.water.WaterServices
+import java.io.File
 import kotlinx.coroutines.runBlocking
 
 /** The app class of the test. */
@@ -70,6 +71,12 @@ fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.core.backup.R.string.backup_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
+}
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** The backup file of the tests, as Water suggests its name on [THE_DAY]. */
