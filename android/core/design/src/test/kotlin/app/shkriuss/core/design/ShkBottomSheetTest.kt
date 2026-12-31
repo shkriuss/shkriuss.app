@@ -1,11 +1,20 @@
 package app.shkriuss.core.design
 
+import android.graphics.Insets
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,9 +23,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,6 +35,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
@@ -35,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * Checks [ShkBottomSheet] at font scale 1.0 and 2.0, for the rules in
@@ -53,6 +67,10 @@ import org.robolectric.annotation.GraphicsMode
  * - With a snackbar state, a snackbar shows at the bottom of the part of
  *   the sheet that shows, inside the margins, over content taller than the
  *   window, and TalkBack announces it.
+ * - With room for the snackbar, it shows under the content and covers
+ *   none of it, also in a sheet that fills the window, over a navigation
+ *   bar, and while a field is typed in. The sheet is as before once it is
+ *   gone.
  *
  * The screen is the screenshot phone. Graphics run natively, so text is
  * measured with the real font.
@@ -188,8 +206,221 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         assertEquals("The snackbar should sit at the bottom of what shows, on the margin", shown.bottom - margin, panel.bottom, 1f)
     }
 
-    private fun handleTop(): Float =
-        compose.onNode(hasContentDescription(HANDLE)).fetchSemanticsNode().boundsInRoot.top
+    @Test
+    fun aSnackbarWithRoomShowsUnderTheContentAndLeavesTheSheetAsItWas() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        val open = handleTop()
+        val save = bounds(hasText(SAVE))
+
+        sheet.showSnackbar(UNDO)
+        val margin = px(ShkSpacing.ScreenMargin)
+        val panel = bounds(SNACKBAR)
+        assertEquals("The snackbar should sit on the margin at the bottom of the sheet", windowBottom() - margin, panel.bottom, 1f)
+        assertEquals("The snackbar should start at the margin", margin, panel.left, 1f)
+        assertEquals("The snackbar should end at the margin", windowWidth() - margin, panel.right, 1f)
+        assertEquals("The sheet should grow by the snackbar and the margin under it", panel.height + margin, open - handleTop(), 1f)
+        assertEquals("The button keeps its place on the sheet", save.top - open, bounds(hasText(SAVE)).top - handleTop(), 1f)
+        assertCoveredByNothing(hasText(SAVE))
+
+        compose.onNode(hasText(UNDO)).performClick()
+        compose.runOnIdle { assertEquals(listOf(ShkSnackbarResult.ActionPerformed), sheet.results) }
+        compose.onNode(hasText(SAVE)).performClick()
+        compose.runOnIdle { assertEquals("Save is tapped as anywhere else", 1, saves) }
+        assertEquals("The sheet should be as before", open, handleTop(), 1f)
+        assertEquals("The button should be back in its place", save, bounds(hasText(SAVE)))
+    }
+
+    @Test
+    fun aSnackbarWithRoomGoesByItselfAndTakesTheRoomWithIt() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        val open = handleTop()
+
+        sheet.showSnackbar(action = null)
+        assertTrue("There should be room for the snackbar", handleTop() < open - 1f)
+        compose.mainClock.advanceTimeBy(LONGER_THAN_A_SNACKBAR_MILLIS)
+        compose.runOnIdle { assertEquals(listOf(ShkSnackbarResult.Dismissed), sheet.results) }
+        assertEquals("The sheet should be as before", open, handleTop(), 1f)
+    }
+
+    @Test
+    fun aSnackbarWithRoomCoversNothingOfASheetThatFillsTheWindow() {
+        val sheet = openSheetWithRoom {
+            repeat(ROWS) { index -> ShkListItem(headline = "$ROW ${index + 1}", supportingText = DUPLICATE, onClick = {}) }
+            SaveButton()
+        }
+        val open = handleTop()
+        val shown = bounds(hasScrollAction())
+
+        sheet.showSnackbar(UNDO)
+        assertEquals("The sheet filled the window already", open, handleTop(), 1f)
+        assertEquals("The content should end where the snackbar starts", bounds(SNACKBAR).top, bounds(hasScrollAction()).bottom, 1f)
+        compose.onNode(hasText(SAVE)).performScrollTo().assertIsDisplayed()
+        assertCoveredByNothing(hasText(SAVE))
+
+        compose.onNode(hasText(UNDO)).performClick()
+        compose.waitForIdle()
+        assertEquals("The content should have the whole sheet again", shown, bounds(hasScrollAction()))
+    }
+
+    @Test
+    fun aFieldThatIsTypedInStaysInSightWhenASnackbarTakesRoom() {
+        val sheet = openSheetWithRoom {
+            repeat(ROWS) { index -> ShkListItem(headline = "$ROW ${index + 1}", onClick = {}) }
+            ShkTextField(value = "", onValueChange = {}, label = FIELD)
+        }
+        val field = hasSetTextAction()
+        // At the end of what shows, where the snackbar comes.
+        compose.onNode(field).performScrollTo().performClick()
+        assertTrue("The field should be where the snackbar comes", bounds(field).bottom > windowBottom() - px(SNACKBAR_AND_MARGIN))
+
+        sheet.showSnackbar(UNDO)
+        compose.onNode(field).assertIsFocused().assertIsDisplayed()
+        assertCoveredByNothing(field)
+    }
+
+    @Test
+    fun theSnackbarKeepsClearOfTheNavigationBarInPlaceOfTheContent() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        val without = bounds(hasText(SAVE))
+        // From the button to the end of the content.
+        val end = windowBottom() - without.bottom
+        showNavigationBar()
+        val bar = px(NAVIGATION_BAR)
+        val open = handleTop()
+        val save = bounds(hasText(SAVE))
+        assertEquals("The content should keep clear of the bar", without.bottom - bar, save.bottom, 1f)
+
+        sheet.showSnackbar(UNDO)
+        val panel = bounds(SNACKBAR)
+        assertEquals("The snackbar should keep clear of the bar", windowBottom() - bar - px(ShkSpacing.ScreenMargin), panel.bottom, 1f)
+        assertEquals("The content should not keep clear of it a second time", panel.top - end, bounds(hasText(SAVE)).bottom, 1f)
+
+        // The screen has the snackbars again, as from the press on Save.
+        compose.runOnIdle { sheet.hasSnackbars = false }
+        compose.waitForIdle()
+        assertEquals("The sheet should be as before", open, handleTop(), 1f)
+        assertEquals("The content should keep clear of the bar again", save, bounds(hasText(SAVE)))
+    }
+
+    @Test
+    fun theRoomComesInOneStep() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        showNavigationBar()
+        val open = handleTop()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { sheet.snackbar = MESSAGE }
+        val tops = topsOfTheNextFrames()
+        assertTrue("There should be room for the snackbar: $tops, from $open", tops.last() < open - 1f)
+        assertTrue("The sheet should be in no other place on the way: $tops", tops.all { it == open || it == tops.last() })
+    }
+
+    @Test
+    fun theRoomStaysWhileOneSnackbarTakesThePlaceOfAnother() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        val open = handleTop()
+        sheet.showSnackbar(UNDO)
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { sheet.snackbar = SECOND_MESSAGE }
+        val tops = topsOfTheNextFrames()
+        compose.onNode(hasText(SECOND_MESSAGE)).assertExists()
+        val withRoom = tops.last()
+        assertTrue("There should be room for the second one: $tops, from $open", withRoom < open - 1f)
+        // At font scale 2.0 the first one has two lines. Its room goes with it, and never more than that.
+        assertTrue("There should be room all the time: $tops", tops.all { it <= withRoom + 1f })
+    }
+
+    @Test
+    fun aSheetThatOpensWhileASnackbarShowsStandsAtTheBottomWithItsRoom() {
+        val sheet = openSheetWithRoom(visible = false) { SaveButton() }
+        sheet.showSnackbar(UNDO)
+        compose.runOnIdle { sheet.visible = true }
+        compose.waitForIdle()
+        assertEquals("The snackbar should sit at the bottom of the sheet", windowBottom() - px(ShkSpacing.ScreenMargin), bounds(SNACKBAR).bottom, 1f)
+        assertCoveredByNothing(hasText(SAVE))
+    }
+
+    /** How often [SaveButton] was tapped. */
+    private var saves = 0
+
+    @Composable
+    private fun SaveButton() = ShkFilledButton(text = SAVE, onClick = { saves++ })
+
+    /** An open sheet with room for its snackbars, which a test changes. */
+    private class SheetWithRoom(visible: Boolean) {
+        var visible by mutableStateOf(visible)
+        var hasSnackbars by mutableStateOf(true)
+        var snackbar by mutableStateOf<String?>(null)
+        var action by mutableStateOf<String?>(null)
+        val results = mutableListOf<ShkSnackbarResult>()
+    }
+
+    private fun openSheetWithRoom(visible: Boolean = true, content: @Composable ColumnScope.() -> Unit): SheetWithRoom {
+        val sheet = SheetWithRoom(visible)
+        show {
+            val host = rememberShkSnackbarHostState()
+            LaunchedEffect(sheet.snackbar) { sheet.snackbar?.let { sheet.results += host.show(it, sheet.action) } }
+            ShkBottomSheet(
+                visible = sheet.visible,
+                title = TITLE,
+                onDismissRequest = {},
+                snackbarHostState = host.takeIf { sheet.visible && sheet.hasSnackbars },
+                roomForSnackbar = true,
+                content = content,
+            )
+        }
+        compose.waitForIdle()
+        return sheet
+    }
+
+    private fun SheetWithRoom.showSnackbar(action: String?) {
+        compose.runOnIdle {
+            this.action = action
+            snackbar = MESSAGE
+        }
+        compose.waitForIdle()
+    }
+
+    private fun assertCoveredByNothing(matcher: SemanticsMatcher) {
+        val top = bounds(SNACKBAR).top
+        assertTrue("It should end above the snackbar at $top: ${bounds(matcher)}", bounds(matcher).bottom <= top)
+    }
+
+    /** Gives the window of the sheet a navigation bar, which Robolectric has none of. */
+    private fun showNavigationBar() {
+        compose.runOnIdle {
+            val bar = Insets.of(0, 0, 0, px(NAVIGATION_BAR).toInt())
+            val type = WindowInsets.Type.navigationBars()
+            val insets = WindowInsets.Builder().setInsets(type, bar).setInsetsIgnoringVisibility(type, bar).setVisible(type, true).build()
+            composeViewIn(checkNotNull(ShadowDialog.getLatestDialog().window).decorView)!!.dispatchApplyWindowInsets(insets)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun composeViewIn(view: View): View? = when (view) {
+        is AbstractComposeView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { composeViewIn(view.getChildAt(it)) }
+        else -> null
+    }
+
+    /** Where the handle is, frame by frame, until the snackbar has appeared or taken the place of another. The clock stands still. */
+    private fun topsOfTheNextFrames(): List<Float> = (1..SNACKBAR_FRAMES).map {
+        compose.mainClock.advanceTimeByFrame()
+        handleTop()
+    }
+
+    private fun handleTop(): Float = bounds(hasContentDescription(HANDLE)).top
+
+    private fun bounds(matcher: SemanticsMatcher): Rect = compose.onNode(matcher).fetchSemanticsNode().boundsInRoot
+
+    /** The bottom of the window of the sheet, in its own pixels. */
+    private fun windowBottom(): Float = sheetWindow().height.toFloat()
+
+    private fun windowWidth(): Float = sheetWindow().width.toFloat()
+
+    private fun sheetWindow(): IntSize =
+        compose.onNode(hasContentDescription(HANDLE)).fetchSemanticsNode().layoutInfo.coordinates.findRootCoordinates().size
 
     /** Draws [content] in the theme. A test calls it once. */
     private fun show(content: @Composable () -> Unit) {
@@ -208,6 +439,25 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         private const val HANDLE = "Drag handle"
         private const val ROW = "Row"
         private const val MESSAGE = "Could not add the photo."
+        private const val SECOND_MESSAGE = "Note deleted"
+        private const val UNDO = "Undo"
+        private const val SAVE = "Save"
+        private const val FIELD = "Note"
+
+        /** The snackbar that shows: Material 3's host makes it a polite live region. */
+        private val SNACKBAR = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+        /** The least that a snackbar and the margin under it take. */
+        private val SNACKBAR_AND_MARGIN = 64.dp
+
+        /** The bar with three buttons. */
+        private val NAVIGATION_BAR = 48.dp
+
+        /** Longer than a snackbar without an action shows, with the time it needs to fade out. */
+        private const val LONGER_THAN_A_SNACKBAR_MILLIS = 5_000L
+
+        /** Half a second of frames, longer than a snackbar needs to appear or to take the place of another. */
+        private const val SNACKBAR_FRAMES = 30
 
         /** More rows than fit in the window at any font scale. */
         private const val ROWS = 30

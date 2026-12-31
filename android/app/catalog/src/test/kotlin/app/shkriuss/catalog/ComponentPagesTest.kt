@@ -447,7 +447,7 @@ class ComponentPagesTest {
         compose.onNode(hasText(text(R.string.sample_open_sheet_snackbar)) and hasClickAction()).performScrollTo().performClick()
         compose.onNode(hasText(text(R.string.sample_show_message)) and hasClickAction()).performClick()
 
-        // In the sheet's window, over the sheet, and announced.
+        // In the sheet's window, and announced.
         val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
         val onTheSheet = hasAnyAncestor(hasAnyDescendant(hasContentDescription(text(DesignR.string.shk_drag_handle))))
         compose.onNode(polite and hasAnyDescendant(hasText(text(R.string.sample_sheet_message))) and onTheSheet).assertIsDisplayed()
