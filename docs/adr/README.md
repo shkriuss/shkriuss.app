@@ -106,7 +106,7 @@ How a record may be edited or replaced is in point 7 of
 | 0014 | [Release flow and reproducible builds](0014-release-flow-and-reproducible-builds.md) | Accepted |
 | 0015 | [Distribution channels](0015-distribution-channels.md) | Accepted |
 | 0016 | [No developer registration with Google for now](0016-no-google-developer-registration-for-now.md) | Accepted |
-| 0017 | [Design system tokens](0017-design-system-tokens.md) | Accepted |
+| 0017 | [Design system tokens](0017-design-system-tokens.md) | Accepted; the colours of marks added by 0060 |
 | 0018 | [Licences](0018-licences.md) | Accepted |
 | 0019 | [No WebView, no runtime code loading](0019-no-webview-no-runtime-code-loading.md) | Accepted |
 | 0020 | [Dependency verification](0020-dependency-verification.md) | Accepted |
@@ -149,3 +149,4 @@ How a record may be edited or replaced is in point 7 of
 | 0057 | [What Photos keeps of a photo, and where](0057-what-photos-keeps-of-a-photo.md) | Accepted |
 | 0058 | [Grammar runs Harper in a sealed process and holds no key](0058-grammar-runs-harper-sealed-and-holds-no-key.md) | Accepted |
 | 0059 | [How Grammar's engine is built](0059-how-grammars-engine-is-built.md) | Accepted |
+| 0060 | [Eight colours for marks](0060-eight-colours-for-marks.md) | Accepted |

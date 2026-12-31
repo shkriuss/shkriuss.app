@@ -100,6 +100,12 @@ import androidx.compose.ui.unit.offset
  * `contentDescription`, how far it is. It dims with the row. Without
  * it, the row is as it always was.
  *
+ * [mark] is optional: a round dot before the text, and after a tick box,
+ * in one of the eight colours of [ShkMark], such as the colour of an
+ * event's calendar. It grows with the font size and dims with the row. It
+ * is decorative too: say in the row's words what it stands for. Without
+ * it, the row is as it always was.
+ *
  * Its content starts and ends at the edges of the space it is given, so
  * its text lines up with the page title and the other text on the screen.
  * Only its touch target, its pressed state and its selected mark, a
@@ -125,6 +131,7 @@ fun ShkListItem(
     checkActionLabel: String? = null,
     image: Painter? = null,
     progress: Float? = null,
+    mark: ShkMark? = null,
 ) {
     val colors = ShkTheme.colors
     val alpha = if (enabled) 1f else DisabledContentAlpha
@@ -141,7 +148,7 @@ fun ShkListItem(
     } else {
         Modifier
     }
-    val mark = if (selected) {
+    val selection = if (selected) {
         Modifier
             .selectedMark(fill = colors.surfaceHigh.copy(alpha = alpha), bar = colors.accent.copy(alpha = alpha))
             .semantics { this.selected = true }
@@ -149,12 +156,13 @@ fun ShkListItem(
         Modifier
     }
     Row(
-        // The mark comes before the action, so the pressed state is drawn over it.
-        modifier = modifier.shkRow(action = mark.then(action).then(tick), verticalPadding = ShkSpacing.Small),
+        // The selection comes before the action, so the pressed state is drawn over it.
+        modifier = modifier.shkRow(action = selection.then(action).then(tick), verticalPadding = ShkSpacing.Small),
         horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onCheckedChange != null) TickBox(checked, onCheckedChange, enabled)
+        if (mark != null) RowMark(mark, alpha)
         if (image != null) {
             Image(
                 painter = image,

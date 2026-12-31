@@ -1,6 +1,7 @@
 # 0017 Design system tokens
 
-- Status: Accepted
+- Status: Accepted. The colours of marks added by
+  [0060](0060-eight-colours-for-marks.md)
 - Date: 2026-11-10
 - Source: [plan](../plan/PLAN.md) sections 2 (decision 11), 4, 9 and 11,
   the owner's review of
