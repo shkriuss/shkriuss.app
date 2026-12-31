@@ -26,9 +26,11 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
@@ -165,6 +167,22 @@ class ShelfScreensTest {
         pressBack()
         compose.waitFor(rowMatcher("Lamp, "))
         compose.onNode(field(words(R.string.shelf_search)) and hasText("saw", substring = true)).assertDoesNotExist()
+    }
+
+    /** The matches replace the rows that show, which may be far down the list. */
+    @Test
+    fun aSearchFromFarDownTheListShowsItsFirstMatch() {
+        seed {
+            repeat(60) { newItem("Box ${it + 100}") }
+            repeat(40) { newItem("Lamp ${it + 100}") }
+        }
+        start(ready = "Box 100")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(rowMatcher("Lamp 139, "))
+        compose.waitForGone(rowMatcher("Box 100, "))
+        compose.type(R.string.shelf_search, "box")
+
+        compose.waitForGone(rowMatcher("Lamp 139, "))
+        compose.onNode(rowMatcher("Box 100, ")).assertIsDisplayed()
     }
 
     /** The row draws its photo, and tries it again once sync has moved the stream in. */

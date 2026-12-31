@@ -422,6 +422,28 @@ class ItemFormViewModelTest(private val threads: Threads) {
     }
 
     @Test
+    fun aSaveRefusedInTheMomentOfTheSwipeBringsTheFormBack() {
+        if (threads != Threads.THE_SAME) return
+        val form = newItem()
+        form.onNameChange("Drill")
+        database.refuseWrites("item")
+        held.hold()
+        form.save()
+        // Runs inside the swipe, right after it found that Save writes.
+        val refusal = CoroutineScope(Dispatchers.Unconfined).launch {
+            form.state.first { it.form?.isAway == true }
+            held.release()
+            eventually { form.form?.isSaving == false }
+        }
+        form.dismiss()
+        assertTrue(refusal.isCompleted)
+        val back = checkNotNull(form.form) { "What was typed is lost" }
+        assertEquals("Drill", back.fields.name)
+        assertEquals(SaveProblem.NOT_SAVED, back.saveProblem)
+        assertFalse(back.isAway)
+    }
+
+    @Test
     fun aFormClosesOnceItsItemIsDeletedElsewhere() {
         val id = shelf.add(content("Drill"))
         val form = edit(id)

@@ -1395,7 +1395,8 @@ Android also keeps some things for Shelf, outside Shelf's folders:
   typed text at most the first 10,000 characters, the random IDs of the
   item, of its place and of the photos removed in it, while it saves the
   random ID of an item or photo that it makes, whether new photos were
-  lost, and whether the photo picker is open. So Shelf can open the form
+  lost, whether the photo picker is open, and the address of the file of
+  an open camera, whose name is random. So Shelf can open the form
   again as it was ([spec.md](../apps/shelf/spec.md#stopped-between-two-writes)).
   A form that closes takes all of it out. Never a search, and never the
   name typed into the dialog of a place: they live only while Shelf runs.

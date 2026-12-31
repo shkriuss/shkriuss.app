@@ -2104,7 +2104,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else.
   - `TradesPlaceholderScreenshotTest`: the screenshots of the one line
     that Trades shows until its screens come.
-- `feature/shelf` has 10 test classes with 253 tests: the schema,
+- `feature/shelf` has 11 test classes with 259 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2122,9 +2122,11 @@ second build must write the same mapping file, or the release stops. See
   each once with all work on the thread of the press and once on others
   (`ItemFormViewModelTest`); its photos, with the camera, also one of
   each of two forms, the picker, the limits, the photo view and **Save a
-  copy** (`ItemFormPhotosTest`); and what the screens write and TalkBack
-  reads, also in German (`ShelfFormatTest`). They use a database in memory,
-  but for `ShelfDatabaseTest`. Each waits for the state it expects.
+  copy** (`ItemFormPhotosTest`); what the screens write and TalkBack
+  reads, also in German (`ShelfFormatTest`); and the words of each snackbar
+  and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
+  database in memory, but for `ShelfDatabaseTest`. Each waits for the state
+  it expects.
 - `app/shelf` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Meals'. It also locks
     the app over the form, new and to edit, its dialog "Place" and the
@@ -2140,8 +2142,8 @@ second build must write the same mapping file, or the release stops. See
     nothing and does not close Shelf; and the phone's language is right
     when Shelf comes back.
   - `ShelfScreensTest`: what the screens do and what TalkBack hears, on a
-    phone and on a tablet: a new item and a changed one, the search and
-    Back, a photo in its row once its stream is here, Delete and **Delete
+    phone and on a tablet: a new item and a changed one, the search, from its
+    first match, and Back, a photo in its row once its stream is here, Delete and **Delete
     place** with **Undo**, the wipe when the snackbar goes by itself or
     another destination opens, a new place, its rename and an open place in
     place of the list or beside it, the dialog "Place" with a new place

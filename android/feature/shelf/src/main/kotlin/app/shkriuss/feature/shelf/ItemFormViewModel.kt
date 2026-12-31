@@ -311,16 +311,20 @@ class ItemFormViewModel(
      * change asks first. While Save writes, only the sheet goes.
      */
     fun dismiss() {
-        // Also one that is still on the way: it would go with the form.
-        val hasOtherPhotos = photos.state.value.form?.let { it.isChanged || it.isAdding } == true
-        update { open ->
-            when {
-                open.isSaving -> open.copy(isAway = true)
-                open.isChanged || hasOtherPhotos -> open.copy(asksDiscard = true)
-                else -> open
-            }
+        while (true) {
+            // Also one that is still on the way: it would go with the form.
+            val hasOtherPhotos = photos.state.value.form?.let { it.isChanged || it.isAdding } == true
+            val open = update { open ->
+                when {
+                    open.isSaving -> open.copy(isAway = true)
+                    open.isChanged || hasOtherPhotos -> open.copy(asksDiscard = true)
+                    else -> open
+                }
+            } ?: return
+            // The form as it was looked at here, not as it is now: a Save refused in this moment brings the form back with what was typed. If
+            // it changed since, it is looked at again.
+            if (!open.takesPresses || close(open)) return
         }
-        closeIf { it.takesPresses }
     }
 
     /** **Discard** in the question. */

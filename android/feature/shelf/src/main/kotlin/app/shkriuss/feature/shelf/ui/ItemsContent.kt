@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -69,7 +71,11 @@ internal fun ItemsContent(models: ShelfModels, snackbar: ShkSnackbarHostState?) 
                 body = stringResource(R.string.shelf_no_items_yet_body),
                 modifier = stateSpace,
             )
-            else -> LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = ShkSpacing.Small)) {
+            // Another search starts at its first match, wherever the list was.
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = ShkSpacing.Small),
+                state = rememberSaveable(screen.search, saver = LazyListState.Saver) { LazyListState() },
+            ) {
                 items(screen.rows, key = { it.id }) { row -> ItemListRow(row, format.itemLine(row), format.itemSpoken(row), models) }
                 roomForButton(room)
             }
