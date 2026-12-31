@@ -153,6 +153,25 @@ notices and licence texts in that module's `res/raw`, as the owner
 decided for every app. `LicencesTest` of Sync checks the seven, as
 Water's does.
 
+## What ships in Shelf
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Shelf has no release yet. Its release runtime class
+path is the same as Meals', and so is what R8 removes
+([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/shelf`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app: `shelf_notice_<part>.txt` and
+`shelf_licence_<part>.txt`. `LicencesTest` of Shelf checks the seven, as
+Water's does.
+
+What the rest of this page says of the other apps holds for Shelf too:
+what is on the class path and [not in the
+APK](#on-the-class-path-not-in-the-apk), the copy of the word list's
+licence, and [how to check again](#how-to-check-again), where `shelf`
+is one more `<app>`.
+
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of

@@ -54,6 +54,11 @@ module. Feature modules never depend on each other.
   `ShkListDetailScaffold`. It is an `implementation` dependency, at the
   version the apps use. Material 3 already brings an older version at run
   time.
+- The list of the third-party parts that ship in an app, as in Shelf, is
+  `Licences` in the app's feature module, with the notices and licence
+  texts in its `res/raw`. No shared module holds one. The Licences screen
+  of `core/design` shows it
+  ([third-party.md](../development/third-party.md)).
 - `core/data` exposes Room and the system SQLite driver to the modules
   that use it, because `RecordDao` and `RecordWriter` are built on them.
 - Only `core/crypto` uses Tink, `javax.crypto`, `java.security.KeyStore`

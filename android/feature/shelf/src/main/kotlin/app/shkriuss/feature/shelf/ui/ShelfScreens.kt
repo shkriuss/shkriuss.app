@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkProgressDialog
 import app.shkriuss.core.design.ShkSnackbarHostState
@@ -25,6 +26,7 @@ import app.shkriuss.core.photos.PhotoView
 import app.shkriuss.core.photos.ViewedPhoto
 import app.shkriuss.core.photos.rememberPhotoActions
 import app.shkriuss.feature.shelf.ItemFormScreen
+import app.shkriuss.feature.shelf.Licences
 import app.shkriuss.feature.shelf.R
 import app.shkriuss.feature.shelf.ShelfLimits
 import app.shkriuss.feature.shelf.ShelfMessage
@@ -38,8 +40,9 @@ import app.shkriuss.feature.shelf.ShelfSnackbars
  * - Each destination keeps its scroll position, and Places its open place,
  *   when the user switches between them. Changing the destination ends the
  *   **Undo** of a snackbar.
- * - Back from Places or Settings goes to Items. An open place closes first,
- *   and a search on Items is cleared first. Back from Items leaves the app.
+ * - Back from Places or Settings goes to Items. An open place and Licences
+ *   close first, and a search on Items is cleared first. Back from Items
+ *   leaves the app.
  * - The item form is drawn once, after the destinations, so it stays open
  *   over whatever shows. The photo view covers the window, over the form:
  *   the form's sheet hides under it and comes back with Back. So does the
@@ -59,13 +62,14 @@ import app.shkriuss.feature.shelf.ShelfSnackbars
 @Composable
 fun ShelfScreens(models: ShelfModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(ShelfDestination.ITEMS) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: ShelfDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
             destination = to
         }
     }
-    // Back from Places or Settings goes to Items. An open place, a search and the photo view have a Back of their own.
+    // Back from Places or Settings goes to Items. An open place, a search, Licences and the photo view have a Back of their own.
     BackHandler(enabled = destination != ShelfDestination.ITEMS) { go(ShelfDestination.ITEMS) }
     val snackbar = rememberShkSnackbarHostState()
     ShelfSnackbar(models.snackbars, snackbar)
@@ -88,11 +92,17 @@ fun ShelfScreens(models: ShelfModels, versionName: String) {
             selectedIndex = destination.ordinal,
             onSelect = { go(ShelfDestination.entries[it]) },
         ) {
-            saved.SaveableStateProvider(destination.name) {
+            val licences = destination == ShelfDestination.SETTINGS && licencesOpen
+            // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+            saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
                 when (destination) {
                     ShelfDestination.ITEMS -> ItemsContent(models, inFront)
                     ShelfDestination.PLACES -> PlacesContent(models, inFront)
-                    ShelfDestination.SETTINGS -> SettingsContent(models, versionName, inFront)
+                    ShelfDestination.SETTINGS -> if (licences) {
+                        ShkLicencesScreen(stringResource(R.string.shelf_app_name), Licences.parts, onBack = { licencesOpen = false })
+                    } else {
+                        SettingsContent(models, versionName, inFront, onLicences = { licencesOpen = true })
+                    }
                 }
             }
         }
@@ -106,6 +116,9 @@ fun ShelfScreens(models: ShelfModels, versionName: String) {
     PlaceDialogs(models.form.placeDialog)
     if (form.photos.isCopying) ShkProgressDialog(text = stringResource(R.string.shelf_saving_copy))
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 /** True while the photo view shows, over the form. */
 private val ItemFormScreen.isPhotoViewed: Boolean

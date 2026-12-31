@@ -2166,7 +2166,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 11 test classes with 261 tests: the schema,
+- `feature/shelf` has 12 test classes with 262 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2184,7 +2184,8 @@ second build must write the same mapping file, or the release stops. See
   each once with all work on the thread of the press and once on others
   (`ItemFormViewModelTest`); its photos, with the camera, also one of
   each of two forms, the picker, the limits, the photo view and **Save a
-  copy** (`ItemFormPhotosTest`); what the screens write and TalkBack
+  copy** (`ItemFormPhotosTest`); the licences (`LicencesTest`); what the
+  screens write and TalkBack
   reads, also in German (`ShelfFormatTest`); and the words of each snackbar
   and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
   database in memory, but for `ShelfDatabaseTest`. Each waits for the state
@@ -2195,7 +2196,8 @@ second build must write the same mapping file, or the release stops. See
     dialog of a new place over it, the question before a changed form
     closes, the dialogs and the menu of a place, the photo view and its
     menu, the progress dialog of **Save a copy**, held open by the test, a
-    snackbar on the sheet, and the questions about a damaged file.
+    snackbar on the sheet, Licences with the notice of a part, and the
+    questions about a damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `ShelfActivityTest`: the Undo of the snackbar ends when Shelf leaves
     the screen, and the deleted item is wiped, but a turn of the phone
@@ -2213,8 +2215,10 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question before a changed form
     closes, **Take a photo** and **Choose photos**, a document that is no
     photo, Save while a photo is made, the photo view with **Save a
-    copy**, the list that stays where it was behind it, and the line of
-    the photos in Settings. It checks the words of
+    copy**, the list that stays where it was behind it, the line of the
+    photos in Settings, and Licences with every part, whose Back closes
+    the notice first, and which stays when the phone is turned. It checks
+    the words of
     an item, a place and a delete that the disk refuses, a form swiped
     away while its Save still writes, a form on a phone that is turned, a
     form and an open place that come back after Android stopped Shelf, the
@@ -2228,8 +2232,9 @@ second build must write the same mapping file, or the release stops. See
     four standard configurations, also with nothing yet, when the database
     cannot be read or refuses a save, with every wrong field, with a photo
     not on this phone, being made, not read or not kept after a stop, with
-    the snackbars on the screen and on the sheet, and with the questions
-    about a damaged, a lost and an empty file. Each screen and form is
+    the snackbars on the screen and on the sheet, with the questions about
+    a damaged, a lost and an empty file, and with the Licences list and a
+    notice. Each screen and form is
     captured to its end. An image waits until the database and the
     services are idle, so each photo is decoded.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
