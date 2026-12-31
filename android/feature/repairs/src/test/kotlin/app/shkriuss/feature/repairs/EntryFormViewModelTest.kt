@@ -1152,7 +1152,7 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     fun aFormGoesOnNamingItsThingWhileTheThingsCannotBeRead() {
         val car = repairs.addThing("Car")
         openNew(car)
-        assertEquals("Car", model.screen.waitFor { it.isThingKnown }.thing?.name)
+        assertEquals("Car", model.screen.waitFor { it.thing != null }.thing?.name)
         repairs.hide("thing")
         repairs.sql("UPDATE thing_away SET id = id")
         val failed = model.screen.waitFor { it.couldNotRead }
