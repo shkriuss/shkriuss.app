@@ -196,7 +196,11 @@ class SettingsKeysTest {
         assertEquals(2, moves)
     }
 
-    /** A move that cannot end now, because a key file cannot be read, counts as keys that cannot be read. */
+    /**
+     * A move that cannot end now, because a key file cannot be read, says
+     * nothing about the recovery key. An app that keeps what showed waits
+     * with both rows, and one that says so shows what it can read.
+     */
     @Test
     fun aMoveThatCannotReadItsKeysStopsNothing() = inEachApp { kind ->
         // Only core/crypto can make its failure, so it comes from the keys of a second app.
@@ -208,7 +212,11 @@ class SettingsKeysTest {
         giveKeys()
         moveFileKeys = { broken.crypto.status() }
 
-        assertEquals("$kind", KeysNow(RecoveryKeyLine.NOT_SET_UP, AppLockLine.OFF), rowsAfterRefresh())
+        val meanwhile = when (kind) {
+            UnreadKeys.KEEP_WHAT_SHOWED -> RecoveryKeyLine.NOT_SET_UP
+            UnreadKeys.SAY_SO -> RecoveryKeyLine.SET_UP
+        }
+        assertEquals("$kind", KeysNow(meanwhile, AppLockLine.OFF), rowsAfterRefresh())
 
         moveFileKeys = {}
         assertEquals("$kind: the next read shows them", KeysNow(RecoveryKeyLine.SET_UP, AppLockLine.OFF), rowsAfterRefresh())

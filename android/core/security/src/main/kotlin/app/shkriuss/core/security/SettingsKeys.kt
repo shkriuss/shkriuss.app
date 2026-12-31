@@ -90,7 +90,10 @@ enum class UnreadKeys {
  * - An app that stores files gives its own move, such as `FileKeyMove` of
  *   `core/photos`. Only that one knows when every file key is sealed again.
  *
- * If it throws [BlobException], the keys count as not read ([unread]).
+ * If it throws [BlobException], because a key file cannot be read, the move
+ * waits for the next read. An app that keeps what showed counts its keys as
+ * not read then; one that says so reads the recovery key all the same
+ * ([unread]).
  *
  * [work] is where the keys are read, off the main thread: a hardware key
  * can be slow.
@@ -115,7 +118,7 @@ class SettingsKeys(
     suspend fun now(): KeysNow? = withContext(work) {
         lock.withLock {
             val recoveryKey = try {
-                moveFileKeys()
+                letFileKeysMove()
                 recoveryKeyLine()
             } catch (_: BlobException) {
                 // The next start of the screen asks again.
@@ -125,6 +128,19 @@ class SettingsKeys(
                 }
             }
             KeysNow(recoveryKey, appLockLine())
+        }
+    }
+
+    /**
+     * Runs [moveFileKeys]. With [UnreadKeys.SAY_SO], a move that cannot go
+     * on now says nothing about the recovery key: its row is read all the
+     * same, as in an app whose own move catches the failure itself.
+     */
+    private suspend fun letFileKeysMove() {
+        try {
+            moveFileKeys()
+        } catch (e: BlobException) {
+            if (unread == UnreadKeys.KEEP_WHAT_SHOWED) throw e
         }
     }
 

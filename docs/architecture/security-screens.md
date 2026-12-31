@@ -166,7 +166,8 @@ The parts are in `SettingsKeys.kt` and `SecuritySectionContent.kt`:
      Settings leaves out Backup, Sync and Security.
    - `SAY_SO`, in Meals: the row "Recovery key" keeps what it showed, or
      says "Could not be read now" if it showed nothing yet. The row "App
-     lock" is read all the same.
+     lock" is read all the same. A move of the file keys that cannot go on
+     now changes neither row.
 4. `KeysViewModel` holds what was read last. The app calls `refresh`
    each time its screen starts. `BackupViewModel` waits for its `read`
    before it goes on after the recovery key was first needed.
