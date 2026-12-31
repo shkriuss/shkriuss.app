@@ -74,10 +74,10 @@ import java.time.LocalDateTime
  * the date picker offers.
  *
  * What the form keeps on the screen, such as an open picker, stays when
- * the phone is turned, and belongs to [form]. After Android stopped
- * Reminders there is a new [form]: no reminder is open, and it counts the
- * openings from the start again. So a picker of an old form never opens
- * over the next one.
+ * the phone is turned, and belongs to [form] by its random ID. After
+ * Android stopped Reminders there is a new [form]: no reminder is open,
+ * and it counts the openings from the start again. So a picker of an old
+ * form never opens over the next one.
  */
 @Composable
 internal fun ListAndForm(
@@ -96,10 +96,10 @@ internal fun ListAndForm(
         detailOpen = twoPanes && screen.form != null,
         onCloseDetail = form::cancel,
         list = list,
-        detail = { onBack -> key(form) { FormPane(screen, form, format, today, onBack) } },
+        detail = { onBack -> key(form.id) { FormPane(screen, form, format, today, onBack) } },
         windowWidth = windowWidth,
     )
-    if (!twoPanes) key(form) { FormSheet(screen, form, format, today) }
+    if (!twoPanes) key(form.id) { FormSheet(screen, form, format, today) }
 }
 
 /** The form beside the list, from 840dp, or "Choose a reminder." Each form opens at its top, also a new one opened beside a new one. */

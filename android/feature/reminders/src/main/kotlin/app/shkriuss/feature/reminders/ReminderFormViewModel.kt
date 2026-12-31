@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -234,6 +235,14 @@ class ReminderFormViewModel(
     private val form = MutableStateFlow<ReminderForm?>(null)
     private val snackbar = MutableStateFlow<FormSnackbar?>(null)
     private val opened = MutableStateFlow(0)
+
+    /**
+     * Tells this ViewModel from the one of an earlier run of Reminders, for
+     * what the screen keeps ([app.shkriuss.feature.reminders.ui.ListAndForm]).
+     * Its hash code cannot: Android may count those up from the same start
+     * in each run.
+     */
+    val id: UUID = UUID.randomUUID()
 
     /** What the form shows. The line "Next" follows the clock and this phone's entries. */
     val state: StateFlow<FormScreen> =

@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -289,6 +290,12 @@ class ViewModelsTest {
 
         model.undo(newer)
         model.state.await { it.rows.map { row -> row.reminder } == listOf(late, early) && it.snackbar == null }
+
+        // The end of the newest one clears it.
+        model.askDeleteAll()
+        model.confirmDeleteAll()
+        model.snackbarDismissed(checkNotNull(model.state.await { it.snackbar != null }.snackbar))
+        model.state.await { it.snackbar == null }
     }
 
     @Test
@@ -817,6 +824,10 @@ class ViewModelsTest {
         model.undo(newer)
         liveBecomes(listOf(bank, pills))
         model.state.await { it.snackbar == null }
+
+        // The end of the newest one clears it.
+        model.snackbarDismissed(model.delete(pills))
+        model.state.await { it.snackbar == null }
     }
 
     /**
@@ -1042,6 +1053,10 @@ class ViewModelsTest {
         model.openEdit(pills)
         model.state.await { it.opening == 3 && it.form?.reminderId == pills.id }
     }
+
+    /** The count starts again after Android stopped Reminders, so the ID tells the screen that its kept picker is of an earlier run. */
+    @Test
+    fun eachViewModelOfTheFormHasAnIdOfItsOwn() = assertNotEquals(form().id, form().id)
 
     /** Runs [test] while another thread holds the database's write lock, so that a save waits until [test] calls its release. */
     private fun holdingTheDatabase(test: (release: () -> Unit) -> Unit) {
