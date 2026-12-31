@@ -17,11 +17,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
-  Calendar, Trades, Shelf and Repairs are not released yet. Trades has
-  its data, its logic and its screens. Calendar and Repairs have their
-  data and logic, with their reminders, and Shelf its data and logic,
-  but none of the three has its screens yet. None of the four has backup
-  or sync yet.
+  Calendar, Trades, Shelf and Repairs are not released yet. Calendar has
+  its data and logic, with its reminders, and its screens, and Trades its
+  data, its logic and its screens. Repairs has its data and logic, with
+  its reminders, and Shelf its data and logic, but neither has its screens
+  yet. None of the four has backup or sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -322,11 +322,15 @@ What stops it:
      list with its form, behind its app lock, or Today. The other app
      cannot see the screen
      ([permissions.md](permissions.md#tasks-appshkriusstasks)).
-   - A tap on a reminder of Calendar carries the random ID of its event
-     in the same way, and one of Repairs the random ID of its entry. The
-     launcher screens of the two do not read it yet
-     ([Calendar](permissions.md#calendar-appshkriusscalendar),
-     [Repairs](permissions.md#repairs-appshkriussrepairs)).
+   - Calendar's launcher screen reads the identifier in the same way: a
+     tap on a reminder sets it to the random ID of its event or changed
+     date. Another app can start the screen with any identifier. Then
+     Calendar opens Month with the sheet of that event, behind its app
+     lock, or Month alone. The other app cannot see the screen
+     ([permissions.md](permissions.md#calendar-appshkriusscalendar)).
+   - A tap on a reminder of Repairs carries the random ID of its entry in
+     the same way. Its launcher screen does not read it yet
+     ([permissions.md](permissions.md#repairs-appshkriussrepairs)).
    - One exception, in Catalog only: the receiver of
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
@@ -1640,8 +1644,9 @@ Status: **Met for what is built.**
   in its pipe, each checked against its layout and limits
   ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
   Sync's job service asks for `BIND_JOB_SERVICE`. Of the intent
-  that starts the launcher screen, only Reminders and Tasks read
-  anything: its identifier, the ID of a reminder or of a task. Receivers are not exported
+  that starts the launcher screen, only Reminders, Tasks and Calendar
+  read anything: its identifier, the ID of a reminder, of a task, or of
+  an event or its changed date. Receivers are not exported
   and ignore actions they do not expect. A notification opens only the
   same app, through an explicit, immutable intent ([permissions.md](permissions.md),
   [notifications.md](../architecture/notifications.md#what-goes-where)).

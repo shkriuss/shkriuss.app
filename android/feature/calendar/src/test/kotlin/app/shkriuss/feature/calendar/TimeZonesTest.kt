@@ -3,6 +3,9 @@ package app.shkriuss.feature.calendar
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +75,60 @@ class TimeZonesTest {
         model.state.await { !it.isOpen }
         model.open(winter)
         assertEquals("It opens with an empty search", "", model.state.await { it.isOpen }.typed)
+    }
+
+    /** A field that shows an older text for a moment puts the next letter in the wrong place. */
+    @Test
+    fun whatIsTypedShowsAtOnceAndItsRowsFollow() {
+        val work = HeldWork()
+        val model = parts.started(TimeZoneViewModel(parts.now, work, { Locale.UK }) { zones })
+        fun cities() = model.state.value.rows.map { it.zone.city }
+        model.open(winter)
+        assertFalse("It opens with its rows", model.state.value.isOpen)
+        work.goOn()
+        assertEquals(4, cities().size)
+        for (typed in listOf("b", "be")) {
+            model.onSearchChange(typed)
+            assertEquals(typed, model.state.value.typed)
+            assertEquals("The rows from before stay for the moment", 4, cities().size)
+        }
+        work.goOn()
+        assertEquals("be", model.state.value.typed)
+        assertEquals(listOf("Berlin"), cities())
+    }
+
+    @Test
+    fun aDialogClosedWhileItsRowsAreWorkedOutStaysClosedAndTheNextStartsAnew() {
+        val work = HeldWork()
+        val model = parts.started(TimeZoneViewModel(parts.now, work, { Locale.UK }) { zones })
+        model.open(winter)
+        work.goOn()
+        model.onSearchChange("be")
+        model.close()
+        assertFalse(model.state.value.isOpen)
+        work.goOn()
+        assertFalse(model.state.value.isOpen)
+
+        model.open(winter)
+        model.onSearchChange("late")
+        model.close()
+        model.open(winter)
+        assertFalse("It opens with its rows", model.state.value.isOpen)
+        work.goOn()
+        assertEquals(TimeZoneScreen(zones, isOpen = true, typed = "", zones.rows(parts.now.reading.value.zone.id, winter, "")), model.state.value)
+    }
+
+    /** Work that waits until the test lets it go on, as on a slow phone. */
+    private class HeldWork : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            waiting.addLast(block)
+        }
+
+        fun goOn() {
+            while (waiting.isNotEmpty()) waiting.removeFirst().run()
+        }
     }
 
     @Test

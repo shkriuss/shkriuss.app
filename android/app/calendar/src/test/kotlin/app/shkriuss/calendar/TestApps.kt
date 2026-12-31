@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
@@ -21,7 +22,10 @@ import app.shkriuss.feature.calendar.CalendarServices
 import app.shkriuss.feature.calendar.EventReminders
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import java.time.LocalDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
 /** The name of the app in keys, as `CalendarApp` has it. */
@@ -32,28 +36,45 @@ val THE_TIME: LocalDateTime = LocalDateTime.of(2026, 11, 16, 9, 30)
 
 /**
  * What the app class of Calendar gives its activity and the receivers of
- * `core/notify`, on a database in memory and with a clock the test
- * controls. The reminders start with it, and do their work at once. Their
- * text is hidden when the app lock of [app] says so, as in `CalendarApp`.
+ * `core/notify`, on a database in memory and with a clock and a time zone
+ * the test controls. The reminders start with it, and do their work at
+ * once. Their text is hidden when the app lock of [app] says so, as in
+ * `CalendarApp`. The database's work runs through [databaseWork], which a
+ * test can close.
  */
-class TestCalendar(app: Application) {
-    /** The phone's clock and time zone: [THE_TIME] in UTC, until a test moves them. */
-    val clock: TestClock = TestClock(THE_TIME.toInstant(ZoneOffset.UTC).toEpochMilli())
+class TestCalendar(
+    app: Application,
+    val databaseWork: DatabaseGate = DatabaseGate(),
+    /** The database: empty and in memory, unless the test has one in a file. */
+    val database: CalendarDatabase = memoryDatabase(app, databaseWork),
+    /** The file of [database], when the test keeps one, and of the question about a damaged file. */
+    databaseFile: DatabaseFile = CalendarDatabase.file(app),
+    /** Where the services do their work: as in the app, unless the test holds it with a [DatabaseGate]. */
+    work: CoroutineContext = Dispatchers.IO,
+) {
+    /** The phone's time zone. */
+    var zone: ZoneId = ZoneId.of("Asia/Tbilisi")
 
-    /** The database, empty. */
-    val database: CalendarDatabase = inMemoryTestDatabaseBuilder<CalendarDatabase>(app).addCallback(SecureDelete).build()
+    /** The phone's clock, at [THE_TIME] in Tbilisi until a test moves it. */
+    val clock: TestClock = TestClock(THE_TIME.atZone(zone).toInstant().toEpochMilli())
 
     /** What the app class hands out. */
     val services: CalendarServices = CalendarServices(
         context = app,
-        databaseFile = CalendarDatabase.file(app),
+        databaseFile = databaseFile,
         database = database,
         clock = clock,
         ids = TestIdSource(),
         open = Intent(app, CalendarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         notify = { notify },
-        zone = { ZoneOffset.UTC },
+        work = work,
+        zone = { zone },
     )
+
+    /** Sets the phone's clock to [time], in the phone's time zone. */
+    fun setClock(time: LocalDateTime) {
+        clock.nowMillis = time.atZone(zone).toInstant().toEpochMilli()
+    }
 
     /** The app's one `Notify`. */
     val notify: Notify = Notify(
@@ -69,6 +90,16 @@ class TestCalendar(app: Application) {
         later = { _, step -> step() },
     ).also { it.start() }
 }
+
+/**
+ * An empty database in memory. It is open when this returns: Room drops a
+ * connection whose first user is cancelled while it opens, as by a quick
+ * move to another month, and takes the next one for a database that has its
+ * tables already. A file has them. A new database in memory does not.
+ */
+private fun memoryDatabase(app: Application, work: DatabaseGate): CalendarDatabase =
+    inMemoryTestDatabaseBuilder<CalendarDatabase>(app).setQueryCoroutineContext(work).addCallback(SecureDelete).build()
+        .also { runBlocking { it.events().changedSince(0, 1) } }
 
 /** What every app class of the tests has beside its app lock. */
 interface CalendarTestApp : CalendarHost, NotifyHost {

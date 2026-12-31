@@ -28,4 +28,350 @@
         <item quantity="one">Snooze %1$s min</item>
         <item quantity="other">Snooze %1$s min</item>
     </plurals>
+
+    <!-- The three destinations (docs/apps/calendar/spec.md, "As in the other apps"). -->
+    <string name="calendar_month">Month</string>
+    <string name="calendar_upcoming">Upcoming</string>
+    <string name="calendar_settings">Settings</string>
+
+    <!-- Month and Upcoming. -->
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_tomorrow">Tomorrow</string>
+    <string name="calendar_add_event">Add an event</string>
+    <string name="calendar_nothing_on_this_day">Nothing on this day.</string>
+    <string name="calendar_nothing_to_come">Nothing to come.</string>
+    <string name="calendar_nothing_to_come_body">Tap Add an event to make one.</string>
+    <string name="calendar_next_12_months">Upcoming shows the next 12 months.</string>
+    <string name="calendar_could_not_open">Could not open your events.</string>
+
+    <!-- The line about notifications, and the dialog before Android's own question. Its title is Water's, which the owner chose. -->
+    <string name="calendar_line_not_asked">Calendar may not show notifications yet.</string>
+    <string name="calendar_line_denied">Notifications are off for Calendar. Your reminders are silent.</string>
+    <string name="calendar_line_channel_off">Event reminders are turned off in Android\'s settings. Your reminders are silent.</string>
+    <string name="calendar_allow">Allow</string>
+    <string name="calendar_open_settings">Open settings</string>
+    <string name="calendar_question_title">Allow notifications</string>
+    <string name="calendar_question_text">Calendar reminds you of an event with a notification. Android asks next whether Calendar may show notifications.</string>
+    <string name="calendar_continue">Continue</string>
+    <string name="calendar_not_now">Not now</string>
+
+    <!--
+        The line under an event: "14:00 – 15:00 · Room 2 · Work". %1$s is
+        the line so far and %2$s its next part. A day of the list in a very
+        narrow window is joined the same way: "Mon 16 · 2 events · New Year".
+    -->
+    <string name="calendar_row_parts">%1$s · %2$s</string>
+    <!-- From one time to another, or from one day to another: "14:00 – 15:00". -->
+    <string name="calendar_range">%1$s – %2$s</string>
+    <!-- %1$s is a day, "Mon, 16 Nov 2026", and %2$s its time or times, "14:00 – 15:00". -->
+    <string name="calendar_day_and_time">%1$s, %2$s</string>
+    <string name="calendar_all_day">All day</string>
+    <!-- An event of several days: "All day · Day 2 of 5". -->
+    <string name="calendar_day_of">Day %1$s of %2$s</string>
+    <string name="calendar_from">From %1$s</string>
+    <string name="calendar_until">Until %1$s</string>
+    <!-- In Upcoming, after the time: "All day · until Fri 20 Nov". -->
+    <string name="calendar_and_until">until %1$s</string>
+    <string name="calendar_my_calendar">My calendar</string>
+    <plurals name="calendar_events">
+        <item quantity="one">%1$s event</item>
+        <item quantity="other">%1$s events</item>
+    </plurals>
+
+    <!-- What TalkBack reads. Two parts one after the other: "Standup, from 14:00 to 15:00". -->
+    <string name="calendar_spoken_parts">%1$s, %2$s</string>
+    <string name="calendar_all_day_spoken">all day</string>
+    <string name="calendar_day_of_spoken">day %1$s of %2$s</string>
+    <string name="calendar_at_spoken">at %1$s</string>
+    <string name="calendar_from_to_spoken">from %1$s to %2$s</string>
+    <string name="calendar_from_spoken">from %1$s</string>
+    <string name="calendar_until_spoken">until %1$s</string>
+    <string name="calendar_today_spoken">today</string>
+    <string name="calendar_public_holiday_spoken">public holiday</string>
+
+    <!-- The holidays. -->
+    <string name="calendar_public_holiday">Public holiday</string>
+    <string name="calendar_orthodox_feast">Orthodox feast</string>
+    <string name="calendar_holiday_new_year">New Year</string>
+    <string name="calendar_holiday_christmas">Christmas</string>
+    <string name="calendar_holiday_epiphany">Epiphany</string>
+    <string name="calendar_holiday_mothers_day">Mother\'s Day</string>
+    <string name="calendar_holiday_womens_day">International Women\'s Day</string>
+    <string name="calendar_holiday_national_unity">Day of National Unity</string>
+    <string name="calendar_holiday_good_friday">Good Friday</string>
+    <string name="calendar_holiday_holy_saturday">Holy Saturday</string>
+    <string name="calendar_holiday_easter_sunday">Easter Sunday</string>
+    <string name="calendar_holiday_easter_monday">Easter Monday</string>
+    <string name="calendar_holiday_victory_day">Day of Victory over Fascism</string>
+    <string name="calendar_holiday_saint_andrew">Saint Andrew\'s Day</string>
+    <string name="calendar_holiday_family_purity">Day of Family Purity and Respect for Parents</string>
+    <string name="calendar_holiday_independence_day">Independence Day</string>
+    <string name="calendar_holiday_mariamoba">Mariamoba, the Dormition of the Mother of God</string>
+    <string name="calendar_holiday_svetitskhovloba">Svetitskhovloba</string>
+    <string name="calendar_holiday_giorgoba">Giorgoba, Saint George\'s Day</string>
+    <string name="calendar_feast_ninooba">Ninooba, Saint Nino</string>
+    <string name="calendar_feast_meeting_of_the_lord">Meeting of the Lord</string>
+    <string name="calendar_feast_annunciation">Annunciation</string>
+    <string name="calendar_feast_palm_sunday">Palm Sunday</string>
+    <string name="calendar_feast_easter">Easter</string>
+    <string name="calendar_feast_giorgoba">Giorgoba, Saint George</string>
+    <string name="calendar_feast_saint_andrew">Saint Andrew</string>
+    <string name="calendar_feast_ninos_arrival">Ninooba, Saint Nino\'s arrival in Georgia</string>
+    <string name="calendar_feast_ascension">Ascension</string>
+    <string name="calendar_feast_pentecost">Pentecost</string>
+    <string name="calendar_feast_transfiguration">Transfiguration</string>
+    <string name="calendar_feast_nativity">Nativity of the Mother of God</string>
+    <string name="calendar_feast_exaltation">Exaltation of the Cross</string>
+    <string name="calendar_feast_entry">Entry of the Mother of God into the Temple</string>
+
+    <!-- The event sheet. -->
+    <!-- %1$s is one day or a range of days: "Mon, 16 Nov 2026, all day". -->
+    <string name="calendar_days_all_day">%1$s, all day</string>
+    <!-- %1$s is the time in the event's own time zone, %2$s the city that names it: "11:00 – 12:00 in Berlin". -->
+    <string name="calendar_time_in">%1$s in %2$s</string>
+    <string name="calendar_zone_not_known">The time zone %1$s is not known to this phone. The times show as they were typed.</string>
+    <string name="calendar_changed_on_its_own">Changed on its own</string>
+    <string name="calendar_edit">Edit</string>
+    <string name="calendar_delete">Delete</string>
+    <string name="calendar_cancel">Cancel</string>
+    <string name="calendar_edit_the_event">Edit the event</string>
+    <string name="calendar_delete_the_event">Delete the event</string>
+    <!-- %1$s is the date: "Only Mon 16 Nov". -->
+    <string name="calendar_only_date">Only %1$s</string>
+    <string name="calendar_all_dates">All dates</string>
+    <string name="calendar_all_dates_delete">This also deletes the dates you changed.</string>
+
+    <!-- A repeat. In the sheet: "Every 2 weeks on Mon and Thu, until Wed, 30 Jun 2027". -->
+    <string name="calendar_repeat">Repeat</string>
+    <string name="calendar_does_not_repeat">Does not repeat</string>
+    <string name="calendar_every_day">Every day</string>
+    <string name="calendar_every_week">Every week</string>
+    <string name="calendar_every_month">Every month</string>
+    <string name="calendar_every_year">Every year</string>
+    <plurals name="calendar_every_days">
+        <item quantity="one">Every %1$s day</item>
+        <item quantity="other">Every %1$s days</item>
+    </plurals>
+    <plurals name="calendar_every_weeks">
+        <item quantity="one">Every %1$s week</item>
+        <item quantity="other">Every %1$s weeks</item>
+    </plurals>
+    <plurals name="calendar_every_months">
+        <item quantity="one">Every %1$s month</item>
+        <item quantity="other">Every %1$s months</item>
+    </plurals>
+    <plurals name="calendar_every_years">
+        <item quantity="one">Every %1$s year</item>
+        <item quantity="other">Every %1$s years</item>
+    </plurals>
+    <!-- %1$s is a text above, and %2$s the days: "Every week on Mon and Thu". -->
+    <string name="calendar_repeat_on">%1$s on %2$s</string>
+    <string name="calendar_repeat_until">%1$s, until %2$s</string>
+
+    <!-- The event form. -->
+    <string name="calendar_new_event">New event</string>
+    <string name="calendar_edit_event">Edit event</string>
+    <!-- %1$s is the date of the one occurrence: "Edit Mon 16 Nov". -->
+    <string name="calendar_edit_date">Edit %1$s</string>
+    <string name="calendar_title">Title</string>
+    <string name="calendar_starts">Starts</string>
+    <string name="calendar_ends">Ends</string>
+    <string name="calendar_time">Time</string>
+    <!-- The titles of the pickers, and what TalkBack reads before the values. -->
+    <string name="calendar_start_date">Start date</string>
+    <string name="calendar_start_time">Start time</string>
+    <string name="calendar_end_date">End date</string>
+    <string name="calendar_end_time">End time</string>
+    <!-- Under Starts, for all dates of a repeating event. -->
+    <string name="calendar_first_date">The first date</string>
+    <string name="calendar_time_zone">Time zone</string>
+    <!-- %1$s is the time on this phone: "11:00 – 12:00 on this phone". -->
+    <string name="calendar_time_on_this_phone">%1$s on this phone</string>
+    <!-- The field for "every n-th", with one of the units after it: "Every", "2", "weeks". -->
+    <string name="calendar_every">Every</string>
+    <plurals name="calendar_unit_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="calendar_unit_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">weeks</item>
+    </plurals>
+    <plurals name="calendar_unit_months">
+        <item quantity="one">month</item>
+        <item quantity="other">months</item>
+    </plurals>
+    <plurals name="calendar_unit_years">
+        <item quantity="one">year</item>
+        <item quantity="other">years</item>
+    </plurals>
+    <string name="calendar_last_date">Last date</string>
+    <string name="calendar_no_last_date">No last date</string>
+    <string name="calendar_add_last_date">Add a last date</string>
+    <string name="calendar_remove">Remove</string>
+    <string name="calendar_remove_last_date">Remove the last date</string>
+    <!-- The first dates of the repeat: "Dates: Mon 16 Nov, Thu 19 Nov, Mon 30 Nov, …". -->
+    <string name="calendar_dates">Dates: %1$s</string>
+    <string name="calendar_dates_more">%1$s, …</string>
+    <!-- Two dates one after the other: "Mon 16 Nov, Thu 19 Nov". -->
+    <string name="calendar_list_of_two">%1$s, %2$s</string>
+    <string name="calendar_reminders">Reminders</string>
+    <string name="calendar_add_reminder">Add a reminder</string>
+    <!-- What TalkBack reads for Remove beside a reminder: "Remove the reminder 15 minutes before". -->
+    <string name="calendar_remove_reminder">Remove the reminder %1$s</string>
+    <string name="calendar_calendar">Calendar</string>
+    <string name="calendar_place">Place</string>
+    <string name="calendar_note">Note</string>
+    <string name="calendar_save">Save</string>
+
+    <!-- When a reminder shows. For an event that is not all day. -->
+    <string name="calendar_reminder_at_the_start">At the start</string>
+    <plurals name="calendar_reminder_minutes_before">
+        <item quantity="one">%1$s minute before</item>
+        <item quantity="other">%1$s minutes before</item>
+    </plurals>
+    <plurals name="calendar_reminder_hours_before">
+        <item quantity="one">%1$s hour before</item>
+        <item quantity="other">%1$s hours before</item>
+    </plurals>
+    <plurals name="calendar_reminder_days_before">
+        <item quantity="one">%1$s day before</item>
+        <item quantity="other">%1$s days before</item>
+    </plurals>
+    <plurals name="calendar_reminder_weeks_before">
+        <item quantity="one">%1$s week before</item>
+        <item quantity="other">%1$s weeks before</item>
+    </plurals>
+    <!-- For an all-day event. %1$s is one of these three or the texts for days and weeks above, and %2$s the time: "On the day at 09:00". -->
+    <string name="calendar_reminder_on_the_day">On the day</string>
+    <string name="calendar_reminder_the_day_before">The day before</string>
+    <string name="calendar_reminder_day_at">%1$s at %2$s</string>
+
+    <!-- What is wrong with a field. -->
+    <string name="calendar_title_empty">Enter a title.</string>
+    <plurals name="calendar_line_too_long">
+        <item quantity="one">Use at most %1$s character.</item>
+        <item quantity="other">Use at most %1$s characters.</item>
+    </plurals>
+    <plurals name="calendar_note_too_long">
+        <item quantity="one">A note has at most %1$s character.</item>
+        <item quantity="other">A note has at most %1$s characters.</item>
+    </plurals>
+    <string name="calendar_end_before_start">The end is before the start.</string>
+    <plurals name="calendar_event_too_long">
+        <item quantity="one">An event can end at most %1$s day after it starts.</item>
+        <item quantity="other">An event can end at most %1$s days after it starts.</item>
+    </plurals>
+    <plurals name="calendar_repeating_event_too_long">
+        <item quantity="one">A repeating event can end at most %1$s day after it starts.</item>
+        <item quantity="other">A repeating event can end at most %1$s days after it starts.</item>
+    </plurals>
+    <string name="calendar_every_wrong">Enter a number from %1$s to %2$s.</string>
+    <string name="calendar_choose_a_day">Choose at least one day.</string>
+    <string name="calendar_last_date_before_start">The last date is before the start.</string>
+
+    <!-- Above the buttons of the form, after a Save that wrote nothing. -->
+    <string name="calendar_event_not_saved">Could not save the event. Try again.</string>
+    <string name="calendar_changed_elsewhere">This event was changed elsewhere. Check the times and the reminders.</string>
+    <string name="calendar_no_date_left">This repeat has no date to show. Change the dates or the repeat.</string>
+
+    <!-- The questions of the form. -->
+    <string name="calendar_discard_question">Discard your changes?</string>
+    <string name="calendar_discard">Discard</string>
+    <string name="calendar_keep_editing">Keep editing</string>
+    <string name="calendar_left_out_question">Delete the dates you changed?</string>
+    <!-- %1$s names the dates: "Fri 20 Nov and Thu 3 Dec", or the first three "and 4 more". -->
+    <plurals name="calendar_left_out">
+        <item quantity="one">The new repeat leaves out %1$s, which you changed on its own.</item>
+        <item quantity="other">The new repeat leaves out %1$s, which you changed on their own.</item>
+    </plurals>
+    <!-- The last part of such a list: "Fri 20 Nov, Thu 3 Dec, Mon 14 Dec and 4 more". -->
+    <plurals name="calendar_more_dates">
+        <item quantity="one">%1$s more</item>
+        <item quantity="other">%1$s more</item>
+    </plurals>
+    <string name="calendar_delete_and_save">Delete and save</string>
+
+    <!-- The time zone dialog. -->
+    <string name="calendar_search_time_zones">Search time zones</string>
+    <string name="calendar_no_time_zone">No time zone matches.</string>
+
+    <!-- Settings. -->
+    <string name="calendar_section_calendars">Calendars</string>
+    <string name="calendar_georgian_holidays">Georgian public holidays</string>
+    <string name="calendar_orthodox_feasts">Orthodox feasts</string>
+    <string name="calendar_new_calendar">New calendar</string>
+    <string name="calendar_hidden_still_reminds">Events of a calendar that is not shown still remind.</string>
+    <!-- What TalkBack reads after a calendar, and the names of its tick. -->
+    <string name="calendar_shown">shown</string>
+    <string name="calendar_not_shown">not shown</string>
+    <string name="calendar_show">Show</string>
+    <string name="calendar_hide">Hide</string>
+    <string name="calendar_section_about">About</string>
+    <string name="calendar_version">Version</string>
+    <!-- The app's name on the Licences screen of core/design. -->
+    <string name="calendar_app_name">Calendar</string>
+
+    <!-- The calendar dialog. -->
+    <string name="calendar_edit_calendar">Edit calendar</string>
+    <string name="calendar_name">Name</string>
+    <string name="calendar_colour">Colour</string>
+    <string name="calendar_colour_teal">Teal</string>
+    <string name="calendar_colour_blue">Blue</string>
+    <string name="calendar_colour_purple">Purple</string>
+    <string name="calendar_colour_pink">Pink</string>
+    <string name="calendar_colour_red">Red</string>
+    <string name="calendar_colour_orange">Orange</string>
+    <string name="calendar_colour_green">Green</string>
+    <string name="calendar_colour_grey">Grey</string>
+    <string name="calendar_name_empty">Enter a name.</string>
+    <plurals name="calendar_name_too_long">
+        <item quantity="one">A name has at most %1$s character.</item>
+        <item quantity="other">A name has at most %1$s characters.</item>
+    </plurals>
+    <plurals name="calendar_calendars_limit">
+        <item quantity="one">Calendar keeps %1$s calendar. Delete one to add another.</item>
+        <item quantity="other">Calendar keeps %1$s calendars. Delete one to add another.</item>
+    </plurals>
+    <string name="calendar_calendar_not_saved">Could not save the calendar. Try again.</string>
+    <!-- %1$s is the name of the calendar. -->
+    <string name="calendar_delete_calendar_question">Delete the calendar %1$s?</string>
+    <plurals name="calendar_delete_calendar_events">
+        <item quantity="one">This deletes its %1$s event.</item>
+        <item quantity="other">This deletes its %1$s events.</item>
+    </plurals>
+    <string name="calendar_delete_calendar_none">It has no events.</string>
+
+    <!-- The snackbars. -->
+    <string name="calendar_event_added">Event added</string>
+    <string name="calendar_event_added_hidden">Event added to %1$s, which is not shown.</string>
+    <string name="calendar_event_deleted">Event deleted</string>
+    <string name="calendar_date_deleted">Date deleted</string>
+    <string name="calendar_calendar_deleted">Calendar deleted</string>
+    <string name="calendar_could_not_change">Could not change your events. Try again.</string>
+    <string name="calendar_setting_not_saved">Could not save the setting. Try again.</string>
+    <plurals name="calendar_events_limit">
+        <item quantity="one">Calendar keeps %1$s event. Delete some to add more.</item>
+        <item quantity="other">Calendar keeps %1$s events. Delete some to add more.</item>
+    </plurals>
+    <plurals name="calendar_single_dates_limit">
+        <item quantity="one">Calendar keeps %1$s single date. Delete some events to change more.</item>
+        <item quantity="other">Calendar keeps %1$s single dates. Delete some events to change more.</item>
+    </plurals>
+
+    <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
+    <string name="calendar_damaged_title">The file with your events is damaged</string>
+    <string name="calendar_damaged_body">Calendar cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
+    <string name="calendar_damaged_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="calendar_damaged_delete">It holds the events you had until %1$s, and Calendar cannot open it. Delete it once you have your events back. You cannot undo this.</string>
+    <string name="calendar_lost_title">The file with your events is empty or gone</string>
+    <string name="calendar_lost_body">Only a file with your latest changes is still on this phone, and Calendar cannot open it alone. Calendar deleted nothing.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
+    <string name="calendar_lost_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="calendar_lost_delete">It holds the latest changes to your events until %1$s, and Calendar cannot open it alone. Delete it once you have your events back. You cannot undo this.</string>
+    <string name="calendar_lost_nothing_body">Nothing of it is left on this phone. Calendar did not delete it.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
+    <string name="calendar_lost_nothing_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.</string>
 </resources>

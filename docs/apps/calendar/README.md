@@ -20,9 +20,9 @@ Decisions:
 Code:
 
 - `android/feature/calendar`: the data and logic, with the holidays and
-  the reminders. The screens, backup and restore and sync come next.
-- `android/app/calendar`: the app. Until the screens come, it shows one
-  line.
+  the reminders, and the screens. Backup and restore, sync, and the rows
+  of the recovery key and the app lock in Settings are not built yet.
+- `android/app/calendar`: the app.
 - What changed:
   [CHANGELOG.md](../../../android/app/calendar/CHANGELOG.md).
 - How the modules fit together:

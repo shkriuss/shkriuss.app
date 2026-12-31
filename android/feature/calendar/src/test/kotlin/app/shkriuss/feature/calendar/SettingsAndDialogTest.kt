@@ -1,6 +1,8 @@
 package app.shkriuss.feature.calendar
 
+import androidx.lifecycle.viewModelScope
 import java.util.Locale
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -152,6 +154,22 @@ class SettingsAndDialogTest {
         assertEquals("One that came while it asked stays", "Standup", parts.event(late)?.title)
         parts.snackbars.undo(message)
         eventually { parts.event(id) != null && calendars() == listOf(work) }
+    }
+
+    /** A tap on a notification ends the open screen, also while a delete waits for its turn. */
+    @Test
+    fun aDeleteIsNotLostWhenTheScreenGoesWhileItWaits() {
+        val work = parts.addCalendar("Work")
+        val id = parts.addStandup(work.id)
+        dialog.openEdit(work)
+        dialog.delete()
+        dialog.state.await { it?.deletes != null }
+        parts.whileAnotherWriteHasItsTurn {
+            dialog.confirmDelete()
+            dialog.viewModelScope.cancel()
+        }
+        eventually { parts.event(id) == null }
+        assertEquals(Undo.Action.CALENDAR_DELETED, parts.snackbars.current.await { it != null }?.offeredUndo?.action)
     }
 
     @Test
