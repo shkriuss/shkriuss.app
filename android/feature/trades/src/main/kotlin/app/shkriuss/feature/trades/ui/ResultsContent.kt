@@ -39,7 +39,7 @@ import app.shkriuss.feature.trades.YearResults
  * reads again.
  */
 @Composable
-internal fun ResultsContent(model: ResultsViewModel, snackbar: ShkSnackbarHostState) {
+internal fun ResultsContent(model: ResultsViewModel, snackbar: ShkSnackbarHostState?) {
     val screen by model.state.collectAsState()
     val format = rememberTradesFormat()
     ShkScreen(topBar = { YearTopBar(screen.bar, model, format) }, snackbarHostState = snackbar) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -36,7 +37,8 @@ import app.shkriuss.feature.trades.Undo
  * - Back from Results or Settings goes to Trades. A form, a dialog or a
  *   trade open in place of the list closes first. Back from the list
  *   leaves the app.
- * - The one snackbar of Trades shows on the screen in front.
+ * - The one snackbar of Trades shows on the screen in front, or on the
+ *   sheet of an open form.
  * - The forms and the currency dialog are drawn once, after the
  *   destinations, so each stays open over whatever shows.
  *
@@ -61,6 +63,7 @@ fun TradesScreens(models: TradesModels, versionName: String) {
     BackHandler(enabled = destination != TradesDestination.TRADES) { go(TradesDestination.TRADES) }
     val snackbar = rememberShkSnackbarHostState()
     TradesSnackbar(models.snackbars, snackbar)
+    val place = remember(snackbar) { SnackbarPlace(snackbar) }
     val saved = rememberSaveableStateHolder()
     ShkNavigationScaffold(
         destinations = TradesDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
@@ -69,13 +72,13 @@ fun TradesScreens(models: TradesModels, versionName: String) {
     ) {
         saved.SaveableStateProvider(destination.name) {
             when (destination) {
-                TradesDestination.TRADES -> TradesContent(models, snackbar)
-                TradesDestination.RESULTS -> ResultsContent(models.results, snackbar)
-                TradesDestination.SETTINGS -> SettingsContent(models, versionName, snackbar)
+                TradesDestination.TRADES -> TradesContent(models, place.onScreen)
+                TradesDestination.RESULTS -> ResultsContent(models.results, place.onScreen)
+                TradesDestination.SETTINGS -> SettingsContent(models, versionName, place.onScreen)
             }
         }
     }
-    TradeForms(models)
+    TradeForms(models, place)
 }
 
 /** The three destinations of Trades, in the order the navigation shows them. */

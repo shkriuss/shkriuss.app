@@ -28,7 +28,7 @@ import app.shkriuss.feature.trades.R
  * could not be saved.
  */
 @Composable
-internal fun SettingsContent(models: TradesModels, versionName: String, snackbar: ShkSnackbarHostState) {
+internal fun SettingsContent(models: TradesModels, versionName: String, snackbar: ShkSnackbarHostState?) {
     val setting by models.settings.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.trades_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, TradesDamagedFile)

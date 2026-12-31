@@ -11,6 +11,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
+import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
@@ -47,12 +49,16 @@ import app.shkriuss.feature.trades.TradeText
  * asks; **Keep editing** brings it back. While Save writes, they only put
  * the sheet away. It comes back if the database refuses that Save, with
  * all that was typed.
+ *
+ * While the sheet shows and nothing is being saved, it has the snackbars
+ * of [place].
  */
 @Composable
 internal fun <S : Any, T, F> FormSheet(
     screen: S,
     formOf: (S) -> OpenForm<T, F>?,
     model: FormViewModel<T, F>,
+    place: SnackbarPlace,
     title: @Composable (S) -> String,
     fields: @Composable ColumnScope.(S, OpenForm<T, F>) -> Unit,
 ) {
@@ -65,17 +71,47 @@ internal fun <S : Any, T, F> FormSheet(
     var away by remember { mutableStateOf(false) }
     LaunchedEffect(away, form) { if (away && form == model.form.value && form?.saving != true) away = false }
     val shownForm = formOf(shown)
+    val visible = form != null && !form.asksDiscard && !away
+    // Not from the press on Save: the words that follow it belong to the screen, once the sheet has gone.
+    val takesSnackbars = visible && !form.saving
+    LaunchedEffect(takesSnackbars) { place.sheetTakes(model, takesSnackbars) }
     ShkBottomSheet(
-        visible = form != null && !form.asksDiscard && !away,
+        visible = visible,
         onDismissRequest = {
             away = true
             model.dismiss()
         },
         title = shownForm?.let { title(shown) },
+        snackbarHostState = place.onSheet(model),
     ) {
         if (shownForm != null) key(shownForm.opening) { fields(shown, shownForm) }
     }
     if (form?.asksDiscard == true) DiscardDialog(model)
+}
+
+/**
+ * Where the snackbars of [host], the one of Trades, show: on the sheet of a
+ * form while it is open, and otherwise on the screen under it. So the
+ * **Undo** of a snackbar stays in reach when a form opens while it shows.
+ * There is one place at a time, so TalkBack announces each snackbar there
+ * alone.
+ */
+@Stable
+internal class SnackbarPlace(private val host: ShkSnackbarHostState) {
+    /** The form whose sheet has the snackbars, or null while the screen has them. */
+    private var sheet by mutableStateOf<FormViewModel<*, *>?>(null)
+
+    /** [host] for the screen in front, or null while a sheet has it. */
+    val onScreen: ShkSnackbarHostState?
+        get() = host.takeIf { sheet == null }
+
+    /** [host] for the sheet of [form], or null while it shows elsewhere. */
+    fun onSheet(form: FormViewModel<*, *>): ShkSnackbarHostState? = host.takeIf { sheet === form }
+
+    /** The sheet of [form] takes the snackbars, or gives them back if it has them. */
+    fun sheetTakes(form: FormViewModel<*, *>, takes: Boolean) {
+        if (takes) sheet = form else if (sheet === form) sheet = null
+    }
 }
 
 /**

@@ -2,8 +2,10 @@ package app.shkriuss.trades
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -274,6 +276,21 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.trades_save)
         compose.waitFor(hasError("Quantity times price is at most 999,999,999,999 USD."))
         compose.captureWholeWindows("EditSellErrors", config, FORM)
+    }
+
+    /** A form opened right after a delete: the snackbar, with **Undo**, shows on its sheet and not under it. */
+    @Test
+    fun theSnackbarOnTheSheetOfAForm() {
+        seedJournal()
+        start(ready = "AAPL")
+        compose.openTrade("AAPL")
+        compose.openFill("Sold ")
+        compose.tap(R.string.trades_delete)
+        compose.waitForText(words(R.string.trades_sell_deleted))
+        compose.openNewFill()
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        compose.waitFor(hasText(words(R.string.trades_sell_deleted)) and hasAnyAncestor(sheet))
+        captureWindows("FormSnackbar")
     }
 
     /** November 2026 is over: Material's picker marks the real today in the month it shows. */

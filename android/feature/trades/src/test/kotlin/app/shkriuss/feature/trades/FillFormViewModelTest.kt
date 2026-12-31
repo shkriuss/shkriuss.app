@@ -586,7 +586,7 @@ class FillFormViewModelTest {
         assertEquals(Dealing(Side.BUY, units("9"), units("8")), parts.find(id)?.fills?.last()?.dealing)
         form.cancel()
         form.closes()
-        eventually { saved.keys().isEmpty() }
+        eventually { saved.keepsNoForm("fillForm") }
     }
 
     @Test
@@ -602,7 +602,7 @@ class FillFormViewModelTest {
         val stopped = SavedStateHandle(mapOf("fillForm" to form.kept(open).apply { putString("makes", made) }))
         val back = parts.fillForm(stopped)
         stays { back.state.value.form == null }
-        assertTrue("And what was kept is gone", stopped.keys().isEmpty())
+        assertTrue("And what was kept is gone", stopped.keepsNoForm("fillForm"))
         val unmade = SavedStateHandle(mapOf("fillForm" to form.kept(open).apply { putString("makes", TestIdSource.idNumber(200)) }))
         val again = parts.fillForm(unmade)
         assertEquals("Not stored, so it comes back", open.fields, again.opened().form?.fields)

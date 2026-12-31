@@ -198,8 +198,14 @@ abstract class FormViewModel<T, F> internal constructor(
         }
     }
 
+    /**
+     * Keeps [open], or null once the form is closed. Null is written and
+     * not taken out: AndroidX passes over a [saved] with nothing in it, and
+     * then keeps what it held when the screen was made again last, as at a
+     * turn of the phone. The closed form would come back with it.
+     */
     private fun keep(open: OpenForm<T, F>?) {
-        if (open == null) saved.remove<Bundle>(name) else saved[name] = kept(open).apply { putString(MAKES, open.makes) }
+        saved[name] = open?.let { kept(it).apply { putString(MAKES, it.makes) } }
     }
 
     /** True while the form is open, and from the press that opens it. */

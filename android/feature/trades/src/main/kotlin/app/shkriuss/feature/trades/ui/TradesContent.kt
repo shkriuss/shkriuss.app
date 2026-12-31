@@ -48,10 +48,10 @@ import app.shkriuss.feature.trades.TradesScreen
  *
  * The question of **Delete trade** is drawn over both. The [snackbar]
  * shows on the screen in front: the open trade, or the list once it
- * closes, and beside the list from 840dp.
+ * closes, and beside the list from 840dp. It is null while a sheet has it.
  */
 @Composable
-internal fun TradesContent(models: TradesModels, snackbar: ShkSnackbarHostState, windowWidth: ShkWindowWidth = ShkWindowWidth.current) {
+internal fun TradesContent(models: TradesModels, snackbar: ShkSnackbarHostState?, windowWidth: ShkWindowWidth = ShkWindowWidth.current) {
     val list by models.trades.state.collectAsState()
     val open by models.trade.state.collectAsState()
     val format = rememberTradesFormat()
@@ -66,7 +66,7 @@ internal fun TradesContent(models: TradesModels, snackbar: ShkSnackbarHostState,
                 format = format,
                 openId = open?.id.takeIf { twoPanes },
                 // In one pane, the list shows only while no trade is open, and has the snackbar then.
-                snackbar = snackbar.takeIf { !twoPanes },
+                snackbar = snackbar?.takeIf { !twoPanes },
             )
         },
         detail = { onBack ->

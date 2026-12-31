@@ -44,7 +44,7 @@ import app.shkriuss.feature.trades.TradeViewModel
  * it, under 840dp.
  */
 @Composable
-internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: TradesFormat, snackbar: ShkSnackbarHostState, onBack: (() -> Unit)?) {
+internal fun TradePane(screen: TradeScreen?, models: TradesModels, format: TradesFormat, snackbar: ShkSnackbarHostState?, onBack: (() -> Unit)?) {
     if (screen == null) {
         ShkScreen(snackbarHostState = snackbar) {
             ShkEmptyState(title = stringResource(R.string.trades_choose), modifier = Modifier.weight(1f))

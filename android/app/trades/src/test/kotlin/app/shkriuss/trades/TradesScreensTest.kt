@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -265,6 +266,31 @@ class TradesScreensTest {
         compose.tap(DesignR.string.shk_undo)
         compose.waitFor(rowMatcher("Bought 0.25 "))
         assertEquals(btc.fills, storedTrades().single().fills)
+    }
+
+    /** A sheet covers the bottom of the screen under it, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItInReach() {
+        val btc = seed { newTrade("BTC", buy("0.25", "61250.75")) }
+        start(ready = "BTC")
+        compose.openTrade("BTC")
+        compose.openFill("Bought 0.25 ")
+        compose.tap(R.string.trades_delete)
+        compose.waitForText(words(R.string.trades_buy_deleted))
+        compose.openNewFill()
+        type(R.string.trades_quantity, "0.5")
+
+        // In the window of the sheet, and there alone.
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        compose.waitFor(hasText(words(R.string.trades_buy_deleted)) and hasAnyAncestor(sheet))
+        compose.onAllNodes(hasText(words(R.string.trades_buy_deleted))).assertCountEquals(1)
+        compose.tap(hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet))
+
+        compose.waitUntil(5_000) { storedTrades().single().fills == btc.fills }
+        // What was typed stays.
+        compose.onNode(field(words(R.string.trades_quantity)) and hasText("0.5", substring = true)).assertExists()
+        compose.tap(R.string.trades_cancel)
+        compose.waitFor(rowMatcher("Bought 0.25 "))
     }
 
     @Test
@@ -523,6 +549,64 @@ class TradesScreensTest {
         }
     }
 
+    /**
+     * The turn makes the screen again with a copy of the open form, and
+     * AndroidX must not keep that copy once the form is closed: a second
+     * **Save** would add the trade twice.
+     */
+    @Test
+    fun aNewTradeSavedAfterATurnDoesNotComeBackAfterAStop() {
+        val state = turnThenStop(
+            open = {
+                compose.waitForText(words(R.string.trades_empty_title))
+                compose.openNewTrade()
+                type(R.string.trades_asset, "TSLA")
+                type(R.string.trades_quantity, "1")
+                type(R.string.trades_price, "200")
+                type(R.string.trades_reason, "Good quarter")
+            },
+            close = {
+                compose.tap(R.string.trades_save)
+                compose.waitForText(words(R.string.trades_trade_added))
+                compose.waitForGone(field(words(R.string.trades_asset)))
+            },
+        )
+
+        assertTrue(textsIn(state).none { "Good quarter" in it })
+        Robolectric.buildActivity(TradesActivity::class.java).setup(state).use {
+            compose.waitFor(rowMatcher("TSLA, "))
+            compose.waitForIdle()
+            compose.onNode(field(words(R.string.trades_asset))).assertDoesNotExist()
+        }
+        assertEquals(1, storedTrades().size)
+    }
+
+    /** As [aNewTradeSavedAfterATurnDoesNotComeBackAfterAStop], where the old copy would write over the newer lesson. */
+    @Test
+    fun aTradeEditedAfterATurnKeepsNoOldLesson() {
+        seed { newAapl() }
+        val state = turnThenStop(
+            open = {
+                compose.openTrade("AAPL")
+                compose.openTradeForm()
+                type(R.string.trades_lesson, "Sell sooner.")
+            },
+            close = {
+                type(R.string.trades_lesson, "Sell in two parts.")
+                compose.tap(R.string.trades_save)
+                compose.waitForGone(field(words(R.string.trades_lesson)))
+            },
+        )
+
+        assertTrue(textsIn(state).none { "Sell sooner." in it })
+        Robolectric.buildActivity(TradesActivity::class.java).setup(state).use {
+            compose.waitForText("Sell in two parts.")
+            compose.waitForIdle()
+            compose.onNode(field(words(R.string.trades_lesson))).assertDoesNotExist()
+        }
+        assertEquals("Sell in two parts.", storedTrades().single().lesson)
+    }
+
     // The form of a trade.
 
     @Test
@@ -746,6 +830,32 @@ class TradesScreensTest {
     }
 
     /** The chip **Buy** or **Sell** of the open form. */
+    /** Starts Trades, turns the phone between [open] and [close], and gives what Android keeps when it stops Trades after that. */
+    private fun turnThenStop(open: () -> Unit, close: () -> Unit): Bundle {
+        use24HourClock()
+        val state = Bundle()
+        Robolectric.buildActivity(TradesActivity::class.java).setup().use { activity ->
+            open()
+            compose.waitForIdle()
+            activity.recreate()
+            compose.waitForIdle()
+            close()
+            compose.waitForIdle()
+            activity.saveInstanceState(state)
+        }
+        return state
+    }
+
+    /** Every text in [kept], at any depth. */
+    private fun textsIn(kept: Any?): List<String> = when (kept) {
+        is CharSequence -> listOf(kept.toString())
+        is Bundle -> kept.keySet().flatMap { @Suppress("DEPRECATION") textsIn(kept.get(it)) }
+        is Map<*, *> -> kept.values.flatMap(::textsIn)
+        is Iterable<*> -> kept.flatMap(::textsIn)
+        is Array<*> -> kept.flatMap(::textsIn)
+        else -> emptyList()
+    }
+
     private fun chip(label: Int) = compose.onNode(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
 
     private fun chooseTheDay(day: String) {

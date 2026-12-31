@@ -27,13 +27,14 @@ import app.shkriuss.feature.trades.currencies
 /**
  * The three forms of Trades and the currency dialog, drawn once over
  * whatever shows (docs/apps/trades/spec.md, "The new trade form", "The
- * trade form" and "The form for a buy or sell"). At most one form is open.
+ * trade form" and "The form for a buy or sell"). At most one form is open,
+ * and its sheet takes the snackbars of [place].
  */
 @Composable
-internal fun TradeForms(models: TradesModels) {
-    NewTradeSheet(models)
-    TradeSheet(models)
-    FillSheet(models)
+internal fun TradeForms(models: TradesModels, place: SnackbarPlace) {
+    NewTradeSheet(models, place)
+    TradeSheet(models, place)
+    FillSheet(models, place)
     // After the forms, so that the dialog comes over the one that opened it.
     val tradeForm by models.tradeForm.state.collectAsState()
     val words = rememberFormWords()
@@ -42,10 +43,10 @@ internal fun TradeForms(models: TradesModels) {
 
 /** The form "New trade": the asset, in which the keyboard opens, the currency, the first buy or sell, and the reason. */
 @Composable
-private fun NewTradeSheet(models: TradesModels) {
+private fun NewTradeSheet(models: TradesModels, place: SnackbarPlace) {
     val model = models.newTradeForm
     val screen by model.state.collectAsState()
-    FormSheet(screen, formOf = { it.form }, model, title = { stringResource(R.string.trades_new_trade) }) { shown, form ->
+    FormSheet(screen, formOf = { it.form }, model, place, title = { stringResource(R.string.trades_new_trade) }) { shown, form ->
         NewTradeFormFields(shown, form, models, closing = screen.form == null)
     }
 }
@@ -91,10 +92,10 @@ private fun NewTradeFormFields(shown: NewTradeFormScreen, form: OpenForm<Unit, N
 
 /** The form "Edit trade": the asset, the currency, the reason and the lesson. The keyboard does not open by itself. */
 @Composable
-private fun TradeSheet(models: TradesModels) {
+private fun TradeSheet(models: TradesModels, place: SnackbarPlace) {
     val model = models.tradeForm
     val state by model.state.collectAsState()
-    FormSheet(TradeFormScreen(state), formOf = { it.form }, model, title = { stringResource(R.string.trades_edit_trade) }) { _, form ->
+    FormSheet(TradeFormScreen(state), formOf = { it.form }, model, place, title = { stringResource(R.string.trades_edit_trade) }) { _, form ->
         TradeFormFields(form, models)
     }
 }
@@ -141,7 +142,7 @@ private fun TradeFormFields(form: TradeForm, models: TradesModels) {
 
 /** The form of a buy or sell: "Add a buy or sell", "Edit buy" or "Edit sell", by what was stored when it opened. */
 @Composable
-private fun FillSheet(models: TradesModels) {
+private fun FillSheet(models: TradesModels, place: SnackbarPlace) {
     val model = models.fillForm
     val screen by model.state.collectAsState()
     val title: @Composable (Side?) -> String = { stored ->
@@ -153,7 +154,7 @@ private fun FillSheet(models: TradesModels) {
             },
         )
     }
-    FormSheet(screen, formOf = { it.form }, model, title = { title(it.form?.target?.stored?.dealing?.side) }) { shown, form ->
+    FormSheet(screen, formOf = { it.form }, model, place, title = { title(it.form?.target?.stored?.dealing?.side) }) { shown, form ->
         val stored = form.target.stored?.dealing?.side
         FillFieldsPart(
             form.fields,

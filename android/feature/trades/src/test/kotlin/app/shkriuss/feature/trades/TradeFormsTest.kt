@@ -213,7 +213,7 @@ class TradeFormsTest {
         runBlocking { parts.repository.addTrade(made, NewTrade("AAPL", "EUR", "", BOUGHT)) }
         val stopped = parts.newTradeForm(kept)
         stays { stopped.state.value.form == null }
-        assertTrue(kept.keys().isEmpty())
+        assertTrue(kept.keepsNoForm("newTradeForm"))
     }
 
     @Test
@@ -354,6 +354,6 @@ class TradeFormsTest {
         form.discard()
         form.cancel()
         form.state.await { it == null }
-        eventually { saved.keys().isEmpty() }
+        eventually { saved.keepsNoForm("tradeForm") }
     }
 }
