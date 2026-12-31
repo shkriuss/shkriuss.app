@@ -2122,13 +2122,16 @@ second build must write the same mapping file, or the release stops. See
     checks the words of a trade, a delete and a currency that the disk
     refuses, a form swiped away while its Save still writes, a form on a
     phone that is turned, a form and an open trade that come back after
-    Android stopped Trades, and that two quick presses open one form. When a trade or a buy is deleted
+    Android stopped Trades, a form closed after a turn that does not, a
+    form that opens while **Undo** shows and has it on its sheet, and that
+    two quick presses open one form. When a trade or a buy is deleted
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,
-    dialog and menu, and of the snackbar of Delete trade, also when the
-    database cannot be read or refuses a Save, with every wrong field,
-    and with the questions about a damaged, a lost and an empty file.
+    dialog and menu, and of the snackbar of a delete on the screen and on
+    the sheet of a form, also when the database cannot be read or refuses
+    a Save, with every wrong field, and with the questions about a
+    damaged, a lost and an empty file.
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
