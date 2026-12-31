@@ -1334,9 +1334,9 @@ Android also keeps some things for Trades, outside Trades' folders:
   names of assets, amounts, reasons and lessons. While the app lock is
   on, the picture is blank.
 - The saved state of Trades' screen while it waits in the background:
-  the place that is open, the random ID of the open trade, the date or
-  time picker of the form, with the day or the time in it, and how far
-  each list is scrolled. While a form is open, also what it holds: **the
+  the place that is open, a part of Licences, the random ID of the open
+  trade, the date or time picker of the form, with the day or the time in
+  it, and how far each list is scrolled. While a form is open, also what it holds: **the
   asset, the currency, the reason, the lesson, the quantity, the price,
   the fee**, the side, the date and the time, as typed and as the form
   opened with them, of a typed text at most the first 10,000 characters,

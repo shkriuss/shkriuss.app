@@ -150,6 +150,18 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    @Test
+    @Config(application = AppLockOnTradesApp::class)
+    fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) { compose.openLicences() }
+
+    @Test
+    @Config(application = AppLockOnTradesApp::class)
+    fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
+        compose.openLicences()
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+    }
+
     private fun openTheCurrencyDialog() {
         compose.tap(rowMatcher("${words(R.string.trades_currency)}, "))
         compose.waitFor(field(words(MoneyR.string.money_search_currencies)))
@@ -160,8 +172,10 @@ class EveryScreenIsBehindTheAppLockTest {
      * the trade AAPL if the test is one [ofATrade], does [open], checks
      * that something opened in a window of its own, turns the screen off
      * so that the app locks, and checks that only the lock screen shows.
+     * [inAWindowOfItsOwn] is false for a screen that Trades shows in place
+     * of another, as Licences in place of Settings: it opens no window.
      */
-    private fun openThenLock(ofATrade: Boolean = false, open: () -> Unit) {
+    private fun openThenLock(ofATrade: Boolean = false, inAWindowOfItsOwn: Boolean = true, open: () -> Unit) {
         if (ofATrade) seed { newAapl(reason = "Good quarter") }
         use24HourClock()
         ActivityScenario.launch(TradesActivity::class.java).use {
@@ -171,7 +185,7 @@ class EveryScreenIsBehindTheAppLockTest {
             open()
             compose.waitForIdle()
             val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes().size
-            assertTrue("A sheet, a dialog or a menu opened in a window of its own", windows > windowsBefore)
+            if (inAWindowOfItsOwn) assertTrue("A sheet, a dialog or a menu opened in a window of its own", windows > windowsBefore)
 
             val app = ApplicationProvider.getApplicationContext<AppLockOnTradesApp>()
             shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
