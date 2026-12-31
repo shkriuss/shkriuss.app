@@ -168,8 +168,16 @@
     <string name="trades_currency_help">New trades start in this currency.</string>
     <string name="trades_section_about">About</string>
     <string name="trades_version">Version</string>
-    <!-- The app's name on the Licences screen of core/design. -->
+    <!-- The app's name, on the Licences screen of core/design and in the dialogs of core/backup. -->
     <string name="trades_app_name">Trades</string>
+
+    <!-- Backup and restore. The dialogs and their other words are in core/backup. The count stands in "It holds 128 trades." -->
+    <plurals name="trades_trade_count">
+        <item quantity="one">%1$s trade</item>
+        <item quantity="other">%1$s trades</item>
+    </plurals>
+    <!-- "Could not write the backup", when the wipe that comes first was refused. -->
+    <string name="trades_backup_not_wiped_text">Trades could not finish deleting some trades first. Try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
 
     <!-- The snackbars. -->
     <string name="trades_trade_deleted">Trade deleted</string>
@@ -223,16 +231,16 @@
     <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
     <string name="trades_damaged_title">The file with your trades is damaged</string>
     <string name="trades_damaged_body">Trades cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Trades.</string>
-    <string name="trades_damaged_start_empty">Trades starts with no trades, and with its first settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <string name="trades_damaged_start_empty">Trades starts with no trades, and with its first settings. Then restore your latest backup in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="trades_damaged_delete">It holds the trades you had until %1$s, and Trades cannot open it. Delete it once you have your trades back. You cannot undo this.</string>
     <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
     <string name="trades_lost_title">The file with your trades is empty or gone</string>
     <string name="trades_lost_body">Only a file with your latest changes is still on this phone, and Trades cannot open it alone. Trades deleted nothing.\n\nUntil you choose, you cannot use Trades.</string>
-    <string name="trades_lost_start_empty">Trades starts with no trades, and with its first settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="trades_lost_start_empty">Trades starts with no trades, and with its first settings. Then restore your latest backup in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is a date, such as 22 December 2026. -->
     <string name="trades_lost_delete">It holds the latest changes to your trades until %1$s, and Trades cannot open it alone. Delete it once you have your trades back. You cannot undo this.</string>
     <!-- The same if nothing is left. Nothing goes aside then. -->
     <string name="trades_lost_nothing_body">Nothing of it is left on this phone. Trades did not delete it.\n\nUntil you choose, you cannot use Trades.</string>
-    <string name="trades_lost_nothing_start_empty">Trades starts with no trades, and with its first settings.</string>
+    <string name="trades_lost_nothing_start_empty">Trades starts with no trades, and with its first settings. Then restore your latest backup in Settings.</string>
 </resources>

@@ -666,11 +666,12 @@ Trades' manifest removes one permission that a library asks for:
 
 Other components that libraries add, none of them a permission:
 
-- The eight screens of `core/security` ([Screens](#screens)). No screen
-  of Trades opens them yet. The handover screen is exported with no
-  permission, as in Water. A screen of the module needs both permissions,
-  and the APK rules check fails a build of Trades without them.
-  `TradesManifestTest` checks that Trades' screens are its own and these
+- The eight screens of `core/security` ([Screens](#screens)). Trades'
+  Settings opens seven of them from **Recovery key** and **App lock**,
+  and from the dialog for the moment the recovery key is first needed.
+  The eighth, the handover screen, is exported with no permission, as in
+  Water. A screen of the module needs both permissions, and the APK rules
+  check fails a build of Trades without them. `TradesManifestTest` checks that Trades' screens are its own and these
   eight, and that none but its own and the handover screen has an intent
   filter.
 - The status provider of `core/security`, authority
@@ -699,8 +700,8 @@ Other components that libraries add, none of them a permission:
   suite have no permission. `TradesActivity` has no intent filter but the
   launcher's.
 
-Trades stores its data in its own database. Its backup is to be the
-backup file of the suite only
+Trades stores its data in its own database and backs it up only into the
+backup file of the suite
 ([spec.md](../apps/trades/spec.md#backup-contents)), so Android backup
 and device-to-device transfer are turned off.
 

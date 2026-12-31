@@ -1,9 +1,11 @@
 package app.shkriuss.feature.trades
 
 import android.app.Activity
+import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.trades.data.TradesDatabase
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,7 +24,8 @@ class TradesServicesTest {
     private val database = memoryDatabase()
     private val clock = TestClock(millis(NOW))
     private val ids = TestIdSource()
-    private val services = TradesServices(TradesDatabase.file(context), database, clock, ids, Dispatchers.Unconfined) { TBILISI }
+    private val keys = SoftwareKeysApp(File(context.filesDir, "shk-keys"), TradesServices.APP_NAME)
+    private val services = TradesServices(context, TradesDatabase.file(context), database, clock, ids, keys.crypto, Dispatchers.Unconfined) { TBILISI }
     private val repository = services.repository
     private val snackbars = services.snackbars
 

@@ -94,8 +94,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
-  quantities and results, its ViewModels, and its screens, in the
-  package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
+  quantities and results, its backup, its ViewModels, and its screens, in
+  the package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
   its rules, its lists and search, and its ViewModels. Its photos are on
@@ -2069,7 +2069,7 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
-- `feature/trades` has 14 test classes with 196 tests: the schema,
+- `feature/trades` has 19 test classes with 236 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every
@@ -2086,19 +2086,40 @@ second build must write the same mapping file, or the release stops. See
   (`FillFormViewModelTest`), and the two forms of a trade
   (`TradeFormsTest`); the list, an open trade, Results and Settings, also
   while the database cannot be read for a moment (`TradesScreensTest`);
-  the licences (`LicencesTest`); and what the screens write and TalkBack
+  the licences (`LicencesTest`); what the screens write and TalkBack
   reads, also with the marks of another region and in languages with
   another calendar (`TradesFormatTest`), and the words under each wrong
-  field (`FormWordsTest`). They use a database in memory, but for
-  `TradesDatabaseTest`. Each waits for the state it expects.
-- `app/trades` has eight test classes:
+  field (`FormWordsTest`); the table of currencies of `core/money` against
+  the one of each data version (`TradesCurrenciesTest`); and what Trades
+  gives the shared rows about the keys (`TradesKeysTest`). They use a
+  database in memory, but for `TradesDatabaseTest`. Each waits for the
+  state it expects.
+  - `TradesBackupContentTest` checks the bytes of the spec's example and
+    of the wiped forms, texts and numbers at their limits, the list of
+    every record a page at a time, a deleted record that is not wiped,
+    which stops a backup, also one that is deleted right before the
+    records are read, the newest edit that wins, the sweep after a
+    restore, a restore that the storage refuses or that stops at any
+    record, and every value, length and rule that a restore refuses.
+  - `TwoPhonesBackupTest`: two phones change the same trades in a random
+    order and restore each other's backups. After each restore, every
+    record is there once, with its newest edit, as the test works it out
+    itself.
+  - `TradesBackupTest` goes through the shared steps of `core/backup`, with
+    real keys from `SoftwareKeysApp`: what a backup counts, the wipe that
+    comes first, also refused or with an Undo still open, a restore from
+    another phone, one that the storage refuses, the files that Trades
+    does not take, what a start finds of a stopped restore, and the file
+    picker, which opens only once the keys were read.
+- `app/trades` has ten test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Budget's. It also locks the
     app over the form of a new trade, its date and time pickers and its
     currency dialog, the question to discard changes, a trade's menu, the
     question of Delete trade, the form of a trade and its currency
     dialog, the form of a buy or sell, new and to edit, the currency
-    dialog of Settings, Licences with the notice of a part, and the two
-    questions about a damaged file.
+    dialog of Settings, the dialogs of backup and restore and the progress
+    dialog, held open by the test, Licences with the notice of a part, and
+    the two questions about a damaged file.
   - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `TradesActivityTest`: the Undo of the snackbar ends when Trades leaves
     the screen, and the deleted trade is wiped, but a turn of the phone
@@ -2129,15 +2150,26 @@ second build must write the same mapping file, or the release stops. See
     two quick presses open one form. When a trade or a buy is deleted
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
-  - `TradesSettingsTest`: Licences lists every part, a tap shows its
-    notice and its licence, the notice of AndroidX names Trades, an open
-    notice stays when the phone is turned, and Back closes the notice,
-    then Licences, then Settings.
+  - `TradesSettingsTest`: the order of the sections; the rows "Recovery
+    key" and "App lock", what each says and opens, and the dialog for the
+    moment the recovery key is first needed for the app lock; Licences
+    lists every part, a tap shows its notice and its licence, the notice
+    of AndroidX names Trades, an open notice stays when the phone is
+    turned, and Back closes the notice, then Licences, then Settings.
+  - `TradesBackupScreensTest`: the section "Backup", which shows only once
+    the keys were read, a backup and a restore through the file picker,
+    with the words that count the trades, the trades in the list after a
+    restore, and the dialog for the moment the recovery key is first
+    needed, which goes on to the file picker.
+  - `BackupScreenshotTest`: the screenshots of every dialog of a backup
+    and a restore.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar of a delete on the screen and on
     the sheet of a form, also when the database cannot be read or refuses
     a Save, with every wrong field, with the questions about a damaged, a
-    lost and an empty file, and with the Licences list and a notice.
+    lost and an empty file, in Settings with a recovery key that is set
+    up, not set up, not finished or not readable and with an app lock that
+    needs a repair, and with the Licences list and a notice.
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
@@ -2322,8 +2354,9 @@ Test helpers that the tests of other modules may use
    `app/water`, `feature/reminders`, `app/reminders`, `feature/tasks`,
    `app/tasks`, `feature/notes`, `app/notes`, `feature/budget`,
    `app/budget`, `feature/meals`, `app/meals`, `app/calendar`,
-   `app/trades`, `feature/shelf`, `app/shelf`, `feature/repairs` and
-   `app/repairs` use those of `core/crypto` in their tests, and
+   `feature/trades`, `app/trades`, `feature/shelf`, `app/shelf`,
+   `feature/repairs` and `app/repairs` use those of `core/crypto` in their
+   tests, and
    `core/testing` compiles against them
    ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
@@ -2513,8 +2546,8 @@ name, and can make the next open fail, to try a storage app that
 refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
-`feature/budget`, `app/budget`, `feature/meals` and `app/meals` write
-and read backups through it.
+`feature/budget`, `app/budget`, `feature/meals`, `app/meals`,
+`feature/trades` and `app/trades` write and read backups through it.
 
 ### Tests that wait for a background thread
 

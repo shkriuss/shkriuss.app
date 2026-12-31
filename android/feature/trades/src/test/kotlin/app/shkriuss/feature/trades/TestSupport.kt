@@ -7,14 +7,17 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.money.DecimalMarks
 import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.TestClock
@@ -73,12 +76,13 @@ internal val SOLD = sell("10", "112.25", feeMinor = 100)
 internal fun FillContent.asFill(id: String = "a", createdAt: Long = 0): Fill = Fill(id, createdAt, dealing, time, feeMinor)
 
 /**
- * A database of Trades in memory. It is open when this returns: if the
+ * A database of Trades in memory, on [driver]. It is open when this returns: if the
  * first user of a new database is cancelled while Room opens it, the next
  * connection finds no tables.
  */
-internal fun memoryDatabase(): TradesDatabase = inMemoryTestDatabaseBuilder<TradesDatabase>(context).addCallback(SecureDelete).build()
-    .also { runBlocking { it.settings().tryTables() } }
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): TradesDatabase =
+    inMemoryTestDatabaseBuilder<TradesDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
+        .also { runBlocking { it.settings().tryTables() } }
 
 /** Every record of the table, deleted ones too. */
 internal fun <T : Record<T>> RecordDao<T>.all(): List<T> = runBlocking { changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE) }
@@ -99,6 +103,9 @@ private fun <T : Record<T>> TradesDatabase.take(dao: RecordDao<T>, row: T) = run
     check(taken.answer == SyncTake.TAKEN) { "The stored record is newer" }
 }
 
+/** How long a wait of a test lasts before it fails. Only a fault takes so long, or a very busy machine. */
+private const val LONGEST_MILLIS = 30_000L
+
 /** This record as another phone would send it: changed [later] milliseconds after its last change, and deleted if [deleted]. */
 internal fun RecordFields.changed(later: Long = 1, deleted: Boolean = false): RecordFields =
     copy(updatedAt = updatedAt + later, deletedAt = if (deleted) updatedAt + later else null)
@@ -117,26 +124,25 @@ internal fun TradesDatabase.sql(vararg statements: String) = runBlocking {
 }
 
 /**
- * Stops what runs in this scope and waits up to five seconds until it
- * ended: a wipe that began runs to its end, also in a scope that is over,
+ * Stops what runs in this scope and waits until it ended: a wipe that began runs to its end, also in a scope that is over,
  * and must not find the database closed.
  */
 internal fun CoroutineScope.end() {
     // Read here: in the blocks below, `coroutineContext` is their own.
     val job = coroutineContext.job
-    runBlocking { checkNotNull(withTimeoutOrNull(5_000) { job.cancelAndJoin() }) { "It did not end" } }
+    runBlocking { checkNotNull(withTimeoutOrNull(LONGEST_MILLIS) { job.cancelAndJoin() }) { "It did not end" } }
 }
 
-/** Waits up to five seconds for a value that [isRight] accepts, while the main thread does its work. */
+/** Waits for a value that [isRight] accepts, while the main thread does its work. */
 internal fun <T> StateFlow<T>.await(isRight: (T) -> Boolean): T {
     var seen = value
     eventually({ "The last value was $seen" }) { isRight(value.also { seen = it }) }
     return seen
 }
 
-/** Waits up to five seconds until [condition] is true, while the main thread does its work. */
+/** Waits until [condition] is true, while the main thread does its work. */
 internal fun eventually(message: () -> String = { "It did not happen" }, condition: () -> Boolean) {
-    val end = System.nanoTime() + 5_000_000_000
+    val end = System.nanoTime() + LONGEST_MILLIS * 1_000_000
     while (true) {
         shadowOf(Looper.getMainLooper()).idle()
         if (condition()) return
@@ -181,9 +187,10 @@ internal class HeldWork : CoroutineDispatcher() {
 /**
  * What the ViewModels of a test work on: a database in memory, the
  * repository on it, the snackbars, and a clock at [NOW] that the screens
- * read again only when the test says so. End it with [close].
+ * read again only when the test says so. A second phone needs other `ids`:
+ * two [TestIdSource] give the same ones. End it with [close].
  */
-internal class TradesParts {
+internal class TradesParts(val ids: IdSource = TestIdSource()) {
     val clock = TestClock(millis(NOW))
     val database: TradesDatabase = memoryDatabase()
 
@@ -192,7 +199,7 @@ internal class TradesParts {
 
     /** How many actions said that they wrote. */
     var changes = 0
-    val repository = TradesRepository(database, clock, TestIdSource(), checkpoint = { true }, defaultCurrency = { region }, changed = { changes++ })
+    val repository = TradesRepository(database, clock, ids, checkpoint = { true }, defaultCurrency = { region }, changed = { changes++ })
     val work = HeldWork()
     val scope = CoroutineScope(SupervisorJob() + work)
     val snackbars: TradesSnackbars = TradesSnackbars(repository, scope, work)
