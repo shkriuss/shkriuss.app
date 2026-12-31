@@ -16,6 +16,10 @@ get reminders during the hours you choose. Its specification is
   row **Recovery key** then says "Could not be read now", and a tap on
   it opens the screen that says what to do. Before, the three sections
   were missing, and nothing said why.
+- If Android stopped Water while the time picker of a drink was open, it
+  opened by itself over the next **Add a drink** or **Edit drink**. It
+  still showed the time you had typed before. Now it goes with its
+  sheet. Nothing was saved without your **Save**.
 
 ## 1.1.1 (2026-12-30)
 

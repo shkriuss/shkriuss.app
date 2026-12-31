@@ -2,6 +2,7 @@ package app.shkriuss.water
 
 import android.Manifest
 import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,6 +54,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -240,6 +242,37 @@ class WaterScreensTest {
         compose.waitForIdle()
 
         compose.waitFor(hasText("320") and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+    }
+
+    /**
+     * Android keeps that the time picker is open, and the time typed in
+     * it, also when it stops Water. The sheet itself goes then, so its
+     * picker must not open by itself over the next one.
+     */
+    @Test
+    fun aPickerStaysOverItsSheetAfterATurnAndIsGoneAfterAStop() {
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val time = hasText(words(R.string.water_time)) and hasClickAction()
+        use24HourClock()
+        val state = Bundle()
+        Robolectric.buildActivity(WaterActivity::class.java).setup().use { first ->
+            compose.tap(R.string.water_other_amount)
+            compose.waitFor(time)
+            compose.onNode(time).tapAsTalkBack()
+            compose.waitFor(picker)
+
+            first.recreate()
+            compose.waitFor(picker)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(WaterActivity::class.java).setup(state).use {
+            compose.tap(R.string.water_other_amount)
+            compose.waitFor(time)
+            compose.waitForIdle()
+            compose.onAllNodes(picker).assertCountEquals(0)
+        }
     }
 
     @Test

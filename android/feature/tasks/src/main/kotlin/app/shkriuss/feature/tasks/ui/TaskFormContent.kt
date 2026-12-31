@@ -70,25 +70,29 @@ import java.time.LocalDate
  */
 @Composable
 internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: TasksFormat) {
-    val screen by model.state.collectAsState()
-    // The sheet slides down after it closes. Until then it shows what it showed.
-    var shown by remember { mutableStateOf(screen) }
-    if (screen.form != null) shown = screen
-    val form = shown.form
-    ShkBottomSheet(
-        visible = screen.form != null,
-        onDismissRequest = model::dismissSheet,
-        title = form?.let { stringResource(if (it.isEdit) R.string.tasks_edit_task else R.string.tasks_new_task) },
-    ) {
-        if (form == null) return@ShkBottomSheet
-        key(shown.opening) {
-            if (shown.failed) {
-                ShkErrorState(
-                    title = stringResource(R.string.tasks_could_not_open),
-                    action = ShkStateAction(stringResource(R.string.tasks_cancel), model::cancel),
-                )
-            } else {
-                FormFields(form, shown, model, format, today)
+    // When Android stops Tasks, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
+    // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
+    key(model) {
+        val screen by model.state.collectAsState()
+        // The sheet slides down after it closes. Until then it shows what it showed.
+        var shown by remember { mutableStateOf(screen) }
+        if (screen.form != null) shown = screen
+        val form = shown.form
+        ShkBottomSheet(
+            visible = screen.form != null,
+            onDismissRequest = model::dismissSheet,
+            title = form?.let { stringResource(if (it.isEdit) R.string.tasks_edit_task else R.string.tasks_new_task) },
+        ) {
+            if (form == null) return@ShkBottomSheet
+            key(shown.opening) {
+                if (shown.failed) {
+                    ShkErrorState(
+                        title = stringResource(R.string.tasks_could_not_open),
+                        action = ShkStateAction(stringResource(R.string.tasks_cancel), model::cancel),
+                    )
+                } else {
+                    FormFields(form, shown, model, format, today)
+                }
             }
         }
     }

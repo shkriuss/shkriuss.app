@@ -15,6 +15,10 @@ month against the limits you plan. Its specification is
   row **Recovery key** then says "Could not be read now", and a tap on
   it opens the screen that says what to do. Before, the three sections
   were missing, and nothing said why.
+- If Android stopped Budget while the date picker or the category list
+  of the entry form was open, it opened by itself over the next entry
+  you added or opened. Now it goes with its form. Nothing was saved
+  without your **Save**.
 
 ## 1.1.2 (2026-12-29)
 

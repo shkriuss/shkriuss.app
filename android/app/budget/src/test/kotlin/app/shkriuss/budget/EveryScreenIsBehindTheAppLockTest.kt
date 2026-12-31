@@ -93,7 +93,7 @@ class EveryScreenIsBehindTheAppLockTest {
 
     @Test
     @Config(application = AppLockOnBudgetApp::class)
-    fun theFormOfANewEntryGoesWhenTheAppLocks() = openThenLock { tap(R.string.budget_add_entry) }
+    fun theFormOfANewEntryGoesWhenTheAppLocks() = openThenLock { compose.openNewEntry() }
 
     @Test
     @Config(application = AppLockOnBudgetApp::class)
@@ -102,6 +102,7 @@ class EveryScreenIsBehindTheAppLockTest {
         openThenLock(ready = "Food") {
             tap(R.string.budget_entries)
             compose.tap(rowMatcher("Food, Lunch"))
+            compose.waitFor(field(words(R.string.budget_amount)))
         }
     }
 

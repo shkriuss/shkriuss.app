@@ -1,6 +1,7 @@
 package app.shkriuss.budget
 
 import android.app.Application
+import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -77,6 +78,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -232,7 +234,7 @@ class BudgetScreensTest {
     @Config(qualifiers = SIDEWAYS_PHONE)
     fun onAPhoneHeldSidewaysASaveWithAWrongAmountScrollsToIt() {
         start()
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         repeat(2) {
             compose.onNode(hasText(words(R.string.budget_save)) and hasClickAction()).performScrollTo()
             compose.field(words(R.string.budget_amount)).assertIsNotDisplayed()
@@ -543,7 +545,7 @@ class BudgetScreensTest {
     fun theKeyboardIsAskedNotToLearnWhatIsTyped() {
         seed { setLimit(newCategory("Food").id, DECEMBER, Money(50_000, "GEL")) }
         start(ready = "Food")
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.field(words(R.string.budget_amount)).assertIsFocused()
         assertTheKeyboardDoesNotLearn("the amount of an entry")
         focus(words(R.string.budget_note))
@@ -620,6 +622,33 @@ class BudgetScreensTest {
         compose.waitForText(words(R.string.budget_entry_added))
         val again = storedEntries().single { it.id != lunch.id }
         assertEquals(listOf(lunch.money, lunch.categoryId, lunch.note, TODAY), listOf(again.money, again.categoryId, again.note, again.day))
+    }
+
+    /**
+     * Android keeps which dialog of the form is open, also when it stops
+     * Budget. The form itself goes then, so its dialog must not open by
+     * itself over the next one.
+     */
+    @Test
+    fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() {
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val state = Bundle()
+        Robolectric.buildActivity(BudgetActivity::class.java).setup().use { first ->
+            compose.tap(R.string.budget_add_entry)
+            compose.tap(rowMatcher("${words(R.string.budget_date)}, "))
+            compose.waitFor(picker)
+
+            first.recreate()
+            compose.waitFor(picker)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(BudgetActivity::class.java).setup(state).use {
+            compose.openNewEntry()
+            compose.waitForIdle()
+            compose.onAllNodes(picker).assertCountEquals(0)
+        }
     }
 
     @Test
@@ -749,7 +778,7 @@ class BudgetScreensTest {
     fun anEntryTheDatabaseRefusesSaysSoAboveTheButtonsAndTheFormStays() {
         start()
         refuseWritesTo("entry")
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.field(words(R.string.budget_amount)).performTextInput("5")
         compose.tap(R.string.budget_save)
 
@@ -764,7 +793,7 @@ class BudgetScreensTest {
     fun aNewEntryWhile100000AreKeptIsRefusedAndTalkBackHearsWhy() {
         start()
         keep100000Entries()
-        compose.tap(R.string.budget_add_entry)
+        compose.openNewEntry()
         compose.field(words(R.string.budget_amount)).performTextInput("5")
         compose.tap(R.string.budget_save)
 
