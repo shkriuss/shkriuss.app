@@ -15,6 +15,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
@@ -40,6 +42,8 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.shelf.ItemFormViewModel
+import app.shkriuss.feature.shelf.ItemsViewModel
 import app.shkriuss.feature.shelf.R
 import app.shkriuss.feature.shelf.data.ItemEntity
 import app.shkriuss.feature.shelf.data.PhotoEntity
@@ -96,7 +100,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
     fun items() {
         seedShelf()
         start(ready = "Drill")
-        compose.waitForTheWork()
         compose.captureWholeScreen("Items", config, LIST)
     }
 
@@ -115,9 +118,8 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
     fun aSearch() {
         seedShelf()
         start(ready = "Drill")
-        compose.type(R.string.shelf_search, "drill")
+        search("drill")
         compose.waitForGone(rowMatcher("Lamp, "))
-        compose.waitForTheWork()
         compose.captureWholeScreen("Search", config, LIST)
     }
 
@@ -125,7 +127,7 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
     fun aSearchWithNoMatch() {
         seedShelf()
         start(ready = "Drill")
-        compose.type(R.string.shelf_search, "saw")
+        search("saw")
         compose.waitForText("No items match “saw”.")
         compose.captureWholeScreen("SearchNoMatch", config)
     }
@@ -176,7 +178,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         start(ready = "Drill")
         compose.openPlace("Garage")
         compose.waitForText(words(R.string.shelf_no_items_here))
-        compose.waitForTheWork()
         compose.captureWholeScreen("PlaceEmpty", config)
     }
 
@@ -198,7 +199,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         refuseReadsOf(ItemEntity.TABLE)
         compose.waitForText(words(R.string.shelf_could_not_open))
         compose.waitForGone(rowMatcher("Folding chair, "))
-        compose.waitForTheWork()
         compose.captureWholeScreen("PlaceCouldNotOpen", config)
     }
 
@@ -302,7 +302,8 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         start()
         refuseWritesTo(ItemEntity.TABLE)
         compose.openNewItem()
-        compose.type(R.string.shelf_name, "Folding chair")
+        // As typing would, but with no field focused: the write takes real time, and a blinking cursor would show or not by chance.
+        model<ItemFormViewModel>().onNameChange("Folding chair")
         compose.tap(R.string.shelf_save)
         compose.waitForText(words(R.string.shelf_item_not_saved))
         compose.captureWholeWindows("FormNotSaved", config, FORM)
@@ -329,7 +330,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         openTheForm()
         // The words under the square are read with it, as one item.
         compose.waitFor(readsAs("Photo 2 of 2, ${words(R.string.shelf_not_on_phone)}"))
-        compose.waitForTheWork()
         compose.captureWholeWindows("FormNotOnPhone", config, FORM)
     }
 
@@ -341,7 +341,7 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         // The storage does not answer, so the photo stays in the making.
         pick("chair.jpg", chair(Color.RED)) { TestDocuments.onOpen = { held.await() } }
         compose.waitFor(hasContentDescription(words(R.string.shelf_adding_photo)) or hasText(words(R.string.shelf_adding_photo)))
-        compose.captureWholeWindows("FormMakingPhoto", config, FORM)
+        compose.captureWholeWindows("FormMakingPhoto", config, FORM, workEnds = false)
     }
 
     /** A picked document that is no photo: the snackbar says so on the sheet, over the form. */
@@ -351,7 +351,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.openNewItem()
         pick("notes.jpg", "Not a photo".toByteArray())
         compose.waitForText(words(R.string.shelf_cannot_decode))
-        compose.waitForTheWork()
         captureWindows("FormSnackbar")
     }
 
@@ -395,7 +394,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
     fun thePhotoView() {
         openThePhotoView()
         compose.waitFor(hasContentDescription("Photo 2 of 3") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
-        compose.waitForTheWork()
         captureWindows("PhotoView")
     }
 
@@ -432,7 +430,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         testApp.test.photosCannotBeRead = true
         compose.openPhoto(1, count = 1)
         compose.waitForText(words(R.string.shelf_photo_not_opened))
-        compose.waitForTheWork()
         captureWindows("PhotoViewNotOpened")
     }
 
@@ -459,7 +456,7 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         TestDocuments.onOpen = { held.await() }
         compose.theOpenedScreenCloses(shown, document("copy.jpg"))
         compose.waitForText(words(R.string.shelf_saving_copy))
-        captureWindows("SavingCopy")
+        captureWindows("SavingCopy", workEnds = false)
     }
 
     // Snackbars.
@@ -474,7 +471,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.shelf_delete)
         compose.waitForText(words(R.string.shelf_item_deleted))
         compose.waitForGone(rowMatcher("Drill, "))
-        compose.waitForTheWork()
         captureWindows("ItemDeleted")
     }
 
@@ -489,7 +485,6 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(inTheDialog(R.string.shelf_delete))
         compose.waitForText(words(R.string.shelf_place_deleted))
         compose.waitFor(readsAs("No place, 4 items"))
-        compose.waitForTheWork()
         captureWindows("PlaceDeleted")
     }
 
@@ -642,8 +637,9 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
     }
 
-    /** One image of every window, such as a dialog over its screen. */
-    private fun captureWindows(name: String) {
+    /** One image of every window, such as a dialog over its screen, once the work has ended. [workEnds] is false for a test that holds it on purpose. */
+    private fun captureWindows(name: String, workEnds: Boolean = true) {
+        if (workEnds) compose.waitForTheWork()
         compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
@@ -653,6 +649,20 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         pickerDocuments()
         scenario = ActivityScenario.launch(ShelfActivity::class.java)
         compose.waitForText(ready)
+    }
+
+    /**
+     * Searches Items for [text], as typing would, but with no field
+     * focused: the search waits 300 ms in real time, and a blinking cursor
+     * would show or not by chance.
+     */
+    private fun search(text: String) = model<ItemsViewModel>().search(text)
+
+    /** The ViewModel [T] of the screen of the test. */
+    private inline fun <reified T : ViewModel> model(): T {
+        lateinit var model: T
+        checkNotNull(scenario).onActivity { model = ViewModelProvider(it)[T::class.java] }
+        return model
     }
 
     private fun openPlaces() = compose.destination(R.string.shelf_places)
