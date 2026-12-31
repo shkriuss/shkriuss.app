@@ -19,8 +19,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic and their screens, Calendar and Repairs also
-  their reminders. None of the four syncs yet, and only Repairs has a
-  backup.
+  their reminders, and Trades and Repairs also their backups. None of the
+  four syncs yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -257,7 +257,9 @@ What does not:
    wipes the same way the content of a deleted trade, or of a deleted buy
    or sell, once the **Undo** has ended: the asset, the currency and the
    two texts, the days and times, the quantities, prices and fees
-   ([its spec](../apps/trades/spec.md#deleting-and-the-wipe)). Shelf
+   ([its spec](../apps/trades/spec.md#deleting-and-the-wipe)). Before a
+   backup, Trades too wipes every deleted record first, and makes no
+   backup if it cannot. Shelf
    wipes the same way the content of a deleted item and its photos, or of
    a deleted place, once the **Undo** has ended, and of a photo removed in
    the form right after the save: the names, the spot, the number, the
@@ -1993,13 +1995,14 @@ Status: **Partly met.**
     backup or, in Notes, saves a copy of a file.
   - Backup and restore to a file of the user's choice exist in
     `core/backup`. Water, Reminders, Tasks, Notes, Budget, Meals and
-    Repairs have the screens
+    Trades and Repairs have the screens
     ([Water's spec](../apps/water/spec.md#backup-and-restore-screens),
     [Reminders' spec](../apps/reminders/spec.md#as-in-water),
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
     [Notes' spec](../apps/notes/spec.md#backup-contents),
     [Budget's spec](../apps/budget/spec.md#backup-contents),
     [Meals' spec](../apps/meals/spec.md#backup-contents),
+    [Trades' spec](../apps/trades/spec.md#backup-contents),
     [Repairs' spec](../apps/repairs/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
     everything a restore checks, so a backup that cannot be restored is

@@ -3,8 +3,11 @@ package app.shkriuss.trades
 import android.app.Application
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -36,7 +39,8 @@ class TestTrades(
     databaseFile: DatabaseFile = TradesDatabase.file(app),
 ) {
     val clock: TestClock = TestClock(NEW_YEARS_EVE.toInstant(ZoneOffset.UTC).toEpochMilli())
-    val services: TradesServices = TradesServices(databaseFile, database, clock, TestIdSource(), work, zone = { ZoneOffset.UTC })
+    val services: TradesServices =
+        TradesServices(app, databaseFile, database, clock, TestIdSource(), (app as SecurityHost).crypto, work, zone = { ZoneOffset.UTC })
 }
 
 /** The app class of every test of the screens. */
@@ -60,5 +64,15 @@ class AppLockOnTradesApp : AppLockOnForTests(TradesServices.APP_NAME), TradesTes
 
 /** Trades with the app lock off, for the screenshots and the tests of the screens. */
 class UnlockedTradesApp : UnlockedAppForTests(TradesServices.APP_NAME), TradesTestApp {
+    override val test: TestTrades by lazy { TestTrades(this) }
+}
+
+/** Trades with no recovery key yet, as right after it was installed. */
+class NewTradesApp : NewAppForTests(TradesServices.APP_NAME), TradesTestApp {
+    override val test: TestTrades by lazy { TestTrades(this) }
+}
+
+/** Trades after a setup of the recovery key that stopped half way. */
+class StoppedSetupTradesApp : StoppedSetupAppForTests(TradesServices.APP_NAME), TradesTestApp {
     override val test: TestTrades by lazy { TestTrades(this) }
 }

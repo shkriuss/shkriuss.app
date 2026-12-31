@@ -24,7 +24,7 @@ class TradesApp : Application(), SecurityHost, TradesHost {
 
     override val trades: TradesServices by lazy {
         val file = TradesDatabase.file(this)
-        TradesServices(file, TradesDatabase.open(file), Clock.System, IdSource.RandomUuid)
+        TradesServices(this, file, TradesDatabase.open(file), Clock.System, IdSource.RandomUuid, crypto)
     }
 
     override fun onCreate() {

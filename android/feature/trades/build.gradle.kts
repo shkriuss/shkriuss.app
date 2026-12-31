@@ -16,6 +16,9 @@ dependencies {
     // AppName, the name of the app in keys and backups
     // (TradesServices.APP_NAME). The app class makes its ShkCrypto with it.
     implementation(project(":core:crypto"))
+    // Backup and restore: the shared steps, dialogs and words, which Trades
+    // gives its records and its wipe (TradesBackupContent, TradesBackup).
+    implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The Compose runtime that the Compose compiler of this module needs, and
     // the Shk* components of the screens. It comes before core/money and
@@ -27,9 +30,9 @@ dependencies {
     // Money: the table of currencies, the reading of a fee, the decimal
     // marks of the phone and the currency dialog.
     implementation(project(":core:money"))
-    // The words of the damaged file, for the question in place of the
-    // screens, and its section in Settings. It comes after core/design, as
-    // in the build files of the apps.
+    // The sections "Security" and "Damaged file" of Settings, and the words
+    // of the damaged file for the question in place of the screens. It
+    // comes after core/design, as in the build files of the apps.
     implementation(project(":core:security"))
 
     // The seven sync_ tables of trades.db, there from the first version
@@ -41,4 +44,7 @@ dependencies {
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
+    // Real keys, where no Android Keystore exists (ADR 0029). Test fixtures
+    // are never part of an app.
+    testImplementation(testFixtures(project(":core:crypto")))
 }

@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.money.CurrencyDialogViewModel
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.feature.trades.CurrencyOpener
 import app.shkriuss.feature.trades.FillFormViewModel
 import app.shkriuss.feature.trades.NewTradeFormViewModel
@@ -50,6 +52,7 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
                 initializer { TradeFormViewModel(repository, snackbars, createSavedStateHandle(), scope, work) }
                 initializer { FillFormViewModel(repository, snackbars, now, createSavedStateHandle(), scope, work) }
                 initializer { CurrencyDialogViewModel(repository::currenciesInUse, now.reading) }
+                initializer { KeysViewModel(keys) }
             },
         )
     }
@@ -65,6 +68,17 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
 
     /** Settings: the section Money. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
+
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    /**
+     * Backup and restore, and the way on once the recovery key is there. It
+     * has a factory of its own, because it reads the keys through [keys], so
+     * that the rows follow.
+     */
+    val backup: BackupViewModel =
+        ViewModelProvider(owner, viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } })[BackupViewModel::class.java]
 
     /** The form "New trade". */
     val newTradeForm: NewTradeFormViewModel = provider[NewTradeFormViewModel::class.java]
@@ -88,12 +102,14 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
      * The clock and the phone's region are read again, so today, this
      * year, and the settings currency while none was chosen are right at
      * once, also if the clock, the time zone or the region changed while
-     * Trades was away. The activity calls it each time it comes to the
-     * front.
+     * Trades was away. Settings reads the keys again: on the way back from
+     * a screen of `core/security` the recovery key or the app lock may have
+     * changed. The activity calls it each time it comes to the front.
      */
     fun check() {
         now.check()
         repository.checkRegion()
+        keys.refresh()
     }
 
     /**

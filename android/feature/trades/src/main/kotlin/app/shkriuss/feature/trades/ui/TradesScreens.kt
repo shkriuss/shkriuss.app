@@ -14,12 +14,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
+import app.shkriuss.core.backup.BackupWords
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.trades.Licences
 import app.shkriuss.feature.trades.R
 import app.shkriuss.feature.trades.Side
@@ -41,8 +44,9 @@ import app.shkriuss.feature.trades.Undo
  *   the list leaves the app.
  * - The one snackbar of Trades shows on the screen in front, or on the
  *   sheet of an open form.
- * - The forms and the currency dialog are drawn once, after the
- *   destinations, so each stays open over whatever shows.
+ * - The forms, the currency dialog, and the dialogs of a backup and a
+ *   restore ([BackupFlow]) are drawn once, after the destinations, so each
+ *   stays open over whatever shows.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open trade, the forms and the
@@ -68,6 +72,7 @@ fun TradesScreens(models: TradesModels, versionName: String) {
     TradesSnackbar(models.snackbars, snackbar)
     val place = remember(snackbar) { SnackbarPlace(snackbar) }
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     ShkNavigationScaffold(
         destinations = TradesDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
         selectedIndex = destination.ordinal,
@@ -82,13 +87,23 @@ fun TradesScreens(models: TradesModels, versionName: String) {
                 TradesDestination.SETTINGS -> if (licences) {
                     ShkLicencesScreen(stringResource(R.string.trades_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models, versionName, place.onScreen, onLicences = { licencesOpen = true })
+                    SettingsContent(models, versionName, place.onScreen, firstNeed, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     TradeForms(models, place)
+    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
+    BackupFlow(models.backup, firstNeed, TradesBackupWords, goOnWithSync = {})
 }
+
+/** The words of Trades in the dialogs of a backup and a restore, which `core/backup` draws. */
+private val TradesBackupWords = BackupWords(
+    appName = R.string.trades_app_name,
+    counted = R.plurals.trades_trade_count,
+    notWiped = R.string.trades_backup_not_wiped_text,
+    files = null,
+)
 
 /** The key of the saved state of Licences. No destination has this name. */
 private const val LICENCES_KEY = "licences"

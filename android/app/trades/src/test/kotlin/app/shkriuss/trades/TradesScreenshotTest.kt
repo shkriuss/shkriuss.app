@@ -1,5 +1,6 @@
 package app.shkriuss.trades
 
+import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -11,10 +12,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.money.R as MoneyR
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.findDamaged
@@ -34,6 +37,7 @@ import app.shkriuss.feature.trades.R
 import app.shkriuss.feature.trades.data.TradesDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -370,6 +374,56 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
+    /** Before the recovery key is set up. */
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun settingsWithNoRecoveryKey() {
+        openSettings()
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = StoppedSetupTradesApp::class)
+    fun settingsAfterASetupThatStopped() {
+        openSettings()
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /** While Android cannot read the key file that says whether Trades has its keys. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        openSettings()
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, SETTINGS)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on. The first bytes of
+     * the file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Trades would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    /** With the owner's sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForTheAppLock() {
+        openSettings()
+        compose.tap(SecurityR.string.sec_settings_app_lock)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedAppLock")
+    }
+
     @Test
     fun licences() {
         openLicences()
@@ -393,6 +447,7 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         sql("INSERT INTO settings (changeNumber, currency, id, createdAt, updatedAt, gone) VALUES (1, 'USD', 'x', 1, 1, NULL)")
         compose.destination(R.string.trades_settings)
         compose.waitForText(words(R.string.trades_could_not_open))
+        compose.waitForTheKeys()
         compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
 
@@ -510,8 +565,9 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     private fun openLicences() {
-        start()
-        compose.openLicences()
+        openSettings()
+        compose.tap(DesignR.string.shk_licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, words(R.string.trades_app_name)))
     }
 
     /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
