@@ -137,16 +137,21 @@ class PastViewModel(
         }
     }
 
-    /** Undo in the snackbar: the deleted reminders come back. An Undo that the database refuses changes nothing, and the snackbar says so. */
-    fun undo() {
-        val shown = snackbar.value as? PastSnackbar.AllDeleted ?: return
-        snackbar.value = null
-        viewModelScope.launch(work) { changing { repository.bringBack(shown.ids) } }
+    /**
+     * Undo in [pressed], the snackbar that showed it: its own reminders
+     * come back. It goes, unless a newer snackbar has taken its place
+     * meanwhile: that one stays, with its Undo. An Undo that the database
+     * refuses changes nothing, and the snackbar says so.
+     */
+    fun undo(pressed: PastSnackbar) {
+        if (pressed !is PastSnackbar.AllDeleted) return
+        snackbar.compareAndSet(pressed, null)
+        viewModelScope.launch(work) { changing { repository.bringBack(pressed.ids) } }
     }
 
-    /** The snackbar went away without Undo. */
-    fun snackbarDismissed() {
-        snackbar.value = null
+    /** [gone], the snackbar that showed, went away without Undo. A newer snackbar that took its place meanwhile stays. */
+    fun snackbarDismissed(gone: PastSnackbar) {
+        snackbar.compareAndSet(gone, null)
     }
 
     /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */

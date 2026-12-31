@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,6 +95,21 @@ class ViewModelsTest {
     private fun UpcomingViewModel.rows(count: Int) = state.await { it.loaded && it.rows.size == count }.rows
 
     private fun PastViewModel.rows(count: Int) = state.await { it.loaded && it.rows.size == count }.rows
+
+    /** **Delete all** while [past] is the only past reminder. Returns its snackbar, once it shows. */
+    private fun PastViewModel.deleteAll(past: Reminder): PastSnackbar {
+        state.await { it.rows.map { row -> row.reminder } == listOf(past) }
+        askDeleteAll()
+        confirmDeleteAll()
+        return checkNotNull(state.await { it.snackbar == PastSnackbar.AllDeleted(listOf(past.id)) }.snackbar)
+    }
+
+    /** Delete in the form of [reminder]. Returns its snackbar, once it shows. */
+    private fun ReminderFormViewModel.delete(reminder: Reminder): FormSnackbar {
+        openEdit(reminder)
+        delete()
+        return checkNotNull(state.await { it.snackbar == FormSnackbar.Deleted(reminder.id) }.snackbar)
+    }
 
     private fun ReminderFormViewModel.openForm(condition: (ReminderForm) -> Boolean = { true }): ReminderForm =
         state.await { screen -> screen.form?.let(condition) == true }.form!!
@@ -200,7 +216,7 @@ class ViewModelsTest {
         assertNull(deleted.question)
         assertEquals(listOf(pills), live())
 
-        model.undo()
+        model.undo(checkNotNull(deleted.snackbar))
         // The snackbar and the rows reach the screen's state each by itself, on the thread that changed it: wait for the
         // state that has both.
         val back = model.state.await { it.rows.size == 2 && it.snackbar == null }
@@ -229,7 +245,7 @@ class ViewModelsTest {
         assertEquals(listOf(late, early), screen.rows.map { it.reminder })
         assertEquals(ReminderEntry(mark = monday(12)), book.entryOf(early.id))
         // It offers no Undo.
-        model.undo()
+        model.undo(checkNotNull(screen.snackbar))
         assertTrue(model.state.value.snackbar is PastSnackbar.CouldNotChange)
     }
 
@@ -243,14 +259,43 @@ class ViewModelsTest {
         model.askDeleteAll()
         model.state.await { it.question != null }
         model.confirmDeleteAll()
-        model.state.await { it.snackbar is PastSnackbar.AllDeleted }
+        val deleted = checkNotNull(model.state.await { it.snackbar is PastSnackbar.AllDeleted }.snackbar)
 
         database.refuseWritesTo(ReminderEntity.TABLE)
-        model.undo()
+        model.undo(deleted)
 
         // The list is read again on Room's thread, so it can be empty only after the snackbar shows.
         model.state.await { it.snackbar is PastSnackbar.CouldNotChange && it.rows.isEmpty() }
         assertEquals(emptyList<Reminder>(), live())
+    }
+
+    /** A second **Delete all** can end in the moment the first snackbar is pressed or goes, before the screen shows the second one. */
+    @Test
+    fun anOlderSnackbarOfPastThatIsUndoneOrGoesLeavesTheNewerOneWithItsUndo() {
+        clockTo(monday(12))
+        val model = past()
+        val early = add("Early", schedule(Repeat.ONCE, MONDAY, 10))
+        val older = model.deleteAll(early)
+        val late = add("Late", schedule(Repeat.ONCE, MONDAY, 11))
+        val newer = model.deleteAll(late)
+
+        // The end of the older one leaves the newer one.
+        model.snackbarDismissed(older)
+        stays(A_MOMENT) { model.state.value.snackbar == newer }
+
+        // Undo in the older one brings back its own reminder, and leaves the newer one.
+        model.undo(older)
+        model.state.await { it.rows.map { row -> row.reminder } == listOf(early) }
+        stays(A_MOMENT) { model.state.value.snackbar == newer }
+
+        model.undo(newer)
+        model.state.await { it.rows.map { row -> row.reminder } == listOf(late, early) && it.snackbar == null }
+
+        // The end of the newest one clears it.
+        model.askDeleteAll()
+        model.confirmDeleteAll()
+        model.snackbarDismissed(checkNotNull(model.state.await { it.snackbar != null }.snackbar))
+        model.state.await { it.snackbar == null }
     }
 
     @Test
@@ -375,11 +420,11 @@ class ViewModelsTest {
         model.openNew()
         model.onTitleChange("Pills")
         model.save()
-        model.state.await { it.form == null && it.snackbar != null }
+        val saved = checkNotNull(model.state.await { it.form == null && it.snackbar != null }.snackbar)
         assertEquals(1, saves.get())
 
         // No change: nothing is written, and the question still follows (the owner's decision 9: after every save).
-        model.snackbarDismissed()
+        model.snackbarDismissed(saved)
         model.openEdit(live().single())
         model.save()
         model.state.await { it.form == null }
@@ -732,10 +777,10 @@ class ViewModelsTest {
         val model = form()
         model.openEdit(pills)
         model.delete()
-        model.state.await { it.snackbar is FormSnackbar.Deleted }
+        val deleted = checkNotNull(model.state.await { it.snackbar is FormSnackbar.Deleted }.snackbar)
 
         database.refuseWritesTo(ReminderEntity.TABLE)
-        model.undo()
+        model.undo(deleted)
 
         model.state.await { it.snackbar is FormSnackbar.CouldNotChange }
         assertEquals(emptyList<Reminder>(), live())
@@ -748,13 +793,41 @@ class ViewModelsTest {
         model.openEdit(pills)
         model.delete()
 
-        assertEquals(FormSnackbar.Deleted(pills.id), model.state.await { it.form == null && it.snackbar != null }.snackbar)
+        val deleted = checkNotNull(model.state.await { it.form == null && it.snackbar != null }.snackbar)
+        assertEquals(FormSnackbar.Deleted(pills.id), deleted)
         assertEquals(emptyList<Reminder>(), live())
 
-        model.undo()
+        model.undo(deleted)
         assertNull(model.state.await { it.snackbar == null }.snackbar)
         liveBecomes(listOf(pills))
         entryBecomes(pills.id, ReminderEntry(mark = monday(9, 30)))
+    }
+
+    /** A second delete can end in the moment the first snackbar is pressed or goes, before the screen shows the second one. */
+    @Test
+    fun anOlderSnackbarThatIsUndoneOrGoesLeavesTheNewerOneWithItsUndo() {
+        val bank = add("Call the bank", schedule(Repeat.ONCE, MONDAY, 14))
+        val pills = add("Pills", pills())
+        val model = form()
+        val older = model.delete(bank)
+        val newer = model.delete(pills)
+
+        // The end of the older one leaves the newer one.
+        model.snackbarDismissed(older)
+        stays(A_MOMENT) { model.state.value.snackbar == newer }
+
+        // Undo in the older one brings back its own reminder, and leaves the newer one.
+        model.undo(older)
+        liveBecomes(listOf(bank))
+        stays(A_MOMENT) { model.state.value.snackbar == newer }
+
+        model.undo(newer)
+        liveBecomes(listOf(bank, pills))
+        model.state.await { it.snackbar == null }
+
+        // The end of the newest one clears it.
+        model.snackbarDismissed(model.delete(pills))
+        model.state.await { it.snackbar == null }
     }
 
     /**
@@ -981,6 +1054,10 @@ class ViewModelsTest {
         model.state.await { it.opening == 3 && it.form?.reminderId == pills.id }
     }
 
+    /** The count starts again after Android stopped Reminders, so the ID tells the screen that its kept picker is of an earlier run. */
+    @Test
+    fun eachViewModelOfTheFormHasAnIdOfItsOwn() = assertNotEquals(form().id, form().id)
+
     /** Runs [test] while another thread holds the database's write lock, so that a save waits until [test] calls its release. */
     private fun holdingTheDatabase(test: (release: () -> Unit) -> Unit) {
         val held = CountDownLatch(1)
@@ -1038,5 +1115,10 @@ class ViewModelsTest {
             waiting.forEach { (context, block) -> after.dispatch(context, block) }
             waiting.clear()
         }
+    }
+
+    private companion object {
+        /** Long enough for a snackbar that goes to leave the state too, in milliseconds. Its write runs at once. */
+        const val A_MOMENT = 300L
     }
 }
