@@ -1,12 +1,21 @@
 package app.shkriuss.shelf
 
+import android.content.Intent
+import android.os.Bundle
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.feature.shelf.ItemContent
+import app.shkriuss.feature.shelf.ItemFormViewModel
 import app.shkriuss.feature.shelf.NO_PLACE
+import app.shkriuss.feature.shelf.PlaceViewModel
 import app.shkriuss.feature.shelf.ShelfMessage
 import java.util.Locale
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -30,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = UnlockedShelfApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ShelfActivityTest {
-    private val test = ApplicationProvider.getApplicationContext<UnlockedShelfApp>().test
+    private val test: TestShelf = testApp.test
     private val snackbars = test.services.snackbars
     private val language: Locale = Locale.getDefault()
 
@@ -83,6 +92,69 @@ class ShelfActivityTest {
             assertTrue(mayUseFileKeys())
         }
         assertFalse(mayUseFileKeys())
+    }
+
+    /** Shelf, started by another app that sends [extras] along. */
+    private fun startedWith(extras: Bundle): ActivityScenario<ShelfActivity> = ActivityScenario.launch(
+        Intent(ApplicationProvider.getApplicationContext(), ShelfActivity::class.java).putExtras(extras),
+    )
+
+    @Test
+    fun whatAnotherAppSendsAlongDoesNotCloseShelf() {
+        val ofTheWrongKind = Bundle().apply { listOf("openPlace", "itemForm").forEach { putInt(it, 1) } }
+        startedWith(ofTheWrongKind).use { scenario -> assertEquals(Lifecycle.State.RESUMED, scenario.state) }
+    }
+
+    @Test
+    fun whatAnotherAppSendsAlongOpensNoPlaceAndNoForm() {
+        val asShelfKeepsThem = Bundle().apply {
+            putString("openPlace", NO_PLACE)
+            putBundle("itemForm", aKeptForm())
+        }
+        startedWith(asShelfKeepsThem).use { scenario ->
+            scenario.onActivity { activity ->
+                val models = ViewModelProvider(activity)
+                assertEquals("The form", null, models[ItemFormViewModel::class.java].state.value.form)
+                assertEquals("The open place", null, models[PlaceViewModel::class.java].state.value)
+                assertTrue("No ViewModel gets any of it", activity.defaultViewModelCreationExtras[DEFAULT_ARGS_KEY]?.isEmpty != false)
+            }
+        }
+    }
+
+    /** The form of a new item, filled in, as Shelf itself lets Android keep it. The next test holds it to that. */
+    private fun aKeptForm(): Bundle {
+        val fields = Bundle().apply {
+            putString("name", "Not mine")
+            putString("place", NO_PLACE)
+            putString("spot", "")
+            putString("pieces", "1")
+            putString("note", "")
+        }
+        return Bundle().apply {
+            putBundle("first", fields)
+            putBundle("fields", fields)
+        }
+    }
+
+    /** Without this, the test before it could send something that Shelf no longer reads. */
+    @Test
+    fun theFormThatAnotherAppSendsIsOneThatShelfWouldRead() {
+        val services = test.services
+        val model = ItemFormViewModel(
+            services.repository,
+            services.adds,
+            services.camera,
+            services.reader,
+            snackbars,
+            services.language,
+            SavedStateHandle(mapOf("itemForm" to aKeptForm())),
+            services.scope,
+            services.work,
+            services.fileKeysUsable,
+            afterClose = {},
+        )
+        assertEquals("Not mine", model.state.value.form?.fields?.name)
+        model.viewModelScope.cancel()
     }
 
     @Test
