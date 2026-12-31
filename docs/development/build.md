@@ -1180,7 +1180,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 20 test classes with 417 tests: the limits of every
+- `feature/notes` has 20 test classes with 422 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1203,7 +1203,8 @@ second build must write the same mapping file, or the release stops. See
   storage before their last row goes, a look at the storage that failed
   once and calls no file missing, the folder of the streams, when the
   file keys may be used, also with a second screen
-  of Notes over the first, the limit of 1 GB, the first file on a full
+  of Notes over the first, a read that waits for them until Notes is
+  back, the limit of 1 GB, the first file on a full
   phone and the move of the file keys to the recovery key, with software
   keys on the real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
@@ -1346,7 +1347,8 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet: a new note, saving and a refused save,
     a question over Settings that shows the note again when it is
     dismissed, search, Pin, Delete note and Undo, also after the phone
-    is turned, an open note that comes back after a stop, what another
+    is turned, an open note that comes back after a stop, a closed one
+    that does not, a file picker that was open over a stop, what another
     app sends along when it starts Notes, which opens nothing and does
     not close Notes,
     the end of an Undo when the destination changes and when Notes

@@ -537,8 +537,8 @@ phone's time zone and format.
      "This file is damaged". Once the user removes it and it is wiped,
      its key is gone and the move goes on.
    - The words for a refused backup: "Notes cannot move some files to
-     your recovery key yet. Remove the files marked damaged, or open
-     Recovery key in Settings."
+     your recovery key yet. Remove the files that are damaged or can no
+     longer be opened, or open Recovery key in Settings."
 6. Water's call that finishes a move at once is not in Notes. The code
    says why next to `finishFileKeyMove()`.
 

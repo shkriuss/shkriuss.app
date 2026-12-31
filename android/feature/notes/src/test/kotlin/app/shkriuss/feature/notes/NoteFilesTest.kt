@@ -24,12 +24,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -72,7 +74,7 @@ class NoteFilesTest {
     private var openUndo: Set<String> = emptySet()
 
     private val adds by lazy { FileAdds(repository, crypto.files, canStart, fileKeys, { problems += it }, { "File" }, scope, Dispatchers.IO) }
-    private val reader by lazy { FileReader(repository, crypto.files, { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } }, Dispatchers.IO) }
+    private val reader by lazy { FileReader(repository, crypto.files, { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } }, canStart, Dispatchers.IO) }
     /** The open Undo as the move asks for it, record by record; [asked] counts the questions. */
     private var asked = 0
     private val undoTurns = object : UndoTurns {
@@ -819,7 +821,7 @@ class NoteFilesTest {
         val id = phone.note()
         val pick = TestPick(bytes = ByteArray(1_500_000) { (it % 7).toByte() })
         add(id, pick)
-        val failingClose = FileReader(repository, crypto.files, { false }, Dispatchers.IO) { fileId ->
+        val failingClose = FileReader(repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) { fileId ->
             object : FilterInputStream(phone.store.open(fileId)) {
                 override fun close() {
                     super.close()
@@ -870,7 +872,7 @@ class NoteFilesTest {
         val store = NoteFileStore(File(synced, "attachments")) { if (flushFails) throw IOException("The folder could not be flushed") }
         lateinit var syncReader: FileReader
         Phone(synced, store = store, streamMovedIn = { syncReader.streamMovedIn(it) }).use { phone ->
-            syncReader = FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO)
+            syncReader = FileReader(phone.repository, crypto.files, { false }, flowOf(true), Dispatchers.IO)
             val syncAdds = FileAdds(phone.repository, crypto.files, canStart, fileKeys, { problems += it }, { "File" }, scope, Dispatchers.IO)
             val id = phone.note()
             val pick = TestPick("damaged.jpg", bytes = ByteArray(1_500_000) { (it % 251).toByte() })
@@ -1177,6 +1179,48 @@ class NoteFilesTest {
             if (name.startsWith("file-key")) readWhileAway += name
             false
         }
+    }
+
+    /** Notes drops its file keys when it leaves the screen. A read that comes to its turn after that must not load them again. */
+    @Test
+    fun aReadThatComesToItsTurnWhileNotesIsAwayLoadsNoFileKeyAndGoesOnOnceNotesIsBack() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick())
+        val file = shown(id).single()
+        val target = TestTarget()
+        leave()
+
+        val state = scope.async { reader.stateOf(file) }
+        val open = scope.async { read(file) }
+        val copy = scope.async { reader.saveCopy(file, target) }
+
+        stays { !state.isCompleted && !open.isCompleted && !copy.isCompleted }
+        assertEquals(emptyList<String>(), readWhileAway)
+        assertEquals("The document is not opened yet", 0, target.written.size())
+        canStart.value = true
+        eventually { state.isCompleted && open.isCompleted && copy.isCompleted }
+        assertEquals(FileState.READY, state.await())
+        assertArrayEquals(TestPick().bytes, open.await())
+        assertEquals(CopyResult.SAVED, copy.await())
+    }
+
+    @Test
+    fun aReadThatNotesLeavesRightBeforeItsKeyOpensLoadsNoFileKeyUntilNotesIsBack() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick())
+        val file = shown(id).single()
+        val looks = AtomicInteger()
+        // Notes is on the screen at the first look and has left it by the second, the one right before the key.
+        val usable = flow { if (looks.incrementAndGet() == 1) emit(true) else emitAll(canStart) }
+        leave()
+
+        val state = scope.async { FileReader(repository, crypto.files, { false }, usable, Dispatchers.IO).stateOf(file) }
+
+        stays { !state.isCompleted }
+        assertEquals(emptyList<String>(), readWhileAway)
+        canStart.value = true
+        eventually { state.isCompleted }
+        assertEquals(FileState.READY, state.await())
     }
 
     @Test

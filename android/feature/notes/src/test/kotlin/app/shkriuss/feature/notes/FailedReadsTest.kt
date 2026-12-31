@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -53,7 +54,7 @@ class FailedReadsTest {
     private val adds: FileAdds by lazy {
         FileAdds(repository, crypto.files, MutableStateFlow(true), Mutex(), {}, { "File" }, scope, Dispatchers.IO, afterLastAdd = { snackbars.lookAgain(it) })
     }
-    private val reader by lazy { FileReader(repository, crypto.files, { false }, Dispatchers.IO) }
+    private val reader by lazy { FileReader(repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) }
 
     /** Ends the pause before a save. */
     private val endPause = Channel<Unit>(Channel.UNLIMITED)
