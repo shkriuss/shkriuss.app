@@ -1,11 +1,13 @@
 package app.shkriuss.core.security
 
 import android.content.ComponentName
+import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -24,6 +26,7 @@ import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -284,6 +287,18 @@ class DamagedFileGateTest {
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("Damaged file")).fetchSemanticsNodes().isEmpty() }
         assertFalse(kept.exists())
+    }
+
+    /** Android's settings offer no calendar in the language, and `java.time` refuses the patterns for the Chinese one. */
+    @Test
+    fun aCalendarInTheLanguageChangesNoDateOfTheSection() {
+        putDamagedAside(context, NAME, MAY)
+        show {
+            val withCalendar = Configuration(LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag("en-US-u-ca-chinese")) }
+            CompositionLocalProvider(LocalConfiguration provides withCalendar) { Column { DamagedFileSection(file, WORDS) } }
+        }
+
+        waitFor("Put aside on May 4, 2026, 8.2 kB")
     }
 
     private fun showGate() = show { DamagedFileGate(file, WORDS) { ShkText(CONTENT) } }

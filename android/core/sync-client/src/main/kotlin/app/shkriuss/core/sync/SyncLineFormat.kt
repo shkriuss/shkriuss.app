@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
@@ -28,9 +28,9 @@ class SyncLineFormat(
     private val is24Hour: Boolean,
 ) {
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
-    private val shortDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
-    private val shortDateWithYear = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMMy"), locale)
+    private val clock = shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm")
+    private val shortDate = shkDateTimeFormatter(locale, "EEEdMMM")
+    private val shortDateWithYear = shkDateTimeFormatter(locale, "EEEdMMMy")
 
     /** The time of day of [at]: "14:05", or "2:05 PM". */
     fun timeOf(at: LocalDateTime): String = clock.format(at.toLocalTime())

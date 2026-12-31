@@ -36,4 +36,13 @@ class SyncLineFormatTest {
         assertEquals("47 hours", uk.clockOff(47 * 60 * minute + 59 * minute))
         assertEquals("2 days", uk.clockOff(48 * 60 * minute))
     }
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        val today = LocalDate.of(2026, 11, 13)
+        assertEquals("#14:05", SyncLineFormat(resources, Locale.forLanguageTag("tok"), is24Hour = true).timeOf(today.atTime(14, 5)))
+        val withCalendar = SyncLineFormat(resources, Locale.forLanguageTag("en-US-u-ca-chinese"), is24Hour = true)
+        assertEquals("on Tue, Dec 9, 2025", withCalendar.syncedWhen(LocalDate.of(2025, 12, 9).atTime(8, 0), today))
+    }
 }

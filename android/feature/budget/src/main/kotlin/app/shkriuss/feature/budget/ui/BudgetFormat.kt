@@ -1,11 +1,11 @@
 package app.shkriuss.feature.budget.ui
 
 import android.content.res.Resources
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.money.MoneyFormat
@@ -249,8 +249,7 @@ class BudgetFormat(private val resources: Resources, private val locale: Locale)
 
     private fun parts(first: String, second: String, third: String): String = parts(parts(first, second), third)
 
-    private fun pattern(skeleton: String): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    private fun pattern(skeleton: String): DateTimeFormatter = shkDateTimeFormatter(locale, skeleton)
 }
 
 /** The [BudgetFormat] of the screen: the phone's language. */

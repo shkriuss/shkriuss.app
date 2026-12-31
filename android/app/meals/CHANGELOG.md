@@ -15,6 +15,9 @@ Its specification is
   take a photo in a form on each at the same time, each form now gets
   its own photo. Before, both cameras wrote into the same file, so a
   photo could get lost or show in the other form.
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar,
+  Meals closed each time you opened it. Now it stays open.
 
 ## 1.0.1 (2026-12-29)
 

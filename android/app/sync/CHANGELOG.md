@@ -8,6 +8,10 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
 
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar, Sync
+  closed each time you opened it. Now it stays open.
+
 ## 1.1.1 (2026-12-29)
 
 Released as `sync-v1.1.1`.

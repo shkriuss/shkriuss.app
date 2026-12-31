@@ -102,4 +102,11 @@ class MealsFormatTest {
     fun countsAreInThePhonesNumberFormat() {
         assertEquals("12,345", format.number(12_345))
     }
+
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        assertEquals("#13:05", MealsFormat(resources, Locale.forLanguageTag("tok")).time(13 * 60 + 5))
+        assertEquals("Wed, Dec 16, 2026", MealsFormat(resources, Locale.forLanguageTag("en-US-u-ca-chinese")).formDate(today))
+    }
 }

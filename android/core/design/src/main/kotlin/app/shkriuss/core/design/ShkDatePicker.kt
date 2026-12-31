@@ -35,6 +35,7 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * A dialog for choosing a date, such as the day a task is due. It shows
@@ -237,6 +238,11 @@ internal fun PickerButtons(confirmEnabled: Boolean, onConfirm: () -> Unit, onCan
  * Material 3's date picker state for the suite's arguments, which are
  * [LocalDate]s rather than Material 3's milliseconds. It opens on [month],
  * or on the month of [selectedDate], or on this month.
+ *
+ * A calendar that the phone's language names is left out (see
+ * [shkDateTimeFormatter]). With it, Material 3 writes the names and years
+ * of another calendar's months over Gregorian days, and it knows so few
+ * calendars that the app closes when it offers typing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -248,14 +254,21 @@ private fun rememberShkDatePickerState(
     typing: Boolean,
 ): DatePickerState {
     val years = (earliestDate?.year ?: DatePickerDefaults.YearRange.first)..(latestDate?.year ?: DatePickerDefaults.YearRange.last)
-    return rememberDatePickerState(
+    val state = rememberDatePickerState(
         initialSelectedDateMillis = selectedDate?.let(::dateToUtcMillis),
         initialDisplayedMonthMillis = (month?.atDay(1) ?: selectedDate)?.let(::dateToUtcMillis),
         yearRange = years,
         initialDisplayMode = if (typing) DisplayMode.Input else DisplayMode.Picker,
         selectableDates = DateRange(earliestDate, latestDate),
     )
+    val language = LocalConfiguration.current.locales[0]
+    val withoutCalendar = language.withoutCalendar()
+    return if (withoutCalendar == language) state else remember(state, withoutCalendar) { StateInLanguage(state, withoutCalendar) }
 }
+
+/** [state] with its words, its first day of the week and its typed date as in [locale]. */
+@OptIn(ExperimentalMaterial3Api::class)
+private class StateInLanguage(state: DatePickerState, override val locale: Locale) : DatePickerState by state
 
 /** The days from [earliest] to [latest], both included. Either end may be open. */
 @OptIn(ExperimentalMaterial3Api::class)

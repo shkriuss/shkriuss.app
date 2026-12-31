@@ -1,8 +1,11 @@
 package app.shkriuss.core.design
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.toSize
 import java.time.LocalDate
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,6 +47,7 @@ import org.robolectric.annotation.GraphicsMode
  * - Every day has a touch target of its own, 48 by 48 dp.
  * - In a window narrower than the month, the picker offers typing the
  *   date, and nothing is cut off.
+ * - A calendar that the phone's language names changes nothing.
  *
  * The screen is the screenshot phone, unless a test makes it narrower.
  * Graphics run natively, so text is measured with the real font.
@@ -150,6 +155,35 @@ class ShkDatePickerTest(private val fontScale: Float) {
         compose.runOnIdle { assertEquals(LocalDate.of(2026, 3, 20), chosen) }
     }
 
+    /** Material 3 would write the name and the year of another calendar over the days of March 2026. */
+    @Test
+    fun aCalendarInTheLanguageLeavesTheMonthItsNameAndYear() {
+        showInChineseCalendar {}
+
+        compose.onNode(hasText("March 2026")).assertExists()
+        compose.onNode(hasText(TAPPED_DAY, substring = true) and hasClickAction()).assertIsEnabled()
+    }
+
+    /** Material 3 knows only a few calendars. With the others, the app would close when typing is offered. */
+    @Test
+    fun aCalendarInTheLanguageLetsADateBeTyped() {
+        var chosen: LocalDate? = null
+        showInChineseCalendar { chosen = it }
+
+        compose.onNode(hasContentDescription(TYPE_A_DATE)).performClick()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextReplacement("03202026")
+        compose.onNode(hasText(OK) and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(LocalDate.of(2026, 3, 20), chosen) }
+    }
+
+    /** The picker in English with the Chinese calendar, as on a phone where a tool has set it. */
+    private fun showInChineseCalendar(onDateChosen: (LocalDate) -> Unit) = show {
+        val configuration = Configuration(LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag("en-US-u-ca-chinese")) }
+        CompositionLocalProvider(LocalConfiguration provides configuration) {
+            ShkDatePicker(title = TITLE, selectedDate = SELECTED, onDateChosen = onDateChosen, onDismissRequest = {})
+        }
+    }
+
     /** Draws [content] in the theme. A test calls it once. */
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { ShkTheme { content() } }
@@ -165,6 +199,9 @@ class ShkDatePickerTest(private val fontScale: Float) {
         private const val CANCEL = "Cancel"
         private const val CLOSED = "closed"
         private const val NO_DATE = "No date chosen"
+
+        /** What TalkBack reads for Material 3's pencil button. */
+        private const val TYPE_A_DATE = "Switch to text input mode"
 
         /** A date in the past, so the month shown does not change with today's date. */
         private val SELECTED = LocalDate.of(2026, 3, 12)

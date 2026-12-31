@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.text.NumberFormat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -87,7 +88,7 @@ class BackupFileWords(
  */
 internal class BackupWordsFormat(private val resources: Resources, locale: Locale, is24Hour: Boolean) {
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
+    private val clock = shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm")
     private val longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
 
     /** When a backup was made, as the question before a restore says it: "13 November 2026, 14:05". */

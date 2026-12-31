@@ -78,6 +78,13 @@ class ReminderWordsTest {
         assertEquals("Mo., 16. Nov., 14:00", textOf(meeting, "2026-11-14T14:00", locale = Locale.GERMANY))
     }
 
+    /** Android's settings offer neither Toki Pona nor a calendar in the language. `java.time` refuses the patterns for both. */
+    @Test
+    fun aLanguageThatNoSettingOffersHasItsDatesToo() {
+        assertEquals("#14:00", textOf(meeting, "2026-11-16T13:45", locale = Locale.forLanguageTag("tok")))
+        assertEquals("Mon, Nov 16, 2026, 14:00", textOf(meeting, "2027-01-02T14:00", locale = Locale.forLanguageTag("en-US-u-ca-chinese")).removePrefix("Missed: "))
+    }
+
     @Test
     fun theButtonSaysHowLong() = assertEquals("Snooze 10 min", ReminderWords.of(context).snooze(10))
 }

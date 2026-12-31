@@ -159,4 +159,12 @@ class BudgetFormatTest {
 
     /** Android may write the names of currencies with capitals, "Georgian Lari", and the spec's examples have none: the case is not compared. */
     private fun assertSpoken(expected: String, actual: String) = assertEquals(expected.lowercase(Locale.UK), actual.lowercase(Locale.UK))
+
+    /** Android's settings offer no calendar in the language, and `java.time` refuses the patterns for the Chinese one. */
+    @Test
+    fun aCalendarThatNoSettingOffersChangesNoMonthAndNoDate() {
+        val withCalendar = BudgetFormat(resources, Locale.forLanguageTag("en-US-u-ca-chinese"))
+        assertEquals("December 2026", withCalendar.month(december))
+        assertEquals("Wed, Dec 16, 2026", withCalendar.formDate(LocalDate.of(2026, 12, 16)))
+    }
 }

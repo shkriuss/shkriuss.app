@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import app.shkriuss.feature.meals.DaySummary
 import app.shkriuss.feature.meals.Meal
 import app.shkriuss.feature.meals.MealKind
@@ -169,8 +170,7 @@ class MealsFormat(
         minimumFractionDigits = 0
     }.format(value)
 
-    private fun pattern(skeleton: String): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    private fun pattern(skeleton: String): DateTimeFormatter = shkDateTimeFormatter(locale, skeleton)
 
     /** The units of a size, in steps of 1,000, with the words that show. */
     private enum class SizeUnit(val shown: Int) {

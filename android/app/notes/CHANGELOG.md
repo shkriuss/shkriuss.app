@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar,
+  Notes closed each time you opened it. Now it stays open.
+
 ## 1.1.2 (2026-12-29)
 
 Released as `notes-v1.1.2`.

@@ -20,8 +20,8 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.design.ShkTimePickerInPlace
 import app.shkriuss.core.design.ShkTonalButton
+import app.shkriuss.core.design.shkDateTimeFormatter
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 /**
  * The time picker with the 12-hour clock and with the 24-hour clock, with
@@ -91,7 +91,7 @@ private fun TimePickerToTry() {
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     ShkTonalButton(text = stringResource(R.string.sample_choose_time), onClick = { open = true })
     Spacer(Modifier.height(ShkSpacing.Small))
-    val shown = time.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale))
+    val shown = time.format(shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm"))
     ShkText(text = stringResource(R.string.sample_reminder_at, shown), color = ShkTheme.colors.textSecondary)
     if (open) {
         ShkTimePicker(

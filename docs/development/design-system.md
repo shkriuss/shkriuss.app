@@ -36,6 +36,12 @@ optional parts that Water uses
    in both themes.
 6. Text uses `ShkText` and one of the six styles. The system font only.
 7. Anything that can be touched is at least 48 by 48 dp.
+8. Write dates and times in the phone's language with
+   `shkDateTimeFormatter`. Never give Android's pattern
+   (`DateFormat.getBestDateTimePattern`) to `java.time` yourself: with
+   Toki Pona, or the Chinese calendar in the language, `java.time`
+   refuses it and the app closes. Android's settings offer neither, but a
+   tool can set them. `DateTimeFormatter.ofLocalizedDate` is safe too.
 
 ## What is in `core/design`
 
@@ -69,6 +75,7 @@ optional parts that Water uses
 | `ShkSnackbar.kt` | `ShkSnackbarHostState`, `rememberShkSnackbarHostState` and `ShkSnackbarResult`. `ShkScreen` shows the snackbars. |
 | `ShkMenu.kt` | `ShkMenu` and `ShkMenuItem`. |
 | `ShkDatePicker.kt` | `ShkDatePicker`. |
+| `ShkDateTimeFormat.kt` | `shkDateTimeFormatter`, which writes dates and times in the phone's language, in every language. |
 | `ShkTimePicker.kt` | `ShkTimePicker`, and `TimeFields`, the rules of its fields, internal to `core/design`. |
 | `ShkInPlace.kt` | `ShkInPlace`, the opt-in that marks the functions that draw a dialog, a sheet, a snackbar, a menu or a picker in place on a page. Only the Catalog uses them. See [Windows of their own](#windows-of-their-own). |
 | `ShkRows.kt` | `shkRow`, the layout of every row that is one touch target: a list item and the row of a checkbox, switch or radio button. Internal to `core/design`. |
@@ -1426,7 +1433,14 @@ phone:
   the dialog closes, and the chosen date is a polite live region read in
   full. Days outside the earliest and latest date are off. Every day of
   the month is 48 by 48 dp and no two overlap. In a window 320 dp wide
-  there is no month, and a typed date is the date given.
+  there is no month, and a typed date is the date given. With the Chinese
+  calendar in the phone's language, the month keeps its name and year, and
+  a date can still be typed.
+- `ShkDateTimeFormatTest`: `shkDateTimeFormatter` writes a date and a time
+  in every language that Android knows. The text is the one of Android's
+  pattern as it is, wherever `java.time` takes that. A calendar in the
+  language changes no text, and a pattern that cannot be read gives way
+  to the one of no language.
 - `ShkTimePickerTest`: the picker is a pane announced by its title. Each
   field is read with its label, its number and its range, and is 48 dp
   tall or more. With the 12-hour clock, AM and PM are radio buttons in

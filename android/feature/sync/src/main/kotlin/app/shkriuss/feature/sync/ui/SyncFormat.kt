@@ -7,13 +7,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.shkDateTimeFormatter
 import app.shkriuss.feature.sync.R
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
@@ -31,12 +31,12 @@ class SyncFormat(
     private val is24Hour: Boolean,
     private val zone: ZoneId,
 ) {
-    private val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
-    private val dayOfWeek = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
-    private val dayOfWeekWithYear = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMMy"), locale)
-    private val dayMonth = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
-    private val dayMonthYear = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMy"), locale)
-    private val spokenDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMMy"), locale)
+    private val clock = shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm")
+    private val dayOfWeek = shkDateTimeFormatter(locale, "EEEdMMM")
+    private val dayOfWeekWithYear = shkDateTimeFormatter(locale, "EEEdMMMy")
+    private val dayMonth = shkDateTimeFormatter(locale, "dMMM")
+    private val dayMonthYear = shkDateTimeFormatter(locale, "dMMMy")
+    private val spokenDate = shkDateTimeFormatter(locale, "dMMMMy")
     private val numbers = NumberFormat.getIntegerInstance(locale)
     private val decimals = NumberFormat.getNumberInstance(locale).apply {
         minimumFractionDigits = 1

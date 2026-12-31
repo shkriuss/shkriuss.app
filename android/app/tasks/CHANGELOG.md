@@ -7,6 +7,11 @@ specification is
 
 ## Unreleased
 
+- If a tool gave the phone a language or a calendar that Android's
+  settings do not offer, such as Toki Pona or the Chinese calendar,
+  Tasks closed each time you opened it, and a reminder came without the
+  title of its task. Now both work.
+
 ## 1.1.1 (2026-12-30)
 
 Released as `tasks-v1.1.1`.
