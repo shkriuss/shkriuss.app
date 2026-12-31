@@ -829,7 +829,7 @@ class ViewModelsTest {
             lasting.close()
             model.cancel()
             model.openNew(null)
-            model.state.awaitOnMain { it.form != null && it.opening == 2 }
+            model.state.awaitOnMain { it.form?.opening == 2 }
 
             model.cameraReturned(tookPhoto)
 
@@ -986,9 +986,8 @@ class ViewModelsTest {
         val model = form(work = Gate())
         model.openNew(null)
         model.openNew(null)
-        // The form shows a moment before its opening is counted: wait for both.
-        model.state.await { it.form != null && it.opening == 1 }
-        stays { model.state.value.opening == 1 }
+        model.state.await { it.form?.opening == 1 }
+        stays { model.state.value.form?.opening == 1 }
 
         model.onNameChange("Soup")
         model.save()
@@ -1044,7 +1043,7 @@ class ViewModelsTest {
 
         model.cancel()
         model.openNew(null)
-        model.state.await { it.form != null && it.opening == 2 && it.canAddPhotos }
+        model.state.await { it.form?.opening == 2 && it.canAddPhotos }
         model.photosPicked(listOf(TestSource(), TestSource()))
 
         // The late pick adds nothing and makes nothing, so the next form's own picker opens and adds its one photo.
@@ -1066,7 +1065,7 @@ class ViewModelsTest {
 
         eventually { !camera.capture.exists() }
         model.openNew(null)
-        val next = model.state.await { it.form != null && it.opening == 2 }
+        val next = model.state.await { it.form?.opening == 2 }
         assertFalse("The photo before is not made yet", next.canAddPhotos)
         assertFalse(model.takePhoto())
         assertNull(model.choosePhotos())
@@ -1213,7 +1212,7 @@ class ViewModelsTest {
         model.save()
         model.dismissSheet()
         gate.open()
-        model.state.await { it.form?.saveFailed == true && it.opening == 2 }
+        model.state.await { it.form?.saveFailed == true && it.form.opening == 2 }
 
         pick(model, TestSource())
 
@@ -1304,7 +1303,7 @@ class ViewModelsTest {
         }) { waitEnds.receive() }
         val model = MealFormViewModel(repository, adds, camera, reader, snackbars, clock, SavedStateHandle(), lasting, EmptyCoroutineContext, canStart)
         model.openNew(null)
-        model.state.awaitOnMain { it.form != null && it.opening == 1 }
+        model.state.awaitOnMain { it.form?.opening == 1 }
         model.onNameChange("Soup")
         checkNotNull(model.choosePhotos())
         model.photosPicked(listOf(TestSource()))
@@ -1326,11 +1325,14 @@ class ViewModelsTest {
         val back = model.state.awaitOnMain { it.form?.saveFailed == true && it.photos.size == 1 }
         assertEquals("Soup", back.form!!.name)
         assertTrue(back.photos.single().isNew)
-        assertEquals("The press opened no form", 2, back.opening)
+        assertEquals("The press opened no form", 2, back.form.opening)
         // The photo is still the form's: it goes when the form closes, so a move of the file keys can end.
         model.cancel()
         model.state.awaitOnMain { it.form == null }
         eventually { !repository.hasNewFiles() }
+        // The form that came back counted too: a photo made late for it never goes into the next one.
+        model.openNew(null)
+        assertEquals("The next form has a number of its own", 3, model.state.awaitOnMain { it.form != null }.form?.opening)
     }
 
     /** Two new meals of one minute with nothing typed hold the same values: the refused Save of the first is not that of the second. */
@@ -1348,7 +1350,7 @@ class ViewModelsTest {
         lasting.close()
         repeat(2) { before ->
             model.openNew(null)
-            model.state.awaitOnMain { it.form?.saving == false && it.opening == before + 1 }
+            model.state.awaitOnMain { it.form?.saving == false && it.form.opening == before + 1 }
             model.save()
             if (before == 0) model.dismissSheet()
         }
@@ -1370,7 +1372,7 @@ class ViewModelsTest {
         lasting.close()
         repeat(2) { before ->
             model.openEdit(soup)
-            model.state.awaitOnMain { it.form?.saving == false && it.opening == before + 1 }
+            model.state.awaitOnMain { it.form?.saving == false && it.form.opening == before + 1 }
             model.onNameChange("Stew")
             model.save()
             if (before == 0) model.dismissSheet()
@@ -1662,7 +1664,7 @@ class ViewModelsTest {
         val back = form(kept)
 
         staysOnMain { back.state.value.form == null }
-        assertEquals("Nothing of it is kept for another stop", setOf("meal_form_open"), kept.keys())
+        assertEquals("Nothing of it is kept for another stop", setOf("meal_form_open", "meal_form_opening"), kept.keys())
     }
 
     @Test
@@ -1769,12 +1771,57 @@ class ViewModelsTest {
         back.onNameChange("Bread")
 
         eventuallyOnMain { kept.get<String>("meal_form_name") == "Bread" }
-        assertEquals("Bread", form(keptNow(kept)).state.awaitOnMain { it.form != null }.form?.name)
+        val again = form(keptNow(kept)).state.awaitOnMain { it.form != null }.form!!
+        assertEquals("Bread", again.name)
+        assertEquals("The number of the form before stays its own", 2, again.opening)
         // What the form shows follows what it keeps a moment later.
         back.state.awaitOnMain { it.form?.name == "Bread" }
         gate.open()
         eventually { shownMeals().size == 1 }
         staysOnMain { back.state.value.form?.name == "Bread" }
+    }
+
+    /** The screen keeps an open date or time picker under the number of its form. */
+    @Test
+    fun aFormThatComesBackKeepsItsNumberAndTheNextOnesGetOthersAlsoAfterAnotherStop() {
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form?.opening == 1 }
+        model.cancel()
+        model.openNew(null)
+        model.state.await { it.form?.opening == 2 }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val kept = keptNow(saved)
+        val back = form(kept)
+        assertEquals(2, back.state.await { it.form != null }.form!!.opening)
+        back.cancel()
+        back.state.await { it.form == null }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // Stopped again, with no form open.
+        val later = form(keptNow(kept))
+        later.openNew(null)
+        assertEquals(3, later.state.await { it.form != null }.form!!.opening)
+    }
+
+    /** As after an update of Meals that Android made while a form was open. */
+    @Test
+    fun aFormThatAnOlderVersionKeptWithoutItsNumberComesBack() {
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Soup")
+        shadowOf(Looper.getMainLooper()).idle()
+        val kept = keptNow(saved).also { it.remove<Int>("meal_form_opening") }
+
+        val back = form(kept)
+        assertEquals("Soup", back.state.await { it.form != null }.form!!.name)
+        back.cancel()
+        back.openNew(null)
+        back.state.await { it.form?.opening == 2 }
     }
 
     @Test
@@ -1818,7 +1865,7 @@ class ViewModelsTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         // Android keeps the saved state while Meals waits in the background, and the wipe of a deleted meal cannot reach it.
-        assertEquals(setOf("meal_form_open"), saved.keys())
+        assertEquals("No form is open, and its number", setOf("meal_form_open", "meal_form_opening"), saved.keys())
         assertNull(form(saved).state.value.form)
     }
 
@@ -1980,7 +2027,7 @@ class ViewModelsTest {
 
         assertTrue(model.state.await { it.form == null }.copying)
         model.openNew(null)
-        model.state.await { it.form != null && it.opening == 2 }
+        model.state.await { it.form?.opening == 2 }
         stays(millis = 200) { model.state.value.copying }
         slow.goOn()
         model.state.await { !it.copying }
