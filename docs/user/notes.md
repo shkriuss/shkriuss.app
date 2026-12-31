@@ -578,7 +578,7 @@ backup, and that no photo in Meals says "Not on this phone".
 
 ## Known problems
 
-Version 1.1.2 has these known problems and limits.
+Version 1.1.3 has these known problems and limits.
 
 Not known yet:
 
@@ -669,7 +669,7 @@ Other:
     that has the good copy keeps it. [Files](#files) says how to get the
     file back from there.
 
-Not in version 1.1.2:
+Not in version 1.1.3:
 
 - Folders, tags, colours, an order you choose, and a grid.
 - Links, tables, code, quotes, nested lists, more heading levels,
