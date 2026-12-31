@@ -102,9 +102,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   `core/photos`. See [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
-  photos, its rules, its lists and totals, its reminders, and its
-  ViewModels. Its money is on `core/money`, its photos are on
-  `core/photos`, its reminders on `core/notify`. See
+  photos, its rules, its lists and totals, its reminders, its ViewModels,
+  and its screens, in the package `ui`. Its money is on `core/money`, its
+  photos are on `core/photos`, its reminders on `core/notify`. See
   [apps/repairs/spec.md](../apps/repairs/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -2185,7 +2185,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 15 test classes with 486 tests: the schema,
+- `feature/repairs` has 17 test classes with 518 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2213,17 +2213,30 @@ second build must write the same mapping file, or the release stops. See
   reminders on Android's alarms and notifications, from every write to
   every press, with a stop between any two of their steps
   (`RepairsRemindersTest`); and the line about notifications, the question
-  for them and a tap on one (`RemindersViewModelTest`). The tests use a
+  for them and a tap on one (`RemindersViewModelTest`). For the screens:
+  what they write and TalkBack reads, also with the marks of another
+  region and in languages with another calendar (`RepairsFormatTest`), and
+  the words of each snackbar (`RepairsMessagesTest`). The tests use a
   database in memory, but for `RepairsDatabaseTest`. Each waits for the
   state it expects.
-- `app/repairs` has eight test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+- `app/repairs` has 12 test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, as Meals'. It also locks the app
+    over an open thing, Next, the thing dialog, new and to rename, a
+    thing's menu, the question of Delete thing, the form, new and to edit,
+    its dialog of things, its two date pickers, its time picker and its
+    currency dialog, the question before a changed form closes, the photo
+    view, its menu and the progress dialog of **Save a copy**, the
+    question for notifications, and the two questions about a damaged
+    file. A tap on a reminder while Repairs is locked opens the form after
+    the prompt, and nothing before it.
+  - `DamagedFileTest`, as in Meals, with the stream of a photo.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it; the file keys may be used only while Repairs is on the
-    screen; and the day and the phone's language are right when Repairs
-    comes back.
+    screen; the day and the phone's language are right when Repairs comes
+    back; what another app sends along when it starts Repairs opens
+    nothing and does not close Repairs; and what Android kept opens the
+    thing and the form.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
     Repairs' manifest and app class connect it: it opens a capture file
     only while Repairs waits for its camera, never to read alone, and no
@@ -2247,8 +2260,44 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, with its entry, and nothing else. With a damaged or
     lost database it deletes no photo, and after **Start empty** the
     photos go aside with the database.
-  - `RepairsPlaceholderScreenshotTest`: the screenshots of the one line
-    that Repairs shows until its screens come.
+  - `RepairsScreensTest`: what the screens do and what TalkBack hears, on
+    a phone and on a tablet: Things, a thing in place of the list or
+    beside it, with its total and its entries, Other, **New thing**,
+    **Rename** and **Delete thing** with **Undo**, the wipe when the
+    snackbar goes by itself or another destination opens, Next with what
+    is overdue, a new entry as it is typed, the words of wrong fields, to
+    which a refused Save scrolls, the question to discard changes, **Log
+    it**, the next one with its two pickers, **Remove**, and Settings. It
+    checks the words of a thing, an entry and a delete that the disk
+    refuses, a form swiped away while its Save still writes, an Undo that
+    stays in sight over a form that opens, a form and an open thing on a
+    phone that is turned and after Android stopped Repairs, also with a
+    date picker over the form, a form that was saved after a turn and does
+    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
+    its form or its question goes with it. It also checks that the
+    keyboard is asked not to learn any field.
+  - `RepairsPhotosTest`: the photos of the form: the camera through the
+    camera provider, also one that crashed after it wrote the photo and
+    one that gave none, the picker with the free places, a full entry, a
+    file that is no photo, a form that closes or is swiped down while a
+    photo is being made, one that comes back after a stop and says that
+    its new photos were not kept, the photo view with **Save a copy**, a
+    photo found damaged, one that cannot be read for a moment, and one
+    whose stream moves in while it shows. After the photo view the list
+    behind the form is where it was.
+  - `RepairsNotificationsTest`: a tap on a reminder, for an entry in a
+    thing, in Other and one that is gone, after a turn of the phone and
+    from the recent apps; the line about notifications for each state; and
+    the question after a save with a next one.
+  - `RepairsScreenshotTest`: the screenshots of every screen, sheet,
+    dialog and menu, and of the snackbar, on the screen and on the sheet,
+    also when the database cannot be read or refuses a Save, with every
+    wrong field, with a photo not on this phone, being made, not read or
+    not kept after a stop, with the line and the question about
+    notifications, and with the questions about a damaged, a lost and an
+    empty file. Each screen and form is captured to its end. The date
+    picker shows a month that is over, because Material's picker marks the
+    real today in the month it shows.
 
 ### Instrumented tests
 

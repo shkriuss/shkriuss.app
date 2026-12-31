@@ -3,9 +3,12 @@ package app.shkriuss.feature.repairs
 import androidx.lifecycle.SavedStateHandle
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.photos.CapturedPhoto
+import app.shkriuss.core.photos.FormPhoto
+import app.shkriuss.core.photos.FormPhotos
 import app.shkriuss.core.photos.Made
 import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.PhotoStep
 import app.shkriuss.core.photos.files.CopyResult
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
@@ -290,7 +293,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         screens.maker = { Made.Photo(ByteArray(10)) }
         pick(5)
         waitForPhotos(8)
-        assertFalse(photos.hasPlace || photos.canAdd)
+        assertFalse(photos.freePlaces > 0 || photos.canAdd)
         assertNull(model.choosePhotos())
         assertFalse(model.takePhoto())
         assertEquals(listOf(1_000L, 1_001L, 1_002L, 10L, 10L, 10L, 10L, 10L), save().map { it.size })
@@ -328,7 +331,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
     fun theStoredPhotosThatTheFormRemovedLeaveTheirPlaces() {
         val id = entryWith(8)
         openEdit(id, 8)
-        assertFalse(photos.hasPlace)
+        assertFalse(photos.freePlaces > 0)
         photos.photos.take(2).forEach { model.removePhoto(it.id) }
         pick(2)
         waitForPhotos(8)
@@ -415,7 +418,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
             val maker = Maker()
             screens.maker = maker
             pick()
-            assertEquals(hasPlace, model.screen.waitFor { it.photos.isMaking }.photos.hasPlace)
+            assertEquals(hasPlace, model.screen.waitFor { it.photos.isMaking }.photos.freePlaces > 0)
             maker.go()
             model.screen.waitFor { !it.photos.isAdding }
         }
@@ -480,7 +483,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
     private fun openTheNextForm() {
         model.openNew(OTHER)
         model.form.waitFor { it != null }
-        assertFalse("The one before is not done", model.screen.waitFor { it.photos.hasPlace }.photos.canAdd)
+        assertFalse("The one before is not done", model.screen.waitFor { it.photos.freePlaces > 0 }.photos.canAdd)
     }
 
     @Test
@@ -746,7 +749,7 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         repairs.hide("photo")
         startAgain { _, form, _ ->
             form.form.waitFor { it != null }
-            staysSo { form.choosePhotos() == null && !form.screen.value.photos.hasPlace }
+            staysSo { form.choosePhotos() == null && form.screen.value.photos.freePlaces == 0 }
             repairs.bringBack("photo")
             form.screen.waitFor { it.photos.canAdd }
             assertEquals(7, form.choosePhotos())

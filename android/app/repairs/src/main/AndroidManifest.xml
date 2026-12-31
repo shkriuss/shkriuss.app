@@ -42,8 +42,9 @@
 
         <!--
             The one screen of Repairs' own. All of its content is in
-            AppLockGate, and it takes nothing from another app. Three more
-            parts are exported, by the manifests of the shared modules: the
+            DataAppGate, so behind the app lock. Any app can start it. It
+            reads only the identifier of the intent, the id of an entry,
+            which a tap on a reminder carries. Three more parts are exported, by the manifests of the shared modules: the
             handover screen and the status provider of core/security
             (ADR 0041), and the courier provider of core/sync-client, which
             answers only the Sync app (ADR 0044). Each checks who calls.
