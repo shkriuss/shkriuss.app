@@ -2137,7 +2137,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 11 test classes with 259 tests: the schema,
+- `feature/shelf` has 11 test classes with 261 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2184,10 +2184,12 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question before a changed form
     closes, **Take a photo** and **Choose photos**, a document that is no
     photo, Save while a photo is made, the photo view with **Save a
-    copy**, and the line of the photos in Settings. It checks the words of
+    copy**, the list that stays where it was behind it, and the line of
+    the photos in Settings. It checks the words of
     an item, a place and a delete that the disk refuses, a form swiped
     away while its Save still writes, a form on a phone that is turned, a
     form and an open place that come back after Android stopped Shelf, the
+    dialog "Place" that comes back with its form and over no other, the
     words about its new photos, a form closed after a turn that does not
     come back, and a form that opens while **Undo** shows and has it on its
     sheet. When an item or a place is deleted elsewhere, its form or its
