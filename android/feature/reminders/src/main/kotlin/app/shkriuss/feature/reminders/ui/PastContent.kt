@@ -137,7 +137,8 @@ private fun PastSnackbars(screen: PastScreen, model: PastViewModel, host: ShkSna
             }
         },
         offersUndo = { it is PastSnackbar.AllDeleted },
-        onUndo = { model.undo() },
-        onGone = { model.snackbarDismissed() },
+        // The snackbar that was shown, not the newest one, which may have taken its place since.
+        onUndo = model::undo,
+        onGone = model::snackbarDismissed,
     )
 }

@@ -295,8 +295,9 @@ private fun FormSnackbars(screen: FormScreen, model: ReminderFormViewModel, host
             }
         },
         offersUndo = { it is FormSnackbar.Deleted },
-        onUndo = { model.undo() },
-        onGone = { model.snackbarDismissed() },
+        // The snackbar that was shown, not the newest one, which may have taken its place since.
+        onUndo = model::undo,
+        onGone = model::snackbarDismissed,
     )
 }
 

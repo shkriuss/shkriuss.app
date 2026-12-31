@@ -979,7 +979,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 313 tests: the occurrences
+- `feature/reminders` has 17 test classes with 315 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1004,7 +1004,8 @@ second build must write the same mapping file, or the release stops. See
   form opened meanwhile. A trigger that aborts every write to the
   table stands for a disk that refuses a write: a refused save keeps the
   form open, and a refused delete, **Delete all** or Undo changes
-  nothing and says so.
+  nothing and says so. A snackbar that is undone or goes only once a
+  newer one has come leaves that one, with its Undo.
   - `RemindersDatabaseTest` migrates a database of version 1 with rows
     to version 2, as Water's does.
   - `RemindersSyncContentTest` sends a phone's reminders through

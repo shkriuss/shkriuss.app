@@ -430,6 +430,43 @@ class RemindersScreensTest {
         assertEquals(listOf("Pills"), storedReminders().map { it.title })
     }
 
+    /**
+     * **Undo** pressed in the moment the next delete ends, before the
+     * screen shows its snackbar: the reminder of the snackbar on screen
+     * comes back, not the one just deleted, whose own Undo then shows.
+     * Beside the list, the form leaves the snackbar in reach.
+     */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun undoPressedAsTheNextDeleteEndsBringsBackItsOwnReminder() {
+        seed {
+            addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60))
+            addSaved("Gym", Schedule(Repeat.WEEKLY, TODAY, 18 * 60 + 30, MONDAY_WEDNESDAY_FRIDAY))
+        }
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap("Gym")
+        compose.waitForText(words(R.string.reminders_edit_reminder))
+
+        // From here on no frame is drawn, so the first snackbar is still on screen when the second delete has ended.
+        compose.mainClock.autoAdvance = false
+        compose.tap(R.string.reminders_delete)
+        compose.waitUntil(5_000) { storedReminders().isEmpty() }
+        // The ViewModel hears of it a moment after the database has it.
+        Thread.sleep(A_MOMENT)
+        compose.tap(DesignR.string.shk_undo)
+        compose.mainClock.autoAdvance = true
+
+        compose.waitUntil(5_000) { storedReminders().isNotEmpty() }
+        assertEquals(listOf("Pills"), storedReminders().map { it.title })
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitForText("Gym")
+        assertEquals(setOf("Pills", "Gym"), storedReminders().map { it.title }.toSet())
+    }
+
     @Test
     fun cancelClosesTheFormAndWritesNothing() {
         seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
@@ -662,6 +699,9 @@ private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
 /** Monday, Wednesday and Friday, as "Gym" in the spec's examples. */
 private val MONDAY_WEDNESDAY_FRIDAY: Int = Weekdays.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+
+/** Long enough for the end of a write to reach a ViewModel, in milliseconds. */
+private const val A_MOMENT = 200L
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
