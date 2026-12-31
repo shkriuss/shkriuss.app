@@ -1,5 +1,253 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Repairs (docs/apps/repairs/spec.md). Dates, times, amounts
+    and sizes come already in the phone's format, such as "Thu, 24 Dec",
+    "09:00", "180.00 GEL" and "42 MB", and counts in its number format, such
+    as "20,000", so the plurals take them as text and the number as the
+    quantity.
+-->
 <resources>
+    <!-- The three destinations. -->
+    <string name="repairs_things">Things</string>
+    <string name="repairs_next">Next</string>
+    <string name="repairs_settings">Settings</string>
+
+    <!-- Things. A row: "Car", and under it "12 entries · Next: Oil change, Fri, 24 Dec 2027", "12 entries · Overdue: Oil change, Sat, 12 Dec" or "No entries". -->
+    <string name="repairs_line_parts">%1$s · %2$s</string>
+    <plurals name="repairs_entry_count">
+        <item quantity="one">%s entry</item>
+        <item quantity="other">%s entries</item>
+    </plurals>
+    <string name="repairs_no_entries">No entries</string>
+    <!-- %1$s is what was done, "Oil change", and %2$s a date. -->
+    <string name="repairs_next_of_thing">Next: %1$s, %2$s</string>
+    <string name="repairs_overdue_of_thing">Overdue: %1$s, %2$s</string>
+    <!-- The entries of no thing, and the choice of no thing in the form. -->
+    <string name="repairs_other">Other</string>
+    <string name="repairs_new_thing">New thing</string>
+    <string name="repairs_no_things">No things yet.</string>
+    <string name="repairs_no_things_body">Tap New thing to add one, such as a car or a boiler.</string>
+    <!-- Beside Things from 840dp, while no thing is open. -->
+    <string name="repairs_choose_thing">Choose a thing.</string>
+    <!-- When the database cannot be read. -->
+    <string name="repairs_could_not_open">Could not open your repairs.</string>
+
+    <!-- A thing. The card "Total", with a line for each currency: "540.50 GEL". -->
+    <string name="repairs_total">Total</string>
+    <plurals name="repairs_photo_count">
+        <item quantity="one">%s photo</item>
+        <item quantity="other">%s photos</item>
+    </plurals>
+    <!-- At the end of an entry's line: "Next: Fri, 24 Dec 2027". -->
+    <string name="repairs_next_on">Next: %1$s</string>
+    <string name="repairs_add_entry">Add an entry</string>
+    <string name="repairs_no_entries_yet">No entries yet.</string>
+    <string name="repairs_no_entries_yet_body">Tap Add an entry to log a repair or a service.</string>
+    <string name="repairs_rename">Rename</string>
+    <string name="repairs_delete_thing">Delete thing</string>
+    <!-- The question of Delete thing: "Delete the thing Car?", with "This deletes its 23 entries and their 40 photos.", "This deletes its 23 entries." or "It has no entries." -->
+    <string name="repairs_delete_question">Delete the thing %1$s?</string>
+    <plurals name="repairs_delete_entries">
+        <item quantity="one">This deletes its %s entry.</item>
+        <item quantity="other">This deletes its %s entries.</item>
+    </plurals>
+    <!-- The quantity is that of the entries. %1$s is "23 entries" and %2$s "40 photos". -->
+    <plurals name="repairs_delete_entries_and_photos">
+        <item quantity="one">This deletes its %1$s and its %2$s.</item>
+        <item quantity="other">This deletes its %1$s and their %2$s.</item>
+    </plurals>
+    <string name="repairs_delete_no_entries">It has no entries.</string>
+
+    <!-- The thing dialog. -->
+    <string name="repairs_rename_thing">Rename thing</string>
+    <string name="repairs_name">Name</string>
+    <string name="repairs_name_missing">Enter a name.</string>
+    <plurals name="repairs_name_too_long">
+        <item quantity="one">A name has at most %s character.</item>
+        <item quantity="other">A name has at most %s characters.</item>
+    </plurals>
+    <plurals name="repairs_too_many_things">
+        <item quantity="one">Repairs keeps %s thing. Delete one to add another.</item>
+        <item quantity="other">Repairs keeps %s things. Delete one to add another.</item>
+    </plurals>
+    <string name="repairs_thing_not_saved">Could not save the thing. Try again.</string>
+
+    <!-- Next. A row: "Oil change", and under it "Car · Fri, 24 Dec 2027, 09:00", or "Boiler · Today, 09:00". -->
+    <string name="repairs_overdue">Overdue</string>
+    <string name="repairs_to_come">To come</string>
+    <string name="repairs_today">Today</string>
+    <!-- %1$s is a date, or "Today", and %2$s a time. -->
+    <string name="repairs_day_and_time">%1$s, %2$s</string>
+    <string name="repairs_nothing_to_come">Nothing to come.</string>
+    <string name="repairs_nothing_to_come_body">Add a next one to an entry, and it shows here.</string>
+
+    <!-- The entry form, a bottom sheet. -->
+    <string name="repairs_new_entry">New entry</string>
+    <string name="repairs_edit_entry">Edit entry</string>
+    <string name="repairs_what_was_done">What was done</string>
+    <string name="repairs_repair">Repair</string>
+    <string name="repairs_service">Service</string>
+    <!-- The field, and the title of its dialog. -->
+    <string name="repairs_thing">Thing</string>
+    <string name="repairs_date">Date</string>
+    <string name="repairs_cost">Cost</string>
+    <string name="repairs_currency">Currency</string>
+    <string name="repairs_photos">Photos</string>
+    <string name="repairs_take_photo">Take a photo</string>
+    <string name="repairs_choose_photos">Choose photos</string>
+    <!-- Under the buttons, and the label of the square, while a photo is being made. -->
+    <string name="repairs_adding_photo">Adding a photo</string>
+    <string name="repairs_note">Note</string>
+    <!-- The part about the next one. Its two rows are named Day and Time; TalkBack reads "Next day" and "Next time". -->
+    <string name="repairs_next_one">Next one</string>
+    <string name="repairs_no_next_one">No next one</string>
+    <string name="repairs_add_next_one">Add a next one</string>
+    <string name="repairs_next_day">Day</string>
+    <string name="repairs_next_time">Time</string>
+    <string name="repairs_remove">Remove</string>
+    <string name="repairs_log_it">Log it</string>
+    <string name="repairs_save">Save</string>
+    <string name="repairs_cancel">Cancel</string>
+    <string name="repairs_delete">Delete</string>
+    <!-- The words under a field, and above the buttons. -->
+    <string name="repairs_title_missing">Enter what was done.</string>
+    <plurals name="repairs_title_too_long">
+        <item quantity="one">Use at most %s character.</item>
+        <item quantity="other">Use at most %s characters.</item>
+    </plurals>
+    <plurals name="repairs_note_too_long">
+        <item quantity="one">A note has at most %s character.</item>
+        <item quantity="other">A note has at most %s characters.</item>
+    </plurals>
+    <string name="repairs_day_has_not_come">That day has not come yet.</string>
+    <string name="repairs_time_has_passed">That time has passed.</string>
+    <string name="repairs_entry_not_saved">Could not save the entry. Try again.</string>
+    <string name="repairs_photos_lost">Repairs was stopped, so the new photos were not kept. Add them again.</string>
+    <!-- Back, a swipe down or a tap outside a changed form. -->
+    <string name="repairs_discard_question">Discard your changes?</string>
+    <string name="repairs_discard">Discard</string>
+    <string name="repairs_keep_editing">Keep editing</string>
+
+    <!-- A photo that cannot be opened: the words under its square in the form, and in the photo view. -->
+    <string name="repairs_not_on_phone">Not on this phone</string>
+    <string name="repairs_keys_not_usable">Repairs cannot open its photos now. Open Recovery key in Settings.</string>
+    <string name="repairs_no_longer_opens">This photo can no longer be opened</string>
+    <string name="repairs_photo_damaged">This photo is damaged</string>
+
+    <!-- The photo view, and the squares of the form: "Photo 2 of 3". -->
+    <string name="repairs_photo_of">Photo %1$s of %2$s</string>
+    <string name="repairs_save_copy">Save a copy</string>
+    <string name="repairs_opening_photo">Opening the photo</string>
+    <!-- The photo could not be read just now, which says nothing of the photo itself. With the button "Try again". -->
+    <string name="repairs_photo_not_opened">Could not open this photo.</string>
+    <string name="repairs_try_again">Try again</string>
+    <string name="repairs_saving_copy">Saving a copy</string>
+
+    <!-- Settings. The section Photos: "85 photos, 42 MB of 2 GB", or "No photos". -->
+    <string name="repairs_photos_line">%1$s, %2$s of %3$s</string>
+    <string name="repairs_no_photos">No photos</string>
+    <string name="repairs_section_about">About</string>
+    <string name="repairs_version">Version</string>
+
+    <!-- The snackbars. -->
+    <string name="repairs_entry_added">Entry added</string>
+    <string name="repairs_entry_deleted">Entry deleted</string>
+    <string name="repairs_thing_deleted">Thing deleted</string>
+    <plurals name="repairs_too_many_entries">
+        <item quantity="one">Repairs keeps %s entry. Delete some to add more.</item>
+        <item quantity="other">Repairs keeps %s entries. Delete some to add more.</item>
+    </plurals>
+    <string name="repairs_not_changed">Could not change your repairs. Try again.</string>
+    <!-- Two sentences, one after the other: "An entry holds at most 8 photos. 2 photos were not added." -->
+    <string name="repairs_two_sentences">%1$s %2$s</string>
+    <plurals name="repairs_entry_holds">
+        <item quantity="one">An entry holds at most %s photo.</item>
+        <item quantity="other">An entry holds at most %s photos.</item>
+    </plurals>
+    <plurals name="repairs_photos_not_added">
+        <item quantity="one">%s photo was not added.</item>
+        <item quantity="other">%s photos were not added.</item>
+    </plurals>
+    <!-- "Repairs keeps 2 GB of photos. Delete some to add more." -->
+    <string name="repairs_photos_full">Repairs keeps %1$s of photos. Delete some to add more.</string>
+    <string name="repairs_photo_too_large">This photo is too large.</string>
+    <string name="repairs_cannot_decode">Repairs cannot read this photo.</string>
+    <string name="repairs_could_not_read_photo">Could not read the photo. Pick it again.</string>
+    <string name="repairs_could_not_add_photo">Could not add the photo. The phone may be full.</string>
+    <string name="repairs_camera_not_started">Could not start the camera. The phone may be full.</string>
+    <string name="repairs_no_camera_app">No camera app can take a photo. Choose a photo instead.</string>
+    <string name="repairs_camera_gave_no_photo">The camera gave no photo. Take it again.</string>
+    <string name="repairs_copy_saved">Copy saved</string>
+    <string name="repairs_copy_damaged">This photo is damaged. No copy was saved.</string>
+    <string name="repairs_copy_damaged_part">This photo is damaged. Part of it may be in the place you chose. Delete it there.</string>
+    <string name="repairs_copy_failed">Could not save the copy.</string>
+    <string name="repairs_copy_failed_part">Could not save the copy. Part of it may be in the place you chose. Delete it there.</string>
+
+    <!-- The line on Things and Next while a next one is to come and notifications cannot show, with its button. -->
+    <string name="repairs_line_not_asked">Repairs may not show notifications yet.</string>
+    <string name="repairs_line_denied">Notifications are off for Repairs. Your reminders are silent.</string>
+    <string name="repairs_line_channel_off">Next repairs and services are turned off in Android\'s settings. Your reminders are silent.</string>
+    <string name="repairs_allow">Allow</string>
+    <string name="repairs_open_settings">Open settings</string>
+    <!-- The dialog before Android's own question for notifications, after a Save that sets a next one. The title is Water's. -->
+    <string name="repairs_question_title">Allow notifications</string>
+    <string name="repairs_question_text">Repairs reminds you of the next repair or service with a notification. Android asks next whether Repairs may show notifications.</string>
+    <string name="repairs_continue">Continue</string>
+    <string name="repairs_not_now">Not now</string>
+
+    <!--
+        What TalkBack reads. A thing: "Car, 12 entries, next: Oil change on
+        Friday, 24 December 2027", or "overdue: Oil change since Saturday, 12
+        December". An entry: "Oil change, service, Thursday, 24 December,
+        180.00 Georgian laris, 2 photos, next on Friday, 24 December 2027". A
+        row of Next: "Oil change, Car, Friday, 24 December 2027 at 09:00",
+        with "overdue" after it under Overdue.
+    -->
+    <string name="repairs_spoken_parts">%1$s, %2$s</string>
+    <string name="repairs_no_entries_spoken">no entries</string>
+    <string name="repairs_next_of_thing_spoken">next: %1$s on %2$s</string>
+    <string name="repairs_overdue_of_thing_spoken">overdue: %1$s since %2$s</string>
+    <string name="repairs_repair_spoken">repair</string>
+    <string name="repairs_service_spoken">service</string>
+    <string name="repairs_next_on_spoken">next on %1$s</string>
+    <!-- %1$s is a date, or "today", and %2$s a time. -->
+    <string name="repairs_day_at_time_spoken">%1$s at %2$s</string>
+    <string name="repairs_today_spoken">today</string>
+    <string name="repairs_overdue_spoken">overdue</string>
+    <string name="repairs_next_day_spoken">Next day</string>
+    <string name="repairs_next_time_spoken">Next time</string>
+    <string name="repairs_remove_next_one">Remove the next one</string>
+    <!-- The action TalkBack offers on a thing and on a photo of the form, and on an entry. -->
+    <string name="repairs_open">Open</string>
+    <string name="repairs_edit">Edit</string>
+    <!-- The button at the corner of a photo of the form: "Remove photo 1". -->
+    <string name="repairs_remove_photo">Remove photo %1$s</string>
+    <!-- The photo view offers these TalkBack actions. -->
+    <string name="repairs_zoom_in">Zoom in</string>
+    <string name="repairs_zoom_out">Zoom out</string>
+
+    <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
+    <string name="repairs_damaged_title">The file with your repairs is damaged</string>
+    <string name="repairs_damaged_body">Repairs cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
+    <string name="repairs_damaged_start_empty">Repairs starts with no things, no entries and no photos.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="repairs_damaged_delete">It holds the repairs and the photos you had until %1$s, and Repairs cannot open it. Delete it once you have your repairs back. You cannot undo this.</string>
+
+    <!-- The same four, when the file with your repairs is empty or gone while your photos are still there. -->
+    <string name="repairs_lost_title">The file with your repairs is empty or gone</string>
+    <string name="repairs_lost_body">Your photos are still on this phone. Repairs deleted nothing.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
+    <string name="repairs_lost_start_empty">Repairs starts with no things, no entries and no photos.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
+    <string name="repairs_lost_delete">It holds the photos you had until %1$s, and can also hold your latest repairs. Repairs cannot open them. Delete it once you have your repairs back. You cannot undo this.</string>
+    <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
+    <string name="repairs_lost_changes_body">Only a file with your latest changes is still on this phone, and Repairs cannot open it alone. Repairs deleted nothing.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
+    <string name="repairs_lost_changes_start_empty">Repairs starts with no things, no entries and no photos.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is a date, such as 22 December 2026. -->
+    <string name="repairs_lost_changes_delete">It holds the latest changes to your repairs until %1$s, and Repairs cannot open it alone. Delete it once you have your repairs back. You cannot undo this.</string>
+    <!-- The same if nothing is left. Nothing goes aside then. -->
+    <string name="repairs_lost_nothing_body">Nothing of it is left on this phone. Repairs did not delete it.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
+    <string name="repairs_lost_nothing_start_empty">Repairs starts with no things, no entries and no photos.</string>
+
     <!-- The channel of the reminders, as Android's settings show it. -->
     <string name="repairs_channel_name">Next repairs and services</string>
     <string name="repairs_channel_description">Shows when the next repair or service of a thing is due.</string>

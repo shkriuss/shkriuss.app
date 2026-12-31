@@ -185,8 +185,9 @@ class EntryFormViewModel(
         }
     }
 
+    /** A closed form is kept as null, never taken out: AndroidX passes over an empty [saved], and would bring back the form that it held at the last turn of the phone. */
     private fun keep(form: EntryForm?, photos: PhotosInForm?) {
-        if (form == null) saved.remove<Bundle>(FORM) else saved[FORM] = KeptForm.toBundle(form, photos?.takeIf { it.opening == form.opening })
+        saved[FORM] = form?.let { KeptForm.toBundle(it, photos?.takeIf { photos -> photos.opening == form.opening }) }
     }
 
     /** Opens [next] with [itsPhotos], unless a form is open. */
@@ -212,9 +213,13 @@ class EntryFormViewModel(
         repository.findEntry(id)?.let { EntryForm.opening(id, it.content, startCurrency(phone), phone) to it.photos }
     }
 
+    /** True while a form is open, or on its way. One that was swiped away while Save writes is not. */
+    val isTaken: Boolean
+        get() = open.value?.isAway == false || reading?.isActive == true
+
     /** Opens the form that [read] gives, with the stored photos of its entry. A second press, while one opens or is open, opens no other. */
     private fun openWith(read: suspend () -> Pair<EntryForm, List<Photo>>?) {
-        if (open.value?.isAway == false || reading?.isActive == true) return
+        if (isTaken) return
         reading = viewModelScope.launch {
             // A form that was swiped away while its Save writes ends first, or shows again.
             if (open.first { it?.isAway != true } != null) return@launch
@@ -434,8 +439,8 @@ class EntryFormViewModel(
         when {
             form.isSaving -> if (!open.compareAndSet(form, form.copy(isAway = true))) dismiss()
             form.asksDiscard -> Unit
-            hasChange && form.takesPresses -> open.compareAndSet(form, form.copy(asksDiscard = true))
-            else -> close(form)
+            hasChange && form.takesPresses -> if (!open.compareAndSet(form, form.copy(asksDiscard = true))) dismiss()
+            else -> if (!close(form)) dismiss()
         }
     }
 

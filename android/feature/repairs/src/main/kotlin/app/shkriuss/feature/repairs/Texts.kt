@@ -15,7 +15,12 @@ enum class TextProblem {
  * "The entry form", rule 1). There are three: [THING_NAME], [TITLE] and
  * [NOTE]. A character is a Unicode code point.
  */
-class TextLimits private constructor(private val most: Int, private val isNeeded: Boolean, private val hasLines: Boolean) {
+class TextLimits private constructor(
+    /** The most characters. */
+    val most: Int,
+    private val isNeeded: Boolean,
+    private val hasLines: Boolean,
+) {
     /**
      * [typed] as the field keeps it. On one line, each line break and each
      * control character becomes a space. In a text with lines, each kind of

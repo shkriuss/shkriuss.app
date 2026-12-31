@@ -124,6 +124,10 @@ data class EntryForm(
     val isSaving: Boolean
         get() = busyWith == FormWork.SAVING
 
+    /** True while it is busy with anything: **Save** and the buttons of **Photos** are off. */
+    val isBusy: Boolean
+        get() = busyWith != null
+
     /** True while a press counts. */
     internal val takesPresses: Boolean
         get() = busyWith == null && !asksDiscard
