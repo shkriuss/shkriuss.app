@@ -580,6 +580,8 @@ class TradesScreensTest {
 
         compose.tap(R.string.trades_previous_year)
         compose.waitForText("No closed trades in 2025.")
+        // TalkBack announces the new year.
+        compose.onNode(hasText("2025") and isHeading()).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         compose.tap(R.string.trades_this_year)
         compose.waitFor(hasText("2026") and isHeading())
     }
