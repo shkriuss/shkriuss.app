@@ -386,7 +386,7 @@ Other components that libraries add, none of them a permission:
   the status provider and the courier provider are the only exported
   parts of Notes' merged manifest, and unless the three parts of the
   suite have no permission. `NotesActivity` has no intent filter but
-  the launcher's.
+  the launcher's. It reads nothing from the intent that starts it.
 
 Notes stores its data in its own database and its files in its own
 folder, and backs them up only into the backup file of the suite, so
@@ -544,7 +544,7 @@ Other components that libraries add, none of them a permission:
   screen, the status provider and the courier provider are the only
   exported parts of Meals' merged manifest, and unless the three parts
   of the suite have no permission. `MealsActivity` has no intent filter
-  but the launcher's.
+  but the launcher's. It reads nothing from the intent that starts it.
 
 Meals stores its data in its own database and its photos in its
 no-backup files folder, and backs them up only into the backup file of
