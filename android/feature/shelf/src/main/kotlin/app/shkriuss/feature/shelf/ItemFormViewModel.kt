@@ -184,9 +184,16 @@ class ItemFormViewModel(
         }
     }
 
-    /** Gives [open] and [now], its photos, to Android. Null while the photos of [open] are on their way: they come first and go last. */
+    /**
+     * Gives [open] and [now], its photos, to Android. [now] is null while
+     * they are on their way: they come first and go last. With no form it
+     * keeps null, and never removes the entry: AndroidX passes over a
+     * [SavedStateHandle] with nothing in it, and would keep the form as it
+     * was at the last turn of the phone. That form would come back after a
+     * stop.
+     */
     private fun keep(open: ItemForm?, now: PhotosInForm?) {
-        if (open == null) saved.remove<Bundle>(FORM) else if (now != null) saved[FORM] = KeptForm.toBundle(open, now)
+        if (open == null) saved[FORM] = null else if (now != null) saved[FORM] = KeptForm.toBundle(open, now)
     }
 
     /** The user typed in **Name**. */

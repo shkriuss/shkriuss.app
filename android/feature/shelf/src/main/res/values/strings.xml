@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Shelf's screens (docs/apps/shelf/spec.md, "Screens",
+    "Photos", "When things go wrong" and "TalkBack"). Sizes come already in
+    the phone's format, such as "160 MB", and counts in its number format,
+    such as "10,000", so the plurals take them as text and the number as the
+    quantity.
+-->
+<resources>
+    <!-- The three destinations. -->
+    <string name="shelf_items">Items</string>
+    <string name="shelf_places">Places</string>
+    <string name="shelf_settings">Settings</string>
+
+    <!-- When the database cannot be read. -->
+    <string name="shelf_could_not_open">Could not open your items.</string>
+
+    <!-- Items. A row: "Folding chair", and under it "Storage room · Box 3, top shelf · 3 pieces". -->
+    <string name="shelf_search">Search items</string>
+    <string name="shelf_add_item">Add an item</string>
+    <string name="shelf_line_parts">%1$s · %2$s</string>
+    <string name="shelf_no_place">No place</string>
+    <plurals name="shelf_pieces">
+        <item quantity="one">%s piece</item>
+        <item quantity="other">%s pieces</item>
+    </plurals>
+    <!-- At the end of the line, when only the note of the item matches the search. -->
+    <string name="shelf_in_the_note">In the note</string>
+    <string name="shelf_no_items_yet">No items yet</string>
+    <string name="shelf_no_items_yet_body">Tap Add an item to add one.</string>
+    <!-- %1$s is what was typed in the search field. -->
+    <string name="shelf_no_match">No items match “%1$s”.</string>
+
+    <!-- Places. A row: "Storage room", and at its end "12 items". -->
+    <string name="shelf_new_place">New place</string>
+    <plurals name="shelf_item_count">
+        <item quantity="one">%s item</item>
+        <item quantity="other">%s items</item>
+    </plurals>
+    <string name="shelf_no_items">No items</string>
+    <string name="shelf_no_places_yet">No places yet</string>
+    <string name="shelf_no_places_yet_body">Tap New place to make one.</string>
+    <!-- Beside Places from 840dp, while no place is open. -->
+    <string name="shelf_choose_place">Choose a place.</string>
+
+    <!-- A place. -->
+    <string name="shelf_no_items_here">No items in this place.</string>
+    <string name="shelf_rename">Rename</string>
+    <string name="shelf_delete_place">Delete place</string>
+    <!-- %1$s is the name of the place. -->
+    <string name="shelf_delete_question">Delete the place %1$s?</string>
+    <plurals name="shelf_delete_items_stay">
+        <item quantity="one">Its %s item stays, under No place.</item>
+        <item quantity="other">Its %s items stay, under No place.</item>
+    </plurals>
+    <string name="shelf_delete_no_items">It has no items.</string>
+
+    <!-- The place dialog. -->
+    <string name="shelf_rename_place">Rename place</string>
+    <string name="shelf_name">Name</string>
+    <plurals name="shelf_too_many_places">
+        <item quantity="one">Shelf keeps %s place. Delete one to add another.</item>
+        <item quantity="other">Shelf keeps %s places. Delete one to add another.</item>
+    </plurals>
+    <string name="shelf_place_not_saved">Could not save the place. Try again.</string>
+
+    <!-- The item form, a bottom sheet. -->
+    <string name="shelf_new_item">New item</string>
+    <string name="shelf_edit_item">Edit item</string>
+    <!-- The field Place, and the title of the dialog that it opens. -->
+    <string name="shelf_place">Place</string>
+    <string name="shelf_spot">Exact spot</string>
+    <!-- Under the field Exact spot. -->
+    <string name="shelf_spot_help">Such as Box 3, top shelf</string>
+    <string name="shelf_how_many">How many</string>
+    <string name="shelf_photos">Photos</string>
+    <string name="shelf_take_photo">Take a photo</string>
+    <string name="shelf_choose_photos">Choose photos</string>
+    <!-- Under the buttons, and the label of the square, while a photo is being made. -->
+    <string name="shelf_adding_photo">Adding a photo</string>
+    <string name="shelf_note">Note</string>
+    <string name="shelf_save">Save</string>
+    <string name="shelf_cancel">Cancel</string>
+    <string name="shelf_delete">Delete</string>
+    <!-- The words under a field, and above the buttons. The first three are for the name of a place too. -->
+    <string name="shelf_enter_name">Enter a name.</string>
+    <plurals name="shelf_name_too_long">
+        <item quantity="one">A name has at most %s character.</item>
+        <item quantity="other">A name has at most %s characters.</item>
+    </plurals>
+    <plurals name="shelf_spot_too_long">
+        <item quantity="one">A spot has at most %s character.</item>
+        <item quantity="other">A spot has at most %s characters.</item>
+    </plurals>
+    <plurals name="shelf_note_too_long">
+        <item quantity="one">A note has at most %s character.</item>
+        <item quantity="other">A note has at most %s characters.</item>
+    </plurals>
+    <!-- "Enter a number from 1 to 9,999." -->
+    <string name="shelf_wrong_number">Enter a number from %1$s to %2$s.</string>
+    <string name="shelf_item_not_saved">Could not save the item. Try again.</string>
+    <string name="shelf_photos_lost">Shelf was stopped, so the new photos were not kept. Add them again.</string>
+    <!-- Back, a swipe down or a tap outside a changed form. -->
+    <string name="shelf_discard_question">Discard your changes?</string>
+    <string name="shelf_discard">Discard</string>
+    <string name="shelf_keep_editing">Keep editing</string>
+
+    <!-- A photo that cannot be opened: the words under its square in the form, and in the photo view. -->
+    <string name="shelf_not_on_phone">Not on this phone</string>
+    <string name="shelf_keys_not_usable">Shelf cannot open its photos now. Open Recovery key in Settings.</string>
+    <string name="shelf_no_longer_opens">This photo can no longer be opened</string>
+    <string name="shelf_damaged">This photo is damaged</string>
+
+    <!-- The photo view, and the squares of the form: "Photo 2 of 3". -->
+    <string name="shelf_photo_of">Photo %1$s of %2$s</string>
+    <string name="shelf_save_copy">Save a copy</string>
+    <string name="shelf_opening_photo">Opening the photo</string>
+    <!-- The photo could not be read just now, which says nothing of the photo itself. With the button "Try again". -->
+    <string name="shelf_photo_not_opened">Could not open this photo.</string>
+    <string name="shelf_try_again">Try again</string>
+    <string name="shelf_saving_copy">Saving a copy</string>
+
+    <!-- Settings. The section Photos: "310 photos, 160 MB of 2 GB", or "No photos". -->
+    <plurals name="shelf_photo_count">
+        <item quantity="one">%s photo</item>
+        <item quantity="other">%s photos</item>
+    </plurals>
+    <string name="shelf_photos_line">%1$s, %2$s of %3$s</string>
+    <string name="shelf_no_photos">No photos</string>
+    <string name="shelf_section_about">About</string>
+    <string name="shelf_version">Version</string>
+
+    <!-- Sizes, in steps of 1,000, as Android shows them. -->
+    <string name="shelf_size_b">%1$s B</string>
+    <string name="shelf_size_kb">%1$s kB</string>
+    <string name="shelf_size_mb">%1$s MB</string>
+    <string name="shelf_size_gb">%1$s GB</string>
+
+    <!-- The snackbars. -->
+    <string name="shelf_item_deleted">Item deleted</string>
+    <string name="shelf_place_deleted">Place deleted</string>
+    <string name="shelf_item_added">Item added</string>
+    <!-- Also above the buttons of the form, when the limit was reached while it was open. -->
+    <plurals name="shelf_too_many_items">
+        <item quantity="one">Shelf keeps %s item. Delete some to add more.</item>
+        <item quantity="other">Shelf keeps %s items. Delete some to add more.</item>
+    </plurals>
+    <string name="shelf_could_not_change">Could not change your items. Try again.</string>
+    <!-- Two sentences, one after the other: "An item holds at most 4 photos. 2 photos were not added." -->
+    <string name="shelf_two_sentences">%1$s %2$s</string>
+    <plurals name="shelf_item_holds">
+        <item quantity="one">An item holds at most %s photo.</item>
+        <item quantity="other">An item holds at most %s photos.</item>
+    </plurals>
+    <plurals name="shelf_photos_not_added">
+        <item quantity="one">%s photo was not added.</item>
+        <item quantity="other">%s photos were not added.</item>
+    </plurals>
+    <!-- "Shelf keeps 2 GB of photos. Delete some to add more." -->
+    <string name="shelf_all_full">Shelf keeps %1$s of photos. Delete some to add more.</string>
+    <string name="shelf_too_large">This photo is too large.</string>
+    <string name="shelf_cannot_decode">Shelf cannot read this photo.</string>
+    <string name="shelf_could_not_read">Could not read the photo. Pick it again.</string>
+    <string name="shelf_could_not_add">Could not add the photo. The phone may be full.</string>
+    <string name="shelf_camera_not_started">Could not start the camera. The phone may be full.</string>
+    <string name="shelf_no_camera_app">No camera app can take a photo. Choose a photo instead.</string>
+    <string name="shelf_camera_gave_no_photo">The camera gave no photo. Take it again.</string>
+    <string name="shelf_copy_saved">Copy saved</string>
+    <string name="shelf_copy_damaged">This photo is damaged. No copy was saved.</string>
+    <string name="shelf_copy_damaged_part">This photo is damaged. Part of it may be in the place you chose. Delete it there.</string>
+    <string name="shelf_copy_failed">Could not save the copy.</string>
+    <string name="shelf_copy_failed_part">Could not save the copy. Part of it may be in the place you chose. Delete it there.</string>
+
+    <!-- What TalkBack reads. An item row: "Folding chair, Storage room, Box 3, top shelf, 2 pieces". A place row: "Storage room, 12 items". -->
+    <string name="shelf_spoken_parts">%1$s, %2$s</string>
+    <string name="shelf_in_the_note_spoken">in the note</string>
+    <!-- The action TalkBack offers on an item row, and on a photo of the form. -->
+    <string name="shelf_edit">Edit</string>
+    <string name="shelf_open">Open</string>
+    <!-- The button at the corner of a photo of the form: "Remove photo 1". -->
+    <string name="shelf_remove_photo">Remove photo %1$s</string>
+    <!-- The photo view offers these TalkBack actions. -->
+    <string name="shelf_zoom_in">Zoom in</string>
+    <string name="shelf_zoom_out">Zoom out</string>
+
+    <!--
+        The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in
+        core/security. Once Shelf has a backup and sync, "Then restore your latest backup, or turn on sync, in Settings."
+        follows the first sentence of each "start empty", as in Meals.
+    -->
+    <string name="shelf_damaged_title">The file with your items is damaged</string>
+    <string name="shelf_damaged_body">Shelf cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Shelf.</string>
+    <string name="shelf_damaged_start_empty">Shelf starts with no items, no places and no photos.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="shelf_damaged_delete">It holds the items and the photos you had until %1$s, and Shelf cannot open it. Delete it once you have your items back. You cannot undo this.</string>
+
+    <!-- The same four, when the file with your items is empty or gone while your photos are still there. -->
+    <string name="shelf_lost_title">The file with your items is empty or gone</string>
+    <string name="shelf_lost_body">Your photos are still on this phone. Shelf deleted nothing.\n\nUntil you choose, you cannot use Shelf.</string>
+    <string name="shelf_lost_start_empty">Shelf starts with no items, no places and no photos.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
+    <string name="shelf_lost_delete">It holds the photos you had until %1$s, and can also hold your latest items. Shelf cannot open them. Delete it once you have your items back. You cannot undo this.</string>
+    <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
+    <string name="shelf_lost_changes_body">Only a file with your latest changes is still on this phone, and Shelf cannot open it alone. Shelf deleted nothing.\n\nUntil you choose, you cannot use Shelf.</string>
+    <string name="shelf_lost_changes_start_empty">Shelf starts with no items, no places and no photos.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is a date, such as 22 December 2026. -->
+    <string name="shelf_lost_changes_delete">It holds the latest changes to your items until %1$s, and Shelf cannot open it alone. Delete it once you have your items back. You cannot undo this.</string>
+    <!-- The same if nothing is left. Nothing goes aside then. -->
+    <string name="shelf_lost_nothing_body">Nothing of it is left on this phone. Shelf did not delete it.\n\nUntil you choose, you cannot use Shelf.</string>
+    <string name="shelf_lost_nothing_start_empty">Shelf starts with no items, no places and no photos.</string>
+</resources>
