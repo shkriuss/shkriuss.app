@@ -254,9 +254,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForGone(IS_EDITABLE and hasText("Shopping"))
         compose.waitForGone(rowMatcher("Shopping"))
         refuseBringingNotesBack()
-        compose.tap(R.string.notes_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText(words(R.string.notes_could_not_change))
-        compose.waitFor(hasText(words(R.string.notes_undo)) and hasClickAction())
+        compose.waitFor(hasText(words(DesignR.string.shk_undo)) and hasClickAction())
         captureWindows("UndoFailedSnackbar")
     }
 

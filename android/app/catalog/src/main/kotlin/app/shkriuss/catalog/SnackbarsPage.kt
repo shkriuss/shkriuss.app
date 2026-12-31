@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,12 +21,11 @@ import app.shkriuss.core.design.ShkInPlace
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkSnackbarInPlace
-import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextStyle
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
-import kotlinx.coroutines.launch
 
 /**
  * The snackbar with a message only, with an action and with long text,
@@ -73,15 +73,25 @@ fun SnackbarsPage(modifier: Modifier = Modifier) {
 /**
  * A screen in a frame, with a count of notes and a floating action button
  * that adds one. Each new note shows "Note added" with "Undo", which takes
- * it away again.
+ * it away again. A second note takes the place of the first one's snackbar.
  */
 @Composable
 private fun SnackbarToTry() {
     var notes by rememberSaveable { mutableIntStateOf(0) }
     val snackbars = rememberShkSnackbarHostState()
-    val scope = rememberCoroutineScope()
-    val added = stringResource(R.string.sample_note_added)
-    val undo = stringResource(R.string.sample_undo)
+    // The number of the note whose snackbar shows, or null.
+    var added by remember { mutableStateOf<Int?>(null) }
+    ShkUndoSnackbar(
+        host = snackbars,
+        snackbar = added,
+        message = { stringResource(R.string.sample_note_added) },
+        offersUndo = { true },
+        onUndo = {
+            notes--
+            added = null
+        },
+        onGone = { added = null },
+    )
     WindowFrame(height = tryFrameHeight()) {
         ShkScreen(
             topBar = { ShkTopBar(title = stringResource(R.string.sample_notes)) },
@@ -91,11 +101,7 @@ private fun SnackbarToTry() {
                     contentDescription = stringResource(R.string.sample_new_note),
                     onClick = {
                         notes++
-                        scope.launch {
-                            if (snackbars.show(message = added, actionText = undo) == ShkSnackbarResult.ActionPerformed) {
-                                notes--
-                            }
-                        }
+                        added = notes
                     },
                 )
             },

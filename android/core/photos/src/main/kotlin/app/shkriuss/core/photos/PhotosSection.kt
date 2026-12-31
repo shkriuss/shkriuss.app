@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkIconButton
 import app.shkriuss.core.design.ShkProgressCircle
 import app.shkriuss.core.design.ShkSectionHeader
@@ -124,11 +125,7 @@ fun PhotosSection(
         Spacer(Modifier.height(ShkSpacing.Small))
     }
     if (photos.areLost) {
-        ShkText(
-            text = words.lost,
-            color = ShkTheme.colors.error,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
+        ShkErrorLine(words.lost)
         Spacer(Modifier.height(ShkSpacing.Small))
     }
     if (photos.freePlaces > 0) {

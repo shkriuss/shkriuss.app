@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +18,7 @@ import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.notes.NoteViewModel
@@ -120,17 +119,15 @@ private fun NotesSnackbar(snackbars: NotesSnackbars, host: ShkSnackbarHostState)
     // Each showing once, also the same words shown again.
     val showing by snackbars.showing.collectAsState()
     val format = rememberNotesFormat()
-    val words = showing?.let { notesMessageText(it.message, format) }
-    val undo = stringResource(R.string.notes_undo)
-    LaunchedEffect(showing) {
-        val shown = showing?.message ?: return@LaunchedEffect
-        val text = words ?: return@LaunchedEffect
-        when (host.show(text, actionText = if (shown.offersUndo) undo else null)) {
-            // The Undo of this snackbar, not of one that may have taken its place since the press.
-            ShkSnackbarResult.ActionPerformed -> snackbars.undo(shown)
-            ShkSnackbarResult.Dismissed -> snackbars.gone(shown)
-        }
-    }
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = showing,
+        message = { notesMessageText(it.message, format) },
+        offersUndo = { it.message.offersUndo },
+        // The Undo of this snackbar, not of one that may have taken its place since the press.
+        onUndo = { snackbars.undo(it.message) },
+        onGone = { snackbars.gone(it.message) },
+    )
 }
 
 /**

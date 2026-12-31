@@ -28,4 +28,8 @@
     <string name="shk_clear_tick">Clear the tick</string>
     <!-- Shown large in a date picker, in place of the date, until a date is chosen. -->
     <string name="shk_no_date">No date chosen</string>
+    <!-- What TalkBack reads for the row of a setting: its name and its value, such as "App lock, On". -->
+    <string name="shk_setting_spoken">%1$s, %2$s</string>
+    <!-- The button of a snackbar that takes back what was just done, such as a deletion. -->
+    <string name="shk_undo">Undo</string>
 </resources>

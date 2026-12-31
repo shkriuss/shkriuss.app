@@ -173,7 +173,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText("12:40", substring = true)
         compose.onNode(hasContentDescription("Add 250 millilitres")).tapAsTalkBack()
         compose.waitForText(words(R.string.water_added, "250 ml"))
-        compose.waitForText(words(R.string.water_undo))
+        compose.waitForText(words(DesignR.string.shk_undo))
         // The snackbar comes as soon as the drink is written. The list and the
         // total come a moment later, when Room tells the screen of the change.
         compose.waitForText("14:05 · 250 ml")

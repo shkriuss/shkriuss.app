@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -191,6 +192,33 @@ fun ShkListItem(
             )
         }
     }
+}
+
+/**
+ * One setting: its [name], and its [value] under it, such as "App lock"
+ * and "On". A tap calls [onClick], which opens what changes it. For a
+ * setting that turns on and off in place, use a [ShkSwitch].
+ *
+ * It is a [ShkListItem] that TalkBack reads with a short stop between the
+ * two: "App lock, On", then "button". It reads [spokenValue] in place of
+ * [value], for a value with a short unit: "2,000 millilitres" for
+ * "2,000 ml".
+ */
+@Composable
+fun ShkSettingRow(
+    name: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    spokenValue: String = value,
+) {
+    val spoken = stringResource(R.string.shk_setting_spoken, name, spokenValue)
+    ShkListItem(
+        headline = name,
+        supportingText = value,
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = spoken },
+    )
 }
 
 /**

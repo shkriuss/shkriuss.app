@@ -23,15 +23,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.shkriuss.core.design.ShkBottomSheet
 import app.shkriuss.core.design.ShkDatePicker
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkFilterChip
 import app.shkriuss.core.design.ShkListDetailScaffold
@@ -41,7 +40,6 @@ import app.shkriuss.core.design.ShkRadioGroup
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextButton
@@ -49,6 +47,7 @@ import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.ShkWindowWidth
 import app.shkriuss.feature.reminders.FormScreen
 import app.shkriuss.feature.reminders.FormSnackbar
@@ -183,7 +182,7 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
         supportingText = format.time(form.time),
         onClick = { picker = FormPicker.TIME },
     )
-    if (form.timeError) ErrorLine(stringResource(R.string.reminders_time_passed))
+    if (form.timeError) ShkErrorLine(stringResource(R.string.reminders_time_passed))
     if (next != null) {
         Spacer(Modifier.height(ShkSpacing.Small))
         ShkText(text = stringResource(R.string.reminders_next, format.dateTime(next, today)), color = ShkTheme.colors.textSecondary)
@@ -191,11 +190,11 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
     if (form.limitError) {
         Spacer(Modifier.height(ShkSpacing.Small))
         val most = ReminderLimits.MOST_REMINDERS
-        ErrorLine(pluralStringResource(R.plurals.reminders_limit, most, format.number(most)))
+        ShkErrorLine(pluralStringResource(R.plurals.reminders_limit, most, format.number(most)))
     }
     if (form.saveFailed) {
         Spacer(Modifier.height(ShkSpacing.Small))
-        ErrorLine(stringResource(R.string.reminders_reminder_not_saved))
+        ShkErrorLine(stringResource(R.string.reminders_reminder_not_saved))
     }
 
     Spacer(Modifier.height(ShkSpacing.Large))
@@ -263,18 +262,8 @@ private fun DayChips(form: ReminderForm, model: ReminderFormViewModel, format: R
             )
         }
     }
-    if (form.daysError) ErrorLine(stringResource(R.string.reminders_choose_a_day))
+    if (form.daysError) ShkErrorLine(stringResource(R.string.reminders_choose_a_day))
     Spacer(Modifier.height(ShkSpacing.Small))
-}
-
-/** Words that refuse a field, in the error colour, under it. A live region, so TalkBack announces them when they appear. */
-@Composable
-private fun ErrorLine(text: String) {
-    ShkText(
-        text = text,
-        color = ShkTheme.colors.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
 }
 
 /** The words under the title field: "Enter a title." or "A title has at most 200 characters." */
@@ -295,21 +284,20 @@ private fun titleProblemText(problem: TitleProblem, format: RemindersFormat): St
  */
 @Composable
 private fun FormSnackbars(screen: FormScreen, model: ReminderFormViewModel, host: ShkSnackbarHostState, format: RemindersFormat, today: LocalDate) {
-    val snackbar = screen.snackbar
-    val message = when (snackbar) {
-        is FormSnackbar.Saved -> stringResource(R.string.reminders_saved, format.dateTime(snackbar.at, today))
-        is FormSnackbar.Deleted -> stringResource(R.string.reminders_deleted)
-        is FormSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
-        null -> null
-    }
-    val undo = if (snackbar is FormSnackbar.Deleted) stringResource(R.string.reminders_undo) else null
-    LaunchedEffect(snackbar) {
-        if (snackbar == null || message == null) return@LaunchedEffect
-        when (host.show(message, undo)) {
-            ShkSnackbarResult.ActionPerformed -> model.undo()
-            ShkSnackbarResult.Dismissed -> model.snackbarDismissed()
-        }
-    }
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = screen.snackbar,
+        message = { snackbar ->
+            when (snackbar) {
+                is FormSnackbar.Saved -> stringResource(R.string.reminders_saved, format.dateTime(snackbar.at, today))
+                is FormSnackbar.Deleted -> stringResource(R.string.reminders_deleted)
+                is FormSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
+            }
+        },
+        offersUndo = { it is FormSnackbar.Deleted },
+        onUndo = { model.undo() },
+        onGone = { model.snackbarDismissed() },
+    )
 }
 
 /** The pickers of the form. At most one is open; which one is kept while the phone is turned. */

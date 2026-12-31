@@ -75,15 +75,3 @@ internal fun SettingsContent(
         ShkListItem(headline = stringResource(R.string.budget_licences), onClick = onLicences)
     }
 }
-
-/** One setting: its [name], and its [value] under it. TalkBack reads both: "Recovery key, Not set up". */
-@Composable
-internal fun SettingItem(name: String, value: String, onClick: () -> Unit) {
-    val spoken = stringResource(R.string.budget_field_spoken, name, value)
-    ShkListItem(
-        headline = name,
-        supportingText = value,
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = spoken },
-    )
-}

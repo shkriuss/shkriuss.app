@@ -232,7 +232,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         compose.waitForText(words(R.string.notes_note_deleted))
         compose.waitUntil(WAIT) { storedNotes().isEmpty() }
-        compose.tap(R.string.notes_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitUntil(WAIT) { storedNotes().size == 1 }
         compose.waitFor(rowMatcher("Trip"))
     }
@@ -248,7 +248,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         scenario.recreate()
 
-        compose.tap(R.string.notes_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitUntil(WAIT) { storedNotes().singleOrNull()?.body == "Passport" }
     }
 
@@ -269,7 +269,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         compose.onNode(hasText(words(R.string.notes_note_deleted))).assertExists()
         assertFalse("Nothing is wiped", NoteRules.isWiped(everyNote().single { it.record.id == trip }))
-        compose.tap(R.string.notes_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitUntil(WAIT) { storedNotes().size == 1 }
         compose.waitForText(words(R.string.notes_note_gone))
         assertTrue("The file was not added", storedFiles().isEmpty())
@@ -515,7 +515,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         compose.waitForText(words(R.string.notes_file_removed))
         compose.waitUntil(WAIT) { storedFiles().isEmpty() }
-        compose.tap(R.string.notes_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitUntil(WAIT) { storedFiles().size == 1 }
         compose.waitFor(rowMatcher("plan.pdf"))
     }

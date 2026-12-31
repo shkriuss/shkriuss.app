@@ -13,12 +13,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
@@ -76,6 +78,51 @@ enum class ShkSnackbarResult {
 /** A [ShkSnackbarHostState] that lives as long as the screen. */
 @Composable
 fun rememberShkSnackbarHostState(): ShkSnackbarHostState = remember { ShkSnackbarHostState() }
+
+/**
+ * Shows [snackbar] on [host], and says how it went. [snackbar] is what the
+ * app holds of the snackbar that shows now, such as "a note was deleted",
+ * with what brings it back; null shows none. [message] gives its words,
+ * and [offersUndo] says whether it has the button **Undo**.
+ *
+ * Then exactly one of two follows, with the snackbar that showed: [onUndo]
+ * after a tap on **Undo**, or [onGone] once it went away by itself. An app
+ * must act on that snackbar, not on the newest one, which may have taken
+ * its place since.
+ *
+ * Another [snackbar], or null, takes the one that shows away at once, and
+ * nothing is called for that one: the app knows, because it changed it. An
+ * equal [snackbar] is the one that shows already. So for the same words
+ * shown again, the app gives a value that is not equal to the first, such
+ * as a `SnackbarShowing` of `core/data`, which numbers them.
+ *
+ * When the screen itself goes, nothing is called either. If the app still
+ * holds [snackbar] when the screen comes back, it shows again, with its
+ * whole time.
+ *
+ * Nothing here has a default: an app that forgot [offersUndo] would take
+ * the way back from its user, and one that forgot [onGone] would keep what
+ * was deleted longer than it says.
+ */
+@Composable
+fun <T : Any> ShkUndoSnackbar(
+    host: ShkSnackbarHostState,
+    snackbar: T?,
+    message: @Composable (T) -> String,
+    offersUndo: (T) -> Boolean,
+    onUndo: (T) -> Unit,
+    onGone: (T) -> Unit,
+) {
+    val words = snackbar?.let { message(it) }
+    val undo = stringResource(R.string.shk_undo)
+    LaunchedEffect(snackbar) {
+        if (snackbar == null || words == null) return@LaunchedEffect
+        when (host.show(words, actionText = if (offersUndo(snackbar)) undo else null)) {
+            ShkSnackbarResult.ActionPerformed -> onUndo(snackbar)
+            ShkSnackbarResult.Dismissed -> onGone(snackbar)
+        }
+    }
+}
 
 /**
  * Where [ShkScreen] shows the snackbars of [state]. Material 3's host

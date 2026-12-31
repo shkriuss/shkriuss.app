@@ -18,9 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -251,12 +249,7 @@ private fun TimePickerPanel(
         }
         if (refusal != null) {
             Spacer(Modifier.height(ShkSpacing.Large))
-            // A live region, so TalkBack announces the words when they appear.
-            ShkText(
-                text = refusal,
-                color = ShkTheme.colors.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            ShkErrorLine(refusal)
         }
     }
 }

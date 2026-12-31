@@ -160,13 +160,11 @@
         <item quantity="other">%1$s tasks deleted</item>
     </plurals>
     <string name="tasks_could_not_change">Could not change your tasks. Try again.</string>
-    <string name="tasks_undo">Undo</string>
 
     <!-- What a screen shows when the database cannot be read. -->
     <string name="tasks_could_not_open">Could not open your tasks.</string>
 
-    <!-- Settings. A row with a value under its name is read as both: "Recovery key, Not set up". -->
-    <string name="tasks_setting_spoken">%1$s, %2$s</string>
+    <!-- Settings. -->
     <string name="tasks_section_about">About</string>
     <string name="tasks_version">Version</string>
 

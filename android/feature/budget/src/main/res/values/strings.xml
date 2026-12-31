@@ -150,7 +150,6 @@
     <!-- After the limit dialog of a month that ended while it was open: "December 2026 has ended. Nothing was changed." -->
     <string name="budget_month_ended">%1$s has ended. Nothing was changed.</string>
     <string name="budget_currency_not_saved">Could not save the currency. Try again.</string>
-    <string name="budget_undo">Undo</string>
 
     <!--
         What TalkBack reads. Amounts come with the currency's full name:

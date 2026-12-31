@@ -173,7 +173,7 @@ class TasksScreensTest {
         compose.waitForText(words(R.string.tasks_task_done))
         compose.waitForGone(hasText("Call the bank"))
         assertTrue(storedTasks().single { it.title == "Call the bank" }.doneAt != null)
-        compose.tap(R.string.tasks_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Call the bank")
         assertNull(storedTasks().single { it.title == "Call the bank" }.doneAt)
     }
@@ -429,7 +429,7 @@ class TasksScreensTest {
 
         compose.waitForText(words(R.string.tasks_task_deleted))
         compose.waitForGone(hasText("Pills"))
-        compose.tap(R.string.tasks_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Pills")
         assertTrue(storedTasks().any { it.title == "Pills" })
     }
@@ -584,7 +584,7 @@ class TasksScreensTest {
         compose.waitForGone(sectionHeading(words(R.string.tasks_done)))
         compose.row("Water the plants").assert(hasState("not done"))
         assertTrue(storedTasks().single { it.title == "Water the plants" }.isOpen)
-        assertNoText(words(R.string.tasks_undo))
+        assertNoText(words(DesignR.string.shk_undo))
     }
 
     @Test
@@ -643,7 +643,7 @@ class TasksScreensTest {
         compose.waitFor(rowMatcher("Work"))
         assertNoRow("Home")
         assertEquals(listOf("Work"), storedLists().map { it.name })
-        compose.tap(R.string.tasks_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitFor(rowMatcher("Home"))
         assertEquals(4, storedTasks().count { it.listId == storedLists().single { list -> list.name == "Home" }.id })
     }
@@ -677,7 +677,7 @@ class TasksScreensTest {
 
         compose.waitForText("1 task deleted")
         compose.waitForGone(hasText("Water the plants"))
-        compose.tap(R.string.tasks_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Water the plants")
     }
 

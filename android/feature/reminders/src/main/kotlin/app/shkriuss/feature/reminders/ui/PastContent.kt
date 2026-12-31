@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,9 +16,9 @@ import app.shkriuss.core.design.ShkEmptyState
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkTopBarAction
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.ShkWindowWidth
 import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.feature.reminders.DeleteAllQuestion
@@ -128,18 +127,17 @@ private fun DeleteAllDialog(question: DeleteAllQuestion, model: PastViewModel, f
  */
 @Composable
 private fun PastSnackbars(screen: PastScreen, model: PastViewModel, host: ShkSnackbarHostState, format: RemindersFormat) {
-    val snackbar = screen.snackbar
-    val message = when (snackbar) {
-        is PastSnackbar.AllDeleted -> pluralStringResource(R.plurals.reminders_all_deleted, snackbar.count, format.number(snackbar.count))
-        is PastSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
-        null -> null
-    }
-    val undo = if (snackbar is PastSnackbar.AllDeleted) stringResource(R.string.reminders_undo) else null
-    LaunchedEffect(snackbar) {
-        if (snackbar == null || message == null) return@LaunchedEffect
-        when (host.show(message, undo)) {
-            ShkSnackbarResult.ActionPerformed -> model.undo()
-            ShkSnackbarResult.Dismissed -> model.snackbarDismissed()
-        }
-    }
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = screen.snackbar,
+        message = { snackbar ->
+            when (snackbar) {
+                is PastSnackbar.AllDeleted -> pluralStringResource(R.plurals.reminders_all_deleted, snackbar.count, format.number(snackbar.count))
+                is PastSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
+            }
+        },
+        offersUndo = { it is PastSnackbar.AllDeleted },
+        onUndo = { model.undo() },
+        onGone = { model.snackbarDismissed() },
+    )
 }

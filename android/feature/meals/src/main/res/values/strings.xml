@@ -115,7 +115,7 @@
     <!-- After the text of a restore that ended. -->
     <string name="meals_restored_photos_left_text">Some photos could not be moved in. Restore the same backup again to bring them.</string>
 
-    <!-- Security, in Settings. Each row shows its state under its name, and TalkBack reads both with meals_field_spoken. -->
+    <!-- Security, in Settings. Each row shows its state under its name. -->
     <string name="meals_section_security">Security</string>
     <string name="meals_recovery_key">Recovery key</string>
     <string name="meals_recovery_key_not_set_up">Not set up</string>
@@ -143,7 +143,6 @@
     <!-- The snackbars. -->
     <string name="meals_meal_deleted">Meal deleted</string>
     <string name="meals_meal_added">Meal added</string>
-    <string name="meals_undo">Undo</string>
     <plurals name="meals_meals_full">
         <item quantity="one">Meals keeps %s meal. Delete some to add more.</item>
         <item quantity="other">Meals keeps %s meals. Delete some to add more.</item>

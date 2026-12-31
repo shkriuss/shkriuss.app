@@ -14,8 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.data.DatabaseFile
@@ -27,6 +25,7 @@ import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSettingRow
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkSwitch
@@ -134,19 +133,19 @@ private fun DrinkingAndReminders(
     val unit = settings.unit
 
     ShkSectionHeader(stringResource(R.string.water_section_drinking))
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_daily_goal),
         value = format.amount(screen.goalMl, unit),
         spokenValue = format.amountSpoken(screen.goalMl, unit),
         onClick = { onOpen(SettingsDialog.GOAL) },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_unit),
         value = format.unitName(unit),
         onClick = { onOpen(SettingsDialog.UNIT) },
     )
     val amounts = settings.quickAmountsMl
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_quick_amounts),
         value = stringResource(R.string.water_three_amounts, *amounts.map { format.amount(it, unit) }.toTypedArray()),
         spokenValue = stringResource(R.string.water_three_amounts, *amounts.map { format.amountSpoken(it, unit) }.toTypedArray()),
@@ -162,17 +161,17 @@ private fun DrinkingAndReminders(
             model.setRemindersOn(on, onSaved = { if (on) reminders.remindersTurnedOn() })
         },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_every),
         value = format.interval(settings.intervalMinutes),
         onClick = { onOpen(SettingsDialog.EVERY) },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_from),
         value = format.time(settings.fromMinute),
         onClick = { onOpen(SettingsDialog.FROM) },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.water_until),
         value = format.time(settings.untilMinute),
         onClick = { onOpen(SettingsDialog.UNTIL) },
@@ -198,22 +197,6 @@ private fun NotSavedSnackbar(screen: SettingsScreen, model: SettingsViewModel, h
 
 /** The dialogs of Settings. At most one is open; which one is kept while the phone is turned. */
 private enum class SettingsDialog { GOAL, UNIT, QUICK_AMOUNTS, EVERY, FROM, UNTIL }
-
-/**
- * One setting: its [name], and its [value] under it. TalkBack reads both,
- * with [spokenValue] in place of the value where the value has a short
- * unit, such as "2,000 millilitres" for "2,000 ml".
- */
-@Composable
-internal fun SettingItem(name: String, value: String, onClick: () -> Unit, spokenValue: String = value) {
-    val spoken = stringResource(R.string.water_setting_spoken, name, spokenValue)
-    ShkListItem(
-        headline = name,
-        supportingText = value,
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = spoken },
-    )
-}
 
 /**
  * The daily goal. Save checks the goal first: outside 500 to 10,000 ml

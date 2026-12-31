@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkLoadingState
 import app.shkriuss.core.design.ShkScreen
@@ -22,7 +23,8 @@ import app.shkriuss.core.design.ShkSwitch
  * state with short and long text, and the error state with and without a
  * button and with long text, then a loading and an error state to try. In an app each
  * fills the screen or list it stands in for; here they sit in the page.
- * Only the switch and the button under "Try it" do something when tapped.
+ * Last the error line, which takes the place of nothing. Only the switch
+ * and the button under "Try it" do something when tapped.
  */
 @Composable
 fun ContentStatesPage(modifier: Modifier = Modifier) {
@@ -108,6 +110,14 @@ fun ContentStatesPage(modifier: Modifier = Modifier) {
                     )
                 },
                 ComponentState(R.string.state_try_states) { StatesToTry() },
+            ),
+        )
+
+        ComponentHeading(stringResource(R.string.error_line_title), stringResource(R.string.error_line_use))
+        ComponentStates(
+            listOf(
+                ComponentState(R.string.state_one_line) { ShkErrorLine(stringResource(R.string.sample_choose_a_day)) },
+                ComponentState(R.string.state_long_text) { ShkErrorLine(stringResource(R.string.sample_note_not_saved)) },
             ),
         )
     }

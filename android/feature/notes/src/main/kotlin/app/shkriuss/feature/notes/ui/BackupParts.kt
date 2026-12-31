@@ -2,17 +2,14 @@ package app.shkriuss.feature.notes.ui
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.backup.BackupFileWords
 import app.shkriuss.core.backup.BackupNote
 import app.shkriuss.core.backup.BackupSectionContent
 import app.shkriuss.core.backup.BackupWords
-import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSettingRow
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
@@ -71,7 +68,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
     between()
 
     ShkSectionHeader(stringResource(R.string.notes_section_security))
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.notes_recovery_key),
         value = stringResource(
             when (keys.recoveryKey) {
@@ -82,7 +79,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
         ),
         onClick = { context.startActivity(SecurityScreens.securityIntent(context)) },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.notes_app_lock),
         value = stringResource(
             when (keys.appLock) {
@@ -92,17 +89,5 @@ internal fun ColumnScope.BackupAndSecuritySections(
             },
         ),
         onClick = { firstNeed.start(RecoveryKeyNeed.APP_LOCK) },
-    )
-}
-
-/** One setting: its [name], and its [value] under it. TalkBack reads both: "Recovery key, Not set up". */
-@Composable
-private fun SettingItem(name: String, value: String, onClick: () -> Unit) {
-    val spoken = stringResource(R.string.notes_setting_spoken, name, value)
-    ShkListItem(
-        headline = name,
-        supportingText = value,
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = spoken },
     )
 }
