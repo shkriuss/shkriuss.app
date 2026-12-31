@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.meals.mealsServices
@@ -22,9 +25,20 @@ import app.shkriuss.feature.meals.ui.MealsScreens
  * then on; when it leaves the screen, no new photo key is made and the
  * Undo of the snackbar ends (spec, "Deleting and the wipe", as in Notes),
  * but not when it is only made again for a turn of the phone.
+ *
+ * Any app can start it, and it reads nothing of the intent that did.
  */
 class MealsActivity : ComponentActivity() {
     private lateinit var models: MealsModels
+
+    /**
+     * What a ViewModel gets when it is made, without the extras of the
+     * intent. AndroidX puts them where a `SavedStateHandle` starts from, so
+     * another app could open the form with its own words in it, or close
+     * Meals with a value of the wrong kind.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).also { it[DEFAULT_ARGS_KEY] = Bundle() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

@@ -9,8 +9,6 @@ import app.shkriuss.core.notify.fixtures.ShownNotification
 import app.shkriuss.feature.repairs.EntryContent
 import app.shkriuss.feature.repairs.EntryKind
 import app.shkriuss.feature.repairs.NextOne
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,10 +37,9 @@ class WhoSeesAReminderTest {
     /** An oil change of the car with a cost and a note. Its next one is tomorrow at 09:00, and that moment comes. */
     private fun remind(): ShownNotification {
         val repository = repairs.services.repository
-        val today = Instant.ofEpochMilli(repairs.clock.nowMillis).atZone(ZoneId.systemDefault()).toLocalDate()
         runBlocking {
             val car = checkNotNull(repository.addThing("Car"))
-            val content = EntryContent(car, EntryKind.SERVICE, "Oil change", today, Money(18_000, "GEL"), "Rustam, 5W-30", NextOne(today.plusDays(1), 9 * 60))
+            val content = EntryContent(car, EntryKind.SERVICE, "Oil change", TODAY, Money(18_000, "GEL"), "Rustam, 5W-30", NextOne(TODAY.plusDays(1), 9 * 60))
             check(repository.addEntry(id, content))
         }
         repairs.clock.nowMillis = device.waitingAlarms().single()

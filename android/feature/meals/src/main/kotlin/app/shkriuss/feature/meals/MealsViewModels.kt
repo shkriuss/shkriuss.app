@@ -116,7 +116,8 @@ class HistoryViewModel(
     /** Back from the open day: History shows its list. */
     fun closeDay() {
         open.value = null
-        saved.remove<Long>(OPEN_DAY)
+        // Not removed: AndroidX does not keep an empty handle, and after a turn of the phone it would bring the day back.
+        saved[OPEN_DAY] = null
     }
 
     /** The photo a row of [day] shows: the first of the day's first meal that has one, or null. A read that fails shows none. */

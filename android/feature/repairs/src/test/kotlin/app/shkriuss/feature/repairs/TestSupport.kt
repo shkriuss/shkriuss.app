@@ -362,6 +362,7 @@ internal fun SavedStateHandle.afterAStop(): SavedStateHandle {
             when (val value = get<Any>(key)) {
                 is Bundle -> kept.putBundle(key, value)
                 is String -> kept.putString(key, value)
+                is Int -> kept.putInt(key, value)
                 null -> Unit
                 else -> error("Android is given $value")
             }

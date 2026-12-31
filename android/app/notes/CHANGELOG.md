@@ -15,6 +15,10 @@ again with search. Its specification is
   row **Recovery key** then says "Could not be read now", and a tap on
   it opens the screen that says what to do. Before, the three sections
   were missing, and nothing said why.
+- If another app on your phone starts Notes and sends values along,
+  Notes now ignores them. Before, such an app could close Notes at its
+  start, or make it open a note. It could not read anything, and with
+  the app lock on, that note showed only after you unlocked Notes.
 
 ## 1.1.2 (2026-12-29)
 

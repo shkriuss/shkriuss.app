@@ -39,7 +39,7 @@ enum class TextProblem {
 /** The texts of a place and of an item, and what each may hold (docs/apps/shelf/spec.md, "The place dialog" and "The item form", rule 1). */
 enum class ShelfText(
     /** The most characters, in code points. */
-    private val most: Int,
+    val most: Int,
     /** True for a text of one line, in which line breaks and control characters become spaces. */
     private val isOneLine: Boolean,
     /** True for a name, which may not be empty. */

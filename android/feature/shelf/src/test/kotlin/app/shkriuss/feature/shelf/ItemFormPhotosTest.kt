@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.photos.CapturedPhoto
+import app.shkriuss.core.photos.FormPhoto
+import app.shkriuss.core.photos.FormPhotos
 import app.shkriuss.core.photos.Made
 import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.PhotoSource
@@ -56,16 +58,16 @@ class ItemFormPhotosTest {
     @After
     fun close() = parts.close()
 
-    private val ItemFormViewModel.photos: FormPhotosScreen get() = state.value.photos
+    private val ItemFormViewModel.photos: FormPhotos get() = state.value.photos
 
-    private fun ItemFormViewModel.awaitPhotos(isRight: (FormPhotosScreen) -> Boolean): FormPhotosScreen = state.await { isRight(it.photos) }.photos
+    private fun ItemFormViewModel.awaitPhotos(isRight: (FormPhotos) -> Boolean): FormPhotos = state.await { isRight(it.photos) }.photos
 
     /** Waits until [count] photos show, each with its state, and nothing is on the way. */
     private fun ItemFormViewModel.awaitShown(count: Int): List<FormPhoto> =
         awaitPhotos { shown -> !shown.isAdding && shown.photos.size == count && shown.photos.none { it.state == null } }.photos
 
     /** Waits until the form closed, and its photos left the screen, which follow a moment later: the next form must not be taken for it. */
-    private fun ItemFormViewModel.awaitClosed() = state.await { it.form == null && it.photos.photos.isEmpty() && it.photos.freePlaces == 0 }
+    private fun ItemFormViewModel.awaitClosed() = state.await { it.form == null && it.itsPhotos.opening == null }
 
     /** The form of a new item, open and ready for a photo. */
     private fun newItem(saved: SavedStateHandle = SavedStateHandle()): ItemFormViewModel = parts.form(saved).also {
@@ -393,6 +395,20 @@ class ItemFormPhotosTest {
         assertEquals(2, database.photos().all().size)
     }
 
+    /** It would go with the form, and nobody would hear of it. */
+    @Test
+    fun aFormWithAPhotoOnTheWayAsksBeforeItCloses() {
+        val pause = pauseTheMaking()
+        val form = newItem()
+        form.pick(*pickedPhotos(1))
+        pause.awaitStart()
+        form.dismiss()
+        assertEquals(true, form.state.value.form?.asksDiscard)
+        form.keepEditing()
+        pause.end()
+        form.awaitShown(1)
+    }
+
     @Test
     fun whileSaveWritesItsPhotosStayAsTheyAre() {
         val form = newItem()
@@ -518,15 +534,6 @@ class ItemFormPhotosTest {
         form.save()
         form.awaitClosed()
         assertEquals(listOf(other.id), database.photos().all().map { it.record.id })
-    }
-
-    /** The item is read again between the write of a Save and the end of the form. */
-    @Test
-    fun aNewPhotoThatIsStoredAlreadyShowsOnce() {
-        val stored = listOf(Photo(idNumber(1), 10), Photo(idNumber(2), 20))
-        val photos = PhotosOfForm(opening = 1, stored = stored, new = listOf(NewFile(idNumber(2), 20, wrappedKey = byteArrayOf(1))))
-        assertEquals(stored, photos.shown)
-        assertEquals(2, photos.freePlaces)
     }
 
     @Test
@@ -686,23 +693,6 @@ class ItemFormPhotosTest {
         form.awaitPhotos { it.viewed == null }
     }
 
-    /** What closes the view of a photo that goes can hear of the tap before it hears of the photos. */
-    @Test
-    fun aPhotoTappedRightAfterItsFormOpenedStaysOpen() {
-        val held = HeldWork()
-        val photos = MutableStateFlow(PhotosOfForm())
-        val views = PhotoViews(repository, photos, parts.reader, snackbars, parts.isUsable, parts.scope, held)
-        parts.scope.launch(held) { views.closeViewOfGone() }
-        held.hold()
-        photos.value = PhotosOfForm(opening = 1, stored = listOf(Photo(idNumber(1), 5)))
-        views.view(idNumber(1))
-        held.release(newestFirst = true)
-        assertEquals(1, views.viewedNumber())
-        photos.value = PhotosOfForm(opening = 1, stored = emptyList())
-        photos.value = PhotosOfForm(opening = 1, stored = listOf(Photo(idNumber(1), 5)))
-        assertNull("It went, and does not come back into the view", views.viewedNumber())
-    }
-
     @Test
     fun aPhotoThatSyncBringsBackDoesNotComeBackIntoTheView() {
         val form = edit(itemWithPhotos(1))
@@ -853,7 +843,7 @@ class ItemFormPhotosTest {
         }
         form.awaitClosed()
         val back = parts.form(kept)
-        eventually { kept.keys().isEmpty() }
+        eventually { kept.keepsNoForm() }
         stays { back.state.value.form == null }
         assertEquals(2, shelf.find(id)?.photos?.size)
     }

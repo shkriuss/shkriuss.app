@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
@@ -25,29 +26,55 @@ import app.shkriuss.feature.repairs.RepairsHost
 import app.shkriuss.feature.repairs.RepairsReminders
 import app.shkriuss.feature.repairs.RepairsServices
 import app.shkriuss.feature.repairs.data.RepairsDatabase
+import java.io.FileInputStream
+import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.map
 import org.robolectric.Shadows.shadowOf
+
+/** The day the tests start on: Thursday 24 December 2026, as in the specification's examples. */
+val TODAY: LocalDate = LocalDate.of(2026, 12, 24)
 
 /**
  * What `RepairsApp` holds besides its app lock, made as it makes them, but on
  * a database in memory and on [clock]. The thread of the alarms does its work
  * at once.
  */
-class RepairsForTests<T>(app: T) where T : Application, T : SecurityHost {
-    /** The phone's clock. It stands still until a test moves it. */
-    val clock: TestClock = TestClock()
+class RepairsForTests<T>(
+    app: T,
+    /** What the database does goes through this. A test can close it, and can wait for it. */
+    val databaseWork: DatabaseGate = DatabaseGate(),
+    /** The same for what the services do, such as a photo that is decoded. */
+    val work: DatabaseGate = DatabaseGate(),
+    /** The records. */
+    val database: RepairsDatabase = inMemoryTestDatabaseBuilder<RepairsDatabase>(app)
+        .setQueryCoroutineContext(databaseWork)
+        .addCallback(SecureDelete)
+        .build(),
+    /** The file of [database], when the test keeps one, and of the question about a damaged file. */
+    databaseFile: DatabaseWithFiles = RepairsDatabase.file(app),
+) where T : Application, T : SecurityHost {
+    /** The phone's clock: noon in UTC on [TODAY]. It stands still until a test moves it. */
+    val clock: TestClock = TestClock(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli())
+
+    /** True while the storage fails each photo that is read to show it. */
+    @Volatile var photosCannotBeRead: Boolean = false
 
     /** Everything of Repairs. */
     val services: RepairsServices = RepairsServices(
         context = app,
-        databaseFile = RepairsDatabase.file(app),
-        database = inMemoryTestDatabaseBuilder<RepairsDatabase>(app).addCallback(SecureDelete).build(),
+        databaseFile = databaseFile,
+        database = database,
         clock = clock,
         ids = TestIdSource(),
         crypto = app.crypto,
         gateIsOpen = app.appLock.gate.map { it == AppGate.OPEN },
         open = Intent(app, RepairsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         notify = { notify },
+        work = work,
+        zone = { ZoneOffset.UTC },
+        openStream = { file -> if (photosCannotBeRead) throw IOException("The storage of the test fails") else FileInputStream(file) },
     )
 
     /** The alarms and the notifications. */

@@ -7,9 +7,10 @@ and its notice.
   and Sync: everything that ships in the release APK of Water `1.1.1`,
   of Reminders `1.1.1`, of Tasks `1.1.1`, of Notes `1.1.2`, of Budget
   `1.1.2`, of Meals `1.0.1` and of Sync `1.1.1`, and the screen that
-  shows it in each app. Calendar and Trades have no release yet; their
-  lists are complete for the release APKs that the repository builds.
+  shows it in each app. Trades has no release yet; its list is complete
+  for the release APK that the repository builds.
   [How to check again](#how-to-check-again) says how to keep it right.
+  Calendar has no release yet either; its list is complete in the same way.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
 
@@ -144,9 +145,11 @@ Water's does.
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of
-Reminders, of Tasks, of Notes, of Budget, of Meals, of Calendar, of
-Trades and of Sync, and R8 removes all of them, because nothing in these
-apps uses them. No class of theirs is named in the APK's dex files. They are not in the app's list.
+Reminders, of Tasks, of Notes, of Budget, of Meals, of Trades and of
+Sync, and R8 removes all of them, because
+nothing in these apps uses them. No class of theirs is
+named in the APK's dex files. They are not in the app's list. The same
+is true of Calendar.
 
 | Library | Version | Licence | Who brings it |
 |---|---|---|---|
@@ -200,9 +203,10 @@ source. Each app's `LicencesTest` checks the SHA-256.
 - The notice of each part is a file of its own in the same folder,
   `water_notice_<part>.txt`, `reminders_notice_<part>.txt`,
   `tasks_notice_<part>.txt`, `notes_notice_<part>.txt`,
+  `calendar_notice_<part>.txt`,
   `budget_notice_<part>.txt`, `meals_notice_<part>.txt`,
-  `calendar_notice_<part>.txt`, `trades_notice_<part>.txt` and
-  `sync_notice_<part>.txt`. They differ only in the app they name. It says whose the part is, with the copyright
+  `trades_notice_<part>.txt` and `sync_notice_<part>.txt`. They differ
+  only in the app they name. It says whose the part is, with the copyright
   lines read at the source, and where the source is. The notices are
   written for this project; only the copyright lines and Kotlin's
   `NOTICE` lines are quoted.
@@ -320,9 +324,9 @@ not a library.
   Both files are packed into the app together. The Licences screen of
   each app shows a copy of it, `water_licence_bip39.txt`,
   `reminders_licence_bip39.txt`, `tasks_licence_bip39.txt`,
+  `calendar_licence_bip39.txt`,
   `notes_licence_bip39.txt`, `budget_licence_bip39.txt`,
-  `meals_licence_bip39.txt`, `calendar_licence_bip39.txt`,
-  `trades_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
+  `meals_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
   the same.
 
 ## Tink for Java
@@ -361,9 +365,10 @@ keysets. It is not a separate dependency.
 them as they come
 ([crypto-design.md](../security/crypto-design.md#the-library)). None of
 the four jars holds a licence text or a notice file. Three of them are
-not in the APK of Water, Reminders, Tasks, Notes, Budget, Meals,
-Calendar, Trades or Sync; the fourth, AndroidX
+not in the APK of Water, Reminders, Tasks, Notes, Budget, Meals, Trades
+or Sync; the fourth, AndroidX
 Annotation, is one of the [AndroidX libraries](#androidx-libraries).
+The same is true of Calendar.
 
 ### Gson
 
@@ -445,9 +450,10 @@ In the cloud environment, with dependency verification on:
 
 1. `./gradlew :app:<app>:dependencies --configuration
    releaseRuntimeClasspath`, from `android/`, for `water`, `reminders`,
-   `tasks`, `notes`, `budget`, `meals`, `calendar`, `trades` and `sync`.
-   Each lists 110 modules, the same for all nine. They are the 14
-   projects of the two tables above.
+   `tasks`, `notes`, `budget`, `meals`, `trades` and `sync`. Each lists
+   110 modules, the same for all eight. They are
+   the 14 projects of the two tables above.
+   `calendar` lists the same 110.
 2. `./gradlew :app:<app>:assembleRelease`. Then the APK,
    `app/<app>/build/outputs/apk/release/`, is read as a zip file:
    - the class names in its dex files, by package. The seven libraries of
@@ -473,9 +479,10 @@ page names the version that was checked
    [What ships in Water](#what-ships-in-water) covers.
 3. Change this page, `Licences` in `android/feature/water`, in
    `android/feature/reminders`, in `android/feature/tasks`, in
+   `android/feature/calendar`, in
    `android/feature/notes`, in `android/feature/budget`, in
-   `android/feature/meals`, in `android/feature/calendar`, in
-   `android/feature/trades` and in `android/feature/sync`, and the files
+   `android/feature/meals`, in `android/feature/trades` and in
+   `android/feature/sync`, and the files
    in their `res/raw`, together. Each `LicencesTest` then needs the new
    part, with the name and the SHA-256 of its licence.
 

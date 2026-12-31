@@ -200,8 +200,9 @@ When Android fires an alarm:
    Water, Reminders, Tasks, Calendar or Repairs does: a screen of the app
    that is open closes, so no second one opens on top of it. Reminders opens the form
    of the reminder with that id, Tasks the list and the form of the
-   task with that id, and Calendar the day and the sheet of the event
-   with that id. Then the sync runs as after any alarm, so the
+   task with that id, Calendar the day and the sheet of the event with
+   that id, and Repairs the thing and the form of the entry with that id.
+   Then the sync runs as after any alarm, so the
    next reminder is set. This is the owner's
    decision, for every app ([Open](#open), item 6). Without it, the
    failure would stop the app's process in the background, and the next
@@ -522,10 +523,9 @@ one:
 | `answered()` | Calls `notify.permissionAnswered()` and reads the state again. From then on `ask()` opens nothing. |
 | `settingsIntent()` | The page of Android's settings for that channel. |
 
-Water, Reminders, Tasks and Calendar use it, and so does the logic of
-Repairs, whose screens are to come. When the app asks, its dialog, and the
-line for each state, with their words, are the app's. `core/notify` has no
-screen. Water's is the first: a dialog that explains, then Android's
+Water, Reminders, Tasks, Calendar and Repairs use it. When the app asks,
+its dialog, and the line for each state, with their words, are the app's.
+`core/notify` has no screen. Water's is the first: a dialog that explains, then Android's
 question, and a line on Today and in Settings for each state
 ([spec.md](../apps/water/spec.md#asking-for-notifications)).
 

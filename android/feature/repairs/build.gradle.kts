@@ -34,14 +34,16 @@ dependencies {
     // The photos: their encrypted streams and keys, the camera, the photo
     // picker and the stored photo (docs/apps/repairs/spec.md, "Photos").
     implementation(project(":core:photos"))
-    // deleteUnneededFileKeys: the file keys that were kept for a damaged
-    // database go at a start.
+    // The words of the damaged file, for the question in place of the
+    // screens, and its section in Settings. And deleteUnneededFileKeys: the
+    // file keys that were kept for a damaged database go at a start.
     implementation(project(":core:security"))
     // The seven sync_ tables of repairs.db, there from the first version
     // (ADR 0044).
     implementation(project(":core:sync-client"))
     // SavedStateHandle, in which Android keeps an open form and the open
-    // thing.
+    // thing, BackHandler, for Back from Next and Settings to Things, and the
+    // launchers of the camera, the pickers and Android's question.
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))

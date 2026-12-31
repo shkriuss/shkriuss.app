@@ -98,13 +98,14 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
-  its rules, its lists and search, and its ViewModels. Its photos are on
-  `core/photos`. See [apps/shelf/spec.md](../apps/shelf/spec.md).
+  its rules, its lists and search, its ViewModels, and its screens, in the
+  package `ui`. Its photos are on `core/photos`. See
+  [apps/shelf/spec.md](../apps/shelf/spec.md).
 - `android/feature/repairs/`: the data and logic of Repairs: its
   database, with the committed schemas in `schemas/`, the records of its
-  photos, its rules, its lists and totals, its reminders, and its
-  ViewModels. Its money is on `core/money`, its photos are on
-  `core/photos`, its reminders on `core/notify`. See
+  photos, its rules, its lists and totals, its reminders, its ViewModels,
+  and its screens, in the package `ui`. Its money is on `core/money`, its
+  photos are on `core/photos`, its reminders on `core/notify`. See
   [apps/repairs/spec.md](../apps/repairs/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -1344,7 +1345,9 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet: a new note, saving and a refused save,
     a question over Settings that shows the note again when it is
     dismissed, search, Pin, Delete note and Undo, also after the phone
-    is turned,
+    is turned, an open note that comes back after a stop, what another
+    app sends along when it starts Notes, which opens nothing and does
+    not close Notes,
     the end of an Undo when the destination changes and when Notes
     leaves the screen, a message about a file that waits for an Undo,
     the headings of the sections, the formatting bar
@@ -1984,7 +1987,8 @@ second build must write the same mapping file, or the release stops. See
     or time, on a phone held sideways and under a long note, a meal
     saved with a clock far off, the date picker that takes the new day,
     also while it is open and after a stop, History with a day open in
-    place and Back,
+    place and Back, also after a stop, what another app sends along when
+    it starts Meals, which opens nothing and does not close Meals,
     **Take a photo** through the camera provider, also with a camera that
     crashed after it wrote the photo, one that gave none, and one on each
     of two screens of Meals, **Choose
@@ -2161,7 +2165,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 9 test classes with 243 tests: the schema,
+- `feature/shelf` has 11 test classes with 261 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -2177,17 +2181,56 @@ second build must write the same mapping file, or the release stops. See
   database cannot be read for a moment (`ShelfScreensTest`); the fields
   of the item form, with its Save, Delete and what Android keeps of it,
   each once with all work on the thread of the press and once on others
-  (`ItemFormViewModelTest`); and its photos, with the camera, also one of
+  (`ItemFormViewModelTest`); its photos, with the camera, also one of
   each of two forms, the picker, the limits, the photo view and **Save a
-  copy** (`ItemFormPhotosTest`). They use a database in memory, but for
-  `ShelfDatabaseTest`. Each waits for the state it expects.
-- `app/shelf` has six test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+  copy** (`ItemFormPhotosTest`); what the screens write and TalkBack
+  reads, also in German (`ShelfFormatTest`); and the words of each snackbar
+  and of a photo that cannot be opened (`ShelfMessagesTest`). They use a
+  database in memory, but for `ShelfDatabaseTest`. Each waits for the state
+  it expects.
+- `app/shelf` has eight test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Meals'. It also locks
+    the app over the form, new and to edit, its dialog "Place" and the
+    dialog of a new place over it, the question before a changed form
+    closes, the dialogs and the menu of a place, the photo view and its
+    menu, the progress dialog of **Save a copy**, held open by the test, a
+    snackbar on the sheet, and the questions about a damaged file.
+  - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `ShelfActivityTest`: the Undo of the snackbar ends when Shelf leaves
     the screen, and the deleted item is wiped, but a turn of the phone
     keeps it; the file keys may be used only while Shelf is on the
-    screen; and the phone's language is right when Shelf comes back.
+    screen; what another app sends along when it starts Shelf opens
+    nothing and does not close Shelf; and the phone's language is right
+    when Shelf comes back.
+  - `ShelfScreensTest`: what the screens do and what TalkBack hears, on a
+    phone and on a tablet: a new item and a changed one, the search, from its
+    first match, and Back, a photo in its row once its stream is here, Delete and **Delete
+    place** with **Undo**, the wipe when the snackbar goes by itself or
+    another destination opens, a new place, its rename and an open place in
+    place of the list or beside it, the dialog "Place" with a new place
+    and the chosen one in view among many, the words of wrong fields, to
+    which a refused Save scrolls, the question before a changed form
+    closes, **Take a photo** and **Choose photos**, a document that is no
+    photo, Save while a photo is made, the photo view with **Save a
+    copy**, the list that stays where it was behind it, and the line of
+    the photos in Settings. It checks the words of
+    an item, a place and a delete that the disk refuses, a form swiped
+    away while its Save still writes, a form on a phone that is turned, a
+    form and an open place that come back after Android stopped Shelf, the
+    dialog "Place" that comes back with its form and over no other, the
+    words about its new photos, a form closed after a turn that does not
+    come back, and a form that opens while **Undo** shows and has it on its
+    sheet. When an item or a place is deleted elsewhere, its form or its
+    question goes. It also checks that the keyboard is asked not to learn
+    any field.
+  - `ShelfScreenshotTest`: every screen, sheet, dialog and menu in the
+    four standard configurations, also with nothing yet, when the database
+    cannot be read or refuses a save, with every wrong field, with a photo
+    not on this phone, being made, not read or not kept after a stop, with
+    the snackbars on the screen and on the sheet, and with the questions
+    about a damaged, a lost and an empty file. Each screen and form is
+    captured to its end. An image waits until the database and the
+    services are idle, so each photo is decoded.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
     Shelf's manifest and app class connect it: it opens a capture file
     only while Shelf waits for its camera, only to write or to read and
@@ -2203,9 +2246,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-  - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
-    that Shelf shows until its screens come.
-- `feature/repairs` has 15 test classes with 486 tests: the schema,
+- `feature/repairs` has 17 test classes with 518 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2233,17 +2274,30 @@ second build must write the same mapping file, or the release stops. See
   reminders on Android's alarms and notifications, from every write to
   every press, with a stop between any two of their steps
   (`RepairsRemindersTest`); and the line about notifications, the question
-  for them and a tap on one (`RemindersViewModelTest`). The tests use a
+  for them and a tap on one (`RemindersViewModelTest`). For the screens:
+  what they write and TalkBack reads, also with the marks of another
+  region and in languages with another calendar (`RepairsFormatTest`), and
+  the words of each snackbar (`RepairsMessagesTest`). The tests use a
   database in memory, but for `RepairsDatabaseTest`. Each waits for the
   state it expects.
-- `app/repairs` has eight test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+- `app/repairs` has 12 test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, as Meals'. It also locks the app
+    over an open thing, Next, the thing dialog, new and to rename, a
+    thing's menu, the question of Delete thing, the form, new and to edit,
+    its dialog of things, its two date pickers, its time picker and its
+    currency dialog, the question before a changed form closes, the photo
+    view, its menu and the progress dialog of **Save a copy**, the
+    question for notifications, and the two questions about a damaged
+    file. A tap on a reminder while Repairs is locked opens the form after
+    the prompt, and nothing before it.
+  - `DamagedFileTest`, as in Meals, with the stream of a photo.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it; the file keys may be used only while Repairs is on the
-    screen; and the day and the phone's language are right when Repairs
-    comes back.
+    screen; the day and the phone's language are right when Repairs comes
+    back; what another app sends along when it starts Repairs opens
+    nothing and does not close Repairs; and what Android kept opens the
+    thing and the form.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
     Repairs' manifest and app class connect it: it opens a capture file
     only while Repairs waits for its camera, never to read alone, and no
@@ -2267,8 +2321,44 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, with its entry, and nothing else. With a damaged or
     lost database it deletes no photo, and after **Start empty** the
     photos go aside with the database.
-  - `RepairsPlaceholderScreenshotTest`: the screenshots of the one line
-    that Repairs shows until its screens come.
+  - `RepairsScreensTest`: what the screens do and what TalkBack hears, on
+    a phone and on a tablet: Things, a thing in place of the list or
+    beside it, with its total and its entries, Other, **New thing**,
+    **Rename** and **Delete thing** with **Undo**, the wipe when the
+    snackbar goes by itself or another destination opens, Next with what
+    is overdue, a new entry as it is typed, the words of wrong fields, to
+    which a refused Save scrolls, the question to discard changes, **Log
+    it**, the next one with its two pickers, **Remove**, and Settings. It
+    checks the words of a thing, an entry and a delete that the disk
+    refuses, a form swiped away while its Save still writes, an Undo that
+    stays in sight over a form that opens, a form and an open thing on a
+    phone that is turned and after Android stopped Repairs, also with a
+    date picker over the form, a form that was saved after a turn and does
+    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
+    its form or its question goes with it. It also checks that the
+    keyboard is asked not to learn any field.
+  - `RepairsPhotosTest`: the photos of the form: the camera through the
+    camera provider, also one that crashed after it wrote the photo and
+    one that gave none, the picker with the free places, a full entry, a
+    file that is no photo, a form that closes or is swiped down while a
+    photo is being made, one that comes back after a stop and says that
+    its new photos were not kept, the photo view with **Save a copy**, a
+    photo found damaged, one that cannot be read for a moment, and one
+    whose stream moves in while it shows. After the photo view the list
+    behind the form is where it was.
+  - `RepairsNotificationsTest`: a tap on a reminder, for an entry in a
+    thing, in Other and one that is gone, after a turn of the phone and
+    from the recent apps; the line about notifications for each state; and
+    the question after a save with a next one.
+  - `RepairsScreenshotTest`: the screenshots of every screen, sheet,
+    dialog and menu, and of the snackbar, on the screen and on the sheet,
+    also when the database cannot be read or refuses a Save, with every
+    wrong field, with a photo not on this phone, being made, not read or
+    not kept after a stop, with the line and the question about
+    notifications, and with the questions about a damaged, a lost and an
+    empty file. Each screen and form is captured to its end. The date
+    picker shows a month that is over, because Material's picker marks the
+    real today in the month it shows.
 
 ### Instrumented tests
 

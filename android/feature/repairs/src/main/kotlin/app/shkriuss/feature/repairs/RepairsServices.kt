@@ -11,6 +11,7 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
@@ -103,6 +104,9 @@ class RepairsServices(
 
     /** Reads the photos, and saves a copy of one. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
+
+    /** Decodes the photos for the screens, in memory only. */
+    val images: PhotoImages = PhotoImages(reader, work)
 
     /**
      * Moves the file keys to the recovery key once there is one. It runs at

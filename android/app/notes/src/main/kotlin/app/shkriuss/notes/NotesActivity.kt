@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.notes.notesServices
@@ -21,9 +24,20 @@ import app.shkriuss.feature.notes.ui.NotesScreens
  * starts to be added only then. When it leaves the screen, the open note
  * saves what is typed and the **Undo** of a snackbar ends. Turning the
  * phone is not leaving the screen.
+ *
+ * Any app can start it, and it reads nothing of the intent that did.
  */
 class NotesActivity : ComponentActivity() {
     private lateinit var models: NotesModels
+
+    /**
+     * What a ViewModel gets when it is made, without the extras of the
+     * intent. AndroidX puts them where a `SavedStateHandle` starts from, so
+     * another app could make Notes open a note, or close it with a value of
+     * the wrong kind.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).also { it[DEFAULT_ARGS_KEY] = Bundle() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
