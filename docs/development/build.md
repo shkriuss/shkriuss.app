@@ -2119,8 +2119,8 @@ second build must write the same mapping file, or the release stops. See
     form of a trade with only the currencies it can take, a time that has
     not come, Results with its years, and the settings currency. It
     checks the words of a trade, a delete and a currency that the disk
-    refuses, a form swiped away while its Save still writes, and a form
-    on a phone that is turned. When a trade or a buy is deleted
+    refuses, a form swiped away while its Save still writes, a form on a
+    phone that is turned, and that two quick presses open one form. When a trade or a buy is deleted
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,

@@ -128,7 +128,7 @@ fun ComposeTestRule.openNewTrade() {
 /** Presses **Add a buy or sell** in the open trade, and waits for its form. */
 fun ComposeTestRule.openNewFill() {
     tap(hasContentDescription(words(R.string.trades_add_fill)))
-    waitFor(field(words(R.string.trades_quantity)))
+    waitForWhatIsOpen()
 }
 
 /** Scrolls the open trade to the buy or sell that TalkBack reads as [start] and more, taps it, and waits for its form. */
@@ -137,7 +137,13 @@ fun ComposeTestRule.openFill(start: String) {
     // On a tablet the list of trades is before it.
     onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(rowMatcher(start))
     tap(rowMatcher(start))
+    waitForWhatIsOpen()
+}
+
+/** Waits for the form of a buy or sell with the line under **Quantity**, "Holds 10 now.", which comes a read of the database later than the form. */
+private fun ComposeTestRule.waitForWhatIsOpen() {
     waitFor(field(words(R.string.trades_quantity)))
+    waitForText(" now.", substring = true)
 }
 
 /** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */

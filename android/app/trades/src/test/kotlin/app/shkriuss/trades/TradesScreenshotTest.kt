@@ -24,6 +24,7 @@ import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
@@ -132,6 +133,9 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         compose.openTrade("AAPL")
         compose.waitForText(words(R.string.trades_fills))
         sql("ALTER TABLE fill RENAME COLUMN deletedAt TO gone", "UPDATE trade SET id = id")
+        // On a tablet the list says it too, and not in the same moment.
+        compose.waitForGone(rowMatcher("AAPL, "))
+        compose.waitForGone(hasText(words(R.string.trades_reason)))
         compose.waitForText(words(R.string.trades_could_not_open))
         compose.captureWholeScreen("TradeCouldNotOpen", config)
     }
@@ -162,7 +166,9 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         askToDelete("AAPL")
         compose.tap(R.string.trades_delete)
         compose.waitForText(words(R.string.trades_trade_deleted))
-        compose.waitUntilDrawn()
+        // The page of the trade goes, and its row too.
+        compose.waitFor(rowMatcher("TSLA, "))
+        compose.waitForGone(rowMatcher("AAPL, "))
         captureWindows("TradeDeleted")
     }
 
@@ -200,6 +206,7 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitFor(hasError(words(R.string.trades_asset_empty)))
         // The long reason would fill eight images, and its words stand under it.
         type(R.string.trades_reason, "")
+        compose.waitForGone(hasError("A reason has at most 2,000 characters."))
         compose.captureWholeWindows("NewTradeErrors", config, FORM)
     }
 
