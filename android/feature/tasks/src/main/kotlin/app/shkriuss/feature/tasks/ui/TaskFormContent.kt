@@ -72,7 +72,7 @@ import java.time.LocalDate
 internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: TasksFormat) {
     // When Android stops Tasks, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
     // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
-    key(model) {
+    key(model.id) {
         val screen by model.state.collectAsState()
         // The sheet slides down after it closes. Until then it shows what it showed.
         var shown by remember { mutableStateOf(screen) }

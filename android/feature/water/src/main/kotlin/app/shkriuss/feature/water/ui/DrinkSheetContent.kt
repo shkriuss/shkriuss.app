@@ -42,7 +42,7 @@ import java.time.LocalTime
 internal fun DrinkSheetHost(screen: DayScreen, model: DayViewModel, format: WaterFormat) {
     // When Android stops Water, the sheet goes, but Android keeps that its time picker was open. So what it keeps belongs to
     // this ViewModel, which goes with the sheet: the picker stays when the phone is turned, and never opens over a later sheet.
-    key(model) {
+    key(model.id) {
         val open = screen.sheet
         // The sheet slides down after it closes. Until then it shows what it showed.
         var shown by remember { mutableStateOf(open) }

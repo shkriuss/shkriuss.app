@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -156,6 +157,14 @@ class DayViewModel(
     private val fixedDay: LocalDate? = null,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
+    /**
+     * Drawn at random. What Android keeps of the time picker of the sheet belongs to
+     * this ID, and after Android stopped the app a new ViewModel has another
+     * one. The ViewModel itself can't take its place: on some phones its hash
+     * can be the same number again.
+     */
+    val id: UUID = UUID.randomUUID()
+
     /** The day the open Day shows. [show] moves it. */
     private val openedDay = MutableStateFlow(fixedDay ?: today.date.value)
 

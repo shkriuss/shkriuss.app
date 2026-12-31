@@ -64,7 +64,7 @@ internal fun EntryFormSheet(models: BudgetModels) {
     val model = models.form
     // When Android stops Budget, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
     // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
-    key(model) {
+    key(model.id) {
         val screen by model.state.collectAsState()
         // The sheet slides down after it closes. Until then it shows what it showed.
         var shown by remember { mutableStateOf(screen) }

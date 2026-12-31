@@ -8,6 +8,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -236,6 +237,14 @@ class TaskFormViewModel(
     private val work: CoroutineContext = EmptyCoroutineContext,
     private val onSaved: (Task) -> Unit = {},
 ) : ViewModel() {
+    /**
+     * Drawn at random. What Android keeps of the dialogs of the form belongs to
+     * this ID, and after Android stopped the app a new ViewModel has another
+     * one. The ViewModel itself can't take its place: on some phones its hash
+     * can be the same number again.
+     */
+    val id: UUID = UUID.randomUUID()
+
     private val form = MutableStateFlow<TaskForm?>(null)
     private val snackbar = MutableStateFlow<TasksSnackbar?>(null)
     private val opened = MutableStateFlow(0)
