@@ -21,6 +21,12 @@ specification is
   the next task you added or opened. The time picker still showed the
   time you had typed before. Now it goes with its form. Nothing was
   saved without your **Save**.
+- If you tapped a reminder while Tasks wrote a backup, the backup could
+  stop half way, and nothing said so. An older backup that you saved
+  over was then lost. Now Tasks finishes the backup and shows how it
+  ended, and the same for a restore.
+- If Tasks is closed before a backup or a restore is done, for example
+  because you swipe it away, it says so when you open it again.
 
 ## 1.1.1 (2026-12-30)
 

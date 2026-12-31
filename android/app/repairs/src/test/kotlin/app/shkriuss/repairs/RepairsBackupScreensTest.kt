@@ -30,9 +30,12 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.repairs.NextOne
 import app.shkriuss.feature.repairs.R
 import java.io.File
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -200,6 +203,36 @@ class RepairsBackupScreensTest {
         }
 
         compose.waitForText("The backup is written and checked. It holds 1 entry and 1 photo.")
+    }
+
+    /** A tap closes every screen of Repairs and starts it anew (`RepairsApp`). A new backup is written over an older one meanwhile. */
+    @Test
+    fun aTapOnAReminderWhileABackupIsWrittenCutsNothingAndTheNewScreenSaysHowItEnded() {
+        val id = seed { newEntry(newThing("Car"), next = NextOne(TODAY.plusDays(1), 9 * 60), photos = listOf(newPhoto())) }
+        writeABackup()
+        openSettings(ready = "Car")
+        val answers = CountDownLatch(1)
+        TestDocuments.onOpen = { mode -> if (mode == "wt") check(answers.await(60, TimeUnit.SECONDS)) { "The test never goes on" } }
+        try {
+            compose.makeABackup(scenario)
+            compose.waitForText(words(BackupR.string.backup_writing))
+            val device = NotifyTestDevice(ApplicationProvider.getApplicationContext())
+            testApp.test.clock.nowMillis = device.waitingAlarms().single()
+            device.fireTheAlarm()
+            val tap = checkNotNull(checkNotNull(device.shown(id)) { "No reminder shows" }.tap)
+
+            scenario.close()
+            scenario = ActivityScenario.launch(tap)
+
+            compose.waitForText(words(BackupR.string.backup_writing))
+        } finally {
+            answers.countDown()
+        }
+        compose.waitForText("The backup is written and checked. It holds 1 entry and 1 photo.")
+        compose.tap(BackupR.string.backup_ok)
+        compose.waitForText(words(R.string.repairs_edit_entry))
+        val file = TestDocuments.uri(BACKUP_NAME)
+        assertTrue("a whole backup", runBlocking { testApp.repairs.backups.look(file) {} } is BackupStep.Question)
     }
 
     @Test

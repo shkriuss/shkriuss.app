@@ -281,10 +281,13 @@ many minutes.
      the last may be cut short. The app says so at the next start, in the
      same way;
    - a backup was not made. The unfinished file has no End and is never
-     taken for a backup;
+     taken for a backup. The app says at the next start that the backup
+     was not finished, or, after a stop while it was checked, that it is
+     not checked ([Work that goes on](backup-format.md#work-that-goes-on));
    - a restore changed nothing, or all records are there and the next
      restore of the same backup brings the files that are missing
-     ([backup-format.md](backup-format.md#changing-the-app)).
+     ([backup-format.md](backup-format.md#changing-the-app)). The app
+     says at the next start that the restore was not finished.
 4. Every such work can be stopped by the user, but for the last step of
    a restore, once it writes.
 5. A backup or a restore starts only when no file is being added or saved

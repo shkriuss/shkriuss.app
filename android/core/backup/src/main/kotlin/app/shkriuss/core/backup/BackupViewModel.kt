@@ -6,10 +6,13 @@ import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.security.RecoveryKeyNeed
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /** A screen of Android or of `core/security` that the screen must open once, after the recovery key is there. */
@@ -45,9 +48,12 @@ data class BackupScreen(
  * asks the screen to open what the user started, through
  * [BackupScreen.open].
  *
- * The work runs in the ViewModel's scope, so it goes on when the app leaves
- * the screen. Only the look at the files of an app that stores some may
- * wait then ([BackupFiles.Stored.lookAtFiles]).
+ * The work belongs to the app, not to this ViewModel: [backups] runs one
+ * backup or restore at a time ([RunningBackup]). So it goes on when the app
+ * leaves the screen, and also when Android ends the screen for good, as
+ * when the user taps a reminder. The next screen then shows the same
+ * dialog. Only the look at the files of an app that stores some may wait
+ * until the app is back ([BackupFiles.Stored.lookAtFiles]).
  *
  * [readKeys] is the app's: it reads the keys again for what Settings shows
  * about them, as each time the app's screen starts, and first ends a
@@ -56,20 +62,18 @@ data class BackupScreen(
  * pending, no backup is made. So it returns only once the read has ended,
  * and never just starts one: the next screen opens when it returns. Keys
  * that cannot be read now must not stop it: it returns, and leaves what
- * Settings shows.
+ * Settings shows. It runs in the ViewModel's scope, in [work].
  */
 class BackupViewModel(
     private val backups: BackupRunner,
     private val readKeys: suspend () -> Unit,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
-    private val screen = MutableStateFlow(BackupScreen())
+    private val running = backups.running
+    private val open = MutableStateFlow<BackupOpen?>(null)
 
-    /** The one state of the dialogs and of the screen to open. */
-    val state: StateFlow<BackupScreen> = screen.asStateFlow()
-
-    /** The file picked for a restore, between the question and the restore. It is never shown. */
-    private var picked: Uri? = null
+    /** The one state of the dialogs, which are the app's, and of the screen to open, which is this screen's. */
+    val state: StateFlow<BackupScreen> = ScreenState(running.step, open)
 
     /**
      * True from [goOn] until the screen has opened what it asked for
@@ -94,48 +98,39 @@ class BackupViewModel(
         goingOn = true
         viewModelScope.launch(work) {
             readKeys()
-            val next = when (need) {
+            open.value = when (need) {
                 RecoveryKeyNeed.BACKUP -> BackupOpen.NewDocument(backups.suggestedName())
                 RecoveryKeyNeed.RESTORE -> BackupOpen.Document
                 RecoveryKeyNeed.APP_LOCK -> BackupOpen.AppLock
                 RecoveryKeyNeed.SYNC -> return@launch
             }
-            screen.update { it.copy(open = next) }
         }
     }
 
     /** The screen has opened what [BackupScreen.open] asked for. A new [goOn] may follow. */
     fun opened() {
         goingOn = false
-        screen.update { it.copy(open = null) }
+        open.value = null
     }
 
     /**
      * The user picked the place [to] for a new backup, or left the picker
      * (null). The backup is written, and then the file is read again and
-     * checked. In an app that stores files, they are looked at first.
+     * checked. In an app that stores files, they are looked at first. While
+     * a dialog shows, nothing begins.
      */
     fun write(to: Uri?) {
-        if (to == null || screen.value.step != null) return
-        show(backups.firstStep)
-        viewModelScope.launch(work) {
-            show(backups.write(to, ::show))
-        }
+        if (to != null) running.write(to)
     }
 
     /**
      * The user picked the file [from] to restore, or left the picker
      * (null). The whole file is checked first. A good one gives the
-     * question "Restore this backup?".
+     * question "Restore this backup?". While a dialog shows, nothing
+     * begins.
      */
     fun look(from: Uri?) {
-        if (from == null || screen.value.step != null) return
-        show(BackupStep.Checking())
-        viewModelScope.launch(work) {
-            val found = backups.look(from, ::show)
-            picked = if (found is BackupStep.Question) from else null
-            show(found)
-        }
+        if (from != null) running.look(from)
     }
 
     /**
@@ -143,27 +138,25 @@ class BackupViewModel(
      * still holds the backup the question shows. If it holds another one
      * by now, the question shows again, with what it holds now.
      */
-    fun restore() {
-        val from = picked ?: return
-        val question = screen.value.step as? BackupStep.Question ?: return
-        picked = null
-        show(BackupStep.Restoring())
-        viewModelScope.launch(work) {
-            val ended = backups.restore(from, question, ::show)
-            if (ended is BackupStep.Question) picked = from
-            show(ended)
-        }
-    }
+    fun restore() = running.restore()
 
     /** **OK** in a dialog that ended, or **Cancel** at the question: the dialog closes. Nothing else changes. */
-    fun close() {
-        if (screen.value.step is BackupStep.Working) return
-        picked = null
-        show(null)
-    }
+    fun close() = running.close()
+}
 
-    /** Shows [step]. One that equals the step that shows, such as the same percent again, changes nothing. */
-    private fun show(step: BackupStep?) {
-        screen.update { it.copy(step = step) }
+/**
+ * [step] of the app and [open] of one screen as the one state of that
+ * screen. A flow that copies them would be a moment late: right after a tap
+ * the state would still be the one before it.
+ */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private class ScreenState(private val step: StateFlow<BackupStep?>, private val open: StateFlow<BackupOpen?>) : StateFlow<BackupScreen> {
+    override val value: BackupScreen get() = BackupScreen(step.value, open.value)
+
+    override val replayCache: List<BackupScreen> get() = listOf(value)
+
+    override suspend fun collect(collector: FlowCollector<BackupScreen>): Nothing {
+        combine(step, open, ::BackupScreen).distinctUntilChanged().collect(collector)
+        awaitCancellation()
     }
 }

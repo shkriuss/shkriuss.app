@@ -19,6 +19,9 @@ month against the limits you plan. Its specification is
   of the entry form was open, it opened by itself over the next entry
   you added or opened. Now it goes with its form. Nothing was saved
   without your **Save**.
+- If Budget is closed before a backup or a restore is done, for example
+  because you swipe it away, it says so when you open it again. Before,
+  nothing said so.
 
 ## 1.1.2 (2026-12-29)
 
