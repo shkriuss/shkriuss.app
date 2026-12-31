@@ -20,7 +20,9 @@ Not released yet.
 - **Results** has a card for each currency of the shown year, with its
   result, how many trades won, lost and were even, and the fees, and under
   them a row for each month.
-- **Settings** has the currency that new trades start in, and the version.
+- **Settings** has the currency that new trades start in, the version, and
+  **Licences**: the parts made by others that Trades contains, each with
+  its notice and its licence.
 - A trade can change its currency only to one with as many decimal places,
   so that its fees stay right. The currency dialog then shows only those,
   and says so.

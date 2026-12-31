@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -24,11 +25,11 @@ import app.shkriuss.feature.trades.R
  * "US dollar (USD)", with "New trades start in this currency." under it; a
  * tap opens the currency dialog, and the currency chosen there becomes the
  * settings currency. Then About, with [versionName], the version name of
- * the installed app, such as `1.0.0`. The [snackbar] says when a choice
- * could not be saved.
+ * the installed app, such as `1.0.0`, and Licences, which [onLicences]
+ * opens. The [snackbar] says when a choice could not be saved.
  */
 @Composable
-internal fun SettingsContent(models: TradesModels, versionName: String, snackbar: ShkSnackbarHostState?) {
+internal fun SettingsContent(models: TradesModels, versionName: String, snackbar: ShkSnackbarHostState?, onLicences: () -> Unit) {
     val setting by models.settings.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.trades_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, TradesDamagedFile)
@@ -42,6 +43,7 @@ internal fun SettingsContent(models: TradesModels, versionName: String, snackbar
         }
         ShkSectionHeader(stringResource(R.string.trades_section_about))
         ShkListItem(headline = stringResource(R.string.trades_version), supportingText = versionName)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
 }
 

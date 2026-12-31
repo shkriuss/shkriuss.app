@@ -829,7 +829,6 @@ class TradesScreensTest {
         compose.waitForIdle()
     }
 
-    /** The chip **Buy** or **Sell** of the open form. */
     /** Starts Trades, turns the phone between [open] and [close], and gives what Android keeps when it stops Trades after that. */
     private fun turnThenStop(open: () -> Unit, close: () -> Unit): Bundle {
         use24HourClock()
@@ -856,6 +855,7 @@ class TradesScreensTest {
         else -> emptyList()
     }
 
+    /** The chip **Buy** or **Sell** of the open form. */
     private fun chip(label: Int) = compose.onNode(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
 
     private fun chooseTheDay(day: String) {

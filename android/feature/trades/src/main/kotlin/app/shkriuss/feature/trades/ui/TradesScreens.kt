@@ -15,10 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.feature.trades.Licences
 import app.shkriuss.feature.trades.R
 import app.shkriuss.feature.trades.Side
 import app.shkriuss.feature.trades.TradesLimits
@@ -34,9 +36,9 @@ import app.shkriuss.feature.trades.Undo
  * - Each destination keeps its scroll position, and Trades its open trade,
  *   when the user switches between them. Changing the destination ends the
  *   **Undo** of a snackbar.
- * - Back from Results or Settings goes to Trades. A form, a dialog or a
- *   trade open in place of the list closes first. Back from the list
- *   leaves the app.
+ * - Back from Results or Settings goes to Trades. A form, a dialog, a
+ *   trade open in place of the list, or Licences closes first. Back from
+ *   the list leaves the app.
  * - The one snackbar of Trades shows on the screen in front, or on the
  *   sheet of an open form.
  * - The forms and the currency dialog are drawn once, after the
@@ -52,6 +54,7 @@ import app.shkriuss.feature.trades.Undo
 @Composable
 fun TradesScreens(models: TradesModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(TradesDestination.TRADES) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: TradesDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
@@ -59,7 +62,7 @@ fun TradesScreens(models: TradesModels, versionName: String) {
         }
     }
     LaunchedEffect(models) { models.closeDialogsWithTheirForms() }
-    // Back from Results or Settings goes to Trades. On Trades, an open trade has its own Back.
+    // Back from Results or Settings goes to Trades. An open trade and Licences each have a Back of their own.
     BackHandler(enabled = destination != TradesDestination.TRADES) { go(TradesDestination.TRADES) }
     val snackbar = rememberShkSnackbarHostState()
     TradesSnackbar(models.snackbars, snackbar)
@@ -70,16 +73,25 @@ fun TradesScreens(models: TradesModels, versionName: String) {
         selectedIndex = destination.ordinal,
         onSelect = { go(TradesDestination.entries[it]) },
     ) {
-        saved.SaveableStateProvider(destination.name) {
+        val licences = destination == TradesDestination.SETTINGS && licencesOpen
+        // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+        saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
             when (destination) {
                 TradesDestination.TRADES -> TradesContent(models, place.onScreen)
                 TradesDestination.RESULTS -> ResultsContent(models.results, place.onScreen)
-                TradesDestination.SETTINGS -> SettingsContent(models, versionName, place.onScreen)
+                TradesDestination.SETTINGS -> if (licences) {
+                    ShkLicencesScreen(stringResource(R.string.trades_app_name), Licences.parts, onBack = { licencesOpen = false })
+                } else {
+                    SettingsContent(models, versionName, place.onScreen, onLicences = { licencesOpen = true })
+                }
             }
         }
     }
     TradeForms(models, place)
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 /** The three destinations of Trades, in the order the navigation shows them. */
 private enum class TradesDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {

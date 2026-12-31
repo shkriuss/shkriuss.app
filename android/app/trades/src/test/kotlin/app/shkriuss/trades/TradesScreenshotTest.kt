@@ -371,6 +371,21 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun licences() {
+        openLicences()
+        compose.captureWholeScreen("Licences", config, LIST)
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        openLicences()
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+        compose.captureWholeScreen("LicenceNotice", config)
+    }
+
+    @Test
     fun settingsWhenTheDatabaseCannotBeRead() {
         start()
         sql("ALTER TABLE settings RENAME COLUMN deletedAt TO gone", "ALTER TABLE trade RENAME COLUMN deletedAt TO gone")
@@ -491,8 +506,12 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
 
     private fun openSettings() {
         start()
-        compose.destination(R.string.trades_settings)
-        compose.waitFor(rowMatcher("${words(R.string.trades_currency)}, "))
+        compose.openSettings()
+    }
+
+    private fun openLicences() {
+        start()
+        compose.openLicences()
     }
 
     /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */

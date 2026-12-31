@@ -21,8 +21,8 @@ Decisions:
 Code:
 
 - `android/feature/trades`: the data, the logic and the screens. The
-  recovery key and the app lock in Settings, Licences, backup and restore,
-  and sync are not built yet.
+  recovery key and the app lock in Settings, backup and restore, and sync
+  are not built yet.
 - `android/app/trades`: the app, which shows the screens.
 - What changed:
   [CHANGELOG.md](../../../android/app/trades/CHANGELOG.md).
