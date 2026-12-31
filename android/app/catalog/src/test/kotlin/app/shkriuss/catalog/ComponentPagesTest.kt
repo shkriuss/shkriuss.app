@@ -30,6 +30,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -49,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -506,6 +508,23 @@ class ComponentPagesTest {
         day("Thursday, March 12, 3 events").performScrollTo().assert(selected)
         day("Tuesday, March 3, public holiday").performScrollTo().assert(silent).performClick().assert(selected)
         day("Thursday, March 12, 3 events").assert(silent)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun monthGridsStayInsideAMediumWindow() {
+        open(CatalogPage.MonthGrids)
+        val aDay = SemanticsMatcher("is a day") { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { "day, " in it }
+        }
+        val days = compose.onAllNodes(aDay and hasClickAction()).fetchSemanticsNodes()
+        val window = compose.onRoot().fetchSemanticsNode().size.width
+
+        assertTrue("Only ${days.size} days", days.size >= 3 * 28)
+        days.forEach { day ->
+            val right = day.positionInRoot.x + day.size.width
+            assertTrue("${day.config[SemanticsProperties.ContentDescription]} ends at $right of $window", right <= window)
+        }
     }
 
     @Test

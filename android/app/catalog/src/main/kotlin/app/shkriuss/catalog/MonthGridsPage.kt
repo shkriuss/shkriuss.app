@@ -41,7 +41,8 @@ fun MonthGridsPage(modifier: Modifier = Modifier) {
                 },
                 ComponentState(R.string.state_try_month) { MonthToTry() },
             ),
-            wideColumns = 2,
+            // A grid needs more room than half of a medium window has.
+            wideColumns = 1,
         )
     }
 }

@@ -98,10 +98,17 @@ class ShkMarkTest(private val fontScale: Float) {
     @Test
     fun aRowThatIsTurnedOffDimsItsMark() {
         compose.setContent {
-            ShkTheme(darkTheme = false) { ShkListItem(headline = NAME, onClick = {}, enabled = false, mark = ShkMark.Blue) }
+            ShkTheme(darkTheme = false) {
+                Column {
+                    ShkListItem(headline = NAME, onClick = {}, enabled = false, mark = ShkMark.Blue)
+                    ShkRadioButton(text = OTHER, selected = false, onClick = {}, enabled = false, mark = ShkMark.Blue)
+                }
+            }
         }
-        val row = compose.onNode(hasText(NAME)).fetchSemanticsNode()
-        assertNull("The mark is at full strength", compose.drawnIn(row.boundsInRoot).boxOf(LightShkColors.markBlue))
+        listOf(NAME, OTHER).forEach { name ->
+            val row = compose.onNode(hasText(name)).fetchSemanticsNode()
+            assertNull("The mark of $name is at full strength", compose.drawnIn(row.boundsInRoot).boxOf(LightShkColors.markBlue))
+        }
     }
 
     @Test
