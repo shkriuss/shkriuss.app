@@ -168,6 +168,8 @@
     <string name="trades_currency_help">New trades start in this currency.</string>
     <string name="trades_section_about">About</string>
     <string name="trades_version">Version</string>
+    <!-- The app's name on the Licences screen of core/design. -->
+    <string name="trades_app_name">Trades</string>
 
     <!-- The snackbars. -->
     <string name="trades_trade_deleted">Trade deleted</string>

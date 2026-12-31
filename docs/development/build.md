@@ -2070,7 +2070,7 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
-- `feature/trades` has 13 test classes with 195 tests: the schema,
+- `feature/trades` has 14 test classes with 196 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every
@@ -2087,18 +2087,19 @@ second build must write the same mapping file, or the release stops. See
   (`FillFormViewModelTest`), and the two forms of a trade
   (`TradeFormsTest`); the list, an open trade, Results and Settings, also
   while the database cannot be read for a moment (`TradesScreensTest`);
-  and what the screens write and TalkBack reads, also with the marks of
-  another region and in languages with another calendar
-  (`TradesFormatTest`), and the words under each wrong field
-  (`FormWordsTest`). They use a database in memory, but for
+  the licences (`LicencesTest`); and what the screens write and TalkBack
+  reads, also with the marks of another region and in languages with
+  another calendar (`TradesFormatTest`), and the words under each wrong
+  field (`FormWordsTest`). They use a database in memory, but for
   `TradesDatabaseTest`. Each waits for the state it expects.
-- `app/trades` has seven test classes:
+- `app/trades` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Budget's. It also locks the
     app over the form of a new trade, its date and time pickers and its
     currency dialog, the question to discard changes, a trade's menu, the
     question of Delete trade, the form of a trade and its currency
     dialog, the form of a buy or sell, new and to edit, the currency
-    dialog of Settings, and the two questions about a damaged file.
+    dialog of Settings, Licences with the notice of a part, and the two
+    questions about a damaged file.
   - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `TradesActivityTest`: the Undo of the snackbar ends when Trades leaves
     the screen, and the deleted trade is wiped, but a turn of the phone
@@ -2129,11 +2130,15 @@ second build must write the same mapping file, or the release stops. See
     two quick presses open one form. When a trade or a buy is deleted
     elsewhere, its form goes with its date picker or currency dialog. It
     also checks that the keyboard is asked not to learn any field.
+  - `TradesSettingsTest`: Licences lists every part, a tap shows its
+    notice and its licence, the notice of AndroidX names Trades, an open
+    notice stays when the phone is turned, and Back closes the notice,
+    then Licences, then Settings.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar of a delete on the screen and on
     the sheet of a form, also when the database cannot be read or refuses
-    a Save, with every wrong field, and with the questions about a
-    damaged, a lost and an empty file.
+    a Save, with every wrong field, with the questions about a damaged, a
+    lost and an empty file, and with the Licences list and a notice.
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.

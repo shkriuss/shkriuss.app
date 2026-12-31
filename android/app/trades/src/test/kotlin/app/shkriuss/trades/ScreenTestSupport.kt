@@ -158,3 +158,16 @@ fun ComposeTestRule.swipeTheSheetDown() {
 fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
 }
+
+/** Opens Settings, and waits until it shows the currency, which comes once the database was read. */
+fun ComposeTestRule.openSettings() {
+    destination(R.string.trades_settings)
+    waitFor(rowMatcher("${words(R.string.trades_currency)}, "))
+}
+
+/** Opens Licences from Settings. */
+fun ComposeTestRule.openLicences() {
+    openSettings()
+    tap(DesignR.string.shk_licences)
+    waitForText(words(DesignR.string.shk_licences_intro, "Trades"))
+}
