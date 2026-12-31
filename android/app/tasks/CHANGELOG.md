@@ -11,6 +11,11 @@ specification is
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Tasks closed each time you opened it, and a reminder came without the
   title of its task. Now both work.
+- If the phone's storage fails and Tasks cannot read its keys,
+  **Settings** still shows **Backup**, **Sync** and **Security**. The
+  row **Recovery key** then says "Could not be read now", and a tap on
+  it opens the screen that says what to do. Before, the three sections
+  were missing, and nothing said why.
 
 ## 1.1.1 (2026-12-30)
 

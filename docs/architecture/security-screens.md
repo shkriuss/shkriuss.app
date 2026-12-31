@@ -160,14 +160,14 @@ The parts are in `SettingsKeys.kt` and `SecuritySectionContent.kt`:
    - An app that stores files gives its own move, which ends only once
      every file key is sealed with the new key.
 3. The app says what shows while its keys cannot be read
-   (`UnreadKeys`). The apps differ:
-   - `KEEP_WHAT_SHOWED`, in Water, Reminders, Tasks, Notes and Budget:
-     both rows keep what they showed. Until the keys were read once,
-     Settings leaves out Backup, Sync and Security.
-   - `SAY_SO`, in Meals: the row "Recovery key" keeps what it showed, or
-     says "Could not be read now" if it showed nothing yet. The row "App
-     lock" is read all the same. A move of the file keys that cannot go on
-     now changes neither row.
+   (`UnreadKeys`):
+   - `SAY_SO`, in every app: the row "Recovery key" keeps what it showed,
+     or says "Could not be read now" if it showed nothing yet. The row
+     "App lock" is read all the same. A move of the file keys that cannot
+     go on now changes neither row.
+   - `KEEP_WHAT_SHOWED`, in no app: both rows keep what they showed. Until
+     the keys were read once, Settings leaves out Backup, Sync and
+     Security.
 4. `KeysViewModel` holds what was read last. The app calls `refresh`
    each time its screen starts. `BackupViewModel` waits for its `read`
    before it goes on after the recovery key was first needed.

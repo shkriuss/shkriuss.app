@@ -425,9 +425,13 @@ otherwise below.
 
 | Item | Shows | Opens |
 |---|---|---|
-| Recovery key | "Not set up", "Setup not finished", or "Set up" | The security screen of `core/security` (`SecurityScreens.securityIntent`), always |
+| Recovery key | "Not set up", "Setup not finished", "Set up" or "Could not be read now" | The security screen of `core/security` (`SecurityScreens.securityIntent`), always |
 | App lock | "Off", "On" or "Needs repair" | The first-need dialog if there is no recovery key, otherwise the app lock screen (`SecurityScreens.appLockIntent`) |
 
+- While Water cannot read how the recovery key stands, as on a phone
+  whose storage fails, "Recovery key" keeps what it showed, or says
+  "Could not be read now" if it showed nothing yet. The security screen
+  says what to do. Everything else in Settings shows. Owner's decision.
 - "App lock" says "On" only while the app lock is on. After a reset,
   when the phone's screen lock was removed, it says "Off", as the notice
   of `core/security` does ("so the app lock is off"). Owner's decision.
@@ -468,9 +472,9 @@ switch "Remind me to drink" then stays as it was, and starts no
 
 Two more rules of the owner:
 
-- Nothing of the sections Backup and Security shows until the keys were
-  read once, so no row says "Not set up" for a moment in an app that has
-  its recovery key.
+- Nothing of the sections Backup and Security shows until Water has
+  looked at the keys once, so no row says "Not set up" for a moment in
+  an app that has its recovery key.
 - About: Version shows the version name of the installed app, such as
   `1.0.0`.
 
@@ -1136,6 +1140,8 @@ recovery key. Four things do:
 - In each column, "App lock" says "Needs repair" instead while Water
   cannot read whether the app lock is on and the phone has a screen
   lock ([Settings screen](#settings-screen)).
+- "Recovery key" can say "Could not be read now" instead
+  ([Settings screen](#settings-screen)). Backup then has no note.
 - "Make a backup" and "Restore a backup" stay enabled. They lead to the
   dialog below.
 - "Recovery key" always opens the security screen, where the key can
@@ -1699,6 +1705,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
 | The app lock that cannot be read | Settings says "Needs repair" in the row "App lock", as the app lock screen does, and not "Off" ([Settings screen](#settings-screen)). Reminders, Tasks and Notes show the same row. |
+| A recovery key that cannot be read | Settings says "Could not be read now" in the row "Recovery key", and leaves nothing out ([Settings screen](#settings-screen)). Reminders, Tasks, Notes, Budget and Meals show the same row. |
 | A change that cannot be saved | Nothing changes, and Water says so. A Save of a drink opens the sheet again with what was typed: "Could not save the drink. Try again." A quick amount, a delete or an Undo: "Could not change your drinks. Try again." A setting: "Could not save the setting. Try again." ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink), [Settings screen](#settings-screen)). |
 | A clock before 1970 or after 9999 | Today is held to the days Water keeps, 1 January 1970 to 31 December 9999, as Budget holds its dates. A drink or a goal is saved on that day, not refused ([Units](#units), point 12). When the clock stays wrong past its midnight, the drinks of 31 December 1969 count for its 1 January, which may then have no reminder: accepted, and the reminder rule does not change. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |

@@ -20,6 +20,7 @@ import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.giveTheAppARecoveryKey
 import app.shkriuss.core.testing.openedForResult
@@ -148,6 +149,24 @@ class TasksBackupScreensTest {
         compose.waitForText(securityWords(SecurityR.string.sec_first_need_finish_title))
         compose.tap(securityWords(SecurityR.string.sec_first_need_open_security))
         assertEquals(SecurityActivity::class.java.name, openedScreen())
+    }
+
+    /** Broken storage: Android cannot say whether Tasks has its recovery key. The row says so, and its screen says what to do. */
+    @Test
+    fun whileTheRecoveryKeyCannotBeReadItsRowSaysSoAndNothingIsLeftOut() {
+        keyFileCannotBeRead("record")
+        openSettings()
+
+        compose.onNode(hasContentDescription("Recovery key, Could not be read now") and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription("App lock, Off") and hasClickAction()).assertExists()
+        assertNotShown(words(BackupR.string.backup_note_no_key))
+        assertNotShown(words(BackupR.string.backup_note_unfinished))
+        compose.onNode(hasText(words(BackupR.string.backup_make_backup)) and hasClickAction()).assertExists()
+        compose.onNode(hasText(words(BackupR.string.backup_restore_backup)) and hasClickAction()).assertExists()
+        compose.waitForText(words(SyncR.string.appsync_switch))
+
+        compose.tap(SecurityR.string.sec_settings_recovery_key)
+        scenario.onActivity { assertEquals(SecurityActivity::class.java.name, shadowOf(it).nextStartedActivity.component?.className) }
     }
 
     @Test

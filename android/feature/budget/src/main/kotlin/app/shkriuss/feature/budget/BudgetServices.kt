@@ -93,7 +93,7 @@ class BudgetServices(
      * move of the file keys ends whenever they are read, because Budget
      * stores no files.
      */
-    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.KEEP_WHAT_SHOWED, moveFileKeys = { backups.finishPendingFileKeyMove() })
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { backups.finishPendingFileKeyMove() })
 
     /**
      * Sync in Budget: its state in the `sync_` tables of [database], its

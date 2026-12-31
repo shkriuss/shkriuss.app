@@ -733,6 +733,15 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
     }
 
+    /** While Android cannot read the key file that says whether Tasks has its keys, the row says so, and every section shows. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        openSettings()
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, SETTINGS)
+    }
+
     /**
      * While nobody can tell whether the app lock is on, its row says
      * "Needs repair", as the app lock screen does. The first bytes of the

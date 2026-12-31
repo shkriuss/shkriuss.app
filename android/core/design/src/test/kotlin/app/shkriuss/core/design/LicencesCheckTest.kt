@@ -65,15 +65,60 @@ class LicencesCheckTest {
 
     @Test
     fun aNoticeThatDoesNotSayWhoseThePartIsOrWhereItComesFromFails() {
-        assertFails("The notice of beta does not say whose it is", alpha, samples.part("beta", notice = "Source: https://example.org"))
-        assertFails("The notice of beta does not say where it comes from", alpha, samples.part("beta", notice = "Copyright its author"))
+        assertFails("The notice of beta does not say whose it is", alpha, samples.part("beta", notice = "Part beta\nSource: https://example.org"))
+        assertFails("The notice of beta does not say where it comes from", alpha, samples.part("beta", notice = "Part beta\nCopyright its author"))
+    }
+
+    @Test
+    fun theNoticeOfAnotherPartFails() {
+        assertFails(
+            "The notice of beta is not its own: it begins with \"Part alpha\", not with its name \"Part beta\"",
+            alpha,
+            ShkLicensedPart(beta.id, beta.name, beta.licence, alpha.notice, beta.text),
+        )
+    }
+
+    @Test
+    fun aNoticeThatDoesNotBeginWithTheNameOfItsPartFails() {
+        listOf("", " Part beta", "The Part beta", "part beta", "Part", "Part  beta", "Part betas", "Part beta-2", "Part beta.two").forEach {
+            assertFails("The notice of beta is not its own: it begins with \"$it\"", alpha, samples.part("beta", notice = "$it\n$REST"))
+        }
+        // The name is there, but not in the first line.
+        assertFails("The notice of beta is not its own", alpha, samples.part("beta", notice = "${REST}Part beta\n"))
+    }
+
+    /** As in the notices of AndroidX, Compose and Protocol Buffers. */
+    @Test
+    fun aNoticeMaySayMoreThanTheNameBeforeACommaAndAtTheEnd() {
+        fun check(name: String, vararg lines: String) = lines.forEach { check(alpha, samples.part("beta", name = name, notice = "$it\r\n$REST")) }
+        check("Part of screens", "Part of screens", "Part of screens for phones", "Part of screens, also called views")
+        check("Part of keys, inside Tink", "Part of keys, inside Tink", "Part of keys for Java, inside Tink", "Part of keys, inside Tink for Java")
+        // The name is read as it is, and not as a pattern.
+        check("Part C++ (small)", "Part C++ (small)")
+    }
+
+    @Test
+    fun aNoticeWithoutWhatTheNameSaysAfterItsCommaFails() {
+        listOf("Part of keys", "Part of keys for Java", "Part of keys for Java inside Tink", "Part of keys for Java, inside Gson", "Part of keyset, inside Tink").forEach {
+            assertFails("The notice of beta is not its own", alpha, samples.part("beta", name = "Part of keys, inside Tink", notice = "$it\n$REST"))
+        }
+    }
+
+    /** The first line of the longer name begins with the shorter one too. */
+    @Test
+    fun aNameThatIsTheBeginningOfAnotherDoesNotTakeItsNotice() {
+        val short = samples.part("alpha", name = "Tink")
+        val long = samples.part("beta", name = "Tink for Java")
+        check(short, long)
+        assertFails("The notice of alpha is not its own", samples.part("alpha", name = "Tink", notice = "Tink for Java\n$REST"), long)
+        assertFails("The notice of beta is not its own", short, samples.part("beta", name = "Tink for Java", notice = "Tink\n$REST"))
     }
 
     /** As after the notices of one app were copied into the next. */
     @Test
     fun aNoticeThatNamesAnotherAppFails() {
         assertFails("The notice of alpha in Budget names another app: [Water]", alpha, beta, appName = "Budget")
-        val both = samples.part("beta", notice = "Copyright its author\nSource: https://example.org\nIn Water: all of it. In Budget: nothing.")
+        val both = samples.part("beta", notice = "Part beta\nCopyright its author\nSource: https://example.org\nIn Water: all of it. In Budget: nothing.")
         assertFails("The notice of beta in Water names another app: [Budget]", alpha, both)
         // An app whose name starts with that of this one.
         assertFails("names another app: [Water]", alpha, beta, appName = "Wat")
@@ -83,7 +128,7 @@ class LicencesCheckTest {
     @Test
     fun aNoticeThatNamesNoAppPasses() {
         val plain = "Copyright its author\nSource: https://example.org\nIn use for the screens."
-        check(samples.part("alpha", notice = plain), samples.part("beta", notice = plain), appName = "Budget")
+        check(samples.part("alpha", notice = "Part alpha\n$plain"), samples.part("beta", notice = "Part beta\n$plain"), appName = "Budget")
     }
 
     @Test
@@ -111,5 +156,8 @@ class LicencesCheckTest {
     private companion object {
         /** Any text file that is on the class path of every test. */
         const val SHIPPED = "/LICENSE-junit.txt"
+
+        /** What every notice needs under its first line. */
+        const val REST = "Copyright its author\nSource: https://example.org\n"
     }
 }
