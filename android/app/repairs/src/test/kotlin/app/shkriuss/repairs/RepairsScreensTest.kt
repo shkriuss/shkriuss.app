@@ -601,7 +601,7 @@ class RepairsScreensTest {
         compose.openThing("Car")
         compose.openEntry("Oil change")
         compose.tap(rowMatcher("Date, "))
-        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val picker = aDatePicker
         compose.waitFor(picker)
 
         // Frame by frame: the picker goes at once, while the sheet still slides down.
@@ -670,6 +670,45 @@ class RepairsScreensTest {
             compose.waitForGone(heading(R.string.repairs_edit_entry))
             compose.waitFor(hasText("Car") and isHeading())
         }
+    }
+
+    /** The date picker is open in the second form when Android stops Repairs. It comes back with that form, and never over another entry. */
+    @Test
+    fun anOpenPickerComesBackAfterAStopWithItsOwnFormOnly() {
+        seed { newThing("Car").let { car -> listOf("Oil change", "Tyres", "Wipers").forEach { newEntry(car, title = it) } } }
+        val state = Bundle()
+        Robolectric.buildActivity(RepairsActivity::class.java).setup().use { first ->
+            compose.openThing("Car")
+            openAndCancel("Oil change")
+            compose.openEntry("Tyres")
+            compose.tap(readsAs("Date, Thu, 24 Dec 2026"))
+            compose.waitFor(aDatePicker)
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(RepairsActivity::class.java).setup(state).use {
+            compose.waitFor(aDatePicker)
+            closeThePicker()
+            compose.waitForGone(aDatePicker)
+            compose.waitFor(field(R.string.repairs_what_was_done) and hasText("Tyres", substring = true))
+            compose.tap(R.string.repairs_cancel)
+            compose.waitForGone(heading(R.string.repairs_edit_entry))
+            listOf("Oil change", "Wipers", "Tyres").forEach { openAndCancel(it) }
+        }
+    }
+
+    /** **OK** of the date picker, or of the time picker. */
+    private val aDatePicker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+
+    /** Opens the entry [title] of the open thing, sees that no picker is over its form, and closes it. */
+    private fun openAndCancel(title: String) {
+        compose.openEntry(title)
+        compose.waitFor(field(R.string.repairs_what_was_done) and hasText(title, substring = true))
+        compose.waitForTheWork()
+        compose.onNode(aDatePicker).assertDoesNotExist()
+        compose.tap(R.string.repairs_cancel)
+        compose.waitForGone(heading(R.string.repairs_edit_entry))
     }
 
     /**

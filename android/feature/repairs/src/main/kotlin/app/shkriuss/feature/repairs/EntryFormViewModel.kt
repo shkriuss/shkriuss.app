@@ -107,7 +107,12 @@ class EntryFormViewModel(
     private val records = EntryPhotos(repository)
     private val queue = PhotoQueue(records, adds, camera, { snackbars.tell(RepairsMessage.PhotoNotAdded(it)) }, writes, work, afterClose)
     private val photos = PhotosOnScreen(queue, records, reader, fileKeysUsable, { snackbars.tell(RepairsMessage.Copied(it)) }, writes, work)
-    private var openings = 0
+
+    /**
+     * The number of the form that opened last. Android keeps it too, and it only grows: what Android keeps of an open
+     * picker hangs on the number of its form, and would open the picker over another entry if a number came twice.
+     */
+    private var openings: Int = saved[OPENINGS] ?: 0
     private var reading: Job? = null
 
     /** The open form, or null. What is typed is in it at once. */
@@ -156,10 +161,10 @@ class EntryFormViewModel(
 
     init {
         val kept = saved.get<Bundle>(FORM)?.let(KeptForm::of)
-        if (kept != null && kept.form.makes == null) show(kept.form, kept.photos)
+        if (kept != null && kept.form.makes == null) showAgain(kept)
         // On the main thread, where Android reads what is kept.
         viewModelScope.launch {
-            kept?.form?.makes?.let { id -> if (isToComeBack(id)) show(kept.form.copy(makes = null), kept.photos) }
+            kept?.form?.makes?.let { id -> if (isToComeBack(id)) showAgain(kept) }
             combine(open, queue.state, ::Pair).collect { (form, queued) -> keep(form, queued.form) }
         }
         viewModelScope.launch(work) {
@@ -201,10 +206,14 @@ class EntryFormViewModel(
     /** Opens [next] with [itsPhotos], unless a form is open. */
     private fun show(next: EntryForm, itsPhotos: PhotosInForm): Boolean = replace(null, next, itsPhotos)
 
+    /** Opens the form that Android [kept] over a stop, under the number it had, so that its open picker comes back with it. */
+    private fun showAgain(kept: KeptForm) = replace(null, kept.form.copy(makes = null), kept.photos, opening = openings)
+
     /** Puts the form [next] with [itsPhotos] in the place of [before], on the main thread: no press comes before the photos are there too. */
-    private fun replace(before: EntryForm?, next: EntryForm, itsPhotos: PhotosInForm): Boolean {
-        val opening = ++openings
+    private fun replace(before: EntryForm?, next: EntryForm, itsPhotos: PhotosInForm, opening: Int = openings + 1): Boolean {
         if (!open.compareAndSet(before, next.copy(opening = opening))) return false
+        openings = opening
+        saved[OPENINGS] = opening
         queue.open(itsPhotos.copy(opening = opening))
         return true
     }
@@ -524,5 +533,8 @@ class EntryFormViewModel(
     private companion object {
         /** Where Android keeps the open form. */
         const val FORM = "entryForm"
+
+        /** Where Android keeps the number of the form that opened last. */
+        const val OPENINGS = "entryFormOpenings"
     }
 }

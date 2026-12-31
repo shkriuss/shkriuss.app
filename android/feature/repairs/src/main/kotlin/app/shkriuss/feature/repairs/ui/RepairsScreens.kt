@@ -79,10 +79,11 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
     val sheetShows = form?.run { !asksDiscard && !isAway && around.photos.opening == opening } == true && viewed == null
     // One place at a time, so TalkBack announces each snackbar once.
     val inFront = snackbar.takeIf { !sheetShows }
+    // Out here, so that a list is where it was after the photo view.
+    val saved = rememberSaveableStateHolder()
     if (viewed != null) {
         ViewedPhotoOfForm(photos, viewed, models, around.couldNotRead, inFront, onSaveCopy = actions.saveCopy)
     } else {
-        val saved = rememberSaveableStateHolder()
         ShkNavigationScaffold(
             destinations = RepairsDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
             selectedIndex = destination.ordinal,

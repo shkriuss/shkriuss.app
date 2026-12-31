@@ -2147,7 +2147,7 @@ second build must write the same mapping file, or the release stops. See
     with the database.
   - `ShelfPlaceholderScreenshotTest`: the screenshots of the one line
     that Shelf shows until its screens come.
-- `feature/repairs` has 17 test classes with 516 tests: the schema,
+- `feature/repairs` has 17 test classes with 518 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2233,9 +2233,9 @@ second build must write the same mapping file, or the release stops. See
     checks the words of a thing, an entry and a delete that the disk
     refuses, a form swiped away while its Save still writes, an Undo that
     stays in sight over a form that opens, a form and an open thing on a
-    phone that is turned and after Android stopped Repairs, a form that
-    was saved after a turn and does not come back, and that two quick
-    presses open one form. When an entry or a thing is deleted elsewhere,
+    phone that is turned and after Android stopped Repairs, also with a
+    date picker over the form, a form that was saved after a turn and does
+    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
     its form or its question goes with it. It also checks that the
     keyboard is asked not to learn any field.
   - `RepairsPhotosTest`: the photos of the form: the camera through the
@@ -2245,7 +2245,8 @@ second build must write the same mapping file, or the release stops. See
     photo is being made, one that comes back after a stop and says that
     its new photos were not kept, the photo view with **Save a copy**, a
     photo found damaged, one that cannot be read for a moment, and one
-    whose stream moves in while it shows.
+    whose stream moves in while it shows. After the photo view the list
+    behind the form is where it was.
   - `RepairsNotificationsTest`: a tap on a reminder, for an entry in a
     thing, in Other and one that is gone, after a turn of the phone and
     from the recent apps; the line about notifications for each state; and

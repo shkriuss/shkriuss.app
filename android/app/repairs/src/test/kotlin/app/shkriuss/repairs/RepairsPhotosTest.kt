@@ -15,10 +15,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
@@ -318,6 +320,28 @@ class RepairsPhotosTest {
         compose.waitFor(field(R.string.repairs_what_was_done) and hasText("Oil and filter"))
         compose.swipeTheSheetDown()
         compose.waitForText(words(R.string.repairs_discard_question))
+    }
+
+    @Test
+    fun theListIsWhereItWasAfterAPhotoWasLookedAt() {
+        seed {
+            val car = newThing("Car")
+            repeat(30) { newEntry(car, title = "Oil change $it", day = TODAY.minusDays(it.toLong()), photos = if (it == 29) listOf(newPhoto()) else emptyList()) }
+        }
+        startInCar()
+        compose.waitFor(rowMatcher("Oil change 0, "))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(rowMatcher("Oil change 29, "))
+        compose.onNode(rowMatcher("Oil change 0, ")).assertDoesNotExist()
+        compose.openEntry("Oil change 29")
+        compose.tap(photoOf(1, 1))
+        compose.waitFor(hasContentDescription(photoName(1, 1)) and hasZoomActions)
+        compose.tap(hasContentDescription(words(DesignR.string.shk_back)))
+        compose.waitFor(photoOf(1, 1))
+        compose.tap(R.string.repairs_cancel)
+
+        compose.waitForGone(heading(R.string.repairs_edit_entry))
+        compose.onNode(rowMatcher("Oil change 29, ")).assertExists()
+        compose.onNode(rowMatcher("Oil change 0, ")).assertDoesNotExist()
     }
 
     @Test

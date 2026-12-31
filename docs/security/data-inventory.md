@@ -1464,23 +1464,24 @@ Android also keeps some things for Repairs, outside Repairs' folders:
   lock is on, the picture is blank.
 - The saved state of Repairs' screen while it waits in the background:
   the place that is open, the random ID of the open thing, the dialog of
-  the form that is open, with the day or the time in it, the random ID of
-  the photo whose copy is being saved, the address of the capture file
-  while the camera is open, and how far each list is scrolled. While the
-  form is open, also what it holds: **what was done**, the kind, the
-  random ID of the thing, the date, **the cost** and its currency, **the
-  note** and the day and time of the next one, as typed and as the form
-  opened with them, of a typed text at most the first 10,000 characters,
-  the random IDs of the entry, of the one that **Log it** takes over from,
-  with its next one, and of the photos removed in it, while it saves the
-  random ID of the entry that it makes, whether new photos were lost, and
-  whether the photo picker is open. So Repairs can open the form again as
-  it was ([spec.md](../apps/repairs/spec.md#the-entry-form)). A form that
+  the form that is open, with the day or the time in it, the random ID
+  of the photo whose copy is being saved, the address of the capture
+  file while the camera is open, how many forms were opened, and how far
+  each list is scrolled. While the form is open, also what it holds:
+  **what was done**, the kind, the random ID of the thing, the date,
+  **the cost** and its currency, **the note** and the day and time of
+  the next one, as typed and as the form opened with them, of a typed
+  text at most the first 10,000 characters, the random IDs of the entry,
+  of the one that **Log it** takes over from, with its next one, and of
+  the photos removed in it, while it saves the random ID of the entry
+  that it makes, whether new photos were lost, and whether the photo
+  picker is open. So Repairs can open the form again as it was
+  ([spec.md](../apps/repairs/spec.md#the-entry-form)). A form that
   closes takes all of it out. Never the name in the thing dialog or a
   search of currencies: those two live only while Repairs runs. An
   address of a picked photo or of the place chosen for a copy only when
-  the picker answers while Repairs is locked: the answer waits there until
-  the system prompt, and an address can hold a file name
+  the picker answers while Repairs is locked: the answer waits there
+  until the system prompt, and an address can hold a file name
   ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet)).
 
 The keyboard app sees what is typed into a field, as in any app. Repairs

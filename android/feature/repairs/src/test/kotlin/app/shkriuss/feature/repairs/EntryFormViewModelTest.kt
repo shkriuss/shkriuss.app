@@ -1080,7 +1080,7 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     fun aFormOfAnEntryDeletedMeanwhileClosesAfterAStop() {
         val id = repairs.add(full)
         openEdit(id)
-        waitUntil { saved.keys().isNotEmpty() }
+        waitUntil { saved.keptForm != null }
         runBlocking { repairs.repository.deleteEntry(id) }
         val kept = saved.afterAStop()
         screens.stop()
@@ -1092,11 +1092,29 @@ class EntryFormViewModelTest(onThreads: Boolean) {
     @Test
     fun aClosedFormIsNotKept() {
         openNew()
-        waitUntil { saved.keys().isNotEmpty() }
+        waitUntil { saved.keptForm != null }
         model.cancel()
         waitUntil { saved.keptForm == null }
         // Null, not taken out: with nothing in it, AndroidX would bring back the form of the last turn of the phone.
         assertTrue(saved.keys().isNotEmpty())
+    }
+
+    /** What Android keeps of a picker hangs on the number of its form: it comes back with that form, and never over another one. */
+    @Test
+    fun afterAStopTheFormHasItsNumberAndNoNumberComesTwice() {
+        openNew()
+        model.cancel()
+        openNew()
+        model.onTitleChange("Oil")
+        val number = checkNotNull(model.form.value).opening
+        assertEquals(2, number)
+        waitUntil { saved.keptForm?.form?.fields?.title == "Oil" }
+        startAgain { _, form ->
+            assertEquals(number, form.form.value?.opening)
+            form.cancel()
+            form.openNew(OTHER)
+            assertEquals(number + 1, form.form.waitFor { it != null }?.opening)
+        }
     }
 
     @Test
