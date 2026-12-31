@@ -91,13 +91,20 @@ class EveryScreenIsBehindTheAppLockTest {
 
     @Test
     @Config(application = AppLockOnTasksApp::class)
-    fun theFormOfANewTaskGoesWhenTheAppLocks() = openThenLock { tap(R.string.tasks_add) }
+    fun theFormOfANewTaskGoesWhenTheAppLocks() = openThenLock {
+        tap(R.string.tasks_add)
+        // Waits for the form: it opens once the lists are read, on a thread that Compose does not wait for.
+        compose.field(words(R.string.tasks_title))
+    }
 
     @Test
     @Config(application = AppLockOnTasksApp::class)
     fun theFormOfATaskGoesWhenTheAppLocks() {
         seed { addTask("Call the bank", Due(THE_TIME.toLocalDate())) }
-        openThenLock(ready = "Call the bank") { compose.tap(rowMatcher("Call the bank")) }
+        openThenLock(ready = "Call the bank") {
+            compose.tap(rowMatcher("Call the bank"))
+            compose.field(words(R.string.tasks_title))
+        }
     }
 
     @Test

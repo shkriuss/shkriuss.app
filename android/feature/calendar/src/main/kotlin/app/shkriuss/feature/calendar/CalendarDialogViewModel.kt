@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.ignoreReadFailure
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,14 +55,17 @@ data class CalendarDialog(
  * The ViewModel of the calendar dialog, which **New calendar** and a tap on
  * a calendar in Settings open. It writes through [repository] and shows its
  * snackbars in [snackbars]. If the calendar is deleted elsewhere, the
- * dialog closes (rule 3).
+ * dialog closes (rule 3). **Delete** is written in [deletes], a scope that
+ * lives as long as the app: the dialog is gone by then, so a delete that
+ * waits for other work must not go with the screen.
  *
- * Every change runs in [work] on top of the ViewModel's scope. Tests pass
- * `Dispatchers.Unconfined`.
+ * Every other change runs in [work] on top of the ViewModel's scope. Tests
+ * pass `Dispatchers.Unconfined`.
  */
 class CalendarDialogViewModel(
     private val repository: CalendarRepository,
     private val snackbars: CalendarSnackbars,
+    private val deletes: CoroutineScope,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val dialog = MutableStateFlow<CalendarDialog?>(null)
@@ -158,7 +162,7 @@ class CalendarDialogViewModel(
         dialog.value = null
         // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
-        viewModelScope.launch(work) {
+        deletes.launch {
             try {
                 snackbars.offer(pressed, deleting = calendar.id) { repository.deleteCalendar(calendar.id, counted)?.let(CalendarMessage::Deleted) }
             } catch (_: SQLException) {

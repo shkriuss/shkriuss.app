@@ -17,17 +17,22 @@ dependencies {
     // (CalendarServices.APP_NAME). The app class makes its ShkCrypto with it.
     implementation(project(":core:crypto"))
     implementation(libs.lifecycle.viewmodel)
-    // The Compose runtime that the Compose compiler of this module needs, and
-    // the Shk* components of the screens. It comes before core/sync-client,
+    // The screens: the Shk* components. It comes before core/sync-client,
     // as in the build files of the other features: with core/sync-client
     // first, Gradle reads the metadata of an old Compose UI before the
     // Compose BOM settles the version.
     implementation(project(":core:design"))
+    // The question about a damaged file, in Settings. It comes after
+    // core/design, as in the build files of the apps.
+    implementation(project(":core:security"))
     // The seven sync_ tables of calendar.db, there from the first version
     // (ADR 0044).
     implementation(project(":core:sync-client"))
     // The alarms and the notifications of the events.
     implementation(project(":core:notify"))
+    // BackHandler, which the app has already. No navigation library: Calendar
+    // has three destinations, a sheet and a form (ADR 0003, point 2).
+    implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:notify")))

@@ -85,7 +85,9 @@ internal class ReminderMemory(private val file: SharedPreferences) {
             editor.put(Line.DAY, id, item?.about?.toEpochDay())
             if (item == null) editor.remove(Line.FOR.start + id) else editor.putString(Line.FOR.start + id, item.writtenFor)
         }
-        return editor.commit().also { isBehind = !it }
+        val written = editor.commit()
+        isBehind = !written
+        return written
     }
 
     private fun SharedPreferences.Editor.put(line: Line, id: String, value: Long?) {

@@ -563,7 +563,7 @@ see your events, and Calendar does not see theirs
 
 | Permission | From | Why |
 |---|---|---|
-| `android.permission.POST_NOTIFICATIONS` | `core/notify` | To show an event's reminder. The user allows it or not: Calendar is to explain first, after a save that leaves an event with a reminder, then Android asks ([spec.md](../apps/calendar/spec.md#as-in-the-other-apps)). |
+| `android.permission.POST_NOTIFICATIONS` | `core/notify` | To show an event's reminder. The user allows it or not: Calendar explains first, after a save that leaves an event with a reminder or a tap on **Allow** in Month or Upcoming, then Android asks ([spec.md](../apps/calendar/spec.md#as-in-the-other-apps)). |
 | `android.permission.USE_EXACT_ALARM` | `core/notify` | To show a reminder at its exact minute ([ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md)). Granted at install. |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | `core/notify` | To set the alarms again after a restart. Granted at install. |
 | `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
@@ -576,9 +576,8 @@ see your events, and Calendar does not see theirs
 - What they allow and do not allow is under
   [Apps that use core/notify](#apps-that-use-corenotify) and
   [Apps that use core/security](#apps-that-use-coresecurity).
-- Calendar asks the user for one only: `POST_NOTIFICATIONS`. No screen
-  asks for it yet, so until the screens come Calendar can show no
-  notification. Android grants the other four at install.
+- Calendar asks the user for one only: `POST_NOTIFICATIONS`. Android
+  grants the other four at install.
 
 Calendar's manifest removes one permission that a library asks for:
 
@@ -628,9 +627,12 @@ Other components that libraries add, none of them a permission:
   parts of the suite have no permission. `CalendarActivity` has no intent
   filter but the launcher's.
 - A tap on a reminder starts `CalendarActivity` with the random ID of its
-  event or single date as the intent's identifier. Until the screens come,
-  Calendar opens as from its icon, behind the app lock, and reads nothing
-  from the intent.
+  event or single date as the intent's identifier. Calendar reads only
+  that, on a new start only, and never when it is opened again from
+  Recents. It looks the event up behind the app lock. Then Month opens on
+  the day of the reminder with the event sheet, or alone, on today, if no
+  event has that ID. Another app can start the screen the same way. It
+  learns nothing: it cannot see the screen, and it gets no answer.
 
 Calendar stores its data in its own database. Its backup is to be the
 backup file of the suite only

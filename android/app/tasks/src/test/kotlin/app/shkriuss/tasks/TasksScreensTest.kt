@@ -1,5 +1,6 @@
 package app.shkriuss.tasks
 
+import android.os.Bundle
 import android.text.InputType
 import android.text.format.DateFormat
 import android.view.View
@@ -72,6 +73,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -243,6 +245,8 @@ class TasksScreensTest {
     fun onAPhoneHeldSidewaysASaveWithAWrongTitleScrollsToIt() {
         start()
         compose.tap(R.string.tasks_add)
+        // Waits for the form: it opens once the lists are read.
+        compose.field(words(R.string.tasks_title))
         repeat(2) {
             compose.onNode(hasText(words(R.string.tasks_save)) and hasClickAction()).performScrollTo()
             compose.field(words(R.string.tasks_title)).assertIsNotDisplayed()
@@ -453,6 +457,38 @@ class TasksScreensTest {
      * form", point 1, and the owner's decision 10). The form is a sheet
      * and the name a dialog, each in a window of its own.
      */
+    /**
+     * Android keeps which dialog of the form is open, and the time typed
+     * in it, also when it stops Tasks. The form itself goes then, so its
+     * dialog must not open by itself over the next one.
+     */
+    @Test
+    fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() {
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val time = hasContentDescription("${words(R.string.tasks_time)}, 10:00")
+        use24HourClock()
+        val state = Bundle()
+        Robolectric.buildActivity(TasksActivity::class.java).setup().use { first ->
+            compose.tap(R.string.tasks_add)
+            compose.tap(R.string.tasks_remind_me)
+            compose.tap(time)
+            compose.waitFor(picker)
+
+            first.recreate()
+            compose.waitFor(picker)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(TasksActivity::class.java).setup(state).use {
+            compose.tap(R.string.tasks_add)
+            compose.tap(R.string.tasks_remind_me)
+            compose.waitFor(time)
+            compose.waitForIdle()
+            compose.onAllNodes(picker).assertCountEquals(0)
+        }
+    }
+
     @Test
     fun theKeyboardIsAskedNotToLearnATitleOrAListName() {
         start()
@@ -596,6 +632,8 @@ class TasksScreensTest {
         compose.waitForText(words(R.string.tasks_list_empty_title))
         compose.waitForText(words(R.string.tasks_list_empty_body))
         compose.tap(R.string.tasks_add)
+        // Waits for the form: it opens once the lists are read.
+        compose.field(words(R.string.tasks_title))
 
         field(R.string.tasks_list, "Work").assertExists()
         field(R.string.tasks_due_date, words(R.string.tasks_no_due_date)).assertExists()

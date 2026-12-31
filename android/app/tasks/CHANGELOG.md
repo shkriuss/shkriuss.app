@@ -16,6 +16,11 @@ specification is
   row **Recovery key** then says "Could not be read now", and a tap on
   it opens the screen that says what to do. Before, the three sections
   were missing, and nothing said why.
+- If Android stopped Tasks while a date picker, a time picker or the
+  choice of a list was open in the task form, it opened by itself over
+  the next task you added or opened. The time picker still showed the
+  time you had typed before. Now it goes with its form. Nothing was
+  saved without your **Save**.
 
 ## 1.1.1 (2026-12-30)
 

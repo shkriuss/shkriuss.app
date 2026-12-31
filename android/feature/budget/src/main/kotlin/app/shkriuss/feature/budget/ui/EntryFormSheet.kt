@@ -62,25 +62,29 @@ import app.shkriuss.feature.budget.TextProblem
 @Composable
 internal fun EntryFormSheet(models: BudgetModels) {
     val model = models.form
-    val screen by model.state.collectAsState()
-    // The sheet slides down after it closes. Until then it shows what it showed.
-    var shown by remember { mutableStateOf(screen) }
-    if (screen.form != null) shown = screen
-    val form = shown.form
-    ShkBottomSheet(
-        visible = screen.form != null,
-        onDismissRequest = model::dismissSheet,
-        title = form?.let { stringResource(if (it.isEdit) R.string.budget_edit_entry else R.string.budget_new_entry) },
-    ) {
-        if (form == null) return@ShkBottomSheet
-        key(shown.opening) {
-            if (shown.failed) {
-                ShkErrorState(
-                    title = stringResource(R.string.budget_could_not_open),
-                    action = ShkStateAction(stringResource(R.string.budget_cancel), model::cancel),
-                )
-            } else {
-                FormFields(form, shown, models, closing = screen.form == null)
+    // When Android stops Budget, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
+    // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
+    key(model.id) {
+        val screen by model.state.collectAsState()
+        // The sheet slides down after it closes. Until then it shows what it showed.
+        var shown by remember { mutableStateOf(screen) }
+        if (screen.form != null) shown = screen
+        val form = shown.form
+        ShkBottomSheet(
+            visible = screen.form != null,
+            onDismissRequest = model::dismissSheet,
+            title = form?.let { stringResource(if (it.isEdit) R.string.budget_edit_entry else R.string.budget_new_entry) },
+        ) {
+            if (form == null) return@ShkBottomSheet
+            key(shown.opening) {
+                if (shown.failed) {
+                    ShkErrorState(
+                        title = stringResource(R.string.budget_could_not_open),
+                        action = ShkStateAction(stringResource(R.string.budget_cancel), model::cancel),
+                    )
+                } else {
+                    FormFields(form, shown, models, closing = screen.form == null)
+                }
             }
         }
     }
