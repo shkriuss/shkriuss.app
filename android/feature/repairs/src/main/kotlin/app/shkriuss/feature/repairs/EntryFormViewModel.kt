@@ -8,10 +8,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.TRY_AGAIN_MILLIS
 import app.shkriuss.core.money.Currencies
+import app.shkriuss.core.photos.FormPhotos
 import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoForm
+import app.shkriuss.core.photos.PhotoQueue
 import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.PhotosInForm
+import app.shkriuss.core.photos.PhotosOnScreen
 import app.shkriuss.core.photos.files.CopyTarget
 import app.shkriuss.core.photos.files.StreamReader
 import java.time.LocalDate
@@ -97,16 +101,17 @@ class EntryFormViewModel(
     private val afterClose: suspend () -> Unit,
 ) : ViewModel(), PhotoForm {
     private val open = MutableStateFlow<EntryForm?>(null)
-    private val queue = PhotoQueue(repository, adds, camera, snackbars, writes, work, afterClose)
-    private val photos = PhotosOnScreen(repository, queue, reader, snackbars, fileKeysUsable, writes, work)
-    private var openings = 0L
+    private val records = EntryPhotos(repository)
+    private val queue = PhotoQueue(records, adds, camera, { snackbars.tell(RepairsMessage.PhotoNotAdded(it)) }, writes, work, afterClose)
+    private val photos = PhotosOnScreen(queue, records, reader, fileKeysUsable, { snackbars.tell(RepairsMessage.Copied(it)) }, writes, work)
+    private var openings = 0
     private var reading: Job? = null
 
     /** The open form, or null. What is typed is in it at once. */
     val form: StateFlow<EntryForm?> = open.asStateFlow()
 
     /** What a read of the entry of the form [opening] gave. */
-    private class ReadEntry(val opening: Long, val entry: Result<Entry?>)
+    private class ReadEntry(val opening: Int, val entry: Result<Entry?>)
 
     /** The entry of the open form as it is stored, read again after each write. Null for a new one. */
     private val stored: StateFlow<ReadEntry?> = open.map { form -> form?.let { it.opening to it.entryId } }.distinctUntilChanged()
@@ -133,7 +138,7 @@ class EntryFormViewModel(
         EntryFormScreen(
             things = shownThings,
             thing = shownThings.firstOrNull { it.id == form.fields.thingId },
-            photos = photos,
+            photos = photos.of(form.opening, RepairsLimits.MOST_PHOTOS).let { if (it.areKnown) it else it.copy(freePlaces = 0, canAdd = false) },
             today = phone.today,
             canAddNext = NextOnes.canBeSet(phone.today),
             offersLogIt = canBeLogged(form, queued.form),
@@ -156,7 +161,7 @@ class EntryFormViewModel(
             combine(open, stored, inQueue, ::Triple).collect { (form, read) ->
                 if (form == null || read?.opening != form.opening) return@collect
                 read.entry.onSuccess { entry ->
-                    if (entry != null) queue.storedAre(form.opening, entry.photos) else if (!form.isSaving) close(form)
+                    if (entry != null) queue.storedAre(form.opening, entry.photos.map { it.asFile }) else if (!form.isSaving) close(form)
                 }
             }
         }
@@ -214,7 +219,7 @@ class EntryFormViewModel(
             // A form that was swiped away while its Save writes ends first, or shows again.
             if (open.first { it?.isAway != true } != null) return@launch
             val (next, photos) = readForForm(read) ?: return@launch
-            show(next, PhotosInForm(opening = 0, next.entryId, photos))
+            show(next, PhotosInForm(opening = 0, next.entryId, photos.map { it.asFile }))
         }
     }
 
@@ -308,7 +313,7 @@ class EntryFormViewModel(
             open.compareAndSet(form, form.copy(problems = problems, refusals = form.refusals + 1, saveProblem = null))
             return
         }
-        val itsPhotos = queue.freeze(form.opening) ?: return
+        val itsPhotos = queue.freeze(form.opening)?.let { PhotoChanges(it.new, it.removed) } ?: return
         val content = form.content(phone)
         val changes = EntryChanges.of(form.opened, content, itsPhotos)
         if (form.entryId != null && changes.isEmpty) {
@@ -339,7 +344,7 @@ class EntryFormViewModel(
     /** Writes the new entry of [saving], and with **Log it** also the old one. Why nothing was written, or null. */
     private suspend fun add(saving: EntryForm, content: EntryContent, itsPhotos: PhotoChanges, pressed: Long): SaveProblem? {
         if (!repository.addEntry(checkNotNull(saving.makes), content, itsPhotos.new, saving.logged, pressed)) return SaveProblem.TOO_MANY_ENTRIES
-        queue.saved(saving.opening)
+        queue.letGo(saving.opening)
         end(saving)
         snackbars.show(RepairsMessage.EntryAdded)
         saved(content)
@@ -349,7 +354,7 @@ class EntryFormViewModel(
     /** Writes [changes] of the entry [id], which make it [content]. If it was deleted in this moment, nothing is written, and the new photos go. */
     private suspend fun change(saving: EntryForm, id: String, content: EntryContent, changes: EntryChanges, pressed: Long): SaveProblem? {
         val isGone = repository.changeEntry(id, changes, turns = snackbars, pressed) == Written.GONE
-        if (isGone) queue.close(saving.opening) else queue.saved(saving.opening)
+        if (isGone) queue.close(saving.opening) else queue.letGo(saving.opening)
         end(saving)
         if (!isGone) saved(content)
         return null
@@ -389,13 +394,13 @@ class EntryFormViewModel(
                 val content = EntryContent(old.thingId, old.kind, old.title, phone.today, cost = null, note = "", next = null)
                 newForm(content, phone, currency = form.firstCost?.currency, logged = LoggedEntry(form.entryId, next))
             }
-            if (following == null) open.compareAndSet(leaving, form) else replace(leaving, following, PhotosInForm(opening = 0, entryId = null, emptyList()))
+            if (following == null) open.compareAndSet(leaving, form) else replace(leaving, following, PhotosInForm(opening = 0, ownerId = null, emptyList()))
         }
     }
 
     /** True if **Log it** may be pressed in [form] with [photos]. */
     private fun canBeLogged(form: EntryForm, photos: PhotosInForm?): Boolean =
-        form.entryId != null && form.first.next != null && form.takesPresses && !form.isTyped && photos?.opening == form.opening && !photos.isChanged
+        form.entryId != null && form.first.next != null && form.takesPresses && !form.isTyped && photos?.opening == form.opening && !photos.losesByClosing
 
     /** **Delete**. The form closes at once, so that a second press finds none, and its new photos go. The snackbar offers **Undo**. */
     fun delete() {
@@ -425,7 +430,7 @@ class EntryFormViewModel(
      */
     fun dismiss() {
         val form = open.value ?: return
-        val hasChange = form.isTyped || queue.state.value.form?.isChanged == true || (form.entryId == null && form.saveProblem != null)
+        val hasChange = form.isTyped || queue.state.value.form?.losesByClosing == true || (form.entryId == null && form.saveProblem != null)
         when {
             form.isSaving -> if (!open.compareAndSet(form, form.copy(isAway = true))) dismiss()
             form.asksDiscard -> Unit
@@ -473,7 +478,11 @@ class EntryFormViewModel(
     private val takesPresses: Boolean
         get() = open.value?.takesPresses == true
 
-    override fun takePhoto(): Boolean = takesPresses && queue.takePhoto()
+    /** True once the stored photos are known. Until then, a full entry would look as if it had places left. */
+    private val areKnown: Boolean
+        get() = queue.state.value.form?.stored != null
+
+    override fun takePhoto(): Boolean = takesPresses && areKnown && queue.takePhoto()
 
     override val captureUri: Uri?
         get() = queue.captureUri
@@ -482,12 +491,12 @@ class EntryFormViewModel(
 
     override fun cameraReturned(tookPhoto: Boolean) = queue.cameraReturned(tookPhoto)
 
-    override fun choosePhotos(): Int? = if (takesPresses) queue.choosePhotos() else null
+    override fun choosePhotos(): Int? = if (takesPresses && areKnown) queue.choosePhotos() else null
 
     override fun photosPicked(picked: List<PhotoSource>) = queue.photosPicked(picked)
 
     override val isCopying: Boolean
-        get() = photos.isCopying.value
+        get() = photos.isCopying
 
     /** `repair-2026-12-24-2.jpg`: the date of the entry, and the number of the photo that shows (docs/apps/repairs/spec.md, "Photos", point 3). */
     override fun copyName(): String? {

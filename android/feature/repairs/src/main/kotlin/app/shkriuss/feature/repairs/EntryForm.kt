@@ -3,11 +3,14 @@ package app.shkriuss.feature.repairs
 import android.os.Bundle
 import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.core.money.AmountText
-import app.shkriuss.core.money.CurrencyDialogOpener
 import app.shkriuss.core.money.Currencies
+import app.shkriuss.core.money.CurrencyDialogOpener
 import app.shkriuss.core.money.DecimalMarks
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.money.TypedAmount
+import app.shkriuss.core.photos.FormPhotos
+import app.shkriuss.core.photos.PhotoStep
+import app.shkriuss.core.photos.PhotosInForm
 import java.time.LocalDate
 
 /** What opens the currency dialog of `core/money` in Repairs. */
@@ -111,7 +114,7 @@ data class EntryForm(
     /** True if the user swiped the sheet away while Save wrote. It shows again only if that Save is refused. */
     val isAway: Boolean = false,
     /** Which form this is, counted from 1. The screen starts each one afresh. */
-    val opening: Long = 0,
+    val opening: Int = 0,
     /** The `id` of a record that the running Save makes: the new entry, or the first new photo. Null if it makes none. */
     internal val makes: String? = null,
     /** True once the ViewModel is gone while Save writes. If that is refused, the form ends. */
@@ -235,7 +238,7 @@ internal class KeptForm(
                 ),
                 PhotosInForm(
                     opening = 0,
-                    entryId = entryId,
+                    ownerId = entryId,
                     stored = if (entryId == null) emptyList() else null,
                     removed = kept.getStringArrayList(REMOVED).orEmpty().toSet(),
                     areLost = kept.getBoolean(ARE_LOST),
@@ -244,7 +247,7 @@ internal class KeptForm(
             )
         }
 
-        private val LOST_STEPS = setOf(PhotoStep.CAMERA, PhotoStep.MAKING)
+        private val LOST_STEPS = setOf(PhotoStep.CAMERA, PhotoStep.MAKING_TAKEN, PhotoStep.MAKING_CHOSEN)
 
         private const val ENTRY = "entry"
         private const val LOGGED = "logged"
