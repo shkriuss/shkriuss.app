@@ -227,22 +227,39 @@ class TradesBackupTest {
         assertEquals("MSFT", database.trade(mine).asset)
     }
 
-    /** Only a backup made outside Trades holds a deleted trade with its content. */
     @Test
-    fun theSweepFollowsARestoreAndARefusedOneIsMendedAtTheNextStart() {
+    fun aRestoreWipesAtOnceWhatTheBackupHoldsDeletedWithItsContent() {
         giveKeys()
-        val gone = TradeEntity(fieldsOf(TestIdSource.idNumber(501)).changed(deleted = true), 0, "MSFT", "USD", "", "", 1)
-        writeBackup(crypto, TradesServices.APP_NAME, OtherContent(TradesBackupContent.DATA_VERSION, listOf(TradesBackupCodec.encode(gone))), clock, document)
+        val gone = aBackupOfADeletedTradeWithItsContent()
+        look()
+
+        assertEquals(BackupStep.Restored, restore())
+
+        // Without another start: the sweep is part of the restore.
+        assertEquals("", database.trade(gone).asset)
+    }
+
+    @Test
+    fun aSweepAfterARestoreThatTheStorageRefusesIsMendedAtTheNextStart() {
+        giveKeys()
+        val gone = aBackupOfADeletedTradeWithItsContent()
         // Only a change of a stored trade is refused, so the restore goes through and its sweep does not.
         database.sql("CREATE TRIGGER no_update BEFORE UPDATE ON trade BEGIN SELECT RAISE(ABORT, 'full'); END")
         look()
 
         assertEquals("the records are written by then", BackupStep.Restored, restore())
-        assertEquals("MSFT", database.trade(gone.record.id).asset)
+        assertEquals("MSFT", database.trade(gone).asset)
 
         database.sql("DROP TRIGGER no_update")
         services.start()
-        eventually { database.trade(gone.record.id).asset == "" }
+        eventually { database.trade(gone).asset == "" }
+    }
+
+    /** The document to restore holds one deleted trade, "MSFT", with its content, as only a backup made outside Trades does. Gives its ID. */
+    private fun aBackupOfADeletedTradeWithItsContent(): String {
+        val gone = TradeEntity(fieldsOf(TestIdSource.idNumber(501)).changed(deleted = true), 0, "MSFT", "USD", "", "", 1)
+        writeBackup(crypto, TradesServices.APP_NAME, OtherContent(TradesBackupContent.DATA_VERSION, listOf(TradesBackupCodec.encode(gone))), clock, document)
+        return gone.record.id
     }
 
     /** As with a full storage. The trades come first, so what is written of them must go again. */

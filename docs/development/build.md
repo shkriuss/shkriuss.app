@@ -2073,7 +2073,7 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
-- `feature/trades` has 19 test classes with 236 tests: the schema,
+- `feature/trades` has 19 test classes with 237 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every
@@ -2112,9 +2112,10 @@ second build must write the same mapping file, or the release stops. See
   - `TradesBackupTest` goes through the shared steps of `core/backup`, with
     real keys from `SoftwareKeysApp`: what a backup counts, the wipe that
     comes first, also refused or with an Undo still open, a restore from
-    another phone, one that the storage refuses, the files that Trades
-    does not take, what a start finds of a stopped restore, and the file
-    picker, which opens only once the keys were read.
+    another phone, one that the storage refuses, the sweep that is part of
+    a restore, also refused, the files that Trades does not take, what a
+    start finds of a stopped restore, and the file picker, which opens
+    only once the keys were read.
 - `app/trades` has ten test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Budget's. It also locks the
     app over the form of a new trade, its date and time pickers and its
