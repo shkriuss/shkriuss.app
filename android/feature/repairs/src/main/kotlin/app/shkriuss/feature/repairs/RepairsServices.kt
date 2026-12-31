@@ -3,6 +3,7 @@ package app.shkriuss.feature.repairs
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import app.shkriuss.core.backup.BackupRunner
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
@@ -13,8 +14,11 @@ import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.feature.repairs.data.RepairsDatabase
 import java.io.File
@@ -37,7 +41,8 @@ import kotlinx.coroutines.sync.Mutex
 
 /**
  * Everything of Repairs that lives as long as the app: the records, the
- * reminders, the photos and their keys, the snackbar and the phone's clock. The app class
+ * reminders, the photos and their keys, the snackbar, the phone's clock,
+ * backup and restore, and what Settings shows about the keys. The app class
  * makes one, calls [start] when the app starts, and gives it to the screens
  * through [RepairsHost].
  */
@@ -105,6 +110,9 @@ class RepairsServices(
     /** Reads the photos, and saves a copy of one. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
 
+    /** Reads every photo before a backup, and says whether a restore may replace one. */
+    private val look: FilesLook = FilesLook(repository.files, reader, fileKeysUsable, work)
+
     /** Decodes the photos for the screens, in memory only. */
     val images: PhotoImages = PhotoImages(reader, work)
 
@@ -116,22 +124,55 @@ class RepairsServices(
     val keyMove: FileKeyMove = FileKeyMove(repository.files, crypto, fileKeys, snackbars, work, fileKeysUsable, scope, databaseFile)
 
     /**
+     * Backup and restore. A restore is put aside in the no-backup files
+     * folder, on the same file system as the photos, so that each stream
+     * moves in by a rename. After it comes the sweep of every start.
+     */
+    val backups: BackupRunner = BackupRunner(
+        context,
+        crypto,
+        APP_NAME,
+        RepairsBackup(repository, snackbars, camera, keyMove, look),
+        databaseFile,
+        RepairsBackupContent(database, repository.files, clock, ids, look, reminders, afterRestore = ::sweep),
+        clock,
+        zone,
+        work,
+    )
+
+    /**
+     * What Settings shows about the recovery key and the app lock. Repairs
+     * stores photos, so only [keyMove] ends a pending move of the file keys.
+     * While it is pending, the app lock cannot be turned on and no backup is
+     * made.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { keyMove.run() })
+
+    /**
      * Call once, in the `onCreate` of the app class. It mends what a stop
      * left, off the main thread (docs/apps/repairs/spec.md, "Stopped between
-     * two writes"): the capture files go, deleted records are wiped, and
-     * the streams that no photo needs go. If the database refuses that, the
-     * next start tries again. Then the file keys go that only a damaged
-     * database needed which is gone, and the move of the file keys goes on.
-     * What a stop left of the reminders, the start of `Notify` mends.
+     * two writes"): what a restore had put aside and the capture files go,
+     * deleted records are wiped, and the streams that no photo needs go. If
+     * the database refuses that, the next start tries again. Then the file
+     * keys go that only a damaged database needed which is gone, and the
+     * move of the file keys goes on. What a stop left of the reminders, the
+     * start of `Notify` mends.
      *
-     * Gives this work, for whoever has to know when it is done.
+     * Gives this work, but for what a restore had put aside, for whoever has
+     * to know when it is done.
      */
-    fun start(): Job = scope.launch {
-        camera.removeLeftCaptures()
-        snackbars.sweep(repository::sweep)
-        deleteUnneededFileKeys(databaseFile, crypto)
-        keyMove.run()
+    fun start(): Job {
+        backups.start(scope)
+        return scope.launch {
+            camera.removeLeftCaptures()
+            sweep()
+            deleteUnneededFileKeys(databaseFile, crypto)
+            keyMove.run()
+        }
     }
+
+    /** Wipes what is deleted, and removes what no photo needs. If the database refuses it, the next start tries again. */
+    private suspend fun sweep() = snackbars.sweep(repository::sweep)
 
     /** Call with true from the `onStart` of each activity, and with false from its `onStop`. */
     fun onScreen(isStarted: Boolean) {

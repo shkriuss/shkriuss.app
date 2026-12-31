@@ -386,8 +386,8 @@ As [Meals' photos](../meals/spec.md#photos), each part, with "entry" for
 3. A copy is named `repair-2026-12-24-2.jpg`: the entry's date, and the
    photo's number.
 4. The words of a refused backup: "Repairs cannot move some photos to
-   your recovery key yet. Remove the photos marked damaged, or open
-   Recovery key in Settings."
+   your recovery key yet. Remove the photos that are damaged or can no
+   longer be opened, or open Recovery key in Settings."
 
 ### Deleting and the wipe
 

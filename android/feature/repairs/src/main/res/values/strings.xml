@@ -148,8 +148,27 @@
     <string name="repairs_no_photos">No photos</string>
     <string name="repairs_section_about">About</string>
     <string name="repairs_version">Version</string>
-    <!-- The app's name on the Licences screen of core/design. -->
+    <!-- The app's name, on the Licences screen of core/design and in the dialogs of core/backup. -->
     <string name="repairs_app_name">Repairs</string>
+
+    <!--
+        Backup and restore. The dialogs and their other words are in
+        core/backup. "It holds 120 entries and 85 photos." has its counts
+        from repairs_entry_count and repairs_photo_count.
+    -->
+    <!-- Before a backup is written, with a progress bar and the percent under it, or a circle while the total is not known. -->
+    <string name="repairs_backup_checking_photos">Checking your photos</string>
+    <!-- After the text of a backup that was written, when photos were left out. -->
+    <plurals name="repairs_backup_left_out">
+        <item quantity="one">%s photo is missing or damaged on this phone, or cannot be read, and is not in this backup. Keep your older backups: they may still hold it.</item>
+        <item quantity="other">%s photos are missing or damaged on this phone, or cannot be read, and are not in this backup. Keep your older backups: they may still hold them.</item>
+    </plurals>
+    <!-- "Could not write the backup", when the wipe that comes first was refused. -->
+    <string name="repairs_backup_not_wiped_text">Repairs could not finish deleting some entries first. Try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <!-- "No backup was made", while the keys of some photos are not sealed with the recovery key yet. -->
+    <string name="repairs_backup_photos_moving_text">Repairs cannot move some photos to your recovery key yet. Remove the photos that are damaged or can no longer be opened, or open Recovery key in Settings.</string>
+    <!-- After the text of a restore that ended. -->
+    <string name="repairs_restored_photos_left_text">Some photos could not be moved in. Restore the same backup again to bring them.</string>
 
     <!-- The snackbars. -->
     <string name="repairs_entry_added">Entry added</string>
@@ -231,24 +250,24 @@
     <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
     <string name="repairs_damaged_title">The file with your repairs is damaged</string>
     <string name="repairs_damaged_body">Repairs cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
-    <string name="repairs_damaged_start_empty">Repairs starts with no things, no entries and no photos.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
+    <string name="repairs_damaged_start_empty">Repairs starts with no things, no entries and no photos. Then restore your latest backup in Settings.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="repairs_damaged_delete">It holds the repairs and the photos you had until %1$s, and Repairs cannot open it. Delete it once you have your repairs back. You cannot undo this.</string>
 
     <!-- The same four, when the file with your repairs is empty or gone while your photos are still there. -->
     <string name="repairs_lost_title">The file with your repairs is empty or gone</string>
     <string name="repairs_lost_body">Your photos are still on this phone. Repairs deleted nothing.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
-    <string name="repairs_lost_start_empty">Repairs starts with no things, no entries and no photos.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <string name="repairs_lost_start_empty">Repairs starts with no things, no entries and no photos. Then restore your latest backup in Settings.\n\nYour photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
     <string name="repairs_lost_delete">It holds the photos you had until %1$s, and can also hold your latest repairs. Repairs cannot open them. Delete it once you have your repairs back. You cannot undo this.</string>
     <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
     <string name="repairs_lost_changes_body">Only a file with your latest changes is still on this phone, and Repairs cannot open it alone. Repairs deleted nothing.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
-    <string name="repairs_lost_changes_start_empty">Repairs starts with no things, no entries and no photos.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="repairs_lost_changes_start_empty">Repairs starts with no things, no entries and no photos. Then restore your latest backup in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is a date, such as 22 December 2026. -->
     <string name="repairs_lost_changes_delete">It holds the latest changes to your repairs until %1$s, and Repairs cannot open it alone. Delete it once you have your repairs back. You cannot undo this.</string>
     <!-- The same if nothing is left. Nothing goes aside then. -->
     <string name="repairs_lost_nothing_body">Nothing of it is left on this phone. Repairs did not delete it.\n\nUntil you choose, you cannot use Repairs, and reminders may not come.</string>
-    <string name="repairs_lost_nothing_start_empty">Repairs starts with no things, no entries and no photos.</string>
+    <string name="repairs_lost_nothing_start_empty">Repairs starts with no things, no entries and no photos. Then restore your latest backup in Settings.</string>
 
     <!-- The channel of the reminders, as Android's settings show it. -->
     <string name="repairs_channel_name">Next repairs and services</string>

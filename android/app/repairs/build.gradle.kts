@@ -43,4 +43,8 @@ dependencies {
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:crypto")))
     testImplementation(testFixtures(project(":core:notify")))
+    // The words of the backup dialogs, which the tests tap and look for,
+    // and backups as another phone would write them. A module of this
+    // project, not a library.
+    testImplementation(project(":core:backup"))
 }

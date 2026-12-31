@@ -100,6 +100,9 @@ private const val PHOTO_ORDER = " ORDER BY photo.createdAt, photo.position, phot
 /** True of a photo that is not in the wiped form (docs/apps/repairs/spec.md, "The wiped form"). */
 private const val HAS_CONTENT = "(position != 0 OR size != 0 OR length(wrappedKey) != 0)"
 
+/** True of a photo whose entry is stored, deleted or not. */
+private const val OF_A_STORED_ENTRY = "entryId IN (SELECT id FROM entry)"
+
 /**
  * The photos that go with their deleted and wiped entry, each with the
  * entry's time: those that are older than the entry (ADR 0046). An entry
@@ -117,6 +120,14 @@ interface PhotoDao : RecordDao<PhotoEntity> {
 
     @Query("SELECT * FROM photo WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
+
+    /**
+     * As [changedSince], but only the photos whose entry is stored, deleted
+     * or not: a backup lists these. A restore refuses a photo without its
+     * entry, and only sync can bring one before its entry.
+     */
+    @Query("SELECT * FROM photo WHERE $OF_A_STORED_ENTRY AND " + RecordSql.CHANGED_SINCE)
+    suspend fun changedSinceOfStoredEntries(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
 
     /** The shown photos of the entry [entryId], in photo order. */
     @Query(SHOWN_HEAD + "AND entry.id = :entryId" + PHOTO_ORDER)
@@ -143,7 +154,7 @@ interface PhotoDao : RecordDao<PhotoEntity> {
     suspend fun shownTotals(): PhotoTotals
 
     /** Every photo that is not deleted and whose entry is stored, deleted or not: a backup holds the streams of these. */
-    @Query("SELECT id, entryId, size FROM photo WHERE deletedAt IS NULL AND entryId IN (SELECT id FROM entry) ORDER BY changeNumber")
+    @Query("SELECT id, entryId, size FROM photo WHERE deletedAt IS NULL AND $OF_A_STORED_ENTRY ORDER BY changeNumber")
     suspend fun ofStoredEntries(): List<PhotoHead>
 
     /** The `id` of each deleted photo that is not in the wiped form. */
