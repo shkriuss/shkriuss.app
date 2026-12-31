@@ -77,6 +77,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivity
@@ -109,9 +110,9 @@ class MealsScreensTest {
         if (::scenario.isInitialized) scenario.close()
     }
 
-    /** Starts Meals on Today, and waits until it shows [ready]. */
-    private fun start(ready: String = words(R.string.meals_no_meals_today)) {
-        scenario = ActivityScenario.launch(MealsActivity::class.java)
+    /** Starts Meals on Today, and waits until it shows [ready]. With [extras], another app starts it, and sends them along. */
+    private fun start(ready: String = words(R.string.meals_no_meals_today), extras: Bundle = Bundle()) {
+        scenario = ActivityScenario.launch(Intent(ApplicationProvider.getApplicationContext(), MealsActivity::class.java).putExtras(extras))
         compose.waitForText(ready)
     }
 
@@ -367,6 +368,51 @@ class MealsScreensTest {
         compose.waitFor(readsAs("Today, 1 meal"))
         pressBack()
         compose.waitFor(hasText(words(R.string.meals_today)) and isHeading())
+    }
+
+    /** Android stops Meals in the background while a day of History is open, and brings it back later with its saved state alone. */
+    @Test
+    fun aDayOfHistoryComesBackAfterAStop() {
+        seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+
+        afterAStop(before = { openYesterday() }) { compose.waitFor(yesterdayIsOpen) }
+    }
+
+    /** AndroidX kept the day as it was at the turn once nothing was open any more, and gave it back after the stop. */
+    @Test
+    fun aDayThatWasClosedAfterATurnOfThePhoneStaysClosedAfterAStop() {
+        seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+        val closeAfterATurn = { first: ActivityController<MealsActivity> ->
+            openYesterday()
+            first.recreate()
+            compose.waitFor(yesterdayIsOpen)
+            first.get().onBackPressedDispatcher.onBackPressed()
+            compose.waitFor(readsAs("Yesterday, 1 meal"))
+        }
+
+        afterAStop(closeAfterATurn) { compose.waitFor(readsAs("Yesterday, 1 meal")) }
+    }
+
+    // What another app sends along when it starts Meals.
+
+    @Test
+    fun valuesOfTheWrongKindFromAnotherAppDoNotCloseMeals() {
+        seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+        val names = compose.whatAndroidKeepsOfAnOpenDayAndForm().keySet()
+
+        start(extras = Bundle().apply { names.forEach { putBundle(it, Bundle()) } })
+    }
+
+    @Test
+    fun valuesFromAnotherAppOpenNoFormAndNoDay() {
+        seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+        val kept = compose.whatAndroidKeepsOfAnOpenDayAndForm()
+
+        start(extras = kept)
+
+        assertNoText(words(R.string.meals_new_meal))
+        compose.tap(destination(words(R.string.meals_history)))
+        compose.waitFor(readsAs("Yesterday, 1 meal"))
     }
 
     // Photos.
@@ -708,6 +754,27 @@ class MealsScreensTest {
         }
         scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
     }
+
+    /** Android stops Meals after [before], and brings it back with its saved state alone. [back] runs while Meals shows again. */
+    private fun afterAStop(before: (ActivityController<MealsActivity>) -> Unit, back: () -> Unit) {
+        val state = Bundle()
+        Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+            before(first)
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+        Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { back() }
+    }
+
+    /** Goes to History and opens yesterday, which has one meal, Soup. */
+    private fun openYesterday() {
+        compose.tap(destination(words(R.string.meals_history)))
+        compose.tap(readsAs("Yesterday, 1 meal"))
+        compose.waitFor(yesterdayIsOpen)
+    }
+
+    /** The title of yesterday, open in History. */
+    private val yesterdayIsOpen by lazy { hasText(format().fullDate(TODAY.minusDays(1))) and isHeading() }
 
     /** Starts Meals and goes to Settings, and waits until it shows all of its sections. */
     private fun openSettings() {

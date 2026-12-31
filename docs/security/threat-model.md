@@ -1653,6 +1653,10 @@ Status: **Met for what is built.**
   and ignore actions they do not expect. A notification opens only the
   same app, through an explicit, immutable intent ([permissions.md](permissions.md),
   [notifications.md](../architecture/notifications.md#what-goes-where)).
+  No launcher screen uses the extras of the intent that starts it.
+  AndroidX would give them to what keeps an open note, form or record,
+  as if Android had kept them, so an app that keeps one this way leaves
+  them out.
 - MASWE-0029, deep links: met. There are none.
 - MASWE-0030, the clipboard: met. The words never go on the clipboard,
   and a paste never lands in the word field

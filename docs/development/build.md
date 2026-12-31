@@ -1344,7 +1344,9 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet: a new note, saving and a refused save,
     a question over Settings that shows the note again when it is
     dismissed, search, Pin, Delete note and Undo, also after the phone
-    is turned,
+    is turned, an open note that comes back after a stop, what another
+    app sends along when it starts Notes, which opens nothing and does
+    not close Notes,
     the end of an Undo when the destination changes and when Notes
     leaves the screen, a message about a file that waits for an Undo,
     the headings of the sections, the formatting bar
@@ -1984,7 +1986,8 @@ second build must write the same mapping file, or the release stops. See
     or time, on a phone held sideways and under a long note, a meal
     saved with a clock far off, the date picker that takes the new day,
     also while it is open and after a stop, History with a day open in
-    place and Back,
+    place and Back, also after a stop, what another app sends along when
+    it starts Meals, which opens nothing and does not close Meals,
     **Take a photo** through the camera provider, also with a camera that
     crashed after it wrote the photo, one that gave none, and one on each
     of two screens of Meals, **Choose

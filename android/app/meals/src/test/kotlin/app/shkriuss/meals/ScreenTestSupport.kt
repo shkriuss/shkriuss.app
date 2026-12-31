@@ -242,6 +242,31 @@ fun ComposeTestRule.afterAStopWithANewPhotoInTheForm(back: () -> Unit) {
     Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { back() }
 }
 
+/**
+ * What Android keeps of Meals while the form of a new meal, Khachapuri, is
+ * open over yesterday in History, which needs a meal of yesterday: every
+ * value by its name, in one bundle. Another app can send the same along
+ * when it starts Meals.
+ */
+fun ComposeTestRule.whatAndroidKeepsOfAnOpenDayAndForm(): Bundle {
+    val state = Bundle()
+    Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+        tap(destination(words(R.string.meals_history)))
+        tap(rowMatcher("Yesterday, "))
+        tap(R.string.meals_add_meal)
+        waitForText(words(R.string.meals_new_meal))
+        onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+        waitForTheWork()
+        first.saveInstanceState(state)
+    }
+    return everyValueOf(state).also { check("Khachapuri" in it.toString()) { "Android did not keep the form" } }
+}
+
+/** Every value of [state] and of the bundles in it, side by side. */
+private fun everyValueOf(state: Bundle): Bundle = Bundle(state).apply {
+    state.keySet().forEach { name -> state.getBundle(name)?.let { putAll(everyValueOf(it)) } }
+}
+
 /** A destination of the navigation bar or rail, named [name]. */
 fun destination(name: String): SemanticsMatcher = hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading()
 
