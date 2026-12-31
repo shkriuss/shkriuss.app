@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Job
@@ -77,6 +78,14 @@ data class EventForm(
     val asksDiscard: Boolean = false,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
+    /**
+     * Another one each time a form opens, and the same until it closes. What
+     * the screen keeps for a turn of the phone, such as an open picker,
+     * belongs to this one: a stop by Android ends the form, and the next form
+     * must not take it over. So it is random, not a count, which would start
+     * again after the stop.
+     */
+    val opening: UUID = UUID.randomUUID(),
 ) {
     /** True for the whole of a repeating event: "The first date" shows under **Starts**. */
     val startsWithTheFirstDate: Boolean

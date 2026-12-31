@@ -86,6 +86,16 @@ class ReminderReadsTest {
     }
 
     @Test
+    fun aDateThatWasDeletedLongAgoTakesPlaceNoMore() {
+        val standup = parts.addStandup()
+        runBlocking { parts.repository.deleteDate(standup, NOV_16) }
+        val later = day("2027-06-01")
+        for (event in listOf(all(later).getValue(standup), checkNotNull(runBlocking { reads.find(standup) }))) {
+            assertEquals(listOf(false, true), listOf(NOV_16, day("2026-11-19")).map(event::takesPlaceOn))
+        }
+    }
+
+    @Test
     fun aChangedDateRemindsAlsoWithoutItsEvent() {
         val standup = parts.addStandup()
         runBlocking { parts.repository.changeDate(standup, day("2026-11-19"), EventEdit(wasAllDay = false, title = "Changed")) }

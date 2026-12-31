@@ -42,13 +42,12 @@ data class RemindersScreen(
  * about notifications, the question for them, and a tap on a notification
  * (docs/apps/calendar/spec.md, "The notification", point 3).
  *
- * A tap starts Calendar anew. It moves [chosenDay] and gives the occurrence
- * to [openSheet], [EventSheetViewModel.open].
+ * A tap starts Calendar anew. It moves [chosenDay], and the sheet of the
+ * occurrence opens ([unlocked]).
  */
 class RemindersViewModel(
     private val reminders: EventReminders,
     private val chosenDay: ChosenDay,
-    private val openSheet: (Occurrence) -> Unit,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val question = reminders.question()
@@ -87,10 +86,11 @@ class RemindersViewModel(
 
     /**
      * The screens show, after the app lock. After a tap, the day of the
-     * occurrence is chosen in Month and its sheet opens. If it is gone, or
-     * cannot be read, or if no item has that `id`, Month is on today.
+     * occurrence is chosen in Month and [openSheet] gets it,
+     * [EventSheetViewModel.open]. If it is gone, or cannot be read, or if no
+     * item has that `id`, Month is on today.
      */
-    fun unlocked() {
+    fun unlocked(openSheet: (Occurrence) -> Unit) {
         val id = tapped ?: return
         tapped = null
         chosenDay.today()

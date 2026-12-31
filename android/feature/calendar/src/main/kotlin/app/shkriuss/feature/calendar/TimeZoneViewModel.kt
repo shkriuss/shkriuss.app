@@ -7,13 +7,14 @@ import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.plus
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** What the time zone dialog shows, and the names of time zones for the form and the sheet (docs/apps/calendar/spec.md, "The time zone dialog"). */
 data class TimeZoneScreen(
@@ -33,7 +34,10 @@ data class TimeZoneScreen(
  * pass their own. The form takes the choice itself
  * ([EventFormViewModel.onZoneChange]).
  *
- * The reads run in [work] on top of the ViewModel's scope. Tests pass
+ * The names and the rows are worked out in [work], on top of the
+ * ViewModel's scope. What is typed is in the [state] at once, on the thread
+ * of the press, and its rows follow: a field that shows an older text for a
+ * moment would mix up what is typed next. Tests pass
  * `Dispatchers.Unconfined`.
  */
 class TimeZoneViewModel(
@@ -46,14 +50,32 @@ class TimeZoneViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
-    /** What the dialog shows. */
-    val state: StateFlow<TimeZoneScreen> = combine(
-        now.reading.map { locale() }.distinctUntilChanged().map(zonesOf),
-        now.reading.map { it.zone.id }.distinctUntilChanged(),
-        dialog,
-    ) { zones, phoneZone, open ->
-        if (open == null) TimeZoneScreen(zones) else TimeZoneScreen(zones, isOpen = true, open.typed, zones.rows(phoneZone, open.start, open.typed))
-    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, TimeZoneScreen())
+    private val screen = MutableStateFlow(TimeZoneScreen())
+
+    /** What the dialog shows. It opens with its first rows. */
+    val state: StateFlow<TimeZoneScreen> = screen.asStateFlow()
+
+    init {
+        viewModelScope.launch(work) {
+            combine(
+                now.reading.map { locale() }.distinctUntilChanged().map(zonesOf),
+                now.reading.map { it.zone.id }.distinctUntilChanged(),
+                dialog,
+            ) { zones, phoneZone, open -> show(zones, open, open?.let { zones.rows(phoneZone, it.start, it.typed) }.orEmpty()) }.collect()
+        }
+    }
+
+    /** Shows [rows], worked out for [open]. Meanwhile the user may have typed on, or closed the dialog. */
+    private fun show(zones: TimeZones, open: Dialog?, rows: List<ZoneRow>) = screen.update { shown ->
+        val latest = dialog.value
+        when {
+            latest == null -> TimeZoneScreen(zones)
+            // The rows of the text before stay until those of the new one are there.
+            latest == open || shown.isOpen -> TimeZoneScreen(zones, isOpen = true, latest.typed, rows)
+            // Opened again meanwhile: its own rows come next.
+            else -> TimeZoneScreen(zones)
+        }
+    }
 
     /** A tap on **Time zone** in the form, whose event starts at [start]. */
     fun open(start: LocalDateTime) {
@@ -62,11 +84,13 @@ class TimeZoneViewModel(
 
     /** The user typed in **Search time zones**. */
     fun onSearchChange(text: String) {
-        dialog.value = dialog.value?.copy(typed = text)
+        dialog.value = dialog.value?.copy(typed = text) ?: return
+        screen.update { if (it.isOpen) it.copy(typed = text) else it }
     }
 
     /** **Cancel**, or a tap on a row, which the form takes. */
     fun close() {
         dialog.value = null
+        screen.update { TimeZoneScreen(it.zones) }
     }
 }

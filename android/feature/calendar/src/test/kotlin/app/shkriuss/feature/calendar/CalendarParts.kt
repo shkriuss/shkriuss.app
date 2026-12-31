@@ -8,11 +8,13 @@ import app.shkriuss.feature.calendar.data.CalendarDatabase
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -41,11 +43,11 @@ internal class CalendarParts {
 
     fun form(): EventFormViewModel = started(EventFormViewModel(repository, snackbars, now, work) { Locale.UK })
 
-    fun sheet(openForm: (FormTarget) -> Unit = {}): EventSheetViewModel = started(EventSheetViewModel(repository, snackbars, now, openForm, work))
+    fun sheet(openForm: (FormTarget) -> Unit = {}): EventSheetViewModel = started(EventSheetViewModel(repository, snackbars, now, openForm, deletes = scope, work))
 
     fun settings(): SettingsViewModel = started(SettingsViewModel(repository, snackbars, now, work) { Locale.UK })
 
-    fun dialog(): CalendarDialogViewModel = started(CalendarDialogViewModel(repository, snackbars, work))
+    fun dialog(): CalendarDialogViewModel = started(CalendarDialogViewModel(repository, snackbars, deletes = scope, work))
 
     fun <T : ViewModel> started(model: T): T = models.started(model)
 
@@ -65,6 +67,14 @@ internal class CalendarParts {
 
     /** What counts for one date, or null. */
     fun opened(eventId: String, originalDay: String?): OpenedItem? = runBlocking { repository.findOpened(EventRef(eventId, originalDay?.let(::day))) }
+
+    /** Runs [press] while another write has its turn, so that what [press] starts waits. Then the turn is free. */
+    fun whileAnotherWriteHasItsTurn(press: () -> Unit) {
+        val free = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { free.await() } }
+        press()
+        free.complete(Unit)
+    }
 
     fun close() {
         models.end()
