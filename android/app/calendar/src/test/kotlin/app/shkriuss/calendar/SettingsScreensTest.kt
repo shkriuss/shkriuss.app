@@ -69,8 +69,7 @@ class SettingsScreensTest {
     private fun openSettings(ready: String = words(R.string.calendar_nothing_on_this_day)) {
         scenario = ActivityScenario.launch(CalendarActivity::class.java)
         compose.waitForText(ready)
-        compose.goTo(R.string.calendar_settings)
-        compose.waitForText(words(R.string.calendar_my_calendar))
+        compose.openSettings()
     }
 
     /** The row that TalkBack reads as words that start with [start], such as "Work, blue". */
@@ -230,7 +229,8 @@ class SettingsScreensTest {
     // Licences. How the screen works on a tablet is tested in core/design.
 
     private fun openLicences() {
-        openSettings()
+        scenario = ActivityScenario.launch(CalendarActivity::class.java)
+        compose.waitForText(words(R.string.calendar_nothing_on_this_day))
         compose.openLicences()
     }
 

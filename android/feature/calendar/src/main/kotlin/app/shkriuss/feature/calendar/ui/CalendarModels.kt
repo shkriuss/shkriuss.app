@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.feature.calendar.CalendarDialogViewModel
 import app.shkriuss.feature.calendar.CalendarNow
 import app.shkriuss.feature.calendar.CalendarServices
@@ -64,6 +66,7 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
                 initializer { TimeZoneViewModel(services.now) }
                 initializer { CalendarDialogViewModel(services.repository, services.snackbars, deletes = services.scope) }
                 initializer { SettingsViewModel(services.repository, services.snackbars, services.now) }
+                initializer { KeysViewModel(services.keys) }
             },
         )
     }
@@ -86,16 +89,27 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
     /** Settings: the section Calendars. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    /** Backup and restore, and the way on once the recovery key is there. It reads the keys through [keys], so that the rows follow. */
+    val backup: BackupViewModel = keys.let { keys ->
+        ViewModelProvider(owner, viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } })[BackupViewModel::class.java]
+    }
+
     /**
      * The clock is read again, so today and the time zone are right at
      * once, also if they, or the phone's language, changed while Calendar
      * was away. The line about notifications reads their state again: the
-     * user can change it in Android's settings at any moment. The activity
-     * calls it each time it comes to the front.
+     * user can change it in Android's settings at any moment. Settings reads
+     * the keys again: on the way back from a screen of `core/security` the
+     * recovery key or the app lock may have changed. The activity calls it
+     * each time it comes to the front.
      */
     fun check() {
         now.check()
         reminders.check()
+        keys.refresh()
     }
 
     /**

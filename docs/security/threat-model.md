@@ -19,7 +19,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic and their screens, Calendar and Repairs also
-  their reminders, and Trades also its backup. None of the four syncs yet.
+  their reminders, and Calendar and Trades also their backup. None of the
+  four syncs yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -252,7 +253,9 @@ What does not:
    deleted event or calendar once the **Undo** has ended: the name, the
    titles, the places and the notes, the days and the times. The words of
    one date that is deleted alone are cleared at once
-   ([its spec](../apps/calendar/spec.md#deleting-and-the-wipe)). Trades
+   ([its spec](../apps/calendar/spec.md#deleting-and-the-wipe)). Before a
+   backup, Calendar too wipes every deleted record first, and makes no
+   backup if it cannot. Trades
    wipes the same way the content of a deleted trade, or of a deleted buy
    or sell, once the **Undo** has ended: the asset, the currency and the
    two texts, the days and times, the quantities, prices and fees
@@ -1991,14 +1994,15 @@ Status: **Partly met.**
   - The data stays on the phone unless the user sets up sync, makes a
     backup or, in Notes, saves a copy of a file.
   - Backup and restore to a file of the user's choice exist in
-    `core/backup`. Water, Reminders, Tasks, Notes, Budget, Meals and
-    Trades have the screens
+    `core/backup`. Water, Reminders, Tasks, Notes, Budget, Meals,
+    Calendar and Trades have the screens
     ([Water's spec](../apps/water/spec.md#backup-and-restore-screens),
     [Reminders' spec](../apps/reminders/spec.md#as-in-water),
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
     [Notes' spec](../apps/notes/spec.md#backup-contents),
     [Budget's spec](../apps/budget/spec.md#backup-contents),
     [Meals' spec](../apps/meals/spec.md#backup-contents),
+    [Calendar's spec](../apps/calendar/spec.md#backup-contents),
     [Trades' spec](../apps/trades/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
     everything a restore checks, so a backup that cannot be restored is
