@@ -545,7 +545,7 @@ alarms from the database.
 | **Remind me tomorrow** | One write of the phone-only file | Nothing is half done. |
 | The alarm handler | As [Reminders' handler](../reminders/spec.md#the-rule) | As there: a reminder is never lost, and can show once more. |
 | The file key move, Save a copy | As in Meals | As in Meals. |
-| A restore | One transaction; the streams move in; the sweep; the phone-only values, mark now; `notify.sync()` | The records are restored. A photo whose stream did not move shows "Not on this phone", and restoring the same backup again brings it. An entry with the same next one as before keeps the mark it had on this phone, so it can remind late, once. |
+| A restore | One transaction; the phone-only values, mark now; the notifications of what moved go; `notify.sync()`; the streams move in; the sweep | The records are restored. A photo whose stream did not move shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it, a damaged one only once a read found the damage again. An entry with the same next one as before keeps the mark it had on this phone, so it can remind late, once. |
 
 ### A write fails
 
@@ -656,10 +656,14 @@ Wiped, in the same order:
 
 1. Writing is as in [Meals](../meals/spec.md#backup-contents), point 1:
    the wipe first, and if it fails, no backup: "Repairs could not finish
-   deleting some entries first. Try again." A photo whose stream is not
-   on the phone or has the wrong length leaves its stream out, and is
-   counted. A photo whose entry is not on this phone is left out, record
-   and stream. An entry whose thing is not here goes in.
+   deleting some entries first. Try again." Then Repairs reads every photo
+   to its end and checks it, as Meals does: "Checking your photos · 40%".
+   The stream of a photo that is not on the phone, has the wrong length, is
+   damaged, or could not be read is left out, and counted: "2 photos are
+   missing or damaged on this phone, or cannot be read, and are not in this
+   backup. Keep your older backups: they may still hold them." A photo whose
+   entry is not on this phone is left out, record and stream. An entry whose
+   thing is not here goes in.
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at any of these:
    - another type name, or a length other than its fields give;
@@ -681,9 +685,11 @@ Wiped, in the same order:
      one's, comes twice, or whose length is not that of a stream of its
      `size`.
 3. An entry whose thing is not in the backup is taken, and shows in Other.
-4. Then the streams move in and Repairs sweeps, as in
-   [Notes](../notes/spec.md#after-a-restore). Each entry it took with a
-   next one counts from that moment ([When it reminds](#when-it-reminds)).
+4. Then the reminders are set, the streams move in and Repairs sweeps, as
+   in [Notes](../notes/spec.md#after-a-restore). A stream also moves in for
+   a photo that Repairs found damaged since it started. Each entry it took
+   with a next one counts from the restore
+   ([When it reminds](#when-it-reminds)).
    A form, a dialog or an open thing whose record the restore deleted
    closes.
 5. An entry with a title of 10 bytes and a note of 40 takes 39 + 5 + 98 =

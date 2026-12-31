@@ -26,15 +26,33 @@ Not released yet.
 - A photo comes from the phone's camera app or from Android's photo
   picker. A tap opens it large, with **Save a copy**.
 - **Settings** has how many photos Repairs keeps and how much room they
-  take, the version, and **Licences**: the parts made by others that
-  Repairs contains, each with its notice and its licence.
+  take, backup and restore, the recovery key, the app lock, the version,
+  and **Licences**: the parts made by others that Repairs contains, each
+  with its notice and its licence.
+- **Make a backup** writes one encrypted file with every thing, entry and
+  photo to the place you pick, and reads it again to check it. What you
+  deleted before is wiped first, so the new backup does not hold it.
+  Before that, Repairs checks every photo. A photo that is missing or
+  damaged on this phone, or cannot be read, is not in the backup, and
+  Repairs says how many.
+- **Restore a backup** checks the whole file, says when it was made and
+  how many entries and photos it holds, and asks. Of each record the newer
+  edit stays, so nothing is lost and nothing is there twice, also when you
+  restore the same file again. A photo that is missing on this phone, or
+  that Repairs found damaged, comes back from the backup. A next one that
+  the backup brings reminds from then on, but not for a time that has
+  passed. If the records cannot be restored, nothing changes.
+- The **recovery key** comes when it is first needed: for a backup, a
+  restore or the **app lock**. One made in another app of the suite works
+  here too. After that, the keys of your photos are sealed again with keys
+  that come from it.
 - Everything Repairs stores is on the phone: things, entries and the
   records of their photos in one database, and each photo in a file of its
   own, encrypted with its own key.
 - Costs are whole minor units, never floating point, each currency for
   itself.
 - If the file with your repairs is damaged or gone, Repairs says so, and
-  asks before it starts empty.
+  asks before it starts empty. Then you can restore your latest backup.
 - TalkBack reads each thing, entry and next one as one item, with an
   amount and its currency in words.
 - An entry can have a next one, with a day and a time, and reminds of it
@@ -55,15 +73,14 @@ Not released yet.
   wiped, and the files of the photos are removed. At every start Repairs
   wipes what a stop left.
 - Every screen, sheet, dialog and menu of Repairs is behind the app lock,
-  and a test checks it for each. The recovery key, the app lock,
-  backup and sync have no place in Settings yet.
+  and a test checks it for each. Repairs does not sync yet.
 - Permissions: three for the reminders and the two of the app lock's
   screens
   ([permissions.md](../../../docs/security/permissions.md#repairs-appshkriussrepairs)).
   No camera permission, no network, no storage.
 - No other app can reach any part of Repairs but its screen, the two parts
   of the handover between apps and the courier provider of sync. The
-  handover gives nothing, since Repairs keeps no recovery key yet, and the
-  courier provider answers nothing until Repairs syncs. The camera
-  provider is not exported, and opens only the file of a camera that you
-  started from the form.
+  handover gives another app of the suite its keys only when you allow it
+  on Repairs' screen, and the courier provider answers nothing until
+  Repairs syncs. The camera provider is not exported, and opens only the
+  file of a camera that you started from the form.

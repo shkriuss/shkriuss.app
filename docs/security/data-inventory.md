@@ -1477,9 +1477,9 @@ copy and paste, so a text you copy goes to the clipboard.
 Repairs is in development. On its screens you type things and their
 repairs and services, with photos from the camera or the photo picker,
 and it reminds you of the next ones. It stores them as below, behind the
-app lock. It makes no backup and does not sync yet. When it starts, it
-sweeps: it wipes what is still deleted and removes the streams that no
-photo needs. Then it sets the alarms of its entries.
+app lock, and makes and restores backups. It does not sync yet. When it
+starts, it sweeps: it wipes what is still deleted and removes the streams
+that no photo needs. Then it sets the alarms of its entries.
 
 ### On the phone
 
@@ -1488,16 +1488,17 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `repairs.db` | Repairs' database folder | Three record tables ([spec.md](../apps/repairs/spec.md#data)). `thing`, one row per thing: **its name**. `entry`, one row per repair or service: the random ID of its thing, whether it is a repair or a service, **what was done**, the day, **what it cost** and in which currency, **its note**, the day and time of the next one, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its entry, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of things, and the words and notes of entries.** A total is not stored: Repairs adds it up each time. | No backup yet |
-| The streams of the photos, `photos/` | Repairs' no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
-| The files of the camera, `camera/<random UUID>.jpg` | Repairs' no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Repairs' camera provider ([permissions.md](permissions.md#repairs-appshkriussrepairs)). Made empty by **Take a photo**, with a new name each time. Cut to zero and removed once Repairs has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start. | No |
+| The database `repairs.db` | Repairs' database folder | Three record tables ([spec.md](../apps/repairs/spec.md#data)). `thing`, one row per thing: **its name**. `entry`, one row per repair or service: the random ID of its thing, whether it is a repair or a service, **what was done**, the day, **what it cost** and in which currency, **its note**, the day and time of the next one, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its entry, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of things, and the words and notes of entries.** A total is not stored: Repairs adds it up each time. | `thing`, `entry` and `photo`: yes, deleted rows only in their wiped form, but no photo whose entry is not on the phone. The change numbers, `change_counter` and the `sync_` tables: no |
+| The streams of the photos, `photos/` | Repairs' no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | Yes, byte for byte, still encrypted: the streams of the photos that are not deleted and are whole on the phone |
+| The files of the camera, `camera/<random UUID>.jpg` | Repairs' no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Repairs' camera provider ([permissions.md](permissions.md#repairs-appshkriussrepairs)). Made empty by **Take a photo**, with a new name each time. Cut to zero and removed once Repairs has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start and before a backup. | No |
 | The preferences file `app.shkriuss.repairs` | Repairs' preferences folder | For each entry with a next one, by its random ID: the day and time of the next one as one number (`for.<id>`), its mark (`mark.<id>`, up to which minute its reminder is dealt with), the end of **Remind me tomorrow** (`snooze.<id>`) and the time of its notification on screen (`showing.<id>`) ([spec.md](../apps/repairs/spec.md#on-this-phone-only)). IDs, times and numbers only. Never a name, a word or a note. They go when the entry is deleted or has no next one any more. | No |
 | The preferences file `app.shkriuss.core.notify` | Repairs' preferences folder | For each alarm, named by the random ID of its entry: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
-| The preferences file `app.shkriuss.core.security` | Repairs' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Repairs has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Repairs' no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Repairs has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The preferences file `app.shkriuss.core.security` | Repairs' preferences folder | Three settings of the app lock: `lock-after` (when it locks), `block-screenshots`, and `notification-text`, whether a reminder shows its text while the app lock is on ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
+| Key files, `shk-keys/` | Repairs' no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. With the recovery key: `record`, `backup` and `file-key`, each wrapped by a hardware key, and `file-key-old` until every photo key is sealed again. `file-key-kept`, the same old keys, only while a damaged database is put aside. `recovery`, the recovery key, only if the phone keeps it ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Repairs' no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Repairs' no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that could not be read, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The restore staging folder, `shk-restore/` | Repairs' no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, names, words, costs and notes too, and the streams of its photos, still encrypted with their own keys, so that nothing changes until the whole file is checked. A stream the restore takes moves from here into `photos/`. The rest is deleted when the restore ends, well or badly, and again at every start of Repairs. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 - **Deleted things, entries and photos are wiped.** A deleted entry with
   its photos, or a deleted thing with its entries and their photos, keeps
@@ -1509,7 +1510,9 @@ Android Keystore holds.
   the deletion marker: the random ID and the times, and of a photo also
   the random ID of its entry
   ([spec.md](../apps/repairs/spec.md#the-wiped-form)). A stop before a
-  wipe is mended at the next start.
+  wipe is mended at the next start. Before a backup, Repairs wipes too, and
+  makes no backup if it cannot, so a backup never holds deleted content. A
+  restore wipes what it brings.
 - `repairs.db` is opened with SQLite's `secure_delete` on, so the bytes a
   write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1518,14 +1521,15 @@ Android Keystore holds.
   database. They can hold rows and texts too, until SQLite writes them
   into `repairs.db`. After a wipe, and at every start, Repairs moves them
   into `repairs.db` and cuts the write-ahead file to zero.
-- What a wipe cannot reach: old blocks that the flash storage keeps, of
-  the streams, of `repairs.db` and of its write-ahead file, under
-  Android's file-based encryption.
+- What a wipe cannot reach: a backup made before it, and old blocks that
+  the flash storage keeps, of the streams, of `repairs.db` and of its
+  write-ahead file, under Android's file-based encryption.
 - Nothing Repairs decrypts is written anywhere but into a copy the user
   saves: a photo is decoded in memory only, at the size it shows at, and
-  goes when its row, its square or the photo view goes. Which photos a
-  read found damaged stays in memory, by their random IDs, until Repairs
-  stops.
+  goes when its row, its square or the photo view goes. Before a backup,
+  every photo is decrypted once to check it, in memory only and a small
+  piece at a time. Which photos a read found damaged stays in memory, by
+  their random IDs, until Repairs stops.
 
 Android also keeps some things for Repairs, outside Repairs' folders:
 
@@ -1540,7 +1544,8 @@ Android also keeps some things for Repairs, outside Repairs' folders:
   gone or the entry is deleted.
 - A picture of Repairs' screen in the recent apps, which can show the
   names of things, what was done, costs, notes and photos. While the app
-  lock is on, the picture is blank.
+  lock is on, or "Hide in recent apps and block screenshots" is on, the
+  picture is blank.
 - The saved state of Repairs' screen while it waits in the background:
   the place that is open, a part of Licences, the random ID of the open
   thing, the dialog of the form that is open, with the day or the time in
@@ -1575,23 +1580,50 @@ takes it back when the camera returns.
 
 ### What leaves the phone, and how
 
-**A copy of a photo**, only when you tap **Save a copy** in the photo
-view, decrypted, to the place you pick in Android's "create document"
-screen, named after the entry's date, such as `repair-2026-12-24-2.jpg`.
-That place can be a USB stick or a cloud storage app. The copy is the
-photo as Repairs keeps it: shrunk, with no place, time or camera details
-([spec.md](../apps/repairs/spec.md#photos)).
+1. **A backup file**, only when you make one, to the place you pick in
+   Android's file picker. That place can be a USB stick or a cloud
+   storage app. Repairs suggests the name `repairs-<date>.shkbackup`, for
+   example `repairs-2026-12-24.shkbackup`.
+   - In the clear, at its start: that it is a backup of the suite, its
+     format version, the app name `repairs`, and the short name (key ID)
+     of the recovery key it needs
+     ([backup-format.md](../architecture/backup-format.md)).
+   - Encrypted with the backup key of the recovery key: when it was
+     made, Repairs' data version, every record of `thing`, `entry` and
+     `photo`, deleted ones too in their wiped form, with the names, the
+     words, the days, the costs, the notes and the next ones, and the
+     sizes and wrapped keys of photos, and their counts
+     ([spec.md](../apps/repairs/spec.md#backup-contents)). Then the stream
+     of each photo that is not deleted and is whole on the phone, byte for
+     byte as stored, still encrypted with its own key.
+   - Not in it: the keysets, the recovery key, the preferences files, so
+     no **Remind me tomorrow**, change numbers, totals, the photos of a
+     form that is not saved yet, and the streams of photos that are not on
+     the phone, are damaged or cannot be read.
+   - Its size shows roughly how many entries and photos it holds, and how
+     large the photos are. The date is in the suggested name.
+2. **A restore** reads one file that you pick. It writes nothing outside
+   Repairs.
+3. **A copy of a photo**, only when you tap **Save a copy** in the photo
+   view, decrypted, to the place you pick in Android's "create document"
+   screen, named after the entry's date, such as `repair-2026-12-24-2.jpg`.
+   That place can be a USB stick or a cloud storage app. The copy is the
+   photo as Repairs keeps it: shrunk, with no place, time or camera details
+   ([spec.md](../apps/repairs/spec.md#photos)).
 
-Nothing else. Repairs makes no backup and does not sync yet. Its courier
-provider answers no call, and the handover between apps gives nothing,
-since Repairs keeps no recovery key
-([permissions.md](permissions.md#repairs-appshkriussrepairs)). It puts
-nothing on the clipboard itself and writes no log. Its text fields offer
-the usual copy and paste, so a text you copy goes to the clipboard.
+Three more things leave Repairs' storage. They stay inside the phone:
 
-Two more things leave Repairs' storage. They stay inside the phone:
-
-1. **Notifications.** A reminder shows what was done, the name of its
+4. **Keys to another app of the suite on the phone**, through the
+   handover between apps, as in Water: only when you allow it on Repairs'
+   screen and answer the system prompt, only that app's own keysets, made
+   from the recovery key Repairs keeps, and only to a data app of the
+   suite signed with exactly Repairs' own current certificate
+   ([ADR 0041](../adr/0041-the-handover-between-apps.md)). The check of
+   four words, and the signature for the Sync app, work as in Water. Its
+   status provider says only whether Repairs keeps the recovery key now,
+   and the short name of the key its keys come from, to such an app and
+   to the Sync app. Repairs takes its own keys from a keeper the same way.
+5. **Notifications.** A reminder shows what was done, the name of its
    thing and when the next one is due: "Oil change" and "Car · Due
    today", with the button **Remind me tomorrow**. Never the cost, the
    note or a photo.
@@ -1607,14 +1639,22 @@ Two more things leave Repairs' storage. They stay inside the phone:
    - If a reminder cannot be shown, a notice comes in its place: "Next
      repairs and services" and "A reminder could not be shown. Open the
      app to see it.", with no word of the entry and no button.
-2. **Intents.** An alarm carries only the random ID of its entry. A tap
+6. **Intents.** An alarm carries only the random ID of its entry. A tap
    on a reminder opens Repairs with that ID. The button's press goes only
    to Repairs' own receiver, and carries the ID, the button, the
    reminder's time and the number of days, 1. Never a name, a word or a
    note.
+
+Repairs does not sync yet: its courier provider answers no call
+([permissions.md](permissions.md#repairs-appshkriussrepairs)). It puts
+nothing on the clipboard itself and writes no log. Its text fields offer
+the usual copy and paste, so a text you copy goes to the clipboard.
 
 ### How to delete it
 
 - In Android's Settings, open **Apps**, then **Repairs**, **Storage**,
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Repairs does the same.
+- Backup files and copies stay where you put them. Delete them there.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.

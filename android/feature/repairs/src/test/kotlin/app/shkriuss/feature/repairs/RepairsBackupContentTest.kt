@@ -3,6 +3,7 @@ package app.shkriuss.feature.repairs
 import android.database.SQLException
 import androidx.sqlite.execSQL
 import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.NotWipedException
 import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.StreamLength
@@ -14,6 +15,12 @@ import app.shkriuss.core.testing.otherRecord
 import app.shkriuss.feature.repairs.data.EntryEntity
 import app.shkriuss.feature.repairs.data.PhotoEntity
 import app.shkriuss.feature.repairs.data.ThingEntity
+import java.io.File
+import java.io.InputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -183,6 +190,7 @@ class RepairsBackupContentTest {
             "no cost with a currency" to entryWith(21, "ffffffffffffffff"),
             "a cost with no currency" to entryWith(29, "000000"),
             "a currency that no table has" to entryWith(29, "585959"),
+            "a currency of three spaces and no cost" to RepairsBackupCodec.encode(plain.copy(currency = "   ")),
             "a currency in small letters" to entryWith(29, "67656c"),
             "a currency with bytes past ASCII" to entryWith(29, "c7454c"),
             "a count of photos below 0" to entryWith(32, "ffffffff"),
@@ -333,6 +341,35 @@ class RepairsBackupContentTest {
         }
     }
 
+    /** Else the end of an **Undo** could take away a stream that is announced in the backup, and the backup would stop. */
+    @Test
+    fun whileItIsWrittenNoStreamGoes() {
+        val entry = repairs.add(photos = listOf(repairs.newPhoto(), repairs.newPhoto()))
+        val streams = repairs.streams()
+        val scope = CoroutineScope(Dispatchers.IO)
+        lateinit var sweep: Job
+        val sink = object : BackupSink by ListingSink() {
+            val files = mutableListOf<String>()
+
+            override suspend fun file(id: String, length: Long, content: InputStream) {
+                if (files.isEmpty()) {
+                    repository.deleteEntry(entry)
+                    sweep = scope.launch { repository.sweep() }
+                    waitUntil { repairs.entryRow(entry).title.isEmpty() }
+                    staysSo { repairs.streams() == streams }
+                }
+                files += id
+                assertEquals(length.toInt(), content.readBytes().size)
+            }
+        }
+
+        runBlocking { content.list(sink) }
+
+        assertEquals(2, sink.files.size)
+        runBlocking { sweep.join() }
+        assertEquals("they go right after", emptySet<String>(), repairs.streams())
+    }
+
     @Test
     fun manyRecordsAreListedAPageAtATimeEachOnce() {
         val page = RepairsBackupContent.RECORDS_AT_A_TIME
@@ -439,6 +476,19 @@ class RepairsBackupContentTest {
         assertEquals("" to 0L, repairs.entryRow(ENTRY).title to repairs.photoRow(PHOTO).size)
         assertNull("one as new as the deletion stays, and shows nowhere", repairs.photoRow(asNew.record.id).record.deletedAt)
         assertEquals(setOf(asNew.record.id), repairs.streams())
+    }
+
+    /** The sweep would take it away again, but a picture that was deleted must not come back even for a moment. */
+    @Test
+    fun theStreamOfAPhotoThatIsDeletedHereDoesNotMoveIn() {
+        val entry = repairs.add(photos = listOf(repairs.newPhoto()))
+        val backup = content.listed()
+        runBlocking { repository.deleteEntry(entry) }
+        repairs.streams().forEach { check(File(repairs.store.folder, it).delete()) }
+
+        runBlocking { repairs.backupContent(afterRestore = {}).restore(backup.checked()) }
+
+        assertEquals(emptySet<String>(), repairs.streams())
     }
 
     @Test

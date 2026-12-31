@@ -24,9 +24,8 @@ Decisions:
 
 Code:
 
-- `android/feature/repairs`: the data, the logic with the reminders, and
-  the screens. The recovery key and the app lock in Settings, backup and
-  restore, and sync are not built yet.
+- `android/feature/repairs`: the data, the logic with the reminders, the
+  screens, and backup and restore. Sync is not built yet.
 - `android/app/repairs`: the app, which shows the screens.
 - `android/core/money`, `android/core/photos` and `android/core/notify`:
   the code for money, for photos, and for alarms and notifications,
