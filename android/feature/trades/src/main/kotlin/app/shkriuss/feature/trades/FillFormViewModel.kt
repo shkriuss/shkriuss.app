@@ -59,7 +59,8 @@ class FillFormViewModel(
     private val writes: CoroutineScope,
     work: CoroutineContext,
     private val marks: () -> DecimalMarks = { DecimalMarks.of(Locale.getDefault()) },
-) : FormViewModel<FillTarget, FillFields>("fillForm", repository, snackbars, saved, writes, work) {
+) : FormViewModel<FillTarget, FillFields>("fillForm", repository, snackbars, saved, writes, work),
+    FillInput {
     /** What the form shows. It follows [form] on the main thread, so that a field never shows an older text than the one typed. */
     val state: StateFlow<FillFormScreen> = combine(form, tradeOfForm, now.reading) { open, read, clock ->
         FillFormScreen(
@@ -98,26 +99,19 @@ class FillFormViewModel(
         }
     }
 
-    /** The chip **Buy** or **Sell**. */
-    fun onSideChange(side: Side) = change { it.copy(side = side) }
+    override fun onSideChange(side: Side) = change { it.copy(side = side) }
 
-    /** The user typed in **Quantity**. */
-    fun onQuantityChange(text: String) = change { it.copy(quantity = text) }
+    override fun onQuantityChange(text: String) = change { it.copy(quantity = text) }
 
-    /** The user typed in **Price**. */
-    fun onPriceChange(text: String) = change { it.copy(price = text) }
+    override fun onPriceChange(text: String) = change { it.copy(price = text) }
 
-    /** The user typed in **Fee**. */
-    fun onFeeChange(text: String) = change { it.copy(fee = text) }
+    override fun onFeeChange(text: String) = change { it.copy(fee = text) }
 
-    /** The user picked a **Date**. */
-    fun onDateChange(day: LocalDate) = change { it.on(day) }
+    override fun onDateChange(day: LocalDate) = change { it.on(day) }
 
-    /** The user picked a **Time**. */
-    fun onTimeChange(time: LocalTime) = change { it.at(time) }
+    override fun onTimeChange(time: LocalTime) = change { it.at(time) }
 
-    /** True if the time picker refuses [time] on the form's day: "That time has not come yet." */
-    fun hasNotCome(time: LocalTime): Boolean = form.value?.let { it.fields.at(time).hasNotCome(it.first, now.check()) } == true
+    override fun hasNotCome(time: LocalTime): Boolean = form.value?.let { it.fields.at(time).hasNotCome(it.first, now.check()) } == true
 
     /** **Delete**: the form closes at once, so a second press finds none, and the snackbar offers **Undo**. */
     fun delete() {

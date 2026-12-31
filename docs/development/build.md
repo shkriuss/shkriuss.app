@@ -94,8 +94,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
-  quantities and results, and its ViewModels. See
-  [apps/trades/spec.md](../apps/trades/spec.md).
+  quantities and results, its ViewModels, and its screens, in the
+  package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
   its rules, its lists and search, its ViewModels, and its screens, in the
@@ -798,15 +798,17 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `core/money` has three test classes with 30 tests: the table of
+- `core/money` has three test classes with 33 tests: the table of
   currencies, what is typed, the decimal mark of the phone's language,
   the largest amount that the app gives, the totals, how an amount is
-  shown and what TalkBack reads for it, in every language and region of
-  Android, and the names of currencies and their search (`MoneyTest`);
+  shown and what TalkBack reads for it and for a price, in every language
+  and region of Android, and the names of currencies and their search
+  (`MoneyTest`);
   the words under a wrong amount, also with a German phone's marks
   (`MoneyWordsTest`); and the currency dialog, with a read that the
-  database refuses or that ends late, and with the names after the
-  phone's language changed (`CurrencyDialogViewModelTest`). Each app
+  database refuses or that ends late, with only some of the currencies,
+  and with the names after the phone's language changed
+  (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
 - `core/photos` has 20 test classes with 192 tests. The file part: the
@@ -2068,7 +2070,7 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
-- `feature/trades` has 11 test classes with 176 tests: the schema,
+- `feature/trades` has 13 test classes with 195 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every
@@ -2083,17 +2085,26 @@ second build must write the same mapping file, or the release stops. See
   with its Undo (`TradesServicesTest`); the form for a buy or sell, with
   what the three forms share, also while a Save still writes
   (`FillFormViewModelTest`), and the two forms of a trade
-  (`TradeFormsTest`); and the list, an open trade, Results and
-  Settings, also while the database cannot be read for a moment
-  (`TradesScreensTest`). They use a database in memory, but for
+  (`TradeFormsTest`); the list, an open trade, Results and Settings, also
+  while the database cannot be read for a moment (`TradesScreensTest`);
+  and what the screens write and TalkBack reads, also with the marks of
+  another region and in languages with another calendar
+  (`TradesFormatTest`), and the words under each wrong field
+  (`FormWordsTest`). They use a database in memory, but for
   `TradesDatabaseTest`. Each waits for the state it expects.
-- `app/trades` has five test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+- `app/trades` has seven test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, as Budget's. It also locks the
+    app over the form of a new trade, its date and time pickers and its
+    currency dialog, the question to discard changes, a trade's menu, the
+    question of Delete trade, the form of a trade and its currency
+    dialog, the form of a buy or sell, new and to edit, the currency
+    dialog of Settings, and the two questions about a damaged file.
+  - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `TradesActivityTest`: the Undo of the snackbar ends when Trades leaves
     the screen, and the deleted trade is wiped, but a turn of the phone
     keeps it; the year and the phone's region are right at once when
-    Trades comes back.
+    Trades comes back; what another app sends along when it starts Trades
+    opens nothing and does not close Trades.
   - `TradesManifestTest` names everything Trades' merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Trades' screen, with the launcher's intent filter and no
@@ -2102,8 +2113,30 @@ second build must write the same mapping file, or the release stops. See
     provider, with the queries for the Sync app's courier.
   - `TradesAppTest`: the start of the real app class wipes a trade that a
     stop left deleted, and nothing else.
-  - `TradesPlaceholderScreenshotTest`: the screenshots of the one line
-    that Trades shows until its screens come.
+  - `TradesScreensTest`: what the screens do and what TalkBack hears, on
+    a phone and on a tablet: the list, an open trade in place of it or
+    beside it, Delete trade and Delete of a buy with **Undo**, the wipe
+    when the snackbar goes by itself or another destination opens, a new
+    trade with its day, time and currency, the words of wrong fields, to
+    which a refused Save scrolls, the question to discard changes, the
+    form of a trade with only the currencies it can take, a time that has
+    not come, Results with its years, and the settings currency. It
+    checks the words of a trade, a delete and a currency that the disk
+    refuses, a form swiped away while its Save still writes, a form on a
+    phone that is turned, a form and an open trade that come back after
+    Android stopped Trades, a form closed after a turn that does not, a
+    form that opens while **Undo** shows and has it on its sheet, and that
+    two quick presses open one form. When a trade or a buy is deleted
+    elsewhere, its form goes with its date picker or currency dialog. It
+    also checks that the keyboard is asked not to learn any field.
+  - `TradesScreenshotTest`: the screenshots of every screen, sheet,
+    dialog and menu, and of the snackbar of a delete on the screen and on
+    the sheet of a form, also when the database cannot be read or refuses
+    a Save, with every wrong field, and with the questions about a
+    damaged, a lost and an empty file.
+    Each screen and form is captured to its end. The date picker shows a
+    month that is over, because Material's picker marks the real today in
+    the month it shows.
 - `feature/shelf` has 11 test classes with 259 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any

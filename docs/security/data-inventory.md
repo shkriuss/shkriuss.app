@@ -1275,10 +1275,10 @@ Two things leave Calendar's storage. They stay inside the phone:
 
 ## Trades (`app.shkriuss.trades`)
 
-Trades is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing can
-be typed into it yet. It makes no backup and does not sync. When it
-starts, it wipes what is still deleted.
+Trades is in development. On its screens you type trades, their buys and
+sells, and the currency of new trades. It stores them on the phone. It
+makes no backup and does not sync yet. When it starts, it wipes what is
+still deleted.
 
 ### On the phone
 
@@ -1315,8 +1315,28 @@ Android Keystore holds.
   `trades.db` and of its write-ahead file, under Android's file-based
   encryption.
 
-Android also keeps a picture of Trades' screen in the recent apps, as for
-Water.
+Android also keeps some things for Trades, outside Trades' folders:
+
+- A picture of Trades' screen in the recent apps, which can show the
+  names of assets, amounts, reasons and lessons. While the app lock is
+  on, the picture is blank.
+- The saved state of Trades' screen while it waits in the background:
+  the place that is open, the random ID of the open trade, the date or
+  time picker of the form, with the day or the time in it, and how far
+  each list is scrolled. While a form is open, also what it holds: **the
+  asset, the currency, the reason, the lesson, the quantity, the price,
+  the fee**, the side, the date and the time, as typed and as the form
+  opened with them, of a typed text at most the first 10,000 characters,
+  and the random IDs of the trade and of the buy or sell. So Trades can
+  open the form again as it was
+  ([spec.md](../apps/trades/spec.md#on-this-phone-only)). A form that
+  closes takes all of it out. Never a search of currencies: the currency
+  dialog lives only while Trades runs.
+
+The keyboard app sees what is typed into a form or into the search of
+currencies, as in any app. Trades asks it not to learn it
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore the request
+([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 
@@ -1324,7 +1344,9 @@ Nothing. Trades makes no backup and does not sync yet. Its courier
 provider answers no call, and the handover between apps gives nothing,
 since Trades keeps no recovery key
 ([permissions.md](permissions.md#trades-appshkriusstrades)). Trades never
-looks up a price.
+looks up a price. It puts nothing on the clipboard itself and writes no
+log. Its text fields allow the usual copy and paste, so a text you copy
+goes to the clipboard.
 
 ### How to delete it
 

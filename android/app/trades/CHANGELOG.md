@@ -9,27 +9,41 @@ of it and what you learned. Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "Trades' screens are not built
-  yet." The screens replace it.
-- Everything Trades stores is in place, behind the screens that come next:
-  trades, their buys and sells, and the currency that new trades start
-  in, in one database on the phone.
+- **Trades** lists the open trades first, with what each holds or is
+  short of, and then the closed ones by month, with their results. A tap
+  opens a trade: its result or what is open, its reason and lesson, and
+  its buys and sells. On a tablet it opens beside the list.
+- **New trade** writes a trade with its first buy or sell and the reason.
+  **Add a buy or sell** goes on with an open trade, and a trade, a buy and
+  a sell can be changed later. While you type a quantity and a price, the
+  form shows their value.
+- **Results** has a card for each currency of the shown year, with its
+  result, how many trades won, lost and were even, and the fees, and under
+  them a row for each month.
+- **Settings** has the currency that new trades start in, and the version.
+- A trade can change its currency only to one with as many decimal places,
+  so that its fees stay right. The currency dialog then shows only those,
+  and says so.
+- If the file with the trades is damaged or gone, Trades says so, and asks
+  before it starts empty.
+- TalkBack reads each trade, buy, sell and card as one item, and a result
+  in words: "gain of 120.50 US dollars".
+- Everything Trades stores is in one database on the phone: trades, their
+  buys and sells, and the currency that new trades start in.
 - Prices and quantities are whole numbers of hundred-millionths, and
   amounts whole cents, never floating point. A value is worked out exactly
   and rounded once.
 - The result of a trade is its sells, minus its buys, minus every fee,
   once as much was sold as bought. Before that the trade is open and has
   none. Nothing is converted between currencies.
-- The rules of the specification work as plain code, with tests: the
-  limits of every value; the list, with open trades first and closed ones
-  by month; Results, with each currency on its own, which moves to the new
-  year on 1 January; and the three forms, which ask before they close with
-  changes and write only what you changed.
+- Results moves to the new year on 1 January. The three forms ask before
+  they close with changes, and write only what you changed.
 - Deleting a trade, or one buy or sell, offers **Undo**. When the Undo
   ends, what was deleted is wiped. At every start Trades wipes what a stop
   left.
-- Every screen of Trades is behind the app lock, and a test checks it for
-  every screen, from now on.
+- Every screen, sheet, dialog and menu of Trades is behind the app lock,
+  and a test checks it for each. The recovery key, the app lock, Licences,
+  backup and sync have no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#trades-appshkriusstrades)).
   No network, no notifications, no storage. Trades never looks up a

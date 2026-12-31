@@ -52,7 +52,8 @@ class NewTradeFormViewModel(
     writes: CoroutineScope,
     work: CoroutineContext,
     private val marks: () -> DecimalMarks = { DecimalMarks.of(Locale.getDefault()) },
-) : FormViewModel<Unit, NewTradeFields>("newTradeForm", repository, snackbars, saved, writes, work) {
+) : FormViewModel<Unit, NewTradeFields>("newTradeForm", repository, snackbars, saved, writes, work),
+    FillInput {
     /** What the form shows. It follows [form] on the main thread, so that a field never shows an older text than the one typed. */
     val state: StateFlow<NewTradeFormScreen> = combine(form, now.reading) { open, clock ->
         NewTradeFormScreen(open, open?.let { readingOf(it).value(it.fields.fill) }, clock.today)
@@ -81,26 +82,19 @@ class NewTradeFormViewModel(
     /** The user typed in **Reason**. */
     fun onReasonChange(text: String) = change { it.copy(reason = TradeText.REASON.inField(text)) }
 
-    /** The chip **Buy** or **Sell**. A trade that starts with a sell is short. */
-    fun onSideChange(side: Side) = changeFill { it.copy(side = side) }
+    override fun onSideChange(side: Side) = changeFill { it.copy(side = side) }
 
-    /** The user typed in **Quantity**. */
-    fun onQuantityChange(text: String) = changeFill { it.copy(quantity = text) }
+    override fun onQuantityChange(text: String) = changeFill { it.copy(quantity = text) }
 
-    /** The user typed in **Price**. */
-    fun onPriceChange(text: String) = changeFill { it.copy(price = text) }
+    override fun onPriceChange(text: String) = changeFill { it.copy(price = text) }
 
-    /** The user typed in **Fee**. */
-    fun onFeeChange(text: String) = changeFill { it.copy(fee = text) }
+    override fun onFeeChange(text: String) = changeFill { it.copy(fee = text) }
 
-    /** The user picked a **Date**. */
-    fun onDateChange(day: LocalDate) = changeFill { it.on(day) }
+    override fun onDateChange(day: LocalDate) = changeFill { it.on(day) }
 
-    /** The user picked a **Time**. */
-    fun onTimeChange(time: LocalTime) = changeFill { it.at(time) }
+    override fun onTimeChange(time: LocalTime) = changeFill { it.at(time) }
 
-    /** True if the time picker refuses [time] on the form's day: "That time has not come yet." */
-    fun hasNotCome(time: LocalTime): Boolean =
+    override fun hasNotCome(time: LocalTime): Boolean =
         form.value?.let { it.fields.fill.at(time).hasNotCome(it.first.fill, now.check()) } == true
 
     private fun changeFill(edit: (FillFields) -> FillFields) = change { it.copy(fill = edit(it.fill)) }

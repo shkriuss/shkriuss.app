@@ -33,6 +33,8 @@ data class CurrencyDialog(
     val inUse: List<CurrencyRow>,
     /** Under **All currencies**: the rows that match the search, by name. With none in either list: "No currency matches." */
     val all: List<CurrencyRow>,
+    /** True when the dialog offers only some of the currencies, so that the screen can say why. */
+    val offersOnlySome: Boolean = false,
 ) {
     /** True when the search keeps no row: "No currency matches." */
     val noMatch: Boolean
@@ -56,6 +58,9 @@ interface CurrencyDialogOpener
  * [readAgain]: a flow that has a value from the start, such as the clock
  * of the app's screens. A tap on a row chooses it, hands it to what
  * opened the dialog, and closes the dialog.
+ *
+ * What opens it can offer only some currencies ([open]). Then both lists
+ * hold only those.
  */
 class CurrencyDialogViewModel(
     private val currenciesInUse: suspend () -> Set<String>,
@@ -87,11 +92,18 @@ class CurrencyDialogViewModel(
      * use are read. A read that the database refuses leaves it with
      * [first] only, so a currency can still be chosen.
      */
-    fun open(opener: CurrencyDialogOpener, first: String, then: (String) -> Unit) {
+    fun open(opener: CurrencyDialogOpener, first: String, then: (String) -> Unit) = open(opener, first, only = null, then)
+
+    /**
+     * As above, but the dialog offers no currency that is not in [only],
+     * such as when what is stored already means something in the currency
+     * that it has. With null it offers every currency.
+     */
+    fun open(opener: CurrencyDialogOpener, first: String, only: Set<String>?, then: (String) -> Unit) {
         chosen = then
         openedBy = opener
         val number = ++openings
-        open.value = Opened(number, search = "", inUse = setOf(first))
+        open.value = Opened(number, search = "", inUse = setOf(first), only)
         viewModelScope.launch(work) {
             val inUse = try {
                 currenciesInUse()
@@ -110,7 +122,8 @@ class CurrencyDialogViewModel(
 
     /** A tap on the row of [code]: it is chosen, and the dialog closes. */
     fun choose(code: String) {
-        if (open.value == null || !Currencies.isCode(code)) return
+        val opened = open.value ?: return
+        if (!Currencies.isCode(code) || !opened.offers(code)) return
         val then = chosen
         close()
         then?.invoke(code)
@@ -134,17 +147,19 @@ class CurrencyDialogViewModel(
         open.value = null
     }
 
-    /** The search and the currencies in use of the open dialog, the [number]th to open. */
-    private data class Opened(val number: Long, val search: String, val inUse: Set<String>)
+    /** The search and the currencies in use of the open dialog, the [number]th to open, and the [only] currencies that it offers, or null for all. */
+    private data class Opened(val number: Long, val search: String, val inUse: Set<String>, val only: Set<String>?) {
+        fun offers(code: String): Boolean = only == null || code in only
+    }
 
     private companion object {
         /** The dialog for [opened], with its rows by name in the order of [locale]. */
         fun dialogOf(opened: Opened, locale: Locale): CurrencyDialog {
             val collator = Collator.getInstance(locale)
-            val rows = Currencies.codes.map { CurrencyRow(it, CurrencyNames.nameOf(it, locale)) }
+            val rows = Currencies.codes.filter(opened::offers).map { CurrencyRow(it, CurrencyNames.nameOf(it, locale)) }
                 .filter { CurrencyNames.matches(opened.search, it.code, it.name) }
                 .sortedWith(Comparator<CurrencyRow> { a, b -> collator.compare(a.name ?: a.code, b.name ?: b.code) }.thenBy { it.code })
-            return CurrencyDialog(opened.search, inUse = rows.filter { it.code in opened.inUse }, all = rows)
+            return CurrencyDialog(opened.search, inUse = rows.filter { it.code in opened.inUse }, all = rows, offersOnlySome = opened.only != null)
         }
     }
 }

@@ -1,6 +1,7 @@
 package app.shkriuss.feature.trades
 
 import android.content.Context
+import android.os.Bundle
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -242,3 +243,10 @@ internal class TradesParts {
         database.close()
     }
 }
+
+/**
+ * True if nothing of a form is kept under [name]. The name itself stays,
+ * with null: AndroidX passes over an empty handle, and keeps the copy of
+ * the last turn of the phone in its place.
+ */
+internal fun SavedStateHandle.keepsNoForm(name: String): Boolean = keys() == setOf(name) && get<Bundle>(name) == null

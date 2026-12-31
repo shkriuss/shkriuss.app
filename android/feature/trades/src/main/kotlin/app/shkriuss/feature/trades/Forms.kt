@@ -198,13 +198,23 @@ abstract class FormViewModel<T, F> internal constructor(
         }
     }
 
+    /**
+     * Keeps [open], or null once the form is closed. Null is written and
+     * not taken out: AndroidX passes over a [saved] with nothing in it, and
+     * then keeps what it held when the screen was made again last, as at a
+     * turn of the phone. The closed form would come back with it.
+     */
     private fun keep(open: OpenForm<T, F>?) {
-        if (open == null) saved.remove<Bundle>(name) else saved[name] = kept(open).apply { putString(MAKES, open.makes) }
+        saved[name] = open?.let { kept(it).apply { putString(MAKES, it.makes) } }
     }
+
+    /** True while the form is open, and from the press that opens it. */
+    internal val isTaken: Boolean
+        get() = form.value != null || reading?.isActive == true
 
     /** Opens the form that [read] gives, unless one is open or being read already. With null none opens. If the database cannot be read, a snackbar says so. */
     internal fun openWith(read: suspend () -> OpenForm<T, F>?) {
-        if (form.value != null || reading?.isActive == true) return
+        if (isTaken) return
         val opening = ++openings
         reading = viewModelScope.launch(work) {
             try {

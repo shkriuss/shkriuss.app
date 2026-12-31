@@ -51,6 +51,30 @@ data class FillFields(
     }
 }
 
+/** What the user does in the fields of a buy or sell. The form of one and the form of a new trade show the same fields. */
+interface FillInput {
+    /** The chip **Buy** or **Sell**. */
+    fun onSideChange(side: Side)
+
+    /** The user typed in **Quantity**. */
+    fun onQuantityChange(text: String)
+
+    /** The user typed in **Price**. */
+    fun onPriceChange(text: String)
+
+    /** The user typed in **Fee**. */
+    fun onFeeChange(text: String)
+
+    /** The user picked a **Date**. */
+    fun onDateChange(day: LocalDate)
+
+    /** The user picked a **Time**. */
+    fun onTimeChange(time: LocalTime)
+
+    /** True if the time picker refuses [time] on the form's day: "That time has not come yet." */
+    fun hasNotCome(time: LocalTime): Boolean
+}
+
 /**
  * What the numbers in the fields of one form are, in the [currency] of the
  * trade and with the phone's decimal [marks]. A field that still says what
