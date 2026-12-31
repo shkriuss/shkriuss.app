@@ -19,6 +19,7 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextField
+import app.shkriuss.core.design.ShkTheme
 
 /**
  * The currency dialog, "Currency" (docs/apps/budget/spec.md, "The
@@ -29,9 +30,13 @@ import app.shkriuss.core.design.ShkTextField
  * search: "No currency matches.", which TalkBack announces. The keyboard
  * is asked not to learn the search, and opens only on a tap on the field,
  * so the rows are in view first. Nothing shows while [model] is closed.
+ *
+ * [onlySomeLine] is for an app that opens the dialog with only some
+ * currencies: it says why, above the lists, whenever the dialog offers
+ * only some, also when the search leaves no row.
  */
 @Composable
-fun CurrencyDialogContent(model: CurrencyDialogViewModel) {
+fun CurrencyDialogContent(model: CurrencyDialogViewModel, onlySomeLine: String? = null) {
     val dialog by model.state.collectAsState()
     val open = dialog ?: return
     val words = rememberMoneyWords()
@@ -49,6 +54,10 @@ fun CurrencyDialogContent(model: CurrencyDialogViewModel) {
             // What is searched is the user's own: the keyboard is asked not to learn it (spec, "The currency dialog", point 1).
             keyboardLearns = false,
         )
+        if (open.offersOnlySome && onlySomeLine != null) {
+            Spacer(Modifier.height(ShkSpacing.Large))
+            ShkText(text = onlySomeLine, color = ShkTheme.colors.textSecondary)
+        }
         if (open.noMatch) {
             Spacer(Modifier.height(ShkSpacing.Large))
             ShkText(
