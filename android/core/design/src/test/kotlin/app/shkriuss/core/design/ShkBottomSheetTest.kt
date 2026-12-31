@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.AbstractComposeView
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -63,7 +65,8 @@ import org.robolectric.shadows.ShadowDialog
  *   reached at font scale 2.0.
  * - When a row sets it not visible, it slides down before it goes, as for
  *   a swipe (owner decision). Shown again on the way
- *   down, it comes back up.
+ *   down, it comes back up. Closed just after it opened, or while a
+ *   finger holds it, it goes all the same.
  * - With a snackbar state, a snackbar shows at the bottom of the part of
  *   the sheet that shows, inside the margins, over content taller than the
  *   window, and TalkBack announces it.
@@ -341,6 +344,48 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         assertCoveredByNothing(hasText(SAVE))
     }
 
+    @Test
+    fun aSheetClosedJustAfterItOpenedGoesAllTheSame() {
+        val sheet = openSheetWithRoom(visible = false) { SaveButton() }
+        sheet.showSnackbar(UNDO)
+
+        // Material 3's own slide up starts a few frames after the sheet is shown, and may not cut the slide down short.
+        repeat(FRAMES_UNTIL_IT_SLIDES_UP) { frames ->
+            compose.mainClock.autoAdvance = false
+            compose.runOnIdle { sheet.visible = true }
+            passFrames(frames)
+            compose.runOnIdle { sheet.visible = false }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("The sheet closed after $frames frames should be gone", 0, compose.onAllNodes(hasContentDescription(HANDLE)).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
+    fun aSheetClosedWhileAFingerHoldsItGoesOnceTheFingerLetsGo() {
+        val sheet = openSheetWithRoom { SaveButton() }
+        val handle = compose.onNode(hasContentDescription(HANDLE))
+        compose.mainClock.autoAdvance = false
+        handle.performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, viewConfiguration.touchSlop)) }
+        }
+        passFrames(FRAMES_THE_FINGER_HOLDS)
+        compose.runOnIdle { sheet.visible = false }
+        passFrames(FRAMES_THE_FINGER_HOLDS)
+        handle.assertExists().performTouchInput { up() }
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        handle.assertDoesNotExist()
+    }
+
+    /** Draws [count] frames one by one, as a phone does. One long step of the clock would draw only the last. */
+    private fun passFrames(count: Int) = repeat(count) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
+
     /** How often [SaveButton] was tapped. */
     private var saves = 0
 
@@ -464,6 +509,15 @@ class ShkBottomSheetTest(private val fontScale: Float) {
 
         /** Long enough for the sheet to start sliding, shorter than the whole slide. */
         private const val PART_OF_THE_SLIDE_MILLIS = 100L
+
+        /** More frames than pass from showing a sheet to its slide up. */
+        private const val FRAMES_UNTIL_IT_SLIDES_UP = 6
+
+        /** Frames enough for the sheet to follow a finger, or to try to slide down under it. */
+        private const val FRAMES_THE_FINGER_HOLDS = 8
+
+        /** So many small moves of a finger that it drags the sheet, and not so many that this closes it. */
+        private const val DRAG_STEPS = 3
 
         /** About half a second of frames, longer than Material 3's slide. */
         private const val SLIDE_FRAMES = 30
