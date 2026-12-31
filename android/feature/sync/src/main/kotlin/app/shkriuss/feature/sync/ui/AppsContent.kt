@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkProgressBar
@@ -87,7 +88,7 @@ internal fun AppsContent(
             enabled = !screen.running,
             modifier = Modifier.padding(top = ShkSpacing.Medium),
         )
-        if (screen.runRefused) ErrorLine(stringResource(R.string.sync_run_refused))
+        if (screen.runRefused) ShkErrorLine(stringResource(R.string.sync_run_refused), Modifier.padding(top = ShkSpacing.Medium))
         DeleteSetupCodeLines(screen.state.deleteSetupCode, model::setupCodeDeleted)
         ShkSectionHeader(stringResource(R.string.sync_apps))
         val rows = screen.rows

@@ -116,7 +116,6 @@
     <string name="notes_zoom_out">Zoom out</string>
 
     <!-- Snackbars. -->
-    <string name="notes_undo">Undo</string>
     <string name="notes_note_deleted">Note deleted</string>
     <string name="notes_file_removed">File removed</string>
     <plurals name="notes_notes_full">
@@ -154,8 +153,6 @@
     <string name="notes_no_files">No files</string>
     <string name="notes_section_about">About</string>
     <string name="notes_version">Version</string>
-    <!-- A row with a value under its name is read as both: "Recovery key, Not set up". -->
-    <string name="notes_setting_spoken">%1$s, %2$s</string>
 
     <!-- The app's name in the words of core/backup and of the section Sync of core/sync-client: "Install the Sync app to sync Notes." -->
     <string name="notes_app_name">Notes</string>

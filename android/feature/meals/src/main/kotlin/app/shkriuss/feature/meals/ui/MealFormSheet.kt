@@ -22,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -32,15 +30,14 @@ import app.shkriuss.core.design.ShkBottomSheet
 import app.shkriuss.core.design.ShkDatePicker
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkFilterChip
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
-import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
-import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.photos.PhotoActions
 import app.shkriuss.core.photos.PhotosSection
@@ -119,7 +116,7 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     }
 
     if (screen.failed) {
-        ErrorLine(stringResource(R.string.meals_could_not_open))
+        ShkErrorLine(stringResource(R.string.meals_could_not_open))
         Spacer(Modifier.height(ShkSpacing.Small))
     }
     FlowRow(
@@ -153,7 +150,7 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     )
     Column(Modifier.bringIntoViewRequester(timePlace)) {
         FieldItem(name = stringResource(R.string.meals_time), value = format.time(form.minuteOfDay), onClick = { open = FormPart.TIME })
-        if (form.timeLater) ErrorLine(stringResource(R.string.meals_time_later))
+        if (form.timeLater) ShkErrorLine(stringResource(R.string.meals_time_later))
     }
 
     PhotosSection(
@@ -182,7 +179,7 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
 
     if (form.saveFailed) {
         Spacer(Modifier.height(ShkSpacing.Small))
-        ErrorLine(stringResource(R.string.meals_not_saved))
+        ShkErrorLine(stringResource(R.string.meals_not_saved))
     }
 
     Spacer(Modifier.height(ShkSpacing.Large))
@@ -245,16 +242,6 @@ private fun FieldItem(name: String, value: String, onClick: () -> Unit) {
         supportingText = value,
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = spoken },
-    )
-}
-
-/** Words that refuse a field, or say that something failed, in the error colour. A live region, so TalkBack announces them. */
-@Composable
-private fun ErrorLine(text: String) {
-    ShkText(
-        text = text,
-        color = ShkTheme.colors.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

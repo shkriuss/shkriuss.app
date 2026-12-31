@@ -443,7 +443,7 @@ class BudgetScreensTest {
         assertTrue(storedCategories().isEmpty())
         // Its entries are not changed.
         assertEquals(1, storedEntries().size)
-        compose.tap(R.string.budget_undo)
+        compose.tap(DesignR.string.shk_undo)
 
         compose.waitFor(rowMatcher("Food, "))
         assertEquals(listOf("Food"), storedCategories().map { it.name })
@@ -589,7 +589,7 @@ class BudgetScreensTest {
 
         compose.waitForText(words(R.string.budget_entry_deleted))
         assertTrue(storedEntries().isEmpty())
-        compose.tap(R.string.budget_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitFor(readsAs(format.entrySpoken("Food", lunch)))
         assertEquals(listOf(lunch.id), storedEntries().map { it.id })
     }

@@ -884,7 +884,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_delete)
         compose.waitForText(words(R.string.budget_category_deleted))
         refuseWritesTo(CategoryEntity.TABLE)
-        compose.tap(R.string.budget_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText(words(R.string.budget_could_not_change))
         captureWindows("UndoFailedSnackbar")
     }

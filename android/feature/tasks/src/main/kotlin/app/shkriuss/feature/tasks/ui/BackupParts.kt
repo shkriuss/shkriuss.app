@@ -8,6 +8,7 @@ import app.shkriuss.core.backup.BackupNote
 import app.shkriuss.core.backup.BackupSectionContent
 import app.shkriuss.core.backup.BackupWords
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSettingRow
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
@@ -59,7 +60,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
     between()
 
     ShkSectionHeader(stringResource(R.string.tasks_section_security))
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.tasks_recovery_key),
         value = stringResource(
             when (keys.recoveryKey) {
@@ -70,7 +71,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
         ),
         onClick = { context.startActivity(SecurityScreens.securityIntent(context)) },
     )
-    SettingItem(
+    ShkSettingRow(
         name = stringResource(R.string.tasks_app_lock),
         value = stringResource(
             when (keys.appLock) {

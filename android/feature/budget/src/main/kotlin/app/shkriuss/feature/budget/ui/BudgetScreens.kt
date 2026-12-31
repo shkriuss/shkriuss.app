@@ -17,7 +17,7 @@ import app.shkriuss.core.backup.BackupFlow
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.core.money.CurrencyDialogContent
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
@@ -118,17 +118,15 @@ private fun BudgetSnackbar(snackbars: BudgetSnackbars, host: ShkSnackbarHostStat
     // Each showing once, also the same words shown again.
     val showing by snackbars.showing.collectAsState()
     val format = rememberBudgetFormat()
-    val words = showing?.let { budgetMessageText(it.message, format) }
-    val undo = stringResource(R.string.budget_undo)
-    LaunchedEffect(showing) {
-        val shown = showing?.message ?: return@LaunchedEffect
-        val text = words ?: return@LaunchedEffect
-        when (host.show(text, actionText = if (shown.offeredUndo != null) undo else null)) {
-            // The Undo of this snackbar, not of one that may have taken its place since the press.
-            ShkSnackbarResult.ActionPerformed -> snackbars.undo(shown)
-            ShkSnackbarResult.Dismissed -> snackbars.gone(shown)
-        }
-    }
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = showing,
+        message = { budgetMessageText(it.message, format) },
+        offersUndo = { it.message.offeredUndo != null },
+        // The Undo of this snackbar, not of one that may have taken its place since the press.
+        onUndo = { snackbars.undo(it.message) },
+        onGone = { snackbars.gone(it.message) },
+    )
 }
 
 /** The words of the snackbar [message] (docs/apps/budget/spec.md, "Screens" and "A write fails"). */

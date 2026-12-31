@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -16,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.TaskRow
 import app.shkriuss.feature.tasks.TasksSnackbar
@@ -95,32 +94,34 @@ internal fun TasksSnackbarOn(
     onUndo: (TasksSnackbar) -> Unit,
     onDismissed: (TasksSnackbar) -> Unit,
 ) {
-    val message = when (snackbar) {
-        is TasksSnackbar.Done -> stringResource(R.string.tasks_task_done)
-        is TasksSnackbar.Next -> stringResource(R.string.tasks_next, format.day(snackbar.date, today))
-        is TasksSnackbar.TaskDeleted -> stringResource(R.string.tasks_task_deleted)
-        is TasksSnackbar.ListDeleted -> stringResource(R.string.tasks_list_deleted)
-        is TasksSnackbar.DoneTasksDeleted -> pluralStringResource(R.plurals.tasks_done_deleted, snackbar.count, format.number(snackbar.count))
-        is TasksSnackbar.TaskAdded -> stringResource(R.string.tasks_task_added)
-        is TasksSnackbar.CouldNotChange -> stringResource(R.string.tasks_could_not_change)
-        null -> null
-    }
-    val undo = when (snackbar) {
-        is TasksSnackbar.Done,
-        is TasksSnackbar.Next,
-        is TasksSnackbar.TaskDeleted,
-        is TasksSnackbar.ListDeleted,
-        is TasksSnackbar.DoneTasksDeleted,
-        -> stringResource(R.string.tasks_undo)
-        is TasksSnackbar.TaskAdded, is TasksSnackbar.CouldNotChange, null -> null
-    }
-    LaunchedEffect(snackbar) {
-        if (snackbar == null || message == null) return@LaunchedEffect
-        when (host.show(message, undo)) {
-            ShkSnackbarResult.ActionPerformed -> onUndo(snackbar)
-            ShkSnackbarResult.Dismissed -> onDismissed(snackbar)
-        }
-    }
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = snackbar,
+        message = { shown ->
+            when (shown) {
+                is TasksSnackbar.Done -> stringResource(R.string.tasks_task_done)
+                is TasksSnackbar.Next -> stringResource(R.string.tasks_next, format.day(shown.date, today))
+                is TasksSnackbar.TaskDeleted -> stringResource(R.string.tasks_task_deleted)
+                is TasksSnackbar.ListDeleted -> stringResource(R.string.tasks_list_deleted)
+                is TasksSnackbar.DoneTasksDeleted -> pluralStringResource(R.plurals.tasks_done_deleted, shown.count, format.number(shown.count))
+                is TasksSnackbar.TaskAdded -> stringResource(R.string.tasks_task_added)
+                is TasksSnackbar.CouldNotChange -> stringResource(R.string.tasks_could_not_change)
+            }
+        },
+        offersUndo = { shown ->
+            when (shown) {
+                is TasksSnackbar.Done,
+                is TasksSnackbar.Next,
+                is TasksSnackbar.TaskDeleted,
+                is TasksSnackbar.ListDeleted,
+                is TasksSnackbar.DoneTasksDeleted,
+                -> true
+                is TasksSnackbar.TaskAdded, is TasksSnackbar.CouldNotChange -> false
+            }
+        },
+        onUndo = onUndo,
+        onGone = onDismissed,
+    )
 }
 
 /** The key of the room under the last row. No task has it as its `id`. */

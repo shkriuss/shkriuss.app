@@ -9,8 +9,8 @@ in [ADR 0017](../adr/0017-design-system-tokens.md). The components:
 - The inputs: the text field, checkbox, switch, radio button and
   slider.
 - The progress bar.
-- The card, list item, divider and section header, and the empty,
-  loading and error states.
+- The card, list item, row of a setting, divider and section header, the
+  empty, loading and error states, and the error line.
 - The top bar, the navigation bar and rail that switch by window size,
   and the list-and-detail scaffold.
 - The dialog and the progress dialog, the bottom sheet, the snackbar,
@@ -68,11 +68,12 @@ optional parts that Water uses
 | `ShkProgressBar.kt` | `ShkProgressBar`, and `drawProgressBar`, its drawing, internal to `core/design`. |
 | `ShkProgressCircle.kt` | `ShkProgressCircle`, a turning circle for work under way in a small place. |
 | `ShkCard.kt` | `ShkCard`, with and without `onClick`. |
-| `ShkLists.kt` | `ShkListItem`, `ShkDivider` and `ShkSectionHeader`. |
+| `ShkLists.kt` | `ShkListItem`, `ShkSettingRow`, the row of a setting with its value, `ShkDivider` and `ShkSectionHeader`. |
 | `ShkContentStates.kt` | `ShkEmptyState`, `ShkLoadingState`, `ShkErrorState`, and `ShkStateAction`, the button of a state. |
+| `ShkErrorLine.kt` | `ShkErrorLine`, one line that says what went wrong. |
 | `ShkDialog.kt` | `ShkDialog` and `ShkDialogAction`, a question in a window and one of its buttons, up to three. `ShkProgressDialog`, a dialog with a progress circle, or a bar and the percent, and no button. `DialogPanel` and `DialogButtons`, the panel and the buttons of every dialog, the pickers included, are internal to `core/design`. |
 | `ShkBottomSheet.kt` | `ShkBottomSheet`. |
-| `ShkSnackbar.kt` | `ShkSnackbarHostState`, `rememberShkSnackbarHostState` and `ShkSnackbarResult`. `ShkScreen` shows the snackbars. |
+| `ShkSnackbar.kt` | `ShkSnackbarHostState`, `rememberShkSnackbarHostState` and `ShkSnackbarResult`. `ShkScreen` shows the snackbars. `ShkUndoSnackbar`, which shows the snackbar an app holds, with **Undo**, and tells the app how it went. |
 | `ShkMenu.kt` | `ShkMenu` and `ShkMenuItem`. |
 | `ShkDatePicker.kt` | `ShkDatePicker`. |
 | `ShkDateTimeFormat.kt` | `shkDateTimeFormatter`, which writes dates and times in the phone's language, in every language. |
@@ -84,7 +85,7 @@ optional parts that Water uses
 | `res/drawable/shk_icon_error.xml` | The circle with an exclamation mark at the top of an error state. |
 | `res/drawable/shk_icon_back.xml` | The arrow of the Back button in a top bar. It points the other way in right-to-left languages. |
 | `res/drawable/shk_icon_more.xml` | The three dots of the "More options" button in a top bar. |
-| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, and "No date chosen". |
+| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, "No date chosen", the name and the value of a setting as TalkBack reads them, and "Undo". |
 
 ## Colour
 
@@ -345,12 +346,14 @@ icon rule asks, and the rail grows with its labels.
 | `ShkProgressBar` | How far something has got, such as how much of a daily goal is drunk. | Picking a value: use a slider. A wait whose end is not known: use a loading state. |
 | `ShkProgressCircle` | Work under way in a small place with no room for words, such as the square of a photo while it is made. | A screen or list whose content is on its way: use a loading state, which says what is loading. |
 | `ShkCard` | One item set apart from the things around it, such as a note in a list of notes. Give it `onClick` when tapping it opens the item, and `selected` when it is the item open beside the list. | Rows of things that look alike. Use list items. |
-| `ShkListItem` | One row in a list of things that look alike, such as tasks, settings or files. Give it `onClick` when tapping it opens or changes something, `selected` when it is the item open beside the list, and `onCheckedChange` for a tick box at its start, such as the box of a task. | A setting that turns on and off. Use a switch. |
+| `ShkListItem` | One row in a list of things that look alike, such as tasks or files. Give it `onClick` when tapping it opens or changes something, `selected` when it is the item open beside the list, and `onCheckedChange` for a tick box at its start, such as the box of a task. | A setting with a value: use a setting row. A setting that turns on and off: use a switch. |
+| `ShkSettingRow` | A setting that shows its value under its name, such as "App lock" and "On". A tap opens what changes it. | A setting that turns on and off in place. Use a switch. |
 | `ShkSectionHeader` | The heading of a group on a screen, such as "Today" above a list of tasks. | The title of a screen. Each screen has one title. |
 | `ShkDivider` | A line between groups, where space alone does not show where one ends. | Between every two list items. Most lists need no line. |
 | `ShkEmptyState` | What a screen or list shows when it has nothing yet, such as "No notes yet", or no results. | Content that is still loading. |
 | `ShkLoadingState` | What a screen or list shows while its content is on its way, when the wait is long enough to notice. | A short wait. Show nothing; a flash of it is worse. |
 | `ShkErrorState` | What a screen or list shows when its content could not be shown, such as "Could not open the backup". | A wrong value the user typed. Use the text field's error. |
+| `ShkErrorLine` | One line in a form or on a screen that still shows its content: that a field without an error of its own was refused, such as "Choose at least one day.", or that a save failed. It stands beside what it is about, only while it is true. | The error of a text field: give it to the field. Content that could not be shown: use an error state. |
 | `ShkScreen` | Every screen: its background, its top bar, and its content in the margins. | Part of a screen. |
 | `ShkTopBar` | The top of every screen: its title, Back when it was opened from another screen, and up to three actions for the whole screen, such as search. Pass it as the `topBar` of `ShkScreen`. | An action that needs words. Use a button in the content. |
 | `ShkNavigationScaffold` | Switching between the three to five main places of an app, such as Today, History and Settings. It wraps all of the app's screens. | Going deeper, from a list to one item. Use `ShkListDetailScaffold` and Back. An app with one place needs none. |
@@ -359,6 +362,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkProgressDialog` | Work the user started, must wait for and cannot stop, such as "Writing the backup". | Content that is on its way: use a loading state in the screen. Work the user may stop: use a dialog with a way out. |
 | `ShkBottomSheet` | A few actions or a short form about what is on the screen, such as what to do with a note. Actions that need a second line of text. | A question that needs an answer: use a dialog. A few short actions: a menu is lighter. |
 | Snackbar (`ShkSnackbarHostState`) | A short message about something that just happened, with at most one action, such as "Note deleted" with Undo. | Something that went wrong with what a screen shows: use an error state. A question: use a dialog. Anything that must not be missed: it goes away by itself. |
+| `ShkUndoSnackbar` | Every snackbar that can have **Undo**. The app holds which snackbar shows, and hears once whether **Undo** was tapped or the snackbar went away. All of it must be said, without a default: the words, whether there is an **Undo**, and what follows either way. | A message without **Undo** on a screen that never shows one: `show` of `ShkSnackbarHostState` is enough. |
 | `ShkMenu` | A short list of actions that opens from a button, such as Rename and Delete behind "More options" in a top bar (`menuItems`). | More than about six actions, or actions that need a second line: use a sheet. The main action of a screen. |
 | `ShkDatePicker` | Choosing one day, such as when a task is due. | A range of days. It picks one. |
 | `ShkTimePicker` | Choosing a time of day, such as when a reminder rings. | A length of time, such as 20 minutes: use a text field or a slider. |
@@ -445,8 +449,8 @@ The progress bar:
   indicator, which leaves a gap between the two parts and draws a dot at
   the end.
 
-The card, the list item, the section header, the divider and the
-states:
+The card, the list item, the section header, the divider, the states and
+the error line. The row of a setting is a list item:
 
 | Component | Fill | Text and icon | Outline | Shape | Size |
 |---|---|---|---|---|---|
@@ -457,6 +461,7 @@ states:
 | Empty state | None | Title `text` in `Title`, centred. Body `textSecondary` in `Body`, centred. Icon `textSecondary`. A tonal button. | None | None | Fills the width, 24 dp above and below. Icon 48 dp. Centred in the height it is given; when its content is taller, it scrolls. In a list or a screen that scrolls, it takes the height of its content. |
 | Loading state | None | A turning circle in `accent`, 4 dp wide. Text `textSecondary` in `Body`, centred. | None | Circle | Circle 40 dp. Fills the width, 24 dp above and below. Centred in the height it is given; when its content is taller, it scrolls. In a list or a screen that scrolls, it takes the height of its content. |
 | Error state | None | As the empty state, with the suite's error icon in `error`. | None | None | As the empty state. |
+| Error line | None | `error`, in `Body` | None | None | As its text. It brings no space of its own. |
 
 The top bar, the navigation and the list and detail:
 
@@ -978,6 +983,9 @@ an icon button.
   "selected". Rows that are not selected say nothing about it, so a list
   where nothing can be open never mentions selection. A bar under its
   text, `progress`, is not read: the text says how far it is.
+- The row of a setting is read as its name, a short stop, its value, then
+  "button": "App lock, On". `spokenValue` is read in place of a value with
+  a short unit, such as "2,000 millilitres" for "2,000 ml".
 - A section header is read as a heading, so TalkBack users can jump from
   group to group.
 - A divider is not read.
@@ -994,6 +1002,7 @@ an icon button.
   decision). The loading state announces its text, the error state its
   title and body, not its button. They are polite live regions, as
   Material 3's snackbar is.
+- An error line is announced in the same way when it appears.
 - An empty state is announced the same way only with `announce = true`.
   Turn it on when the state answers something the user just did, such as
   a search or a filter that found nothing: then it is a status message.
@@ -1244,10 +1253,11 @@ grow like a 20 dp icon above it, to 40.8 dp at 2.0. The switch keeps
 `ShkRadioGroupTest` checks that a `ShkRadioGroup` tells TalkBack its radio
 buttons belong to one group.
 
-`ShkContentComponentsTest` checks the card, the list item, the section
-header, the divider and the states at font scale 1.0 and 2.0. It runs
-on the screen of the screenshot phone, because at font scale 2.0 the
-long samples are taller than Robolectric's own small screen. It checks:
+`ShkContentComponentsTest` checks the card, the list item, the row of a
+setting, the section header, the divider, the states and the error line
+at font scale 1.0 and 2.0. It runs on the screen of the screenshot
+phone, because at font scale 2.0 the long samples are taller than
+Robolectric's own small screen. It checks:
 
 1. A list item is at least 48 dp tall. TalkBack reads it as one item, with
    all its text in order, and as a button when it can be tapped. Turned
@@ -1285,6 +1295,11 @@ long samples are taller than Robolectric's own small screen. It checks:
    takes the height of its content, and the column's scroll reaches its
    button. Given a least height there, a state takes that height and is
    centred in it.
+9. The row of a setting is one button, at least 48 dp tall, read as its
+   name, a comma and its value, or the words given for the value. It shows
+   both, the value under the name, and calls the app once for a tap. An
+   error line is a polite live region in the error colour. Long text wraps
+   in both.
 
 `ShkRowEdgeTest` checks the [Rows](#rows) rule at font scale 1.0 and 2.0,
 in a space with a margin around it, as on a screen. The text of a list
@@ -1424,6 +1439,13 @@ phone:
   button sits on the margins in the bottom end corner, a snackbar appears
   above it without moving it, and a scrolling screen lets its last line
   scroll clear of the button.
+- `ShkUndoSnackbarTest`: **Undo** is there exactly when the app offers it.
+  The app hears once, with the snackbar that showed, that **Undo** was
+  tapped, or that the snackbar went away, which is later with **Undo**
+  than without. Another snackbar, or none, takes its place at once, and
+  the app hears nothing of the first. The same words shown again have
+  their own time and their own **Undo**, and new words under a snackbar
+  that shows do not start its time again.
 - `ShkMenuTest`: each row is read once, as a button, without its icon,
   and is 48 dp tall. A tap closes the menu, then calls the row; a row
   turned off ignores taps. Long text wraps inside 280 dp. The top bar's
@@ -1530,16 +1552,18 @@ Components:
 13. **Lists**: the list item with one line, with supporting text, with an
     icon, with trailing text, tappable, disabled, selected, with long
     text, with an icon at the end, with a tick box open and ticked,
-    with a small image, and with a progress bar under the text; the
-    section header with one line, with long text and above list items;
-    the divider between list items.
+    with a small image, and with a progress bar under the text; the row
+    of a setting with its value, with a short unit that TalkBack reads in
+    words, and with long text; the section header with one line, with
+    long text and above list items; the divider between list items.
 14. **Empty, loading and error**: the empty state with an icon and a
     button, answering a search (announced), with a title only and with
     long text; the
     loading state with short and long text; the error state with a
     button, with two buttons, without a button and with long text; then
     an error state to try,
-    which turns into a loading state (owner decision).
+    which turns into a loading state (owner decision); the error line
+    with one line and with long text.
 15. **Top bars**: the top bar with a title only, with Back, with actions,
     with Back and an action, with an action turned off, with a title
     that TalkBack says each time it changes, and with a long title. Each
@@ -1704,14 +1728,16 @@ while the snackbar shows, so it does not go away before the capture.
     Edit button are read one at a time.
 13. On Lists, the text of every list item and section header starts at
     the left edge of the page title. Touch and hold the tappable list
-    items: only the highlight reaches past that edge. The dividers are a
-    lighter grey than the outlines of the cards. With TalkBack on,
-    each list item is read as one item with all its text, the disabled
-    one as "disabled", and the selected one as "selected". The selected
-    one has a short bar in the accent colour before its text. The last
-    list item has a check at its end, after "Done"; TalkBack reads only
-    the text. Set TalkBack's reading control to "Headings": moving by
-    heading then stops at each section header.
+    items and the setting rows: only the highlight reaches past that
+    edge. The dividers are a lighter grey than the outlines of the
+    cards. With TalkBack on, each list item is read as one item with all
+    its text, the disabled one as "disabled", and the selected one as
+    "selected". The selected one has a short bar in the accent colour
+    before its text. The last list item has a check at its end, after
+    "Done"; TalkBack reads only the text. The goal in a setting row is
+    read as "Daily goal, 2,000 millilitres". Set TalkBack's reading
+    control to "Headings": moving by heading then stops at each section
+    header.
 14. On Empty, loading and error, check that the loading circles turn.
     With TalkBack on, a loading state is read as its text and "in
     progress", and the title and body of each empty and error state as

@@ -425,7 +425,7 @@ class RemindersScreensTest {
 
         compose.waitForText(words(R.string.reminders_deleted))
         compose.waitForText(words(R.string.reminders_upcoming_empty_title))
-        compose.tap(R.string.reminders_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Pills")
         assertEquals(listOf("Pills"), storedReminders().map { it.title })
     }
@@ -479,7 +479,7 @@ class RemindersScreensTest {
         compose.waitForText("2 reminders deleted")
         compose.waitForText(words(R.string.reminders_past_empty_title))
         assertEquals(listOf("Pills"), storedReminders().map { it.title })
-        compose.tap(R.string.reminders_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Dentist")
         assertEquals(setOf("Pills", "Dentist", "Call the bank"), storedReminders().map { it.title }.toSet())
     }

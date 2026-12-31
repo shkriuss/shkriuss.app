@@ -99,10 +99,8 @@
     <string name="reminders_saved">Reminder set for %1$s.</string>
     <string name="reminders_deleted">Reminder deleted</string>
     <string name="reminders_could_not_change">Could not change your reminders. Try again.</string>
-    <string name="reminders_undo">Undo</string>
 
-    <!-- Settings. A row with a value under its name is read as both: "Recovery key, Not set up". -->
-    <string name="reminders_setting_spoken">%1$s, %2$s</string>
+    <!-- Settings. -->
     <string name="reminders_section_about">About</string>
     <string name="reminders_version">Version</string>
 

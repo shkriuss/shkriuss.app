@@ -41,7 +41,7 @@
     <string name="page_cards_title">Cards</string>
     <string name="page_cards_summary">Raised surfaces that set one item apart.</string>
     <string name="page_lists_title">Lists</string>
-    <string name="page_lists_summary">List items, section headers and dividers.</string>
+    <string name="page_lists_summary">List items, setting rows, section headers and dividers.</string>
     <string name="page_states_title">Empty, loading and error</string>
     <string name="page_states_summary">What shows in place of content that is missing, on its way or failed.</string>
     <string name="page_top_bars_title">Top bars</string>
@@ -204,6 +204,8 @@
     <string name="state_one_line">One line</string>
     <string name="state_with_supporting_text">With supporting text</string>
     <string name="state_with_trailing_text">With trailing text</string>
+    <string name="state_with_its_value">With its value</string>
+    <string name="state_unit_in_words">With a short unit that TalkBack reads in words</string>
     <string name="state_above_list_items">Above list items</string>
     <string name="state_between_list_items">Between list items</string>
     <string name="state_with_icon_button">With an icon and a button</string>
@@ -346,6 +348,12 @@
         <item quantity="one">%d glass</item>
         <item quantity="other">%d glasses</item>
     </plurals>
+    <!-- A setting and its value, as its row shows it and as TalkBack reads it. -->
+    <string name="sample_goal_value">2,000\u00A0ml</string>
+    <string name="sample_goal_value_spoken">2,000 millilitres</string>
+    <string name="sample_sound_value">Bell</string>
+    <string name="sample_long_setting">What shows on the lock screen when a reminder comes</string>
+    <string name="sample_long_setting_value">Only that there is a reminder, not what it says</string>
     <string name="sample_long_slider">How many glasses of water you want to drink every day</string>
     <string name="sample_card_title">Shopping list</string>
     <string name="sample_card_text">Bread, milk, apples and coffee.</string>
@@ -378,6 +386,9 @@
     <string name="sample_damaged">The file with your notes is damaged</string>
     <string name="sample_damaged_body">It is still on this phone. Nothing was deleted.</string>
     <string name="sample_start_empty">Start empty</string>
+    <!-- Two error lines: a field that was refused, and a save that failed. -->
+    <string name="sample_choose_a_day">Choose at least one day.</string>
+    <string name="sample_note_not_saved">Could not save the note. The phone may be full. Try again.</string>
     <string name="sample_load_error">Could not show the notes</string>
     <string name="sample_load_error_body">Close the app and open it again.</string>
     <string name="sample_long_error_title">Could not open the backup file you chose</string>
@@ -510,6 +521,8 @@
     <string name="lists_intro">Touch and hold a tappable list item to see it pressed. Nothing on this page does anything when tapped.</string>
     <string name="list_item_title">List item</string>
     <string name="list_item_use">One row in a list of things that look alike, such as tasks. A tappable row is one touch target, text included. A selected row is the one open beside the list; TalkBack reads it as selected. A row can have a tick box at its start, a touch target of its own beside the row\'s tap; TalkBack still reads the row as one item, with the tick as an action.</string>
+    <string name="setting_row_title">Setting row</string>
+    <string name="setting_row_use">A setting, with its value under its name. A tap opens what changes it. TalkBack reads both as one item, with a short stop between them. For a setting that only turns on and off, use a switch.</string>
     <string name="section_header_title">Section header</string>
     <string name="section_header_use">The heading of a group, such as Today above a list of tasks. TalkBack reads it as a heading.</string>
     <string name="divider_title">Divider</string>
@@ -523,6 +536,8 @@
     <string name="loading_state_use">While content is on its way, when the wait is long enough to notice. TalkBack reads its text.</string>
     <string name="error_state_title">Error state</string>
     <string name="error_state_use">When content could not be shown. It says what went wrong in plain words, and how to try again.</string>
+    <string name="error_line_title">Error line</string>
+    <string name="error_line_use">What went wrong in a form or on a screen that still shows its content, such as a field that was refused. It stands beside what it is about. TalkBack reads it when it appears.</string>
 
     <!-- Top bars page. -->
     <string name="top_bars_intro">Each top bar is drawn in a frame, as the top of a screen. The buttons on this page do nothing when tapped.</string>

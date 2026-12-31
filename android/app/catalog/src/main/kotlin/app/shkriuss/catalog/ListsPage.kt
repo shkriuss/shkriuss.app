@@ -15,12 +15,13 @@ import app.shkriuss.core.design.ShkDivider
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSettingRow
 import app.shkriuss.core.design.R as DesignR
 
 /**
  * The list item in every state, with a tick box, a small image and a
- * progress bar too, the section header alone, long and above list items,
- * and the divider between list items. The pressed state shows when the
+ * progress bar too, the row of a setting, the section header alone, long
+ * and above list items, and the divider between list items. The pressed state shows when the
  * owner touches a list item that can be tapped. Nothing here does
  * anything when tapped.
  */
@@ -130,6 +131,35 @@ fun ListsPage(modifier: Modifier = Modifier) {
                         supportingText = stringResource(R.string.sample_food_spent),
                         onClick = {},
                         progress = SAMPLE_PROGRESS,
+                    )
+                },
+            ),
+        )
+
+        ComponentHeading(stringResource(R.string.setting_row_title), stringResource(R.string.setting_row_use))
+        ComponentStates(
+            listOf(
+                ComponentState(R.string.state_with_its_value) {
+                    ShkSettingRow(
+                        name = stringResource(R.string.sample_sound),
+                        value = stringResource(R.string.sample_sound_value),
+                        onClick = {},
+                    )
+                },
+                // TalkBack reads the unit in words.
+                ComponentState(R.string.state_unit_in_words) {
+                    ShkSettingRow(
+                        name = stringResource(R.string.sample_daily_goal),
+                        value = stringResource(R.string.sample_goal_value),
+                        spokenValue = stringResource(R.string.sample_goal_value_spoken),
+                        onClick = {},
+                    )
+                },
+                ComponentState(R.string.state_long_text) {
+                    ShkSettingRow(
+                        name = stringResource(R.string.sample_long_setting),
+                        value = stringResource(R.string.sample_long_setting_value),
+                        onClick = {},
                     )
                 },
             ),

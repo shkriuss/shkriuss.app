@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkExtendedFloatingActionButton
 import app.shkriuss.core.design.ShkListItem
@@ -98,7 +99,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             )
             rows == null -> ShkLoadingState(text = stringResource(R.string.sync_reading_devices), modifier = aboveTheButton)
             else -> {
-                if (screen.readFailed) ErrorLine(stringResource(R.string.sync_could_not_read_devices))
+                if (screen.readFailed) ShkErrorLine(stringResource(R.string.sync_could_not_read_devices), Modifier.padding(top = ShkSpacing.Medium))
                 rows.forEach { row -> DeviceItem(row, format, now, unreadable, onOpen = { open = row.id.hex }) }
             }
         }

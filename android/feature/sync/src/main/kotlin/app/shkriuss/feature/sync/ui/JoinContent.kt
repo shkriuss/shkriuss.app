@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.crypto.DeviceJoinRequest
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -348,19 +349,7 @@ private fun StepLine(screen: JoinScreen, text: String?) {
         withFrameNanos {}
         place.bringIntoView()
     }
-    ErrorLine(text, Modifier.bringIntoViewRequester(place))
-}
-
-/** A line that says what went wrong. TalkBack reads it when it shows, politely, as Water's lines. */
-@Composable
-internal fun ErrorLine(text: String, modifier: Modifier = Modifier) {
-    ShkText(
-        text,
-        color = ShkTheme.colors.error,
-        modifier = modifier
-            .padding(top = ShkSpacing.Medium)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    ShkErrorLine(text, Modifier.bringIntoViewRequester(place).padding(top = ShkSpacing.Medium))
 }
 
 /** The lines to delete a setup code from a Worker, each with **Done**, under a section header. */

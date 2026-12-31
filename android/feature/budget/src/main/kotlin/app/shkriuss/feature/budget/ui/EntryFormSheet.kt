@@ -30,6 +30,7 @@ import app.shkriuss.core.design.ShkBottomSheet
 import app.shkriuss.core.design.ShkDatePicker
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkFilterChip
@@ -160,11 +161,11 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
     if (form.limitError) {
         Spacer(Modifier.height(ShkSpacing.Small))
         val most = BudgetLimits.MOST_ENTRIES
-        ErrorLine(pluralStringResource(R.plurals.budget_entries_limit, most, format.number(most)))
+        ShkErrorLine(pluralStringResource(R.plurals.budget_entries_limit, most, format.number(most)))
     }
     if (form.saveFailed) {
         Spacer(Modifier.height(ShkSpacing.Small))
-        ErrorLine(stringResource(R.string.budget_entry_not_saved))
+        ShkErrorLine(stringResource(R.string.budget_entry_not_saved))
     }
 
     Spacer(Modifier.height(ShkSpacing.Large))

@@ -23,9 +23,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -34,6 +32,7 @@ import app.shkriuss.core.design.ShkCheckbox
 import app.shkriuss.core.design.ShkDatePicker
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkFilterChip
@@ -130,8 +129,8 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
     )
     DueDate(form, format, onPick = { open = FormPart.DATE }, onRemove = model::removeDate)
     when (form.dueDateGone) {
-        DueDateNeededFor.REPEAT -> ErrorLine(stringResource(R.string.tasks_due_date_gone_repeat))
-        DueDateNeededFor.REMINDER -> ErrorLine(stringResource(R.string.tasks_due_date_gone))
+        DueDateNeededFor.REPEAT -> ShkErrorLine(stringResource(R.string.tasks_due_date_gone_repeat))
+        DueDateNeededFor.REMINDER -> ShkErrorLine(stringResource(R.string.tasks_due_date_gone))
         null -> Unit
     }
 
@@ -153,7 +152,7 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
         form.remindTime?.let { time ->
             FieldItem(name = stringResource(R.string.tasks_time), value = format.time(time), onClick = { open = FormPart.TIME })
         }
-        if (form.timeError) ErrorLine(stringResource(R.string.tasks_time_passed))
+        if (form.timeError) ShkErrorLine(stringResource(R.string.tasks_time_passed))
     }
 
     screen.doneOn?.let { day ->
@@ -163,11 +162,11 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
     if (form.limitError) {
         Spacer(Modifier.height(ShkSpacing.Small))
         val most = TaskLimits.MOST_TASKS
-        ErrorLine(pluralStringResource(R.plurals.tasks_tasks_limit, most, format.number(most)))
+        ShkErrorLine(pluralStringResource(R.plurals.tasks_tasks_limit, most, format.number(most)))
     }
     if (form.saveFailed) {
         Spacer(Modifier.height(ShkSpacing.Small))
-        ErrorLine(stringResource(R.string.tasks_task_not_saved))
+        ShkErrorLine(stringResource(R.string.tasks_task_not_saved))
     }
 
     Spacer(Modifier.height(ShkSpacing.Large))
@@ -294,17 +293,7 @@ private fun DayChips(form: TaskForm, model: TaskFormViewModel, format: TasksForm
             )
         }
     }
-    if (form.daysError) ErrorLine(stringResource(R.string.tasks_choose_a_day))
-}
-
-/** Words that refuse a field, in the error colour, under it. A live region, so TalkBack announces them when they appear. */
-@Composable
-private fun ErrorLine(text: String) {
-    ShkText(
-        text = text,
-        color = ShkTheme.colors.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    if (form.daysError) ShkErrorLine(stringResource(R.string.tasks_choose_a_day))
 }
 
 /** The words under the title field: "Enter a title." or "A title has at most 200 characters." */

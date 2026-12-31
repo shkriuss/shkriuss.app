@@ -3,10 +3,7 @@ package app.shkriuss.feature.reminders.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -52,16 +49,4 @@ internal fun SettingsContent(
         ShkListItem(headline = stringResource(R.string.reminders_version), supportingText = versionName)
         ShkListItem(headline = stringResource(R.string.reminders_licences), onClick = onLicences)
     }
-}
-
-/** One setting: its [name], and its [value] under it. TalkBack reads both: "Recovery key, Not set up". */
-@Composable
-internal fun SettingItem(name: String, value: String, onClick: () -> Unit) {
-    val spoken = stringResource(R.string.reminders_setting_spoken, name, value)
-    ShkListItem(
-        headline = name,
-        supportingText = value,
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = spoken },
-    )
 }

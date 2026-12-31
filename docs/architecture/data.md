@@ -345,6 +345,9 @@ points 6 and 7). None works by itself: the app names each in its own code.
      over.
    - Sync asks it whether an **Undo** may still bring a record back
      (`undoMayBringBack`), also while the delete is being written.
+   - It holds no screen. The screen shows its `showing` with
+     `ShkUndoSnackbar` of `core/design`, and gives back the message that
+     was pressed (`undo`) or that went away (`gone`).
 
    The app gives it an `AppUndo`, in which nothing has a default: which
    message offers which **Undo**, the write that brings the records back,

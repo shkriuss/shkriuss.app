@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,11 +24,11 @@ import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkProgressBar
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
-import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextStyle
 import app.shkriuss.core.design.ShkTheme
+import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.feature.water.DayScreen
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.Drink
@@ -135,22 +134,23 @@ internal fun DrinkList(screen: DayScreen, format: WaterFormat, onEdit: (Drink) -
  */
 @Composable
 internal fun DaySnackbars(screen: DayScreen, model: DayViewModel, host: ShkSnackbarHostState, format: WaterFormat) {
-    val snackbar = screen.snackbar
-    val message = when (snackbar) {
-        is DrinkSnackbar -> when (snackbar.kind) {
-            DrinkSnackbar.Kind.ADDED -> stringResource(R.string.water_added, format.amount(snackbar.amountMl, screen.unit))
-            DrinkSnackbar.Kind.DELETED -> stringResource(R.string.water_drink_deleted)
-        }
-        is DaySnackbar.CouldNotChange -> stringResource(R.string.water_could_not_change)
-        null -> null
-    }
-    val undo = if (snackbar is DrinkSnackbar) stringResource(R.string.water_undo) else null
-    LaunchedEffect(snackbar) {
-        if (snackbar == null || message == null) return@LaunchedEffect
-        val result = host.show(message, undo)
+    ShkUndoSnackbar(
+        host = host,
+        snackbar = screen.snackbar,
+        message = { snackbar ->
+            when (snackbar) {
+                is DrinkSnackbar -> when (snackbar.kind) {
+                    DrinkSnackbar.Kind.ADDED -> stringResource(R.string.water_added, format.amount(snackbar.amountMl, screen.unit))
+                    DrinkSnackbar.Kind.DELETED -> stringResource(R.string.water_drink_deleted)
+                }
+                is DaySnackbar.CouldNotChange -> stringResource(R.string.water_could_not_change)
+            }
+        },
+        offersUndo = { it is DrinkSnackbar },
         // The snackbar that was shown, not the newest one: Undo changes back the drink its message named.
-        if (result == ShkSnackbarResult.ActionPerformed && snackbar is DrinkSnackbar) model.undo(snackbar) else model.snackbarDismissed(snackbar)
-    }
+        onUndo = { if (it is DrinkSnackbar) model.undo(it) },
+        onGone = model::snackbarDismissed,
+    )
 }
 
 /** The size of the check next to "Goal reached" at the default font size, that of the body text's line. */

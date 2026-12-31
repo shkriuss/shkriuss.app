@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
@@ -61,13 +62,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Checks the card, the list item, the divider, the section header and the
- * empty, loading and error states at font scale 1.0 and 2.0, for the rules
- * in CLAUDE.md, "UI and accessibility":
+ * Checks the card, the list item, the row of a setting, the divider, the
+ * section header, the error line and the empty, loading and error states
+ * at font scale 1.0 and 2.0, for the rules in CLAUDE.md, "UI and
+ * accessibility":
  *
  * - TalkBack reads each as the items it is meant to be: a list item and
- *   the words of a state as one item, a section header as a heading, a
- *   divider and decorative icons not at all,
+ *   the words of a state as one item, a setting as its name and its value,
+ *   a section header as a heading, a divider and decorative icons not at
+ *   all,
  * - a list item is at least 48dp tall, and a plain card's button keeps a
  *   touch target of its own,
  * - a selected list item or card is read as selected; other rows and cards say nothing
@@ -188,6 +191,57 @@ class ShkContentComponentsTest(private val fontScale: Float) {
             "The trailing text should sit after the headline, not on it",
             trailing.left >= textNode(LONG_HEADLINE).boundsInRoot.right,
         )
+    }
+
+    @Test
+    fun aSettingIsOneButtonThatIsReadAsItsNameAndItsValue() {
+        var taps = 0
+        show { ShkSettingRow(name = SETTING, value = VALUE, onClick = { taps++ }, modifier = Modifier.testTag(TARGET)) }
+
+        val row = compose.onNode(hasClickAction()).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget).assertIsEnabled()
+        val config = row.fetchSemanticsNode().config
+        assertEquals(TARGET, config[SemanticsProperties.TestTag])
+        assertEquals("the stop between the two is a comma", listOf("$SETTING, $VALUE"), config[SemanticsProperties.ContentDescription])
+        assertEquals(Role.Button, config[SemanticsProperties.Role])
+        assertTrue("the value should show under the name", textNode(VALUE).boundsInRoot.top >= textNode(SETTING).boundsInRoot.bottom)
+        row.performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun aSettingWithAShortUnitShowsItAndIsReadInWords() {
+        show { ShkSettingRow(name = SETTING, value = SHORT_UNIT, spokenValue = UNIT_IN_WORDS, onClick = {}) }
+
+        val config = compose.onNode(hasClickAction()).fetchSemanticsNode().config
+        assertEquals(listOf("$SETTING, $UNIT_IN_WORDS"), config[SemanticsProperties.ContentDescription])
+        compose.onNode(hasText(SHORT_UNIT), useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodes(hasText(UNIT_IN_WORDS), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aLongSettingWrapsInsideItsRow() {
+        show {
+            Box(Modifier.width(NARROW_WIDTH)) {
+                ShkSettingRow(name = LONG_HEADLINE, value = LONG_SUPPORTING, onClick = {}, modifier = Modifier.testTag(TARGET))
+            }
+        }
+
+        assertWrapsUncutInside(textNode(LONG_HEADLINE), bounds(TARGET))
+        assertWrapsUncutInside(textNode(LONG_SUPPORTING), bounds(TARGET))
+    }
+
+    @Test
+    fun anErrorLineIsReadWhenItAppearsInTheErrorColourAndWraps() {
+        var error = Color.Unspecified
+        show {
+            error = ShkTheme.colors.error
+            Box(Modifier.width(NARROW_WIDTH)) { ShkErrorLine(LONG_BODY, Modifier.testTag(TARGET)) }
+        }
+
+        compose.onNodeWithTag(TARGET).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        assertEquals(listOf(LONG_BODY), texts(compose.onNodeWithTag(TARGET).fetchSemanticsNode().config))
+        assertEquals(error, layoutOf(textNode(LONG_BODY)).layoutInput.style.color)
+        assertWrapsUncutInside(textNode(LONG_BODY), bounds(TARGET))
     }
 
     @Test
@@ -537,6 +591,10 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         private const val LONG_HEADLINE = "Call the dentist about the appointment"
         private const val LONG_SUPPORTING = "Ask whether Thursday is still free"
         private const val LONG_HEADER = "Tasks that are due later this week"
+        private const val SETTING = "Daily goal"
+        private const val VALUE = "Eight glasses"
+        private const val SHORT_UNIT = "2,000 ml"
+        private const val UNIT_IN_WORDS = "2,000 millilitres"
         private const val TITLE = "No notes yet"
         private const val BODY = "Notes you write show here."
         private const val ACTION = "New note"

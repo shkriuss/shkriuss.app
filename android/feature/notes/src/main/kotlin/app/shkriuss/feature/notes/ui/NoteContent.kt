@@ -29,10 +29,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -40,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import app.shkriuss.core.design.ShkDivider
 import app.shkriuss.core.design.ShkEditorAction
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkIconButton
 import app.shkriuss.core.design.ShkMenuItem
@@ -252,13 +251,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NoteFields(
 
 /** "Could not save the note. Notes tries again.", which TalkBack reads out when it comes. */
 @Composable
-private fun SaveFailedLine() = ShkText(
-    text = stringResource(R.string.notes_save_failed),
-    color = ShkTheme.colors.error,
-    modifier = Modifier
-        .padding(bottom = ShkSpacing.Small)
-        .semantics { liveRegion = LiveRegionMode.Polite },
-)
+private fun SaveFailedLine() = ShkErrorLine(stringResource(R.string.notes_save_failed), Modifier.padding(bottom = ShkSpacing.Small))
 
 /** "A title has at most 200 characters." or "A note has at most 100,000 characters.", in the phone's number format. */
 @Composable

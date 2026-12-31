@@ -166,7 +166,7 @@ class WaterScreensTest {
             .assert(SemanticsMatcher("its action is Edit") { it.config[SemanticsActions.OnClick].label == "Edit" })
             .assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
 
-        compose.tap(R.string.water_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText(words(R.string.water_no_drinks_today))
     }
 
@@ -203,7 +203,7 @@ class WaterScreensTest {
         compose.tap(R.string.water_delete)
         compose.waitForText(words(R.string.water_drink_deleted))
         compose.waitForText(words(R.string.water_no_drinks_today))
-        compose.tap(R.string.water_undo)
+        compose.tap(DesignR.string.shk_undo)
         compose.waitForText("09:30 · 350 ml")
     }
 

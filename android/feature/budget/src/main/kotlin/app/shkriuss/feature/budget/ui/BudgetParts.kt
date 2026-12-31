@@ -7,17 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkMenuItem
-import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextButton
-import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkTopBarAction
 import app.shkriuss.feature.budget.EntryRow
@@ -106,16 +102,6 @@ internal fun FieldItem(name: String, value: String, onClick: (() -> Unit)?, spok
         supportingText = value,
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = spoken },
-    )
-}
-
-/** Words that refuse a field, or say that a save failed, in the error colour. A live region, so TalkBack announces them when they appear. */
-@Composable
-internal fun ErrorLine(text: String) {
-    ShkText(
-        text = text,
-        color = ShkTheme.colors.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

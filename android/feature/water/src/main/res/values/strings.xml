@@ -67,7 +67,6 @@
     <!-- The snackbars after a new drink and a delete. -->
     <string name="water_added">Added %1$s</string>
     <string name="water_drink_deleted">Drink deleted</string>
-    <string name="water_undo">Undo</string>
     <!-- The snackbar after a quick amount, a delete or an Undo that could not be stored, as on a full disk. -->
     <string name="water_could_not_change">Could not change your drinks. Try again.</string>
 
@@ -113,8 +112,6 @@
     <string name="water_second">Second</string>
     <string name="water_third">Third</string>
     <string name="water_quick_amounts_note">The first amount is also the one that a reminder\'s Drank button adds.</string>
-    <!-- A setting and its value, as TalkBack reads it: "Daily goal, 2,000 millilitres". -->
-    <string name="water_setting_spoken">%1$s, %2$s</string>
     <!-- The snackbar after a change of a setting that could not be stored, as on a full disk. The old value stays. -->
     <string name="water_setting_not_saved">Could not save the setting. Try again.</string>
     <string name="water_every">Every</string>

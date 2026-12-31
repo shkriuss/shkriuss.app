@@ -15,19 +15,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.design.ShkBottomSheet
+import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkSpacing
-import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
-import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.feature.water.DayScreen
 import app.shkriuss.feature.water.DayViewModel
@@ -83,10 +79,10 @@ private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFor
         supportingText = format.time(sheet.minuteOfDay),
         onClick = { pickingTime = true },
     )
-    if (sheet.timeError) ErrorLine(stringResource(R.string.water_time_not_yet))
+    if (sheet.timeError) ShkErrorLine(stringResource(R.string.water_time_not_yet))
     if (sheet.saveFailed) {
         Spacer(Modifier.height(ShkSpacing.Small))
-        ErrorLine(stringResource(R.string.water_drink_not_saved))
+        ShkErrorLine(stringResource(R.string.water_drink_not_saved))
     }
     Spacer(Modifier.height(ShkSpacing.Large))
     FlowRow(
@@ -107,16 +103,6 @@ private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFor
             onDismissRequest = { pickingTime = false },
         )
     }
-}
-
-/** Words that refuse the time or the Save, in the error colour. A live region, so TalkBack announces them when they appear. */
-@Composable
-private fun ErrorLine(text: String) {
-    ShkText(
-        text = text,
-        color = ShkTheme.colors.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
 }
 
 private const val MINUTES_PER_HOUR = 60

@@ -170,7 +170,7 @@ class MealsScreensTest {
 
         compose.waitForText(words(R.string.meals_meal_deleted))
         compose.waitForText(words(R.string.meals_no_meals_today))
-        compose.tap(R.string.meals_undo)
+        compose.tap(DesignR.string.shk_undo)
 
         compose.waitFor(readsAs("Khachapuri, lunch at 13:05"))
     }
