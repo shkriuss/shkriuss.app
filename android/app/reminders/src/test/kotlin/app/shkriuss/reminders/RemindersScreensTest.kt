@@ -1,6 +1,7 @@
 package app.shkriuss.reminders
 
 import android.content.Intent
+import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -68,6 +69,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -621,6 +623,49 @@ class RemindersScreensTest {
     /** How far the scrolling [node] is scrolled down. */
     private fun scrolled(node: SemanticsMatcher): Float =
         compose.onNode(node).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /** On a phone, where the form is a sheet. */
+    @Test
+    fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() = aPickerIsOpenAtATurnAndThenAtAStop()
+
+    /** On a tablet, where the form is beside the list. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun aPickerStaysOverItsFormBesideTheListAfterATurnAndIsGoneAfterAStop() = aPickerIsOpenAtATurnAndThenAtAStop()
+
+    /**
+     * A date picker is open when the phone is turned, and stays. Then
+     * Android stops Reminders in the background, and brings it back later
+     * with its saved state alone. No form is open then, and the next one
+     * opens without the picker.
+     */
+    private fun aPickerIsOpenAtATurnAndThenAtAStop() {
+        seed {
+            addSaved("Pills", Schedule(Repeat.MONTHLY, LocalDate.of(2100, 6, 10), 9 * 60))
+            addSaved("Gym", Schedule(Repeat.MONTHLY, LocalDate.of(2100, 6, 20), 9 * 60))
+        }
+        use24HourClock()
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        val state = Bundle()
+        Robolectric.buildActivity(RemindersActivity::class.java).setup().use { first ->
+            compose.tap("Pills")
+            compose.tap(R.string.reminders_date)
+            compose.waitFor(picker)
+            first.recreate()
+            compose.waitFor(picker)
+            compose.waitForIdle()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(RemindersActivity::class.java).setup(state).use {
+            compose.waitForText("Gym")
+            compose.onNode(hasText(words(R.string.reminders_edit_reminder))).assertDoesNotExist()
+            compose.tap("Gym")
+            compose.field(words(R.string.reminders_title)).assert(hasText("Gym"))
+            compose.waitForIdle()
+            compose.onNode(picker).assertDoesNotExist()
+        }
+    }
 
     @Test
     @Config(qualifiers = TABLET)
