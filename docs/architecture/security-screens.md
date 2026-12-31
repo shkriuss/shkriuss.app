@@ -774,7 +774,7 @@ guide says so.
    without it until that time has passed, as on every way back
    (`AppLockWatcher.cameBack`).
    - The exception is Android's photo picker
-     (`MediaStore.ACTION_PICK_IMAGES`), which Meals opens. Its window is
+     (`MediaStore.ACTION_PICK_IMAGES`), which Meals and Repairs open. Its window is
      translucent, so Android only pauses the app's screen under it. The
      app has not left the screen and does not lock: whoever closes the
      photo picker is in the app without the prompt, as if they had found

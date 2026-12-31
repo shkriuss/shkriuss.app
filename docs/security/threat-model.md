@@ -17,10 +17,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
-  Calendar, Trades, Shelf and Repairs are not released yet. Calendar and
-  Repairs have their data and logic, with their reminders, and Trades and
-  Shelf their data and logic. None of the four has its screens, its
-  backup or sync yet.
+  Calendar, Trades, Shelf and Repairs are not released yet. Repairs has
+  its data, its logic, with its reminders, and its screens. Calendar has
+  its data and logic, with its reminders, and Trades and Shelf their data
+  and logic, but none of the three has its screens yet. None of the four
+  has backup or sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -321,11 +322,16 @@ What stops it:
      list with its form, behind its app lock, or Today. The other app
      cannot see the screen
      ([permissions.md](permissions.md#tasks-appshkriusstasks)).
+   - Repairs' launcher screen reads the identifier in the same way: a tap
+     on a reminder sets it to the entry's random ID. Another app can
+     start the screen with any identifier. Then Repairs opens the entry's
+     thing with the form of the entry, behind its app lock, or Things. The
+     other app cannot see the screen, and nothing else that it sends along
+     is read
+     ([permissions.md](permissions.md#repairs-appshkriussrepairs)).
    - A tap on a reminder of Calendar carries the random ID of its event
-     in the same way, and one of Repairs the random ID of its entry. The
-     launcher screens of the two do not read it yet
-     ([Calendar](permissions.md#calendar-appshkriusscalendar),
-     [Repairs](permissions.md#repairs-appshkriussrepairs)).
+     in the same way. Its launcher screen does not read it yet
+     ([permissions.md](permissions.md#calendar-appshkriusscalendar)).
    - One exception, in Catalog only: the receiver of
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
@@ -372,7 +378,7 @@ What stops it:
      ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). Shelf
      and Repairs have the same provider, authorities
      `app.shkriuss.shelf.camera` and `app.shkriuss.repairs.camera`. No
-     screen of the two starts the camera yet, so it opens nothing there.
+     screen of Shelf starts the camera yet, so it opens nothing there.
 
    The status provider and Sync's courier provider hold no data. None
    of the first three opens a file for another app, and none of the
@@ -1236,8 +1242,8 @@ What it does not protect:
    Removing the screen lock deletes the Lock key. Then only the words
    open the app's files on this phone. The owner accepted this case
    ([crypto-design.md](crypto-design.md#no-phone-setting-destroys-files)).
-9. **A photo just taken in Meals.** Until Meals has made the stored
-   photo, it is in the camera file, not encrypted. While Meals is
+9. **A photo just taken in Meals or Repairs.** Until the app has made the
+   stored photo, it is in the camera file, not encrypted. While the app is
    locked, the file waits until the system prompt is answered, or until
    the next start removes it
    ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7).
@@ -1245,10 +1251,10 @@ What it does not protect:
     those from before the recovery key are kept without the system
     prompt, until the user deletes the damaged file in Settings
     ([crypto-design.md](crypto-design.md#the-keys-of-a-damaged-database)).
-11. **Meals behind Android's photo picker.** That picker is a window over
-    the app, so the app has not left the screen and does not lock.
-    Whoever closes the picker is in Meals without the prompt, as if they
-    had found Meals open. The owner accepted this case
+11. **Meals and Repairs behind Android's photo picker.** That picker is a
+    window over the app, so the app has not left the screen and does not
+    lock. Whoever closes the picker is in the app without the prompt, as
+    if they had found it open. The owner accepted this case
     ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet),
     point 1).
 12. **An old copy of `file-key`, if the last step of turning the app
@@ -1410,13 +1416,15 @@ Status: **Partly met.**
     ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)).
   - Files and attachments are encrypted, each with its own key
     ([crypto-design.md](crypto-design.md#file-keys)).
-  - Meals' camera files are not: `camera/<random UUID>.jpg`, one for each
-    open camera. Such a file holds the photo that the camera app took,
-    from the camera's write until Meals has made the stored photo from
-    it. With the app lock on, that waits for the system prompt. If Meals
-    is not opened again, the next start removes the file
+  - The camera files of Meals and of Repairs are not:
+    `camera/<random UUID>.jpg`, one for each open camera. Such a file
+    holds the photo that the camera app took, from the camera's write
+    until the app has made the stored photo from it. With the app lock on,
+    that waits for the system prompt. If the app is not opened again, the
+    next start removes the file
     ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7;
-    [data-inventory.md](data-inventory.md#meals-appshkriussmeals)).
+    [Meals](data-inventory.md#meals-appshkriussmeals) and
+    [Repairs](data-inventory.md#repairs-appshkriussrepairs)).
 - MASWE-0002, sensitive data outside private storage: met. A backup file
   is encrypted. Files leave the app only through the system pickers, to
   a place the user chooses.
@@ -1639,8 +1647,9 @@ Status: **Met for what is built.**
   in its pipe, each checked against its layout and limits
   ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
   Sync's job service asks for `BIND_JOB_SERVICE`. Of the intent
-  that starts the launcher screen, only Reminders and Tasks read
-  anything: its identifier, the ID of a reminder or of a task. Receivers are not exported
+  that starts the launcher screen, only Reminders, Tasks and Repairs read
+  anything: its identifier, the ID of a reminder, of a task or of an
+  entry. Receivers are not exported
   and ignore actions they do not expect. A notification opens only the
   same app, through an explicit, immutable intent ([permissions.md](permissions.md),
   [notifications.md](../architecture/notifications.md#what-goes-where)).
@@ -1863,10 +1872,11 @@ Status: **Met for what is built.**
     tried, each provider looked up once, by its name without a user
     before it, and at most 21 wait in the queue at a time, the next
     coming in as each ends. The rest are told as not added.
-  - Meals takes a picked photo from, and writes a copy to, only a
-    `content:` address of another app's provider, with the same check.
-    Of a picker's answer, only the first 4 addresses are looked at,
-    since a meal holds no more, each provider looked up once. Every
+  - Meals and Repairs take a picked photo from, and write a copy to, only
+    a `content:` address of another app's provider, with the same check.
+    Of a picker's answer, only the first 4 addresses are looked at in
+    Meals and the first 8 in Repairs, since a meal and an entry hold no
+    more, each provider looked up once. Every
     photo, picked or taken by the camera, is read through Android's
     image decoder, and refused before it is decoded if it has more than
     200 million pixels

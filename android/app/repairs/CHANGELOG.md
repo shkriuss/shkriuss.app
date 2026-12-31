@@ -9,21 +9,33 @@ reminder for the next one. Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "Repairs' screens are not built
-  yet." The screens replace it.
-- Everything Repairs stores is in place, behind the screens that come
-  next: things, entries and their photos, in one database on the phone,
-  and each photo in a file of its own, encrypted with its own key.
-- Costs are typed and added up with the code that Budget uses: whole
-  minor units, each currency for itself. Photos are made, encrypted, read
-  and copied with the code that Meals uses. No screen uses either yet.
-- The rules of the specification work as plain code, with tests: the
-  limits of every value; the lists of things, of a thing's entries and of
-  what comes next, with what is overdue; the totals of a thing; and the
-  entry form, which asks before it closes with changes and writes only
-  what you changed.
-- **Log it** opens a new entry that takes over from the last one. When
-  you save it, the last one no longer has a next one, both in one write.
+- **Things** lists your things by name, each with how many entries it has
+  and its earliest next one, and **Other** for the entries that name no
+  thing. A tap opens a thing: its total for each currency, and its
+  entries, the latest first. On a tablet it opens beside the list.
+- **New thing** adds a thing. Its menu has **Rename** and **Delete
+  thing**, which says first how many entries and photos go with it.
+- **Next** lists what is overdue and what is to come, the soonest first.
+- **Add an entry** opens the form: what was done, repair or service, the
+  thing, the date, the cost and its currency, up to 8 photos, a note, and
+  the next one, with its day and time. The form asks before it closes with
+  changes, and writes only what you changed.
+- **Log it**, on an entry with a next one, opens a new entry that takes
+  over from the last one. When you save it, the last one no longer has a
+  next one, both in one write.
+- A photo comes from the phone's camera app or from Android's photo
+  picker. A tap opens it large, with **Save a copy**.
+- **Settings** has how many photos Repairs keeps and how much room they
+  take, and the version.
+- Everything Repairs stores is on the phone: things, entries and the
+  records of their photos in one database, and each photo in a file of its
+  own, encrypted with its own key.
+- Costs are whole minor units, never floating point, each currency for
+  itself.
+- If the file with your repairs is damaged or gone, Repairs says so, and
+  asks before it starts empty.
+- TalkBack reads each thing, entry and next one as one item, with an
+  amount and its currency in words.
 - An entry can have a next one, with a day and a time, and reminds of it
   with a notification, once, at that time. If the phone was off then, it
   comes late and says "Missed". **Remind me tomorrow** on it brings it
@@ -33,14 +45,17 @@ Not released yet.
   storage was full and Android stopped Repairs meanwhile.
 - A reminder shows what was done and the name of the thing. With the app
   lock on, it shows neither.
-- The reminders wait for the screens: nothing can be typed yet, no screen
-  asks Android for notifications, and a tap on one only opens Repairs.
+- A tap on a reminder opens the entry in its thing. When you first save
+  an entry with a next one, Repairs explains what notifications are for,
+  and then Android asks. While they are off, Things and Next say that your
+  reminders are silent.
 - Deleting an entry or a thing offers **Undo**. A thing is deleted with
   its entries and their photos. When the Undo ends, what was deleted is
   wiped, and the files of the photos are removed. At every start Repairs
   wipes what a stop left.
-- Every screen of Repairs is behind the app lock, and a test checks it for
-  every screen, from now on.
+- Every screen, sheet, dialog and menu of Repairs is behind the app lock,
+  and a test checks it for each. The recovery key, the app lock, Licences,
+  backup and sync have no place in Settings yet.
 - Permissions: three for the reminders and the two of the app lock's
   screens
   ([permissions.md](../../../docs/security/permissions.md#repairs-appshkriussrepairs)).
@@ -49,5 +64,5 @@ Not released yet.
   of the handover between apps and the courier provider of sync. The
   handover gives nothing, since Repairs keeps no recovery key yet, and the
   courier provider answers nothing until Repairs syncs. The camera
-  provider is not exported, and opens nothing until a screen starts the
-  camera.
+  provider is not exported, and opens only the file of a camera that you
+  started from the form.
