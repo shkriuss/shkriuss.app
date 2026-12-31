@@ -17,10 +17,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
-  Calendar, Trades, Shelf and Repairs are not released yet. Calendar and
-  Repairs have their data and logic, with their reminders, and Trades and
-  Shelf their data and logic. None of the four has its screens, its
-  backup or sync yet.
+  Calendar, Trades, Shelf and Repairs are not released yet. Trades has
+  its data, its logic and its screens. Calendar and Repairs have their
+  data and logic, with their reminders, and Shelf its data and logic,
+  but none of the three has its screens yet. None of the four has backup
+  or sync yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,

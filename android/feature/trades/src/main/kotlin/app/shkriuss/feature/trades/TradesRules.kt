@@ -34,7 +34,7 @@ enum class TextProblem {
 /** The three texts of a trade and what each may hold (docs/apps/trades/spec.md, "Rules of the three forms", rules 2 to 4). */
 enum class TradeText(
     /** The most characters, in code points. */
-    private val most: Int,
+    val most: Int,
     /** True for a text of one line, which may not be empty. */
     private val isName: Boolean,
 ) {

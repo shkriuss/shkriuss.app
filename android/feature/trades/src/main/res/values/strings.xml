@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Trades' screens (docs/apps/trades/spec.md, "Screens").
+    Amounts, prices, quantities, months and dates come already in the
+    phone's format, such as "1,240.50 USD", "0.25", "December 2026" and
+    "Wed, 16 Dec 2026", and counts in its number format, such as "10,000",
+    so the plurals take them as text and the number as the quantity.
+-->
+<resources>
+    <!-- The three destinations. The first is also the title of the list. -->
+    <string name="trades_trades">Trades</string>
+    <string name="trades_results">Results</string>
+    <string name="trades_settings">Settings</string>
+
+    <!-- The list: its two parts, and its rows. -->
+    <string name="trades_open">Open</string>
+    <string name="trades_closed">Closed</string>
+    <!-- What is open, a quantity: "Holds 10", or "Short 10" with more sold than bought. -->
+    <string name="trades_holds">Holds %1$s</string>
+    <string name="trades_short">Short %1$s</string>
+    <!-- The day of the first buy or sell: "since Thu, 12 Nov 2026". -->
+    <string name="trades_since">since %1$s</string>
+    <!-- The parts of a line, one after the other: "Holds 10 · since Thu, 12 Nov 2026". -->
+    <string name="trades_line_parts">%1$s · %2$s</string>
+    <string name="trades_no_fills">No buys or sells yet</string>
+    <!-- The day of the last buy or sell of a closed trade: "Closed Wed, 16 Dec 2026". -->
+    <string name="trades_closed_on">Closed %1$s</string>
+    <!-- A result with its sign: "+120.50 USD", and "−35.00 USD" with the minus sign, not the hyphen. -->
+    <string name="trades_gain">+%1$s</string>
+    <string name="trades_loss">−%1$s</string>
+    <string name="trades_empty_title">No trades yet.</string>
+    <string name="trades_empty_body">Tap New trade to start.</string>
+    <string name="trades_new_trade">New trade</string>
+    <!-- Beside the list from 840dp, while no trade is open. -->
+    <string name="trades_choose">Choose a trade.</string>
+    <!-- When the database cannot be read. -->
+    <string name="trades_could_not_open">Could not open your trades.</string>
+
+    <!-- A trade: its menu, and its card. -->
+    <string name="trades_edit">Edit</string>
+    <string name="trades_delete_trade">Delete trade</string>
+    <!-- "Result +120.50 USD", also on a card of Results. -->
+    <string name="trades_result">Result %1$s</string>
+    <string name="trades_result_later">The result shows once the trade is closed.</string>
+    <!-- A quantity and an amount: "Bought 10 for 1,000.00 USD". -->
+    <string name="trades_bought_for">Bought %1$s for %2$s</string>
+    <string name="trades_sold_for">Sold %1$s for %2$s</string>
+    <string name="trades_nothing_bought">Nothing bought</string>
+    <string name="trades_nothing_sold">Nothing sold</string>
+    <string name="trades_fees">Fees %1$s</string>
+    <string name="trades_no_fees">No fees</string>
+    <string name="trades_reason">Reason</string>
+    <string name="trades_no_reason">No reason written.</string>
+    <string name="trades_lesson">Lesson</string>
+    <string name="trades_no_lesson">No lesson written.</string>
+    <string name="trades_fills">Buys and sells</string>
+    <!-- One buy or sell, a quantity and a price: "Bought 10 at 100.00 USD". -->
+    <string name="trades_bought_at">Bought %1$s at %2$s</string>
+    <string name="trades_sold_at">Sold %1$s at %2$s</string>
+    <!-- A day and a time: "Thu, 12 Nov 2026, 14:05". -->
+    <string name="trades_day_and_time">%1$s, %2$s</string>
+    <string name="trades_fee_of">Fee %1$s</string>
+    <string name="trades_add_fill">Add a buy or sell</string>
+    <!-- The question of Delete trade: "Delete the trade AAPL?", with "Its 2 buys and sells are deleted too." -->
+    <string name="trades_delete_question">Delete the trade %1$s?</string>
+    <plurals name="trades_delete_fills">
+        <item quantity="one">Its %1$s buy or sell is deleted too.</item>
+        <item quantity="other">Its %1$s buys and sells are deleted too.</item>
+    </plurals>
+    <string name="trades_delete_no_fills">It has no buys or sells.</string>
+    <string name="trades_delete">Delete</string>
+    <string name="trades_cancel">Cancel</string>
+
+    <!-- The three forms: their titles, fields and buttons. -->
+    <string name="trades_edit_trade">Edit trade</string>
+    <string name="trades_edit_buy">Edit buy</string>
+    <string name="trades_edit_sell">Edit sell</string>
+    <string name="trades_asset">Asset</string>
+    <string name="trades_currency">Currency</string>
+    <string name="trades_buy">Buy</string>
+    <string name="trades_sell">Sell</string>
+    <string name="trades_quantity">Quantity</string>
+    <string name="trades_price">Price</string>
+    <string name="trades_fee">Fee</string>
+    <string name="trades_date">Date</string>
+    <string name="trades_time">Time</string>
+    <string name="trades_save">Save</string>
+    <!-- Under Quantity, what the trade has open without this buy or sell: "Holds 10 now." -->
+    <string name="trades_holds_now">Holds %1$s now.</string>
+    <string name="trades_short_now">Short %1$s now.</string>
+    <string name="trades_nothing_open_now">Nothing is open now.</string>
+    <!-- The quantity times the price: "Value 1,000.00 USD". -->
+    <string name="trades_value">Value %1$s</string>
+    <string name="trades_discard_question">Discard your changes?</string>
+    <string name="trades_discard">Discard</string>
+    <string name="trades_keep_editing">Keep editing</string>
+
+    <!-- Under a wrong field. The examples are in the phone's decimal mark, and the prices' and fees' in the currency's decimal places. -->
+    <string name="trades_asset_empty">Enter the asset, such as AAPL.</string>
+    <plurals name="trades_asset_too_long">
+        <item quantity="one">An asset has at most %1$s character.</item>
+        <item quantity="other">An asset has at most %1$s characters.</item>
+    </plurals>
+    <plurals name="trades_reason_too_long">
+        <item quantity="one">A reason has at most %1$s character.</item>
+        <item quantity="other">A reason has at most %1$s characters.</item>
+    </plurals>
+    <plurals name="trades_lesson_too_long">
+        <item quantity="one">A lesson has at most %1$s character.</item>
+        <item quantity="other">A lesson has at most %1$s characters.</item>
+    </plurals>
+    <string name="trades_quantity_empty">Enter a quantity.</string>
+    <string name="trades_quantity_not_digits">Enter the quantity in digits, such as %1$s.</string>
+    <string name="trades_quantity_zero">Enter a quantity above zero.</string>
+    <plurals name="trades_quantity_places">
+        <item quantity="one">A quantity has at most %1$s decimal place.</item>
+        <item quantity="other">A quantity has at most %1$s decimal places.</item>
+    </plurals>
+    <string name="trades_quantity_too_large">A quantity is at most %1$s.</string>
+    <string name="trades_price_empty">Enter a price.</string>
+    <string name="trades_price_not_digits">Enter the price in digits, such as %1$s.</string>
+    <plurals name="trades_price_places">
+        <item quantity="one">A price has at most %1$s decimal place.</item>
+        <item quantity="other">A price has at most %1$s decimal places.</item>
+    </plurals>
+    <string name="trades_price_too_large">A price is at most %1$s.</string>
+    <!-- %1$s is a number of whole units, %2$s the currency's code: "… at most 999,999,999,999 USD." -->
+    <string name="trades_value_too_large">Quantity times price is at most %1$s %2$s.</string>
+    <string name="trades_fee_not_digits">Enter the fee in digits, such as %1$s.</string>
+    <string name="trades_fee_too_large">A fee is at most %1$s.</string>
+    <string name="trades_time_later">That time has not come yet.</string>
+
+    <!-- Above the buttons of a form, after a Save that failed. -->
+    <string name="trades_trade_not_saved">Could not save the trade. Try again.</string>
+    <string name="trades_buy_not_saved">Could not save the buy. Try again.</string>
+    <string name="trades_sell_not_saved">Could not save the sell. Try again.</string>
+
+    <!-- In the currency dialog of Edit trade, above its lists: "Only currencies with 2 decimal places, as USD has, …" -->
+    <plurals name="trades_only_currencies_with">
+        <item quantity="one">Only currencies with %1$s decimal place, as %2$s has, so that the fees stay right.</item>
+        <item quantity="other">Only currencies with %1$s decimal places, as %2$s has, so that the fees stay right.</item>
+    </plurals>
+    <string name="trades_only_currencies_without">Only currencies with no decimal places, as %1$s has, so that the fees stay right.</string>
+
+    <!-- Results: two actions in the top bar, whose title is the year, and a text button under it while another year shows. -->
+    <string name="trades_previous_year">Previous year</string>
+    <string name="trades_next_year">Next year</string>
+    <string name="trades_this_year">This year</string>
+    <plurals name="trades_closed_count">
+        <item quantity="one">%1$s closed trade</item>
+        <item quantity="other">%1$s closed trades</item>
+    </plurals>
+    <!-- "12 closed trades: 7 won, 4 lost, 1 even". The first part is trades_closed_count, the others the three after this. -->
+    <string name="trades_outcomes">%1$s: %2$s, %3$s, %4$s</string>
+    <string name="trades_won">%1$s won</string>
+    <string name="trades_lost">%1$s lost</string>
+    <string name="trades_even">%1$s even</string>
+    <string name="trades_months">Months</string>
+    <!-- "No closed trades in 2026." -->
+    <string name="trades_none_closed">No closed trades in %1$s.</string>
+    <plurals name="trades_open_not_counted">
+        <item quantity="one">%1$s open trade is not counted.</item>
+        <item quantity="other">%1$s open trades are not counted.</item>
+    </plurals>
+
+    <!-- Settings. -->
+    <string name="trades_section_money">Money</string>
+    <string name="trades_currency_help">New trades start in this currency.</string>
+    <string name="trades_section_about">About</string>
+    <string name="trades_version">Version</string>
+
+    <!-- The snackbars. -->
+    <string name="trades_trade_deleted">Trade deleted</string>
+    <string name="trades_buy_deleted">Buy deleted</string>
+    <string name="trades_sell_deleted">Sell deleted</string>
+    <string name="trades_not_changed">Could not change your trades. Try again.</string>
+    <string name="trades_trade_added">Trade added</string>
+    <string name="trades_currency_not_saved">Could not save the currency. Try again.</string>
+    <plurals name="trades_too_many_trades">
+        <item quantity="one">Trades keeps %1$s trade. Delete some to add more.</item>
+        <item quantity="other">Trades keeps %1$s trades. Delete some to add more.</item>
+    </plurals>
+    <plurals name="trades_too_many_fills">
+        <item quantity="one">Trades keeps %1$s buy or sell. Delete some to add more.</item>
+        <item quantity="other">Trades keeps %1$s buys and sells. Delete some to add more.</item>
+    </plurals>
+    <string name="trades_trade_was_deleted">The trade was deleted. Nothing was saved.</string>
+    <string name="trades_buy_was_deleted">The buy was deleted. Nothing was saved.</string>
+    <string name="trades_sell_was_deleted">The sell was deleted. Nothing was saved.</string>
+
+    <!--
+        What TalkBack reads. Amounts and prices come with the currency's
+        full name: "1,240.50 US dollars". The parts of an item, one after
+        the other: "AAPL, closed Wednesday, 16 December 2026, gain of
+        120.50 US dollars".
+    -->
+    <string name="trades_spoken_parts">%1$s, %2$s</string>
+    <string name="trades_gain_spoken">gain of %1$s</string>
+    <string name="trades_loss_spoken">loss of %1$s</string>
+    <string name="trades_even_spoken">even, %1$s</string>
+    <string name="trades_closed_on_spoken">closed %1$s</string>
+    <!-- A quantity and a day: "holds 10 since Thursday, 12 November 2026". -->
+    <string name="trades_holds_since_spoken">holds %1$s since %2$s</string>
+    <string name="trades_short_since_spoken">short %1$s since %2$s</string>
+    <string name="trades_no_fills_spoken">no buys or sells yet</string>
+    <!-- The card of a trade: "Result, gain of 120.50 US dollars, closed …, bought 10 for 1,000.00 US dollars, …, fees 2.00 US dollars". -->
+    <string name="trades_result_spoken">Result</string>
+    <string name="trades_result_later_spoken">the result shows once the trade is closed</string>
+    <string name="trades_bought_for_spoken">bought %1$s for %2$s</string>
+    <string name="trades_sold_for_spoken">sold %1$s for %2$s</string>
+    <string name="trades_nothing_bought_spoken">nothing bought</string>
+    <string name="trades_nothing_sold_spoken">nothing sold</string>
+    <string name="trades_fees_spoken">fees %1$s</string>
+    <string name="trades_no_fees_spoken">no fees</string>
+    <!-- After a buy or sell: "fee 1.00 US dollars, value 1,000.00 US dollars". -->
+    <string name="trades_fee_spoken">fee %1$s</string>
+    <string name="trades_value_spoken">value %1$s</string>
+    <!-- The action of a trade's row. The one of a buy or sell, a reason and a lesson is "Edit". -->
+    <string name="trades_open_action">Open</string>
+
+    <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
+    <string name="trades_damaged_title">The file with your trades is damaged</string>
+    <string name="trades_damaged_body">Trades cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Trades.</string>
+    <string name="trades_damaged_start_empty">Trades starts with no trades, and with its first settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="trades_damaged_delete">It holds the trades you had until %1$s, and Trades cannot open it. Delete it once you have your trades back. You cannot undo this.</string>
+    <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
+    <string name="trades_lost_title">The file with your trades is empty or gone</string>
+    <string name="trades_lost_body">Only a file with your latest changes is still on this phone, and Trades cannot open it alone. Trades deleted nothing.\n\nUntil you choose, you cannot use Trades.</string>
+    <string name="trades_lost_start_empty">Trades starts with no trades, and with its first settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is a date, such as 22 December 2026. -->
+    <string name="trades_lost_delete">It holds the latest changes to your trades until %1$s, and Trades cannot open it alone. Delete it once you have your trades back. You cannot undo this.</string>
+    <!-- The same if nothing is left. Nothing goes aside then. -->
+    <string name="trades_lost_nothing_body">Nothing of it is left on this phone. Trades did not delete it.\n\nUntil you choose, you cannot use Trades.</string>
+    <string name="trades_lost_nothing_start_empty">Trades starts with no trades, and with its first settings.</string>
+</resources>

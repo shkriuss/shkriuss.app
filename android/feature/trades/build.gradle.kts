@@ -27,12 +27,17 @@ dependencies {
     // Money: the table of currencies, the reading of a fee, the decimal
     // marks of the phone and the currency dialog.
     implementation(project(":core:money"))
+    // The words of the damaged file, for the question in place of the
+    // screens, and its section in Settings. It comes after core/design, as
+    // in the build files of the apps.
+    implementation(project(":core:security"))
 
     // The seven sync_ tables of trades.db, there from the first version
     // (ADR 0044).
     implementation(project(":core:sync-client"))
     // SavedStateHandle, in which Android keeps an open form and the open
-    // trade. The app has Activity Compose already.
+    // trade, and BackHandler, for Back from Results and Settings to Trades.
+    // The app has Activity Compose already.
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
