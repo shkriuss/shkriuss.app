@@ -2061,8 +2061,9 @@ second build must write the same mapping file, or the release stops. See
     a phone, on a tablet and in a very narrow window. They check that the
     keyboard is asked not to learn a title, a place, a note, a calendar's
     name or a search for a time zone, that a sheet that opens while a
-    snackbar shows has its **Undo**, and that the text of a deleted event
-    is wiped once its snackbar is gone. Licences lists every part, a tap
+    snackbar shows has its **Undo**, that a picker of a form that ended
+    when Android stopped Calendar does not open in the next form, and that
+    the text of a deleted event is wiped once its snackbar is gone. Licences lists every part, a tap
     shows its notice and its licence, and Back closes the notice, then
     Licences, then Settings.
   - `CalendarNotificationsTest`: a tap on a reminder, which opens its day

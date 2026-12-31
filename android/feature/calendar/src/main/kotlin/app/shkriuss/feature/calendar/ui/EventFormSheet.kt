@@ -94,7 +94,7 @@ internal fun EventFormSheet(models: CalendarModels, snackbar: ShkSnackbarHostSta
         snackbarHostState = snackbar,
     ) {
         val form = shown.form ?: return@ShkBottomSheet
-        key(form.target) { FormFields(form, shown, models, format, clock.today, closing = !isOpen) }
+        key(form.opening) { FormFields(form, shown, models, format, clock.today, closing = !isOpen) }
         if (snackbar != null) SnackbarRoom(models.snackbars)
     }
     val form = screen.form ?: return

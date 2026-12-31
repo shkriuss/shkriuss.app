@@ -1,5 +1,6 @@
 package app.shkriuss.calendar
 
+import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -47,6 +48,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -93,6 +95,10 @@ class EventScreensTest {
     /** Starts Calendar and opens the form of a new event, today. */
     private fun openNewEvent() {
         start()
+        addEvent()
+    }
+
+    private fun addEvent() {
         compose.tap(R.string.calendar_add_event)
         compose.waitForText(words(R.string.calendar_new_event))
     }
@@ -415,6 +421,25 @@ class EventScreensTest {
         scenario.recreate()
         compose.waitForText(words(DesignR.string.shk_ok))
         compose.onNode(titleField).assert(hasText("Dentist"))
+    }
+
+    /** Android stops Calendar in the background, and brings it back later with its saved state alone. The form is not kept, so its picker is not either. */
+    @Test
+    fun thePickerOfAFormThatEndedWithAStopDoesNotOpenInTheNextOne() {
+        val state = Bundle()
+        Robolectric.buildActivity(CalendarActivity::class.java).setup().use { first ->
+            compose.waitForText(words(R.string.calendar_nothing_on_this_day))
+            addEvent()
+            compose.tap(rowMatcher("${words(R.string.calendar_end_time)}, "))
+            compose.waitForText(words(DesignR.string.shk_ok))
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(CalendarActivity::class.java).setup(state).use {
+            compose.waitForText(words(R.string.calendar_nothing_on_this_day))
+            addEvent()
+            nothingShows(hasText(words(DesignR.string.shk_ok)))
+        }
     }
 
     @Test

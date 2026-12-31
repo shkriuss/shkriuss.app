@@ -364,14 +364,14 @@
     <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
     <string name="calendar_damaged_title">The file with your events is damaged</string>
     <string name="calendar_damaged_body">Calendar cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
-    <string name="calendar_damaged_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <string name="calendar_damaged_start_empty">Calendar starts with no events and with its first settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="calendar_damaged_delete">It holds the events you had until %1$s, and Calendar cannot open it. Delete it once you have your events back. You cannot undo this.</string>
     <string name="calendar_lost_title">The file with your events is empty or gone</string>
     <string name="calendar_lost_body">Only a file with your latest changes is still on this phone, and Calendar cannot open it alone. Calendar deleted nothing.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
-    <string name="calendar_lost_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="calendar_lost_start_empty">Calendar starts with no events and with its first settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="calendar_lost_delete">It holds the latest changes to your events until %1$s, and Calendar cannot open it alone. Delete it once you have your events back. You cannot undo this.</string>
     <string name="calendar_lost_nothing_body">Nothing of it is left on this phone. Calendar did not delete it.\n\nUntil you choose, you cannot use Calendar, and reminders may not come.</string>
-    <string name="calendar_lost_nothing_start_empty">Calendar starts with no events and with its first settings. Then restore your latest backup, or turn on sync, in Settings.</string>
+    <string name="calendar_lost_nothing_start_empty">Calendar starts with no events and with its first settings.</string>
 </resources>
