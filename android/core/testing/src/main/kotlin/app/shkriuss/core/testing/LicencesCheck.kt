@@ -28,6 +28,10 @@ object LicencesCheck {
      * of all parts that ship in the app [appName]: each once, and sorted
      * by name. And unless each part has
      *
+     * - its own notice, not that of another part: the first line is the
+     *   name of the part. It may say more before a comma and at its end,
+     *   as "Protocol Buffers for Java, inside Tink" does for the part
+     *   "Protocol Buffers, inside Tink".
      * - a notice that says whose it is and where it comes from, and names
      *   no other app. The notices of all apps start from the same text and
      *   say "In Water: ..." of what is in the app.
@@ -48,11 +52,22 @@ object LicencesCheck {
         if (names.any { it.isBlank() }) throw AssertionError("A part has no name: $names")
         if (names.toSet().size != names.size) throw AssertionError("Two parts have the same name: $names")
         if (names != names.sortedBy { it.lowercase() }) throw AssertionError("The parts are not sorted by name: $names")
-        parts.forEach { part ->
-            checkNotice(part.id, resources.bytes(part.notice).decodeToString(), appName)
+        parts.zip(names).forEach { (part, name) ->
+            val notice = resources.bytes(part.notice).decodeToString()
+            checkFirstLine(part.id, notice.lineSequence().first(), name, names)
+            checkNotice(part.id, notice, appName)
             checkLicence(part.id, resources.getString(part.licence), resources.bytes(part.text), sources.getValue(part.id))
         }
     }
+
+    /** Of all [names] that fit [line], the longest is meant: a part "Tink" must not pass with the notice of "Tink for Java". */
+    private fun checkFirstLine(id: String, line: String, name: String, names: List<String>) {
+        val meant = names.filter { firstLineOf(it).matches(line) }.maxByOrNull { it.length }
+        if (meant != name) throw AssertionError("The notice of $id is not its own: it begins with \"$line\", not with its name \"$name\"")
+    }
+
+    /** [name], with more words before a comma or at the end, or without. */
+    private fun firstLineOf(name: String) = Regex(name.split(",").joinToString("( [^,]*)?,", postfix = "([ ,].*)?") { Regex.escape(it) })
 
     private fun checkNotice(id: String, notice: String, appName: String) {
         if (!notice.contains("Copyright")) throw AssertionError("The notice of $id does not say whose it is")

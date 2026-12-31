@@ -2337,9 +2337,9 @@ the question shows with the app's words and nothing of the app's own,
 app must say which folder holds its files, or that it stores none.
 `LicencesCheck` is what each `LicencesTest` calls. It fails unless the
 app's list has the parts that ship and no other, each once and sorted by
-name; each notice says whose the part is and where it comes from, and
-names no other app; and each licence has the name and the SHA-256 of its
-source.
+name; each notice begins with the name of its part, says whose the part
+is and where it comes from, and names no other app; and each licence has
+the name and the SHA-256 of its source.
 `forgetDatabase` of `DamagedFiles.kt` deletes a database with the note
 that the app had it. A test that deletes a database and makes it again
 under the same name needs it: otherwise the app finds its file lost.

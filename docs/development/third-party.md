@@ -38,7 +38,7 @@ Seven parts, in the release APK of Water `1.1.1`
 | [Tink for Java](#tink-for-java) | 1.24.0 | Apache-2.0 | All cryptography, in `core/crypto` |
 
 The app's list is `Licences` in `android/feature/water`. `LicencesTest`
-checks that it has these seven, each with a name, a notice and the
+checks that it has these seven, each with a name, its own notice and the
 licence text of its source, and that no notice names another app. The
 check is the same for every app: `LicencesCheck` of `core/testing`
 ([build.md](build.md#shared-test-helpers)).
@@ -534,7 +534,10 @@ their SHA-256.
 3. If the licence asks that its text goes with every copy, say where the
    text is.
 4. If the part ships in an app, add it to that app's list of licences,
-   with its notice and its licence text.
+   with its notice and its licence text. The first line of the notice is
+   the part's name in that list. It may say more before a comma and at
+   its end, as "AndroidX libraries, also called Jetpack" does. So
+   `LicencesTest` finds a part with the notice of another.
 5. A new dependency also needs a decision record, a version catalog entry
    and verification metadata (hard rule 5 in
    [CLAUDE.md](../../CLAUDE.md)).
