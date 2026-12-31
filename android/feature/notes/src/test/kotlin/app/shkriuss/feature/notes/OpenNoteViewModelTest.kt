@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -53,7 +54,7 @@ class OpenNoteViewModelTest {
 
     private val snackbars by lazy { NotesSnackbars(repository, {}, scope, Dispatchers.IO) }
     private val adds by lazy { FileAdds(repository, crypto.files, MutableStateFlow(true), Mutex(), {}, { "File" }, scope, Dispatchers.IO) }
-    private val reader by lazy { FileReader(repository, crypto.files, { false }, Dispatchers.IO) }
+    private val reader by lazy { FileReader(repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) }
     private val store = ViewModelStore()
 
     /** The saved state of the screen, which Android keeps when it stops Notes. */

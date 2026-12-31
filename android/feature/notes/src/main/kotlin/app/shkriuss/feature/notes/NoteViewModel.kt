@@ -93,14 +93,14 @@ data class NoteState(
  * leaves the screen or locks ([saveNow]). [wait] and [elapsed] are the
  * pause and the clock of those times, which tests control. [work] runs
  * the reads and writes. [lasting] is a scope that outlives the screen,
- * the one of `NotesServices`: the save when Notes leaves the screen, and
- * the one when the screen goes, run there, so that the end of this
- * ViewModel never cuts them off. [fileKeysUsable] is true while Notes is
- * on the screen and the gate of the app lock is open: the states of the
- * files are read only then, and read again each time it turns true,
- * because reading one loads the file keys, and nothing new may load them
- * while Notes is locked or away from the screen. When it turns false, a
- * read of the states that runs stops after the file it reads.
+ * the one of `NotesServices`: the save when Notes leaves the screen, the
+ * one when the screen goes, and every pressed change run there, so that
+ * the end of this ViewModel never cuts them off. [fileKeysUsable] is true
+ * while Notes is on the screen and the gate of the app lock is open: the
+ * states of the files are read only then, and read again each time it
+ * turns true, because reading one loads the file keys, and nothing new may
+ * load them while Notes is locked or away from the screen. When it turns
+ * false, a read of the states that runs stops after the file it reads.
  *
  * Sync can write a new version of the note while it is open. With
  * nothing typed waiting to be saved, the note shows it at once; with
@@ -584,9 +584,13 @@ class NoteViewModel(
         shown.update { it.copy(closed = true) }
     }
 
-    /** **Pin** or **Unpin**: the press carries the state it showed. What is typed is saved first, so a new note is made. */
+    /**
+     * **Pin** or **Unpin**: the press carries the state it showed. What is
+     * typed is saved first, so a new note is made. It runs in [lasting], as
+     * [delete] does.
+     */
     fun setPinned(shownPinned: Boolean) {
-        viewModelScope.launch(work) {
+        lasting.launch(work) {
             if (!saveNow()) return@launch
             try {
                 repository.setPinned(noteId, shownPinned)
@@ -600,7 +604,8 @@ class NoteViewModel(
      * **Delete note**: what is typed is saved first, so that **Undo**
      * brings it back; if that save fails, nothing is deleted. The note
      * closes, with "Note deleted" and **Undo**. A new note that is not made
-     * yet is given up. Pressed twice, it deletes once.
+     * yet is given up. Pressed twice, it deletes once. It runs in [lasting],
+     * so a delete that waits for its turn goes on when this screen goes.
      */
     fun delete() {
         if (closing || shown.value.closed) return
@@ -608,7 +613,7 @@ class NoteViewModel(
         cancelTimer()
         // Read where the press arrives: a leave while the save or the delete waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
-        viewModelScope.launch(work) {
+        lasting.launch(work) {
             if (!saveAll()) {
                 // What is typed is not saved: the note stays open with it, and its line says so (spec, "A write fails").
                 closing = false

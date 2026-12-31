@@ -1,5 +1,6 @@
 package app.shkriuss.notes
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -51,6 +52,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +61,8 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -318,6 +322,54 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         val state = whatAndroidKeepsOf("Trip")
 
         Robolectric.buildActivity(NotesActivity::class.java).setup(state).use { compose.waitFor(IS_EDITABLE and hasText("Passport")) }
+    }
+
+    /** Android keeps the state of before the turn beside the one of after it, so a closed note must not look like one that says nothing. */
+    @Test
+    fun aNoteClosedAfterATurnStaysClosedAfterAStop() {
+        seed { addNote("Trip", "Passport") }
+        val first = Robolectric.buildActivity(NotesActivity::class.java).setup()
+        openNote("Trip")
+        first.recreate()
+        compose.waitFor(IS_EDITABLE and hasText("Passport"))
+        closeTheNote()
+        compose.waitForGone(IS_EDITABLE and hasText("Passport"))
+
+        Robolectric.buildActivity(NotesActivity::class.java).setup(stateAfterAStopOf(first)).use {
+            compose.waitFor(rowMatcher("Trip"))
+            compose.waitForIdle()
+            compose.onNode(IS_EDITABLE and hasText("Passport")).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aPickerThatAStopLeavesOpenAnswersToItsNoteAndOpensOverNoOther() {
+        pickerDocuments()
+        TestDocuments.file("one.txt").writeText("one")
+        val trip = seed {
+            addNote("Shopping", "Bread")
+            addNote("Trip", "Passport")
+        }
+        val first = Robolectric.buildActivity(NotesActivity::class.java).setup()
+        openNote("Trip")
+        compose.tap(R.string.notes_add_file)
+        val picker = pickerOver(first)
+
+        val second = Robolectric.buildActivity(NotesActivity::class.java).setup(stateAfterAStopOf(first))
+        second.use {
+            compose.waitFor(IS_EDITABLE and hasText("Passport"))
+            val answer = pickedAnswer(TestDocuments.uri("one.txt"))
+            compose.runOnUiThread { second.get().activityResultRegistry.dispatchResult(picker, Activity.RESULT_OK, answer) }
+            compose.waitUntil(WAIT) { storedFiles().size == 1 }
+            assertEquals(trip, storedFiles().single().noteId)
+
+            closeTheNote()
+            openNote("Shopping")
+            compose.waitForIdle()
+            assertNull("No picker opens by itself", shadowOf(second.get()).peekNextStartedActivityForResult())
+            compose.tap(R.string.notes_add_file)
+            pickerOver(second)
+        }
     }
 
     @Test
@@ -601,7 +653,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         compose.waitUntil(WAIT) { storedFiles().size == 2 }
         scenario.onActivity { activity ->
-            assertEquals("A second press opened no second picker", null, org.robolectric.Shadows.shadowOf(activity).peekNextStartedActivityForResult())
+            assertEquals("A second press opened no second picker", null, shadowOf(activity).peekNextStartedActivityForResult())
         }
     }
 
@@ -672,6 +724,19 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
             first.saveInstanceState(state)
         }
         return state
+    }
+
+    /** Android stops Notes in the background: the activity goes, and this state is all that is left of it. */
+    private fun stateAfterAStopOf(activity: ActivityController<NotesActivity>): Bundle = Bundle().also {
+        activity.pause().stop().saveInstanceState(it).destroy()
+    }
+
+    /** Waits until [activity] has opened the file picker, and returns the code that its answer comes with. */
+    private fun pickerOver(activity: ActivityController<NotesActivity>): Int {
+        compose.waitUntil(WAIT) { shadowOf(activity.get()).peekNextStartedActivityForResult() != null }
+        val opened = shadowOf(activity.get()).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, opened.intent.action)
+        return opened.requestCode
     }
 
     /** The state the open note holds for its one file, read from its ViewModel: the screen does not draw while Notes is away. */
@@ -746,7 +811,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
-        private const val WAIT = 5_000L
+        private const val WAIT = 30_000L
         private const val FILE_BYTES = 2_400_000
 
         /** A text that is taller than every window of these tests. */

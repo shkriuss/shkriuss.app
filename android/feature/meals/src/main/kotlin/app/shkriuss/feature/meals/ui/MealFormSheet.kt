@@ -86,7 +86,7 @@ internal fun MealFormSheet(
         snackbarHostState = snackbar,
     ) {
         if (form == null) return@ShkBottomSheet
-        key(shown.opening) { FormFields(form, shown, models, actions, closing = screen.form == null) }
+        key(form.opening) { FormFields(form, shown, models, actions, closing = screen.form == null) }
     }
 }
 
@@ -94,9 +94,10 @@ internal fun MealFormSheet(
  * The fields of the form, from top to bottom: the kind, what you ate, the
  * date and the time, the photos, the note, and the buttons. A wrong field
  * shows its words under it, and TalkBack announces them. After a refused
- * Save the first of them is in sight. The keyboard does not open by
- * itself, so a photo can come first, and it is asked not to learn the name
- * or the note.
+ * Save the first of them is in sight, and after one that the database
+ * refused "Could not save the meal. Try again." is, with the buttons. The
+ * keyboard does not open by itself, so a photo can come first, and it is
+ * asked not to learn the name or the note.
  *
  * The date and time pickers show over the form while it is open. Once it
  * is [closing], as when its meal is deleted elsewhere, they go at once,
@@ -114,6 +115,10 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     LaunchedEffect(form.refusals) {
         if (form.nameProblem != null) namePlace.bringIntoView() else if (form.timeLater) timePlace.bringIntoView()
     }
+    // A form that opens again, because the database refused its Save after its sheet had gone, starts at its top. The words
+    // come into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val notSavedPlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveFailed) { if (form.saveFailed) notSavedPlace.bringIntoView() }
 
     if (screen.failed) {
         ShkErrorLine(stringResource(R.string.meals_could_not_open))
@@ -177,23 +182,25 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
         keyboardLearns = false,
     )
 
-    if (form.saveFailed) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(stringResource(R.string.meals_not_saved))
-    }
+    Column(Modifier.bringIntoViewRequester(notSavedPlace)) {
+        if (form.saveFailed) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(stringResource(R.string.meals_not_saved))
+        }
 
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (form.isEdit) ShkTextButton(text = stringResource(R.string.meals_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.meals_cancel), onClick = model::cancel)
-        // Off while a photo is being made, or the camera or the picker is open (spec, "The meal form", rule 3).
-        ShkFilledButton(text = stringResource(R.string.meals_save), onClick = model::save, enabled = !screen.adding && !form.saving)
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (form.isEdit) ShkTextButton(text = stringResource(R.string.meals_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.meals_cancel), onClick = model::cancel)
+            // Off while a photo is being made, or the camera or the picker is open (spec, "The meal form", rule 3).
+            ShkFilledButton(text = stringResource(R.string.meals_save), onClick = model::save, enabled = !screen.adding && !form.saving)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
-    Spacer(Modifier.height(ShkSpacing.Large))
 
     val close = { open = null }
     val later = stringResource(R.string.meals_time_later)

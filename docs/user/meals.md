@@ -656,11 +656,12 @@ Other:
 20. If you swipe the form away while it saves, and that save fails, the
     form opens again at its top. On a phone held sideways, or with a long
     note, "Could not save the meal. Try again." is then out of sight:
-    scroll down to see it. If you open another form before that save
-    fails, Meals does not say that the first save failed. What you typed
-    in it, and its new photos, are not kept. The same can happen if
-    Android stops Meals while the form saves, and you open another form
-    right after Meals starts again.
+    scroll down to see it. From its next version on, Meals scrolls there
+    for you. If you open another form before that save fails, Meals does
+    not say that the first save failed. What you typed in it, and its new
+    photos, are not kept. The same can happen if Android stops Meals
+    while the form saves, and you open another form right after Meals
+    starts again.
 21. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 22. No accessibility checks run on an emulator for Meals. A TalkBack

@@ -174,7 +174,7 @@
     <!-- Under the title of a backup that was not written: the wipe of what was deleted failed first. -->
     <string name="notes_backup_not_wiped_text">Notes could not finish deleting some notes first. Try again.</string>
     <!-- Under the title that no backup was made. -->
-    <string name="notes_backup_files_moving_text">Notes cannot move some files to your recovery key yet. Remove the files marked damaged, or open Recovery key in Settings.</string>
+    <string name="notes_backup_files_moving_text">Notes cannot move some files to your recovery key yet. Remove the files that are damaged or can no longer be opened, or open Recovery key in Settings.</string>
     <!-- After the text of a restore that ended. -->
     <string name="notes_restored_files_left_text">Some files could not be moved in. Restore the same backup again to bring them.</string>
 
