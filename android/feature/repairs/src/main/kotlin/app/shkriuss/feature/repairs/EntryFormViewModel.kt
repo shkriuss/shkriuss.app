@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -51,6 +52,8 @@ data class EntryFormScreen(
     val things: List<Thing> = emptyList(),
     /** The thing that the form names, or null for Other: also if that thing is deleted or not here. */
     val thing: Thing? = null,
+    /** False while no read of the things has worked, so that nobody can say whether the form names a thing or Other. */
+    val isThingKnown: Boolean = false,
     /** The photos. */
     val photos: FormPhotos = FormPhotos(),
     /** Today, the last day of the date picker and the first of the next one's. */
@@ -121,10 +124,15 @@ class EntryFormViewModel(
         }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, null)
 
-    /** The shown things by name, or why they cannot be read. Null until they are read. */
-    private val things: StateFlow<Result<List<Thing>>?> =
-        combine(repository.thingNames(), now.reading.map { it.language }.distinctUntilChanged()) { read, language -> read.map { it.byName(language) } }
-            .stateIn(viewModelScope + work, SharingStarted.Eagerly, null)
+    /** The shown things by name, as the last read that worked gave them, or null before one has. [failed]: the last read did not work. */
+    private class ReadThings(val shown: List<Thing>? = null, val failed: Boolean = false)
+
+    /** The things for the form. A read that fails leaves the ones before: the form goes on naming its thing, not Other. */
+    private val things: StateFlow<ReadThings> = combine(
+        repository.thingNames().runningFold(ReadThings()) { before, read -> ReadThings(read.getOrDefault(before.shown), read.isFailure) },
+        now.reading.map { it.language }.distinctUntilChanged(),
+    ) { read, language -> ReadThings(read.shown?.byName(language), read.failed) }
+        .stateIn(viewModelScope + work, SharingStarted.Eagerly, ReadThings())
 
     /** What stands around the fields. */
     val screen: StateFlow<EntryFormScreen> = combine(
@@ -134,15 +142,15 @@ class EntryFormViewModel(
         now.reading,
     ) { (form, queued, entry), things, photos, phone ->
         if (form == null) return@combine EntryFormScreen()
-        val shownThings = things?.getOrNull().orEmpty()
         EntryFormScreen(
-            things = shownThings,
-            thing = shownThings.firstOrNull { it.id == form.fields.thingId },
+            things = things.shown.orEmpty(),
+            thing = things.shown?.firstOrNull { it.id == form.fields.thingId },
+            isThingKnown = things.shown != null || form.fields.thingId == OTHER,
             photos = photos.of(form.opening, RepairsLimits.MOST_PHOTOS).let { if (it.areKnown) it else it.copy(freePlaces = 0, canAdd = false) },
             today = phone.today,
             canAddNext = NextOnes.canBeSet(phone.today),
             offersLogIt = canBeLogged(form, queued.form),
-            couldNotRead = things?.isFailure == true || entry?.entry?.isFailure == true || photos.areUnread,
+            couldNotRead = things.failed || entry?.entry?.isFailure == true || photos.areUnread,
         )
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, EntryFormScreen())
 
@@ -261,7 +269,7 @@ class EntryFormViewModel(
 
     /** The dialog "Thing" chose the thing [id], or [OTHER]. Other, chosen where Other shows already, changes nothing: the entry may still name a thing that comes back. */
     fun onThingChange(id: String) {
-        val shown = things.value?.getOrNull()
+        val shown = things.value.shown
         change { if (id == OTHER && shown != null && shown.none { thing -> thing.id == it.thingId }) it else it.copy(thingId = id) }
     }
 

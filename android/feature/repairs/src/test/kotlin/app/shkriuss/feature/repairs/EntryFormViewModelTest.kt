@@ -1094,7 +1094,9 @@ class EntryFormViewModelTest(onThreads: Boolean) {
         openNew()
         waitUntil { saved.keys().isNotEmpty() }
         model.cancel()
-        waitUntil { saved.keys().isEmpty() }
+        waitUntil { saved.keptForm == null }
+        // Null, not taken out: with nothing in it, AndroidX would bring back the form of the last turn of the phone.
+        assertTrue(saved.keys().isNotEmpty())
     }
 
     @Test
@@ -1125,6 +1127,36 @@ class EntryFormViewModelTest(onThreads: Boolean) {
         model.screen.waitFor { !it.couldNotRead }
         repairs.take(repairs.database.things(), ThingEntity(RecordFields(idNumber(900), NOON, NOON, null), 0, "Well"))
         model.screen.waitFor { it.things.size == 3 }
+    }
+
+    /** It must not say Other of an entry that names a thing, only because the things cannot be read. */
+    @Test
+    fun aFormGoesOnNamingItsThingWhileTheThingsCannotBeRead() {
+        val car = repairs.addThing("Car")
+        openNew(car)
+        assertEquals("Car", model.screen.waitFor { it.isThingKnown }.thing?.name)
+        repairs.hide("thing")
+        repairs.sql("UPDATE thing_away SET id = id")
+        val failed = model.screen.waitFor { it.couldNotRead }
+        assertEquals("Car" to listOf("Car"), failed.thing?.name to failed.things.map { it.name })
+        assertTrue(failed.isThingKnown)
+        repairs.bringBack("thing")
+        model.screen.waitFor { !it.couldNotRead }
+    }
+
+    /** Before the first read of the things works, nobody can say whether an entry is in Other. Other itself needs no read. */
+    @Test
+    fun whileNoReadOfTheThingsHasWorkedTheFormSaysThatItsThingIsNotKnown() {
+        val car = repairs.addThing("Car")
+        openNew(car)
+        model.screen.waitFor { it.isThingKnown }
+        repairs.hide("thing")
+        startAgain { _, form ->
+            val screen = form.screen.waitFor { it.couldNotRead }
+            assertEquals(false to null, screen.isThingKnown to screen.thing)
+            repairs.bringBack("thing")
+            assertEquals("Car", form.screen.waitFor { it.isThingKnown }.thing?.name)
+        }
     }
 
     companion object {

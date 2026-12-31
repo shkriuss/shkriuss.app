@@ -168,7 +168,7 @@ private fun FormFields(shown: ShownForm, models: RepairsModels, actions: PhotoAc
     }
     FieldItem(
         name = stringResource(R.string.repairs_thing),
-        value = around.thing?.name ?: stringResource(R.string.repairs_other),
+        value = if (around.isThingKnown) around.thing?.name ?: stringResource(R.string.repairs_other) else null,
         onClick = { open = FormPart.THING },
     )
     Column(Modifier.placeOf(WrongField.DATE, places)) {
@@ -380,14 +380,19 @@ internal fun DiscardDialog(model: EntryFormViewModel) {
     )
 }
 
-/** One field of the form with its [value] under its [name]. TalkBack reads both: "Date, Thu, 24 Dec 2026". It names the field [spokenName]. */
+/**
+ * One field of the form with its [value] under its [name]. TalkBack reads
+ * both: "Date, Thu, 24 Dec 2026". It names the field [spokenName]. A field
+ * whose value is not known, null, is off.
+ */
 @Composable
-private fun FieldItem(name: String, value: String, onClick: () -> Unit, spokenName: String = name) {
-    val spoken = stringResource(R.string.repairs_spoken_parts, spokenName, value)
+private fun FieldItem(name: String, value: String?, onClick: () -> Unit, spokenName: String = name) {
+    val spoken = if (value == null) spokenName else stringResource(R.string.repairs_spoken_parts, spokenName, value)
     ShkListItem(
         headline = name,
         supportingText = value,
         onClick = onClick,
+        enabled = value != null,
         modifier = Modifier.semantics { contentDescription = spoken },
     )
 }
