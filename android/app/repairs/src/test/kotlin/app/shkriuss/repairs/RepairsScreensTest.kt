@@ -698,6 +698,29 @@ class RepairsScreensTest {
         }
     }
 
+    /** The form is there before the things, the photos and the day are read. It would name no thing, and offer a wrong day. */
+    @Test
+    fun aFormThatComesBackAfterAStopWaitsForWhatStandsAroundIt() {
+        seed { newEntry(newThing("Car")) }
+        val state = Bundle()
+        Robolectric.buildActivity(RepairsActivity::class.java).setup().use { first ->
+            compose.openThing("Car")
+            compose.openEntry("Oil change")
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+
+        testApp.test.work.close()
+        Robolectric.buildActivity(RepairsActivity::class.java).setup(state).use {
+            compose.waitForIdle()
+            compose.onNode(heading(R.string.repairs_edit_entry)).assertDoesNotExist()
+
+            testApp.test.work.open()
+            compose.waitFor(heading(R.string.repairs_edit_entry))
+            compose.onNode(readsAs("Thing, Car")).assertExists()
+        }
+    }
+
     /** **OK** of the date picker, or of the time picker. */
     private val aDatePicker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
 
@@ -817,7 +840,26 @@ class RepairsScreensTest {
         compose.waitFor(readsAs("Next time, 08:31"))
     }
 
-    /** Material's picker refuses a chosen day in a year that it does not offer. */
+    /**
+     * Its day is before the first one of the picker. So the picker chooses
+     * none, and nobody can choose a day that has passed with one press. It
+     * then opens on the month of the real clock, so no day is tapped here.
+     */
+    @Test
+    fun theDatePickerOfAnOverdueNextOneOpensWithNoDayChosen() {
+        seed { newEntry(newThing("Car"), day = TODAY.minusDays(20), next = NextOne(TODAY.minusDays(2), 540)) }
+        start(ready = "Car")
+        compose.openThing("Car")
+        compose.openEntry("Oil change")
+        compose.tap(rowMatcher("Next day, "))
+        compose.waitFor(aDatePicker)
+        compose.onNode(aDatePicker).assertIsNotEnabled()
+
+        closeThePicker()
+        compose.waitFor(readsAs("Next day, Tue, 22 Dec 2026"))
+    }
+
+    /** The picker offers no year before this one. */
     @Test
     fun theDatePickerOfAnOverdueNextOneOfAnotherYearOpens() {
         val car = seed { newThing("Car").also { newEntry(it, day = LocalDate.of(2024, 5, 2), next = NextOne(LocalDate.of(2025, 5, 2), 540)) } }

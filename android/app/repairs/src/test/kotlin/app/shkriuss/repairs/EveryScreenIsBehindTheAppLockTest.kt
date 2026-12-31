@@ -239,6 +239,18 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    // Licences.
+
+    @Test
+    fun licencesGoes() = openThenLock(inAWindowOfItsOwn = false) { compose.openLicences() }
+
+    @Test
+    fun anOpenNoticeOfLicencesGoes() = openThenLock(inAWindowOfItsOwn = false) {
+        compose.openLicences()
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+    }
+
     // A tap on a reminder.
 
     @Test

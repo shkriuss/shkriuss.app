@@ -26,7 +26,8 @@ Not released yet.
 - A photo comes from the phone's camera app or from Android's photo
   picker. A tap opens it large, with **Save a copy**.
 - **Settings** has how many photos Repairs keeps and how much room they
-  take, and the version.
+  take, the version, and **Licences**: the parts made by others that
+  Repairs contains, each with its notice and its licence.
 - Everything Repairs stores is on the phone: things, entries and the
   records of their photos in one database, and each photo in a file of its
   own, encrypted with its own key.
@@ -54,7 +55,7 @@ Not released yet.
   wiped, and the files of the photos are removed. At every start Repairs
   wipes what a stop left.
 - Every screen, sheet, dialog and menu of Repairs is behind the app lock,
-  and a test checks it for each. The recovery key, the app lock, Licences,
+  and a test checks it for each. The recovery key, the app lock,
   backup and sync have no place in Settings yet.
 - Permissions: three for the reminders and the two of the app lock's
   screens
