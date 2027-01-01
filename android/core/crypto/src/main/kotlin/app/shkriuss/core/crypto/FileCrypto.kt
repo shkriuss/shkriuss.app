@@ -4,6 +4,7 @@ import com.google.crypto.tink.KeysetHandle
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /**
  * The key of one file content. Every file content gets its own random
@@ -32,6 +33,25 @@ class FileKey internal constructor(internal val keyset: KeysetHandle) {
     fun decryptingStream(fileId: String, input: InputStream): InputStream {
         val associatedData = AssociatedData.forId(BlobKind.FILE_STREAM, fileId)
         return Streams.decrypting(BlobKind.FILE_STREAM, keyset, associatedData, input)
+    }
+
+    /**
+     * Returns the channel that decrypts the file [fileId] of [size] bytes
+     * from [input], its whole stored stream, and can be read from any place
+     * of the file, such as the middle of a video. [size] is the one that the
+     * file's record holds.
+     *
+     * It reads the last segment first: a stream that is cut, longer or not
+     * the one of this file throws [BlobException] here. One that is damaged
+     * in the middle throws it at each read of the damaged segment, and every
+     * other segment can still be read. A failed read of [input] stays one,
+     * and may be tried again. It holds two segments in memory, about 2 MiB.
+     * One thread at a time may read it, and any may close it, which closes
+     * [input]. If this throws, [input] stays open.
+     */
+    fun decryptingChannel(fileId: String, size: Long, input: SeekableByteChannel): SeekableByteChannel {
+        val associatedData = AssociatedData.forId(BlobKind.FILE_STREAM, fileId)
+        return SeekableStream.decrypting(BlobKind.FILE_STREAM, keyset, associatedData, size, input)
     }
 
     /** Never shows the key. */

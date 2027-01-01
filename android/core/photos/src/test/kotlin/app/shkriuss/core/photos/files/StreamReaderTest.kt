@@ -7,6 +7,7 @@ import app.shkriuss.core.testing.TestTarget
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -105,6 +106,27 @@ class StreamReaderTest {
         reader.streamMovedIn(file.id)
         assertEquals(1L, reader.streamsMovedIn.value)
         assertEquals(FileState.READY, stateOf(file))
+    }
+
+    /** An app with large files shows how far a copy is, and lets the user stop it. What it wrote is not encrypted, and stays. */
+    @Test
+    fun aCopySaysHowFarItIsAndCanBeStoppedThere() {
+        val content = ByteArray(300_000) { (it % 251).toByte() }
+        val file = saved(content)
+        val seen = mutableListOf<Long>()
+        assertEquals(CopyResult.SAVED, runBlocking { reader.saveCopy(file.id, file.size, TestTarget()) { seen += it } })
+        assertEquals(content.size.toLong(), seen.last())
+        assertEquals(seen.sorted().distinct(), seen)
+        assertTrue("$seen", seen.size > 2)
+
+        val stopped = TestTarget()
+        assertThrows(CancellationException::class.java) {
+            runBlocking { reader.saveCopy(file.id, file.size, stopped) { if (it > 100_000) throw CancellationException("Stop") } }
+        }
+        val part = stopped.written.toByteArray()
+        assertTrue("${part.size}", part.size in 100_001 until content.size)
+        assertArrayEquals(content.copyOf(part.size), part)
+        assertEquals("The next copy", CopyResult.SAVED, runBlocking { reader.saveCopy(file.id, file.size, TestTarget()) })
     }
 
     @Test

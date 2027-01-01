@@ -11,6 +11,10 @@ get reminders during the hours you choose. Its specification is
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Water could close each time you opened it or its settings. Now it
   stays open.
+- If you tapped **Save** or **Cancel** twice quickly in the sheet of a
+  drink, Water could stop answering your taps until you turned the
+  phone or closed Water. Nothing was lost. Now the sheet always
+  closes.
 - If the phone's storage fails and Water cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on

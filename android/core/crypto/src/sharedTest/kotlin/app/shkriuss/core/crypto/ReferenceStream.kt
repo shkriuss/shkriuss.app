@@ -33,7 +33,7 @@ internal object ReferenceStream {
         associatedData: ByteArray,
         plaintext: ByteArray,
     ): ByteArray {
-        val streamKey = SecretKeySpec(streamKey(key, salt, associatedData), "AES")
+        val streamKey = streamKey(key, salt, associatedData)
         val blob = ByteArrayOutputStream()
         blob.write(Header.of(kind))
         blob.write(TINK_HEADER)
@@ -45,21 +45,26 @@ internal object ReferenceStream {
         do {
             val end = minOf(plaintext.size, offset + room)
             val last = end == plaintext.size
-            val nonce = noncePrefix + byteArrayOf(
-                (segment ushr 24).toByte(),
-                (segment ushr 16).toByte(),
-                (segment ushr 8).toByte(),
-                segment.toByte(),
-                if (last) 1 else 0,
-            )
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, streamKey, GCMParameterSpec(8 * TAG, nonce))
-            blob.write(cipher.doFinal(plaintext, offset, end - offset))
+            blob.write(segment(streamKey, noncePrefix, segment, last, plaintext.copyOfRange(offset, end)))
             offset = end
             segment++
             room = SEGMENT - TAG
         } while (!last)
         return blob.toByteArray()
+    }
+
+    /** The ciphertext of segment number [index], with its tag, under the key that [streamKey] gives. */
+    fun segment(streamKey: ByteArray, noncePrefix: ByteArray, index: Int, last: Boolean, plaintext: ByteArray): ByteArray {
+        val nonce = noncePrefix + byteArrayOf(
+            (index ushr 24).toByte(),
+            (index ushr 16).toByte(),
+            (index ushr 8).toByte(),
+            index.toByte(),
+            if (last) 1 else 0,
+        )
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(streamKey, "AES"), GCMParameterSpec(8 * TAG, nonce))
+        return cipher.doFinal(plaintext)
     }
 
     /** HKDF-SHA256 (RFC 5869) of [key] with [salt] and [info], 32 bytes, from HMAC alone. */

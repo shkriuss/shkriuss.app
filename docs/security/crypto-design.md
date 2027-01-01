@@ -1283,6 +1283,13 @@ associated data = the blob's own bytes before the ciphertext part
   "last". Segments that are swapped, repeated or dropped fail, because
   the segment number is in the nonce. A reader may jump to any segment
   and check it alone, so a large file can be read from the middle.
+- **Reading from the middle** (`FileKey.decryptingChannel`) is Tink's
+  `StreamingAead.newSeekableDecryptingChannel` over the same bytes, with
+  the same key and the same associated data. Tink takes the length of the
+  file from the length of the stream, unchecked. So the call gets the
+  size that the file's record says. It refuses a stream of another length
+  than that size gives, and it checks the last segment before it gives
+  out a byte. Plain bytes come only from a segment that passed.
 - A reader gets the segments it has read so far before it reaches a cut.
   So a file counts as whole only when its stream has ended without an
   error.
@@ -2803,7 +2810,10 @@ constructor, and the tests pass a software one with the same byte layout.
    not take. They are tested with Tink's `subtle.Hkdf`, the same code
    that the streams use.
 2. Round trips for every kind, with empty, small and large input. A
-   stream larger than memory, without loading it.
+   stream larger than memory, without loading it. A file stream read from
+   the middle gives the bytes that a read from the start gives, also
+   beyond 2,147,483,647 bytes, and refuses whatever that one refuses. In
+   `SeekableStreamTest`.
 3. For every kind: one changed byte anywhere, a cut blob, a wrong key, a
    wrong ID in the associated data, a wrong kind, a higher version, a
    wrong magic.

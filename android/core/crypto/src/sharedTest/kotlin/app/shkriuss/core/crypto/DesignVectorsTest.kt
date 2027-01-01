@@ -9,6 +9,7 @@ import com.google.crypto.tink.aead.AesGcmKey
 import com.google.crypto.tink.aead.AesGcmParameters
 import com.google.crypto.tink.util.SecretBytes
 import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -136,6 +137,7 @@ class DesignVectorsTest {
         assertEquals(61, blob.size)
         assertArrayEquals(blob, referenceFile(ByteArray(0)))
         assertArrayEquals(ByteArray(0), TestKeys.decryptFile(fileKey, fileId, blob))
+        assertEquals(-1, TestKeys.channelOf(fileKey, fileId, 0, blob).read(ByteBuffer.allocate(1)))
     }
 
     @Test
@@ -150,6 +152,7 @@ class DesignVectorsTest {
         assertEquals(77, blob.size)
         assertArrayEquals(blob, referenceFile("file stream test".toByteArray(Charsets.US_ASCII)))
         assertEquals("file stream test", String(TestKeys.decryptFile(fileKey, fileId, blob), Charsets.US_ASCII))
+        assertEquals("stream", String(TestKeys.channelOf(fileKey, fileId, 16, blob).bytesAt(5, 6), Charsets.US_ASCII))
     }
 
     @Test
@@ -178,8 +181,8 @@ class DesignVectorsTest {
 
     /**
      * Builds the blob from the page's values, compares its SHA-256, lets
-     * the module open it, and checks that it fails with its last 17 bytes
-     * cut off.
+     * the module open it from its start and from the middle, and checks that
+     * it fails with its last 17 bytes cut off.
      */
     private fun longFile(plaintextSize: Int, blobSize: Int, blobHash: String, plaintextHash: String) {
         val plaintext = TestKeys.pattern(plaintextSize)
@@ -189,6 +192,13 @@ class DesignVectorsTest {
         assertEquals(blobSize, blob.size)
         assertEquals(blobHash, TestKeys.sha256(blob))
         assertEquals(plaintextHash, TestKeys.sha256(TestKeys.decryptFile(fileKey, fileId, blob)))
+
+        // The same file, read from the middle: the last bytes first, and then those around the end of the first segment.
+        val channel = TestKeys.channelOf(fileKey, fileId, plaintextSize.toLong(), blob)
+        listOf(plaintextSize - 3, 1_048_518, 0).forEach { place ->
+            val expected = plaintext.copyOfRange(place, minOf(place + 5, plaintextSize))
+            assertArrayEquals("from place $place", expected, channel.bytesAt(place.toLong(), 5))
+        }
 
         val cut = blob.copyOf(blob.size - 17)
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { TestKeys.decryptFile(fileKey, fileId, cut) })

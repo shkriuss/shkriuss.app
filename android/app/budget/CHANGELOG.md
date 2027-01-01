@@ -10,6 +10,10 @@ month against the limits you plan. Its specification is
 - If a tool gave the phone a language or a calendar that Android's
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Budget closed each time you opened it. Now it stays open.
+- If you tapped **Save** or **Cancel** twice quickly in the form of an
+  entry, Budget could stop answering your taps until you turned the
+  phone or closed Budget. Nothing was lost. Now the form always
+  closes.
 - If the phone's storage fails and Budget cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on

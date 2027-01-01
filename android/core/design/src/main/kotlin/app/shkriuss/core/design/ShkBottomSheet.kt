@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -19,15 +20,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,10 +47,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -61,8 +70,9 @@ import kotlinx.coroutines.launch
  * slides down when it turns false, however it was closed: a tap on one
  * of its rows that sets [visible] to false, a swipe down, a tap on the
  * dimmed screen above it, Back, or something else the screen's state
- * says (owner decision). A swipe, a tap above it and
- * Back call [onDismissRequest]; set [visible] to false there.
+ * says (owner decision). A finger that holds the sheet only delays that.
+ * A swipe, a tap above it and Back call [onDismissRequest]; set [visible]
+ * to false there.
  *
  * [title] is optional. TalkBack reads it as a heading. [content] goes
  * under it, one item under the other. Put [ShkListItem]s with `onClick`
@@ -85,6 +95,14 @@ import kotlinx.coroutines.launch
  * messages would otherwise show under it. Pass it only while [visible]
  * is true, and not to the screen under the sheet then, so that each
  * snackbar shows in one place and TalkBack announces it once.
+ *
+ * With [roomForSnackbar], a snackbar shows under the content instead of
+ * over it, in room that the sheet makes for it: **Undo** never lies over
+ * Save, and no snackbar hides a field that is typed in. The sheet grows by
+ * that room. When it fills the window already, its content gets less, and
+ * scrolls. The room goes with the snackbar. Set it in every sheet that has
+ * a [snackbarHostState]. It is off by default only for the sheets that
+ * still show a snackbar over their content.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +112,7 @@ fun ShkBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     snackbarHostState: ShkSnackbarHostState? = null,
+    roomForSnackbar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ShkTheme.colors
@@ -118,7 +137,7 @@ fun ShkBottomSheet(
             }
         } else if (inWindow) {
             sliding = true
-            state.hide()
+            state.hideAllTheWay()
             sliding = false
             inWindow = false
         }
@@ -146,8 +165,29 @@ fun ShkBottomSheet(
                 scope.launch { state.hide() }.invokeOnCompletion { onDismissRequest() }
             },
             snackbarHostState = snackbarHostState,
+            roomForSnackbar = roomForSnackbar,
             content = content,
         )
+    }
+}
+
+/**
+ * Slides the sheet down, and tries again when something cuts the slide
+ * short: Material 3's own slide up, which starts a moment after the sheet
+ * is in its window, or a finger that holds the sheet. Without that, the
+ * sheet would stay in its window for good, though its screen closed it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private suspend fun SheetState.hideAllTheWay() {
+    while (true) {
+        try {
+            return hide()
+        } catch (_: CancellationException) {
+            // Ends here if the sheet is shown again or has left the screen.
+            currentCoroutineContext().ensureActive()
+            // While a finger holds the sheet, every try fails at once. So there is one for each frame.
+            withFrameNanos {}
+        }
     }
 }
 
@@ -171,7 +211,14 @@ fun ShkBottomSheetInPlace(
                 .clip(SheetShape)
                 .background(colors.surfaceHigh),
         ) {
-            SheetPanel(title = title, inWindow = false, onHandleDismiss = null, snackbarHostState = null, content = content)
+            SheetPanel(
+                title = title,
+                inWindow = false,
+                onHandleDismiss = null,
+                snackbarHostState = null,
+                roomForSnackbar = false,
+                content = content,
+            )
         }
     }
 }
@@ -181,7 +228,8 @@ fun ShkBottomSheetInPlace(
  * content. In its window, the content scrolls and keeps clear of the
  * system bars, and the handle offers TalkBack "Dismiss", which calls
  * [onHandleDismiss]. The snackbars of [snackbarHostState] show over the
- * bottom of the content, which does not move.
+ * bottom of the content, which does not move, or with [roomForSnackbar]
+ * under it.
  */
 @Composable
 private fun SheetPanel(
@@ -189,8 +237,10 @@ private fun SheetPanel(
     inWindow: Boolean,
     onHandleDismiss: (() -> Unit)?,
     snackbarHostState: ShkSnackbarHostState?,
+    roomForSnackbar: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val room = remember { SnackbarRoom() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -200,11 +250,19 @@ private fun SheetPanel(
         val scroll = if (inWindow) {
             Modifier
                 .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(SheetInsets)
         } else {
             Modifier
         }
-        Box(Modifier.fillMaxWidth()) {
+        // The weight gives the content the height that the snackbar leaves.
+        val aboveRoom = if (roomForSnackbar) {
+            Modifier
+                .weight(1f, fill = false)
+                .consumeWindowInsets(room.bottomInsets(SheetInsets))
+        } else {
+            Modifier
+        }
+        Box(Modifier.fillMaxWidth().then(aboveRoom)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -222,18 +280,72 @@ private fun SheetPanel(
                 }
                 content()
             }
-            if (snackbarHostState != null) {
+            if (snackbarHostState != null && !roomForSnackbar) {
                 // At the bottom of the part of the sheet that shows, which the content scrolls under, as on a screen.
                 ShkSnackbarHost(
                     state = snackbarHostState,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(SheetInsets)
                         .screenMargins(),
                 )
             }
         }
+        if (roomForSnackbar) {
+            Box(
+                modifier = Modifier
+                    .goneUnlessShown(room)
+                    .windowInsetsPadding(SheetInsets)
+                    .screenMargins()
+                    .noticedBy(room),
+            ) {
+                if (snackbarHostState != null) ShkSnackbarHost(snackbarHostState)
+            }
+        }
     }
+}
+
+/** What the content of a sheet and its snackbar keep clear of: the system bars at the bottom and the sides. */
+private val SheetInsets: WindowInsets
+    @Composable
+    get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+
+/**
+ * The room under the content of a sheet, and whether a snackbar is in it.
+ * A `Column` measures what has no weight first, so the room is measured
+ * before the content, and the content knows of it in the same frame.
+ *
+ * It asks for the height that the snackbar has, not for whether the host
+ * holds one: a snackbar that fades out still needs its room, and between
+ * two snackbars the host holds none for a moment.
+ */
+@Stable
+private class SnackbarRoom {
+    var isUsed by mutableStateOf(false)
+
+    /** The bottom of [insets] while a snackbar is in the room, which keeps clear of it then in place of the content. */
+    @Composable
+    fun bottomInsets(insets: WindowInsets): WindowInsets = remember(insets) {
+        object : WindowInsets {
+            override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+            override fun getTop(density: Density) = 0
+            override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+            override fun getBottom(density: Density) = if (isUsed) insets.getBottom(density) else 0
+        }
+    }
+}
+
+/** Tells [room] whether a snackbar is in it. */
+private fun Modifier.noticedBy(room: SnackbarRoom): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    room.isUsed = placeable.height > 0
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** Takes no height while no snackbar is in [room], so that the space around one is not there either. */
+private fun Modifier.goneUnlessShown(room: SnackbarRoom): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, if (room.isUsed) placeable.height else 0) { placeable.place(0, 0) }
 }
 
 /**

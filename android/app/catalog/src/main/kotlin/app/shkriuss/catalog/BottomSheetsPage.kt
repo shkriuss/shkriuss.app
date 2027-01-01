@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
 /**
  * The bottom sheet with a title, without one and with long text, each
  * drawn in place as it looks when open. Then one to try, which slides up
- * in its window, and one that shows a snackbar on itself, as Meals' form
- * does. Only the buttons under "Try it" do something when tapped.
+ * in its window, and one that makes room for a snackbar under its rows.
+ * Only the buttons under "Try it" do something when tapped.
  */
 @OptIn(ShkInPlace::class)
 @Composable
@@ -102,8 +102,8 @@ private fun SheetToTry() {
 
 /**
  * A button that opens a sheet with a snackbar state. Its row **Show a
- * message** shows a snackbar at the bottom of the sheet, over it. The
- * state goes to the sheet only while it is open, as the sheet asks.
+ * message** shows a snackbar at the bottom of the sheet, under its rows.
+ * The state goes to the sheet only while it is open, as the sheet asks.
  */
 @Composable
 private fun SheetWithSnackbarToTry() {
@@ -117,6 +117,7 @@ private fun SheetWithSnackbarToTry() {
         title = stringResource(R.string.sample_card_title),
         onDismissRequest = { open = false },
         snackbarHostState = snackbars.takeIf { open },
+        roomForSnackbar = true,
     ) {
         SheetRow(R.string.sample_show_message, R.drawable.sample_icon_note) { scope.launch { snackbars.show(message) } }
         SheetRow(R.string.sample_add_reminder, R.drawable.sample_icon_alarm) {}
