@@ -438,6 +438,59 @@ class TasksScreensTest {
         assertTrue(storedTasks().any { it.title == "Pills" })
     }
 
+    // Closing a form.
+
+    @Test
+    fun closingAFormWithAChangeAsksFirstAndKeepEditingBringsItBack() {
+        start()
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.tasks_discard_question))
+        // The question stands alone: the sheet under it has gone.
+        compose.waitForGone(hasText(words(R.string.tasks_new_task)))
+
+        compose.tap(R.string.tasks_keep_editing)
+        compose.field(words(R.string.tasks_title)).assert(hasText("Call the bank"))
+        compose.onNode(hasText(words(R.string.tasks_discard_question))).assertDoesNotExist()
+        compose.swipeTheSheetDown()
+        compose.tap(R.string.tasks_discard)
+
+        compose.waitForGone(hasText(words(R.string.tasks_discard_question)))
+        compose.onNode(hasText(words(R.string.tasks_new_task))).assertDoesNotExist()
+        assertTrue(storedTasks().isEmpty())
+        // What was under the sheet can be used, and the next form starts empty.
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).assert(!hasText("Call the bank"))
+    }
+
+    @Test
+    fun closingAFormWithNoChangeClosesItAtOnceAndItOpensAgain() {
+        start()
+        repeat(2) {
+            compose.tap(R.string.tasks_add)
+            compose.field(words(R.string.tasks_title))
+            compose.swipeTheSheetDown()
+            compose.waitForGone(hasText(words(R.string.tasks_new_task)))
+            compose.onNode(hasText(words(R.string.tasks_discard_question))).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksBeforeItClosesAndStillSaysSo() {
+        start()
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        refuseWritesOfTasks()
+        compose.tap(R.string.tasks_save)
+        errorLine(words(R.string.tasks_task_not_saved))
+        compose.swipeTheSheetDown()
+
+        compose.tap(R.string.tasks_keep_editing)
+        errorLine(words(R.string.tasks_task_not_saved)).assertIsDisplayed()
+        compose.field(words(R.string.tasks_title)).assert(hasText("Call the bank"))
+    }
+
     @Test
     fun cancelClosesTheFormAndWritesNothing() {
         seedToday()

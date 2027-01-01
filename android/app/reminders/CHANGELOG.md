@@ -37,6 +37,13 @@ year. Its specification is
 - If you opened a reminder on a phone right after you deleted another,
   the form covered the message with **Undo** until it was gone. Now the
   message shows under the form, and covers none of its buttons.
+- If you changed something in the form of a reminder and then closed it
+  with **Back**, a swipe down or a tap outside it, the change was gone
+  without a question. That also happened, rarely, if the phone could not
+  save it in that moment. Now Reminders asks "Discard your changes?", with
+  **Discard** and **Keep editing**. On a wide screen, where the form is
+  beside the list, it also asks if you tap another reminder. **Cancel**
+  still closes the form at once.
 - If you tapped a reminder while Reminders wrote a backup, the backup
   could stop half way, and nothing said so. An older backup that you
   saved over was then lost. Now Reminders finishes the backup, shows how

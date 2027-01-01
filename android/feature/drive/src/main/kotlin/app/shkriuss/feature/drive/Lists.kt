@@ -3,6 +3,7 @@ package app.shkriuss.feature.drive
 import android.icu.text.CollationKey
 import android.icu.text.Collator
 import android.icu.text.RuleBasedCollator
+import app.shkriuss.core.photos.files.NameText
 import app.shkriuss.feature.drive.data.FileHead
 import app.shkriuss.feature.drive.data.FolderHead
 import java.util.Locale
@@ -15,15 +16,15 @@ import java.util.Locale
  */
 class Search(typed: String) {
     /** What was typed, for "No files match “ticket”." */
-    val words: String = DriveNames.toStore(typed)
+    val words: String = NameText.toStore(typed)
 
-    private val wanted = DriveNames.keyOf(words)
+    private val wanted = NameText.keyOf(words)
 
     /** True if nothing is searched, so that the open folder shows. */
     val isEmpty: Boolean get() = words.isEmpty()
 
     /** True if [name] holds the words. */
-    fun isIn(name: String): Boolean = wanted in DriveNames.keyOf(name)
+    fun isIn(name: String): Boolean = wanted in NameText.keyOf(name)
 
     override fun equals(other: Any?): Boolean = other is Search && words == other.words
 

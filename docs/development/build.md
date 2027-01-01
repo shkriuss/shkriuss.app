@@ -1026,7 +1026,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 321 tests: the occurrences
+- `feature/reminders` has 17 test classes with 329 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1119,7 +1119,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 18 test classes with 406 tests: the dates of each
+- `feature/tasks` has 18 test classes with 413 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -2078,7 +2078,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 29 test classes with 450 tests: the schema,
+- `feature/calendar` has 29 test classes with 452 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -2166,7 +2166,9 @@ second build must write the same mapping file, or the release stops. See
     lock.
   - `CalendarBackupScreensTest`: the section "Backup", which shows only
     once the keys were read, a backup and a restore through the file
-    picker, with the words that count the events, the events on their day
+    picker, with the words that count the events, a tap on a reminder
+    while a backup is written or before a restore, whose sheet opens only
+    after the dialog and never on another date, the events on their day
     and their alarms after a restore, and the dialog for the moment the
     recovery key is first needed, which goes on to the file picker.
   - `BackupScreenshotTest`: the screenshots of every dialog of a backup
@@ -2430,7 +2432,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-- `feature/repairs` has 25 test classes with 598 tests: the schema,
+- `feature/repairs` has 25 test classes with 601 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2556,13 +2558,14 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question to discard changes, **Log
     it**, the next one with its two pickers, **Remove**, and Settings. It
     checks the words of a thing, an entry and a delete that the disk
-    refuses, a form swiped away while its Save still writes, an Undo that
-    stays in sight over a form that opens, a form and an open thing on a
-    phone that is turned and after Android stopped Repairs, also with a
-    date picker over the form, a form that was saved after a turn and does
-    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
-    its form or its question goes with it. It also checks that the
-    keyboard is asked not to learn any field.
+    refuses, a form swiped away while its Save still writes, that it shows
+    why when it comes back, an Undo that shows under the buttons of a form
+    that opens, a form and an open thing on a phone that is turned and
+    after Android stopped Repairs, also with a date picker over the form,
+    a form that was saved after a turn and does not come back, and that
+    two quick presses open one form. When an entry or a thing is deleted
+    elsewhere, its form or its question goes with it. It also checks that
+    the keyboard is asked not to learn any field.
   - `RepairsPhotosTest`: the photos of the form: the camera through the
     camera provider, also one that crashed after it wrote the photo and
     one that gave none, the picker with the free places, a full entry, a
@@ -2607,25 +2610,21 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has ten test classes with 142 tests: the schema,
+- `feature/drive` has nine test classes with 103 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
-  database (`DriveDatabaseTest`); the limits of every column, the names
-  that are typed, picked and taken, the types and the wiped forms
-  (`DriveRulesTest`); where each folder shows, also in a ring and when its
+  database (`DriveDatabaseTest`); the limits of every column, the numbers
+  of names that are taken and the wiped forms (`DriveRulesTest`); where each folder shows, also in a ring and when its
   own folder is not there (`FoldersTest`); the order of the lists, the
   search and the details of a folder (`ListsTest`); every action of the
   repository, also what the database refuses, what went away meanwhile,
   a folder that leaves a ring, and the limits of files, folders and levels
   (`DriveRepositoryTest`);
-  what Drive answers `core/photos` about its files (`DriveFilesTest`); the
-  picker, with documents of Drive's own that it does not take
-  (`FilePickerTest`); the adding of files, with real keys: their order,
-  each reason why one is not added, **Stop**, the flush, and a stop of
-  Drive in between (`DriveAddsTest`); the trash that empties itself, with
-  a clock that jumps, goes back and is put right, and what stays on this
-  phone only (`TrashTest`); and what every start does, and how these parts
-  work together (`DriveServicesTest`). The tests use a database in memory,
+  what Drive answers `core/photos` about its files (`DriveFilesTest`) and
+  about those that are added, with real keys (`DriveAddsTest`); what stays
+  on this phone only (`DriveOnPhoneTest`); and what every start does, and
+  how these parts work together, such as the adding, the trash and the
+  move of the file keys (`DriveServicesTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
 - `app/drive` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the

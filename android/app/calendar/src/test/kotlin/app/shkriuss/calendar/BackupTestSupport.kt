@@ -49,13 +49,14 @@ fun writeABackupOf(
 /**
  * Writes a backup of another phone with the same recovery key into the
  * document [BACKUP_NAME]: a database of its own, on the test's clock, that
- * [write] fills as the screens would.
+ * [write] fills as the screens would. With [ids] as those of the test's app,
+ * what it adds in the same order are the same records, edited later.
  */
-fun writeABackupOfAnotherPhone(write: suspend CalendarRepository.() -> Unit): Uri {
+fun writeABackupOfAnotherPhone(ids: IdSource = IdSource.RandomUuid, write: suspend CalendarRepository.() -> Unit): Uri {
     val other = memoryDatabase(ApplicationProvider.getApplicationContext(), DatabaseGate())
     try {
         val clock = testApp.test.clock
-        runBlocking { CalendarRepository(other, clock, IdSource.RandomUuid, checkpoint = { true }).write() }
+        runBlocking { CalendarRepository(other, clock, ids, checkpoint = { true }).write() }
         return writeABackupOf(CalendarBackupContent(other, clock, IdSource.RandomUuid) { write -> write() })
     } finally {
         other.close()

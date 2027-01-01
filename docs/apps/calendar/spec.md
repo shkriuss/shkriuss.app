@@ -543,7 +543,9 @@ the text. Differences:
    when its time is `showing`.
 3. **A tap** opens Calendar, after the app lock, on Month with the day of
    that occurrence chosen and its event sheet open. If it is gone, only
-   Month, on today. The tap carries the item's `id`, and no text.
+   Month, on today. The tap carries the item's `id`, and no text. While a
+   dialog of a backup or a restore shows, the sheet opens only once that
+   is closed, with what is stored then for the same occurrence.
 4. The review at every start removes a notification when its item is not
    shown any more, has no reminders, or when its time is not the item's
    `showing`; and when the occurrence it is about is gone, changed or

@@ -35,7 +35,8 @@ internal data class Remembered(
  * write brings the file up to date. If Calendar stops before that, what the
  * file lacks counts as missing (spec, "A write fails").
  *
- * One caller at a time ([EventReminders] takes turns).
+ * One caller at a time ([EventReminders] takes turns). Only [of] may be
+ * called at any moment: it sees all that one write left, or none of it.
  */
 internal class ReminderMemory(private val file: SharedPreferences) {
     /** True after the disk refused a write: the file on it is older than the one in memory. */

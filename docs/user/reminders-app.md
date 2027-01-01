@@ -108,7 +108,15 @@ Good to know:
    leaves its notification as it is.
 3. Or tap **Delete**. A message says "Reminder deleted". Tap **Undo** to
    bring it back.
-4. If a delete or an **Undo** fails, for example because the phone's
+4. **Cancel** closes the form and changes nothing. **Back**, a swipe down
+   or a tap outside the form does the same. From its next version on,
+   Reminders then asks "Discard your changes?" first if you changed
+   something, or if the form says that it could not be saved. Tap **Keep
+   editing** to go back to the form, or **Discard**. On a wide screen it
+   also asks if you tap another reminder while you change one. A tap on
+   a notification of Reminders never asks: the open form closes, and
+   what you typed is gone.
+5. If a delete or an **Undo** fails, for example because the phone's
    storage is full, nothing changes. A message says "Could not change
    your reminders. Try again."
 

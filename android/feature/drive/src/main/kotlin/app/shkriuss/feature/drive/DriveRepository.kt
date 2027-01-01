@@ -11,8 +11,12 @@ import app.shkriuss.core.data.WriteAheadFile
 import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
+import app.shkriuss.core.photos.files.FileNames
+import app.shkriuss.core.photos.files.FileTypes
+import app.shkriuss.core.photos.files.NameText
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StreamStore
+import app.shkriuss.core.photos.files.TrashAge
 import app.shkriuss.feature.drive.data.DriveDatabase
 import app.shkriuss.feature.drive.data.FileEntity
 import app.shkriuss.feature.drive.data.FolderEntity
@@ -28,9 +32,9 @@ import kotlinx.coroutines.withContext
 class PickedRecord(
     /** The folder that was open when it was picked, or [FIRST_LEVEL]. */
     val folderId: String,
-    /** Its name ([DriveNames.ofPicked]). */
+    /** Its name ([FileNames.ofPicked]). */
     val name: String,
-    /** Its type ([DriveTypes.ofPicked]). */
+    /** Its type ([FileTypes.ofPicked]). */
     val mimeType: String,
     /** When the original last changed, or null. */
     val modifiedAt: Long?,
@@ -198,7 +202,7 @@ class DriveRepository(
         val tree = foldersNow()
         when {
             !tree.isShown(place) -> NameSaved.IS_GONE
-            DriveNames.keyOf(name) in takenNames(tree, place) -> NameSaved.TAKEN
+            NameText.keyOf(name) in takenNames(tree, place) -> NameSaved.TAKEN
             folders.liveCount() >= DriveLimits.MOST_FOLDERS -> NameSaved.TOO_MANY
             tree.levelOf(place) >= DriveLimits.MOST_LEVELS -> NameSaved.TOO_DEEP
             else -> {
@@ -213,10 +217,10 @@ class DriveRepository(
         val tree = foldersNow()
         val item = shownItem(id, tree) ?: return@writing NameSaved.IS_GONE
         // Another item can have this very name, from a restore, and only the capitals of its own can change.
-        val others = namesIn(tree, item.place).map(DriveNames::keyOf) - DriveNames.keyOf(item.name)
+        val others = namesIn(tree, item.place).map(NameText::keyOf) - NameText.keyOf(item.name)
         when {
             name == item.name -> NameSaved.DONE
-            DriveNames.keyOf(name) in others -> NameSaved.TAKEN
+            NameText.keyOf(name) in others -> NameSaved.TAKEN
             else -> NameSaved.DONE.also { change(item, name = name) }
         }
     }
@@ -302,8 +306,8 @@ class DriveRepository(
      */
     suspend fun erase(ids: Set<String>): Unit = eraseEach { id, _ -> id in ids }
 
-    /** Erases what was moved to the trash at least 30 days before [now]. What the clock put into the future stays. */
-    suspend fun eraseOlder(now: Long): Unit = eraseEach { _, trashedAt -> now - trashedAt >= DriveLimits.TRASH_MILLIS }
+    /** Erases what was moved to the trash at least 30 days before [time]. What the clock put into the future stays. */
+    suspend fun eraseOlder(time: Long): Unit = eraseEach { _, trashedAt -> time - trashedAt >= TrashAge.MILLIS }
 
     private suspend fun eraseEach(which: (id: String, trashedAt: Long) -> Boolean) = withContext(NonCancellable) {
         val gone = writing {
@@ -353,7 +357,7 @@ class DriveRepository(
         tree.shownInside(place).map { it.name } +
             if (place == FIRST_LEVEL) fileRows.namesOnFirstLevel() else fileRows.namesIn(place)
 
-    private suspend fun takenNames(tree: Folders, place: String): Set<String> = namesIn(tree, place).mapTo(HashSet(), DriveNames::keyOf)
+    private suspend fun takenNames(tree: Folders, place: String): Set<String> = namesIn(tree, place).mapTo(HashSet(), NameText::keyOf)
 
     /** The taken names of each place, read once for all items that come there in one action. */
     private inner class TakenNames(private val tree: Folders) {
@@ -364,7 +368,7 @@ class DriveRepository(
 
     /** The name that [item] gets in a place whose names are [taken], which then holds it too. */
     private fun freeName(item: StoredItem, taken: MutableSet<String>): String =
-        DriveNames.free(item.name, isFile = !item.isFolder, taken).also { taken += DriveNames.keyOf(it) }
+        DriveNames.free(item.name, isFile = !item.isFolder, taken).also { taken += NameText.keyOf(it) }
 
     /** A file or a folder, as it is stored now. */
     private class StoredItem(val id: String, val changeNumber: Long, val isFolder: Boolean, val name: String, val place: String, val trashedAt: Long?)

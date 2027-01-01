@@ -81,6 +81,10 @@
     <string name="reminders_next">Next: %1$s</string>
     <string name="reminders_save">Save</string>
     <string name="reminders_cancel">Cancel</string>
+    <!-- Back, a swipe down or a tap outside a form with a change. -->
+    <string name="reminders_discard_question">Discard your changes?</string>
+    <string name="reminders_discard">Discard</string>
+    <string name="reminders_keep_editing">Keep editing</string>
     <string name="reminders_delete">Delete</string>
     <string name="reminders_title_empty">Enter a title.</string>
     <plurals name="reminders_title_too_long">

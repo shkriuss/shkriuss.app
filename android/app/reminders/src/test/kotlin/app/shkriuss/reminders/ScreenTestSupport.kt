@@ -3,14 +3,18 @@ package app.shkriuss.reminders
 import android.app.Application
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.backup.R as BackupR
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
@@ -53,6 +57,14 @@ fun ComposeTestRule.field(label: String): SemanticsNodeInteraction {
     val field = hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
     waitFor(field)
     return onNode(field)
+}
+
+/** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
+fun ComposeTestRule.swipeTheSheetDown() {
+    val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
+    waitFor(handle)
+    onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
+    waitForIdle()
 }
 
 /**
