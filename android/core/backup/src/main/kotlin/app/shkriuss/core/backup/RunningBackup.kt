@@ -78,20 +78,24 @@ internal class RunningBackup(
         if (ended == null || ended is BackupStep.Working) return
         val question = picked
         picked = null
-        closing = scope.launch {
-            question?.let(access::giveBack)
-            mark.remove()
-        }
+        // At once, as [begin] keeps it at once: the next work may be on the same document.
+        question?.let(access::giveBack)
+        closing = scope.launch { mark.remove() }
         shown.value = null
     }
 
-    /** Runs [run] on [document], if [now] still shows, with [first] as its first dialog and what it returns as its last. */
+    /**
+     * Runs [run] on [document], if [now] still shows, with [first] as its
+     * first dialog and what it returns as its last. The access to the
+     * document is kept before this returns, while the screen of the tap is
+     * there: on another thread, its end could come first.
+     */
     private fun begin(now: BackupStep?, first: BackupStep, document: Uri, writing: Boolean, run: suspend () -> BackupStep) {
         if (!shown.compareAndSet(now, first)) return
+        access.keep(document, writing)
         val closing = closing
         scope.launch {
             closing?.join()
-            access.keep(document, writing)
             val ended = run()
             mark.ended(ended)
             // The question goes on with the file. Every other end is done with it.

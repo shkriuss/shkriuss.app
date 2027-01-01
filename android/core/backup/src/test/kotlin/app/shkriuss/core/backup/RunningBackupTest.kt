@@ -67,8 +67,11 @@ class RunningBackupTest {
         /** Set to have Android refuse, with the address of the document in its message. */
         var refuses = false
 
+        /** False once the screen that opened the picker is gone. The app can then pass on only what it has kept. */
+        var hasTheScreen: () -> Boolean = { true }
+
         override fun grantUriPermission(toPackage: String, uri: Uri, modeFlags: Int) {
-            if (refuses) throw SecurityException("No permission to $uri")
+            if (refuses || !hasTheScreen() && uri !in kept) throw SecurityException("No permission to $uri")
             assertEquals(packageName, toPackage)
             kept[uri] = modeFlags
         }
@@ -445,6 +448,7 @@ class RunningBackupTest {
 
     /** Opens a document only for a screen that is there, or once the app has passed the access on to itself, as Android does. */
     private fun androidAsksForAccess(isThere: () -> Boolean) {
+        phone.hasTheScreen = isThere
         PickerDocuments.onOpen = { mode ->
             val needed = if (mode == "r") READ else READ or WRITE
             val kept = phone.kept[document] ?: 0
@@ -482,6 +486,45 @@ class RunningBackupTest {
         screen.ends()
         isThere = false
         looked.complete(Unit)
+
+        assertEquals(BackupStep.Written(count = 0), Screen().step)
+        assertEquals(emptyMap<Uri, Int>(), phone.kept)
+    }
+
+    /** The tap on a reminder can come before the work has its first turn on another thread. */
+    @Test
+    fun theAccessIsKeptBeforeTheWorkHasItsFirstTurn() {
+        val threads = LastFirst()
+        runner = runner(work = threads)
+        var isThere = true
+        val screen = Screen()
+        androidAsksForAccess { isThere }
+        screen.model.write(document)
+
+        screen.ends()
+        isThere = false
+        threads.runAll()
+
+        assertEquals(BackupStep.Written(count = 0), Screen().step)
+        assertEquals(emptyMap<Uri, Int>(), phone.kept)
+    }
+
+    @Test
+    fun cancelAtTheQuestionTakesNothingFromTheNextWorkOnTheSameDocument() {
+        aBackupOfTwo()
+        val threads = LastFirst()
+        runner = runner(work = threads)
+        var isThere = true
+        val screen = Screen()
+        androidAsksForAccess { isThere }
+        screen.model.look(document)
+        threads.runAll()
+
+        screen.model.close()
+        screen.model.write(document)
+        screen.ends()
+        isThere = false
+        threads.runAll()
 
         assertEquals(BackupStep.Written(count = 0), Screen().step)
         assertEquals(emptyMap<Uri, Int>(), phone.kept)

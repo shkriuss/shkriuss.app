@@ -636,11 +636,12 @@ nobody would be told.
    ([Open questions](#open-questions), point 10).
 2. **The document.** Android gives the access to the document to the
    screen that opened the picker, and takes it back when that screen
-   ends. The work opens the document more than once. So when it begins,
-   the app passes the access on to itself (`grantUriPermission`): to
-   read, and for a backup also to write. It gives it back when the work
-   ends, and at the question of a restore when the user closes it. If
-   Android stops the app in between, the rest ends when the phone
+   ends. The work opens the document more than once. So the app passes
+   the access on to itself (`grantUriPermission`), to read, and for a
+   backup also to write. It does so at the tap, before the work goes to
+   another thread: the screen could end first. It gives it back when the
+   work ends, and at the question of a restore when the user closes it.
+   If Android stops the app in between, the rest ends when the phone
    restarts. The app does not store the address, so it does not use it
    again. If Android or the storage app refuses the access, the work
    still runs, and ends well as long as the screen stays.
