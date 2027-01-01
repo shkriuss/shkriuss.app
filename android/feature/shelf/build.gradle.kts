@@ -17,6 +17,10 @@ dependencies {
     // (ShelfServices.APP_NAME). The app class makes its ShkCrypto with it,
     // and core/photos gets the keys of the photos from that.
     implementation(project(":core:crypto"))
+    // Backup and restore: the shared steps, dialogs and words, which Shelf
+    // gives its records and photos, its wipe, the move of its photo keys and
+    // its look at every photo (ShelfBackupContent, ShelfBackup).
+    implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The Compose runtime that the Compose compiler of this module needs, and
     // the Shk* components of the screens. It comes before core/photos and
@@ -27,9 +31,9 @@ dependencies {
     // The photos: their encrypted streams and keys, the camera, the photo
     // picker and the stored photo (docs/apps/shelf/spec.md, "Photos").
     implementation(project(":core:photos"))
-    // The old file keys that were kept for a damaged database go at a start
-    // (deleteUnneededFileKeys), the words of the damaged file, for the
-    // question in place of the screens, and its section in Settings.
+    // The sections "Security" and "Damaged file" of Settings, the words of
+    // the damaged file for the question in place of the screens, and the end
+    // of the old file keys that were kept for one (deleteUnneededFileKeys).
     implementation(project(":core:security"))
     // The seven sync_ tables of shelf.db, there from the first version
     // (ADR 0044).

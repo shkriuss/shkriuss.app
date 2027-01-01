@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.StreamReader
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.feature.shelf.ItemFormViewModel
 import app.shkriuss.feature.shelf.ItemsViewModel
 import app.shkriuss.feature.shelf.PlaceViewModel
@@ -39,6 +41,7 @@ class ShelfModels(owner: ViewModelStoreOwner, services: ShelfServices) {
                 initializer { PlacesViewModel(repository, language, scope, work) }
                 initializer { PlaceViewModel(repository, snackbars, language, createSavedStateHandle(), scope, work) }
                 initializer { SettingsViewModel(repository, work) }
+                initializer { KeysViewModel(keys) }
                 initializer {
                     ItemFormViewModel(
                         repository,
@@ -73,6 +76,17 @@ class ShelfModels(owner: ViewModelStoreOwner, services: ShelfServices) {
     /** Settings: the section Photos. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
+    /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
+    val keys: KeysViewModel = provider[KeysViewModel::class.java]
+
+    /**
+     * Backup and restore, and the way on once the recovery key is there. It
+     * has a factory of its own, because it reads the keys through [keys], so
+     * that the rows follow.
+     */
+    val backup: BackupViewModel =
+        ViewModelProvider(owner, viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } })[BackupViewModel::class.java]
+
     /** The one snackbar of Shelf. */
     val snackbars: ShelfSnackbars = services.snackbars
 
@@ -86,11 +100,13 @@ class ShelfModels(owner: ViewModelStoreOwner, services: ShelfServices) {
     internal val fileKeysUsable: Flow<Boolean> = services.fileKeysUsable
 
     /**
-     * The form reads the states of its photos again: the keys may have
-     * changed while Shelf was away. The activity calls it each time it comes
-     * to the front.
+     * The keys may have changed while Shelf was away, as on a screen of
+     * `core/security`. So Settings reads them again, the move of the file
+     * keys goes on, and the form reads the states of its photos again. The
+     * activity calls it each time it comes to the front.
      */
     fun check() {
+        keys.refresh()
         form.checkPhotos()
     }
 

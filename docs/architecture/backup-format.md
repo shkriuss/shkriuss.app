@@ -335,8 +335,8 @@ own pages. The first is Water
    the backup fails here. The document is not opened yet, so an older
    backup in it stays whole. An app may leave out files that it found
    damaged or could not read ([Files that are left
-   out](#files-that-are-left-out)). Notes, Meals and Repairs read every
-   file to its end before this step.
+   out](#files-that-are-left-out)). Notes, Meals, Shelf and Repairs read
+   every file to its end before this step.
 3. Take the key ID of the current recovery key. If the `backup` keyset
    cannot be used now, the answer is "needs keys this app does not have
    now", and nothing is written. If the keys stop being usable in the
@@ -376,8 +376,8 @@ A document that could not even be opened stays as it was.
 From step 4 on, an older backup in the document is gone. A failure after
 that leaves neither the old backup nor a new one: a full storage, a stop
 of the app, or a file whose bytes cannot be read, because step 2 does
-not read them. An app that read every file just before, as Notes, Meals
-and Repairs do, gets there only if a file fails in between.
+not read them. An app that read every file just before, as Notes, Meals,
+Shelf and Repairs do, gets there only if a file fails in between.
 
 Mistakes of the calling code stop the backup at once: a record after a
 file, an ID that is not a UUID, a type name or a content outside the
@@ -659,8 +659,8 @@ three answers:
      content for good. Only its record is written again, as when **Undo**
      brings the file back or a file in Drive is renamed, so the backup's
      stream also fits a stored record that is newer.
-   - Notes, Meals, Repairs, Drive and Photos also count a stream that they
-     found damaged as not whole ([Notes' spec](../apps/notes/spec.md#after-a-restore),
+   - Notes, Meals, Shelf, Repairs, Drive and Photos also count a stream
+     that they found damaged as not whole ([Notes' spec](../apps/notes/spec.md#after-a-restore),
      point 1; [large-files.md](large-files.md#backup), point 5).
 
 What this rule cannot do, said plainly:

@@ -750,10 +750,12 @@ permission. `CameraProviderTest` checks what it opens and refuses.
 
 Other components that libraries add, none of them a permission:
 
-- The eight screens of `core/security` ([Screens](#screens)). No screen
-  of Shelf opens them yet. The handover screen is exported with no
-  permission, as in Water. A screen of the module needs both permissions,
-  and the APK rules check fails a build of Shelf without them.
+- The eight screens of `core/security` ([Screens](#screens)). Shelf's
+  Settings opens seven of them from **Recovery key** and **App lock**, and
+  from the dialog for the moment the recovery key is first needed. The
+  eighth, the handover screen, is exported with no permission, as in
+  Water. A screen of the module needs both permissions, and the APK rules
+  check fails a build of Shelf without them.
   `ShelfManifestTest` checks that Shelf's screens are its own and these
   eight, and that none but its own and the handover screen has an intent
   filter.
@@ -786,8 +788,8 @@ Other components that libraries add, none of them a permission:
   `ShelfActivityTest` checks it.
 
 Shelf stores its data in its own database and its photos in its
-no-backup files folder. Its backup is to be the backup file of the suite
-only ([spec.md](../apps/shelf/spec.md#backup-contents)), so Android backup
+no-backup files folder, and backs them up only into the backup file of the
+suite ([spec.md](../apps/shelf/spec.md#backup-contents)), so Android backup
 and device-to-device transfer are turned off.
 
 ### Repairs (`app.shkriuss.repairs`)

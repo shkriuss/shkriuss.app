@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
@@ -44,6 +45,11 @@ import org.robolectric.annotation.GraphicsMode
  * The other tests open each sheet, dialog and menu of Shelf and the photo
  * view, let the app lock, and check that only the lock screen shows, in
  * every window. One that is added gets a test here too.
+ *
+ * One dialog is not here: the one for the moment the recovery key is first
+ * needed. The app lock needs the recovery key, so that dialog never shows
+ * while the lock is on. core/security checks it, drawn inside a gate
+ * (`FirstNeedBehindTheAppLockTest`).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = LockedShelfApp::class)
@@ -52,7 +58,7 @@ class EveryScreenIsBehindTheAppLockTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    /** Holds a copy that is being written, so that its progress dialog stays. Opened again at the end of the test. */
+    /** Holds a copy or a backup that is being written, so that its progress dialog stays. Opened again at the end of the test. */
     private val held = CountDownLatch(1)
 
     @Before
@@ -171,6 +177,51 @@ class EveryScreenIsBehindTheAppLockTest {
         compose.waitForOpened(checkNotNull(shown)) { it.action == MediaStore.ACTION_PICK_IMAGES }
         compose.theOpenedScreenCloses(checkNotNull(shown), pickedAnswer(document("notes.jpg", "Not a photo".toByteArray())))
         compose.waitForText(words(R.string.shelf_cannot_decode))
+    }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun theProgressDialogOfABackupGoesWhenTheAppLocks() {
+        // The storage does not answer, so "Writing the backup" stays on screen.
+        TestDocuments.onOpen = { held.await() }
+        openThenLock {
+            compose.openSettings()
+            compose.makeABackup(checkNotNull(shown))
+            compose.waitForText(words(BackupR.string.backup_writing))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun theDialogBackupWrittenGoesWhenTheAppLocks() = withTheChair {
+        compose.openSettings()
+        compose.makeABackup(checkNotNull(shown))
+        compose.waitForText(words(BackupR.string.backup_written_title))
+    }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun theQuestionBeforeARestoreGoesWhenTheAppLocks() = openThenLock {
+        compose.openSettings()
+        compose.pickABackup(checkNotNull(shown), writeABackup())
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+    }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun theDialogBackupRestoredGoesWhenTheAppLocks() = openThenLock {
+        compose.openSettings()
+        compose.pickABackup(checkNotNull(shown), writeABackup())
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+    }
+
+    @Test
+    @Config(application = AppLockOnShelfApp::class)
+    fun theAnswerForAFileThatShelfDoesNotTakeGoesWhenTheAppLocks() = openThenLock {
+        compose.openSettings()
+        compose.pickABackup(checkNotNull(shown), document("photo.jpg", "Not a backup".toByteArray()))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
     }
 
     @Test
