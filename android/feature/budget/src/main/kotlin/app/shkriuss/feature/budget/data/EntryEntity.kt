@@ -89,6 +89,7 @@ interface EntryDao : RecordDao<EntryEntity> {
     @Query(
         "SELECT id FROM entry WHERE deletedAt IS NULL AND (trim(note, " + RecordSql.SPACES + ") != note" +
             " OR note GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR instr(note, char(0)) > 0" +
             " OR length(note) > ${BudgetLimits.MOST_NOTE_CODE_POINTS})",
     )
     suspend fun idsOutsideLimits(): List<String>

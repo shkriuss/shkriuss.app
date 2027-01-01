@@ -540,8 +540,9 @@ at 14:05 in Tbilisi:
    it in sync. So at every start, with the repair of point 6, Tasks
    cleans such a text as a typed one, and one that is left empty becomes
    "?". The record keeps its `updatedAt` and gets a new change number, so
-   sync sends it. A restore takes such a text from a backup, without the
-   spaces at its ends, or as "?" if it is empty
+   sync sends it. What was ticked or deleted since that start waits for
+   the next one, so its **Undo** still works. A restore takes such a text
+   from a backup, without the spaces at its ends, or as "?" if it is empty
    ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 
 ## Sync

@@ -47,7 +47,8 @@ object RecordSql {
     /**
      * A pattern for SQLite's `GLOB` that holds for a text with a control
      * character, or a line or paragraph separator, anywhere in it: what no
-     * column of one line holds (ADR 0061).
+     * column of one line holds (ADR 0061). `GLOB` and `length` stop at a
+     * NUL. Where a text may hold one, `instr(title, char(0)) > 0` finds it.
      */
     const val CONTROL_CHARACTER: String = "char(42, 91, 1, 45, 31, 127, 45, 159, 8232, 8233, 93, 42)"
 

@@ -11,14 +11,15 @@ import kotlin.random.Random
 object OlderTexts {
     /**
      * What a person can type or paste that SQLite on its own changes as it
-     * stores it: [many] texts that start with U+FEFF or U+FFFE.
+     * stores it: [many] texts that start with U+FEFF or U+FFFE, and one
+     * whose line break comes after a NUL, where SQLite's `GLOB` stops.
      */
     fun typed(many: Int): List<String> {
         val random = Random(61)
         return List(many) {
             val rest = List(random.nextInt(1, 6)) { PARTS.random(random) }.joinToString("")
             STARTS.random(random) + rest.repeat(if (it % 10 == 0) 60 else 1)
-        }
+        } + "\uFFFE\u0000chair\u0A00chair"
     }
 
     /** What Android's SQLite stores for each of [texts] when nobody takes care of them. */

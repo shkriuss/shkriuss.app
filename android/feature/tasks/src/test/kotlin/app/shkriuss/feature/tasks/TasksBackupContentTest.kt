@@ -24,8 +24,10 @@ import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
 import app.shkriuss.feature.tasks.data.TasksDatabase
 import java.io.InputStream
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -459,26 +461,65 @@ class TasksBackupContentTest {
     }
 
     @Test
+    fun whatIsTickedOrDeletedBeforeTheRepairIsLeftToTheNextStartSoItsUndoStillWorks() = runBlocking {
+        val (ticked, deleted, inList, done) = (1L..4L).map { fields(it) }
+        val list = fields(50)
+        store(
+            listOf(listRow(fields = list)),
+            listOf(taskRow(fields = ticked), taskRow(fields = deleted), taskRow(listId = list.id, fields = inList), taskRow(fields = done).copy(doneAt = 1_500)),
+        )
+        olderName(list.id, " Home")
+        val tasks = listOf(ticked, deleted, inList, done).map { it.id }
+        tasks.forEach { olderTitle(it, " Milk") }
+        val undos = listOfNotNull(
+            repository.tick(ticked.id, LocalDate.ofEpochDay(MONDAY_DAY.toLong()), Repeat.DAILY)?.undo,
+            repository.deleteTask(deleted.id),
+            repository.deleteList(list.id, listOf(inList.id)),
+            repository.deleteDone(INBOX, listOf(done.id)),
+        )
+        assertEquals(4, undos.size)
+
+        assertEquals("each may have an Undo", 0, repository.repairRecordsOutsideLimits())
+
+        assertEquals(tasks, undos.flatMap { undo -> repository.undo(undo).map { it.id } })
+        assertEquals(listOf(list.id), database.lists().live().map { it.record.id })
+        assertEquals("the ticked task is back on its day", MONDAY_DAY, database.tasks().find(ticked.id)?.dueDay)
+        assertEquals("the next start repairs them", 5, nextStart().repairRecordsOutsideLimits())
+        assertEquals(List(4) { "Milk" }, tasks.map { database.tasks().find(it)?.title })
+    }
+
+    @Test
     fun aTaskDeletedWhileTheRepairRunsIsLeftToTheNextStartSoItsUndoStillBringsItBack() = runBlocking {
         val (first, second) = listOf(fields(1), fields(2))
         store(tasks = listOf(taskRow(fields = first), taskRow(fields = second)))
         olderTitle(first.id, " Milk")
         olderTitle(second.id, " Bread")
-        // The repair has found both. As it writes the first, the second is deleted, as a tap on Delete does.
-        database.useWriterConnection {
-            it.executeSQL(
-                "CREATE TRIGGER deleted_meanwhile AFTER UPDATE ON task WHEN NEW.id = '${first.id}' BEGIN " +
-                    "UPDATE task SET updatedAt = 5000, deletedAt = 5000, changeNumber = 900 WHERE id = '${second.id}'; END",
-            )
-        }
+        val turns = BeforeATurn()
+        val repairing = nextStart(turns)
+        // The repair has found both. Right before it writes the first, a tap on Delete deletes the second.
+        var undo: Undo? = null
+        turns.before = { undo = repairing.deleteTask(second.id) }
 
-        assertEquals(1, repository.repairRecordsOutsideLimits())
+        assertEquals(1, repairing.repairRecordsOutsideLimits())
 
-        database.useWriterConnection { it.executeSQL("DROP TRIGGER deleted_meanwhile") }
-        assertEquals("the Undo finds it by its number", 900L, database.tasks().find(second.id)?.changeNumber)
-        assertEquals(listOf(second.id), repository.undo(Undo(listOf(UndoStep.BringBackTask(second.id, 900L)))).map { it.id })
-        assertEquals("the next start repairs it", 1, repository.repairRecordsOutsideLimits())
+        assertEquals(listOf("Milk", " Bread"), listOf(first, second).map { database.tasks().find(it.id)?.title })
+        assertEquals(listOf(second.id), repairing.undo(checkNotNull(undo)).map { it.id })
+        assertEquals("the next start repairs it", 1, nextStart().repairRecordsOutsideLimits())
         assertEquals("Bread", database.tasks().find(second.id)?.title)
+    }
+
+    /** Tasks after its next start, with the same database. */
+    private fun nextStart(turns: Mutex = Mutex()) =
+        TasksRepository(database, clock, ids, TasksTime(clock) { UTC }, emptyBook(), turns, work = Dispatchers.Unconfined)
+
+    /** A lock that runs [before] once, right before someone waits for it. */
+    private class BeforeATurn(private val turns: Mutex = Mutex()) : Mutex by turns {
+        var before: (suspend () -> Unit)? = null
+
+        override suspend fun lock(owner: Any?) {
+            before?.also { before = null }?.invoke()
+            turns.lock(owner)
+        }
     }
 
     @Test

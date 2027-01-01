@@ -84,6 +84,7 @@ interface ReminderDao : RecordDao<ReminderEntity> {
         "SELECT id FROM reminder WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
             " OR title = '' OR trim(title, " + RecordSql.SPACES + ") != title" +
             " OR title GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR instr(title, char(0)) > 0" +
             " OR length(title) > ${ReminderLimits.MOST_TITLE_CODE_POINTS}",
     )
     suspend fun idsOutsideLimits(): List<String>

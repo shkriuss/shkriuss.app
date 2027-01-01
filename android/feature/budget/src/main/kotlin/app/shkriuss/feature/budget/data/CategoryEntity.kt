@@ -69,6 +69,7 @@ interface CategoryDao : RecordDao<CategoryEntity> {
     @Query(
         "SELECT id FROM category WHERE deletedAt IS NULL AND (name = '' OR trim(name, " + RecordSql.SPACES + ") != name" +
             " OR name GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR instr(name, char(0)) > 0" +
             " OR length(name) > ${BudgetLimits.MOST_NAME_CODE_POINTS})",
     )
     suspend fun idsOutsideLimits(): List<String>

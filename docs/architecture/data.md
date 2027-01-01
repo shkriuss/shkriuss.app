@@ -471,17 +471,18 @@ Budget and Meals repair it with `repair(id) { current -> repaired }`
 
 1. A DAO finds the records with SQL: a space at an end
    (`trim(title, RecordSql.SPACES) != title`), a control character
-   (`title GLOB RecordSql.CONTROL_CHARACTER`), too many characters, or an
-   empty name. The app's own rule then decides, and a record within the
-   limits is left alone.
+   (`title GLOB RecordSql.CONTROL_CHARACTER`), a NUL where a text may
+   hold one, too many characters, or an empty name. The app's own rule
+   then decides, and a record within the limits is left alone.
 2. `RepairedText` gives the text within its limits: cleaned as a typed
    one, cut at the limit, and "?" for a name that is left empty.
 3. The four record fields stay as they are, so a newer edit wins. The
    record gets a new change number, so sync sends it.
 4. Tasks and Reminders repair at every start, with the times, one record
-   per write. Tasks leaves out a record that changed since it was found:
-   its new change number would stop an **Undo**. Notes, Budget and Meals
-   repair in their sweep, and leave out the records of the open **Undo**.
+   per write. Tasks leaves out a record that was ticked or deleted since
+   that start: a new change number would stop its **Undo**. Notes, Budget
+   and Meals repair in their sweep, and leave out the records of the open
+   **Undo**.
 
 ### Clock and IDs
 
