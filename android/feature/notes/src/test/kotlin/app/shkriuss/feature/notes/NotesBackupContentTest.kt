@@ -362,11 +362,16 @@ class NotesBackupContentTest {
         OlderTexts.stored(names).forEach { addFileRow(phone, it) }
         val broken = phone.notes().count { !NoteRules.isStored(it) } to phone.files().count { !NoteRules.isStored(it) }
         assertTrue("$broken are outside the limits", broken.first > titles.size / 4 && broken.second > names.size / 4)
+        var pokes = 0
+        val poking = NotesRepository(phone.database, phone.clock, IdSource.RandomUuid, phone.store, changed = { pokes++ })
 
-        runBlocking { phone.repository.sweep(NoUndo) }
+        runBlocking { poking.sweep(NoUndo) }
 
+        assertEquals("the Sync app is poked once, so the repaired texts go out", 1, pokes)
         assertEquals(emptyList<String>(), phone.notes().filterNot(NoteRules::isStored).map { it.title + it.body })
         assertEquals(emptyList<String>(), phone.files().filterNot(NoteRules::isStored).map { it.name })
+        runBlocking { poking.sweep(NoUndo) }
+        assertEquals("nothing is left to repair", 1, pokes)
     }
 
     @Test

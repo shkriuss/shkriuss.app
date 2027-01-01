@@ -351,9 +351,12 @@ class BudgetBackupContentTest {
         olderText("entry", "note", spaced.id, "\u3000Bread")
         olderText("entry", "note", empty.id, "")
         val (emptyBefore, keptBefore) = listOf(empty, kept).map { database.entries().find(it.id) }
+        var pokes = 0
+        val poking = BudgetRepository(database, clock, ids, checkpoint = { true }, defaultCurrency = { "GEL" }, changed = { pokes++ })
 
-        repository.sweep()
+        poking.sweep()
 
+        assertEquals("the Sync app is poked once, so the repaired texts go out", 1, pokes)
         assertEquals(listOf("Food", "?"), listOf(food, unnamed).map { database.categories().find(it.id)?.name })
         val bread = checkNotNull(database.entries().find(spaced.id))
         assertEquals("the edit time stays, so a later edit elsewhere wins", entryRow(note = "Bread", fields = spaced), bread.copy(changeNumber = 0))

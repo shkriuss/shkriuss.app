@@ -436,7 +436,9 @@ back: each is as the app gave it
 ([ADR 0061](../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 The run's output says how many of them this Android's SQLite changes when
 nobody takes care of it. It covers every app, because the code is in
-`core/data`.
+`core/data`. A second test checks that the repair of older texts looks for
+every character that this Android counts as a space: Android 15 and 16
+count U+180E, and Android 17 does not.
 
 ## The tests of the stored photo
 

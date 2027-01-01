@@ -101,8 +101,10 @@ class StoredTextTest {
     }
 
     @Test
-    fun sqlFindsTheSpacesThatKotlinTrims() {
-        assertEquals(CHARACTERS.filter { it.toChar().toString().trim().isEmpty() }, charactersWhere("trim(char(x), ${RecordSql.SPACES}) = ''"))
+    fun sqlFindsTheSpacesThatKotlinTrimsHereAndOnAndroid15And16() {
+        val trimmedHere = CHARACTERS.filter { it.toChar().toString().trim().isEmpty() }
+
+        assertEquals((trimmedHere + SPACE_ON_ANDROID_15_AND_16).distinct().sorted(), charactersWhere("trim(char(x), ${RecordSql.SPACES}) = ''"))
     }
 
     @Test
@@ -134,6 +136,9 @@ class StoredTextTest {
     private companion object {
         const val NAME = "stored-text-test.db"
         const val MANY = 1_000
+
+        /** U+180E. `StoredTextOnAndroidTest` of `feature/notes` asks each Android itself. */
+        const val SPACE_ON_ANDROID_15_AND_16 = 0x180E
         val CHARACTERS = (1..0xFFFF).filter { it !in 0xD800..0xDFFF }
         val ODD_CHARACTERS = listOf('\uFEFF', '\uFFFE', '\uFFFF', '\uFFFD', '\uD83D', '\uDE00', '\uD800', '\uDFFF', ' ', '\n', 'a', '\u0A00')
     }

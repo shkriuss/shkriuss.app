@@ -360,10 +360,15 @@ class MealsBackupContentTest {
         OlderTexts.stored(notes).forEach { olderTexts(phone, phone.meal("Soup"), name = "", note = it) }
         val broken = phone.meals().count { !MealRules.isStored(it) }
         assertTrue("$broken are outside the limits", broken > (names.size + notes.size) / 8)
+        var pokes = 0
+        val poking = MealsRepository(phone.database, phone.clock, IdSource.RandomUuid, phone.store, checkpoint = { true }, changed = { pokes++ })
 
-        runBlocking { phone.repository.sweep(NoUndo) }
+        runBlocking { poking.sweep(NoUndo) }
 
+        assertEquals("the Sync app is poked once, so the repaired texts go out", 1, pokes)
         assertEquals(emptyList<String>(), phone.meals().filterNot(MealRules::isStored).map { it.name + it.note })
+        runBlocking { poking.sweep(NoUndo) }
+        assertEquals("nothing is left to repair", 1, pokes)
     }
 
     @Test

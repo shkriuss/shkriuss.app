@@ -38,10 +38,12 @@ object RecordSql {
      * The characters that Kotlin's `trim` takes from both ends of a text,
      * as the second value of SQLite's `trim`, which alone takes only the
      * space. `trim(title, SPACES) != title` holds for a title that an
-     * older version stored with a space at an end (ADR 0061).
+     * older version stored with a space at an end (ADR 0061). U+180E is
+     * one on Android 15 and 16 only, so the app's own rule decides about
+     * each title that is found.
      */
     const val SPACES: String =
-        "char(9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200," +
+        "char(9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200," +
             " 8201, 8202, 8232, 8233, 8239, 8287, 12288)"
 
     /**
