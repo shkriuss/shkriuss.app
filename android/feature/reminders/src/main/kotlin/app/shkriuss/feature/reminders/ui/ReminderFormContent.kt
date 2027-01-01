@@ -69,9 +69,13 @@ import java.time.LocalDateTime
  * - From 840dp, `ShkListDetailScaffold`: [list], 360dp wide, and the form
  *   beside it, or "Choose a reminder." while none is open.
  *
- * The snackbars of the form show on [snackbars], the host of the list's
- * screen. [today] leaves out the year of this year, and is the first day
- * the date picker offers.
+ * The snackbars of the form show on [snackbars], as those of the list do.
+ * They show on the screen of [list], which gets [snackbars] for it, or on
+ * the sheet while it is open: it covers their place on the list, so an
+ * **Undo** there would run out unseen. Then [list] gets null.
+ *
+ * [today] leaves out the year of this year, and is the first day the date
+ * picker offers.
  *
  * What the form keeps on the screen, such as an open picker, stays when
  * the phone is turned, and belongs to [form] by its random ID. After
@@ -86,20 +90,22 @@ internal fun ListAndForm(
     snackbars: ShkSnackbarHostState,
     format: RemindersFormat,
     windowWidth: ShkWindowWidth,
-    list: @Composable () -> Unit,
+    list: @Composable (ShkSnackbarHostState?) -> Unit,
 ) {
     val screen by form.state.collectAsState()
     FormSnackbars(screen, form, snackbars, format, today)
     val twoPanes = windowWidth == ShkWindowWidth.Expanded
+    // One place at a time, so TalkBack announces each snackbar once.
+    val onSheet = !twoPanes && screen.form != null
     ShkListDetailScaffold(
         // In one pane the list always shows: the form is a sheet over it.
         detailOpen = twoPanes && screen.form != null,
         onCloseDetail = form::cancel,
-        list = list,
+        list = { list(snackbars.takeIf { !onSheet }) },
         detail = { onBack -> key(form.id) { FormPane(screen, form, format, today, onBack) } },
         windowWidth = windowWidth,
     )
-    if (!twoPanes) key(form.id) { FormSheet(screen, form, format, today) }
+    if (!twoPanes) key(form.id) { FormSheet(screen, form, format, today, snackbars.takeIf { onSheet }) }
 }
 
 /** The form beside the list, from 840dp, or "Choose a reminder." Each form opens at its top, also a new one opened beside a new one. */
@@ -117,9 +123,19 @@ private fun FormPane(screen: FormScreen, model: ReminderFormViewModel, format: R
     }
 }
 
-/** The form as a bottom sheet over the list, under 840dp. What is typed lives in the ViewModel, so it stays when the phone is turned. */
+/**
+ * The form as a bottom sheet over the list, under 840dp. What is typed
+ * lives in the ViewModel, so it stays when the phone is turned.
+ * [snackbars] show on it while it is open, and are null otherwise.
+ */
 @Composable
-private fun FormSheet(screen: FormScreen, model: ReminderFormViewModel, format: RemindersFormat, today: LocalDate) {
+private fun FormSheet(
+    screen: FormScreen,
+    model: ReminderFormViewModel,
+    format: RemindersFormat,
+    today: LocalDate,
+    snackbars: ShkSnackbarHostState?,
+) {
     val open = screen.form
     // The sheet slides down after it closes. Until then it shows what it showed.
     var shown by remember { mutableStateOf(screen) }
@@ -129,6 +145,8 @@ private fun FormSheet(screen: FormScreen, model: ReminderFormViewModel, format: 
         visible = open != null,
         onDismissRequest = model::dismissSheet,
         title = form?.let { formTitle(it) },
+        snackbarHostState = snackbars,
+        roomForSnackbar = true,
     ) {
         if (form != null) key(shown.opening) { FormFields(form, screen.next, model, format, today) }
     }

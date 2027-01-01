@@ -284,6 +284,22 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("FormErrors", config, FORM)
     }
 
+    /** A form opened right after a delete: the snackbar, with **Undo**, shows on its sheet and not under it. Beside the list, it stays there. */
+    @Test
+    fun theFormWithTheSnackbarAfterADelete() {
+        seedUpcoming()
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.waitForGone(hasText("Pills") and hasClickAction())
+        compose.tap("Gym")
+        compose.waitForText(words(R.string.reminders_edit_reminder))
+        // The snackbar moves with the form, in one step.
+        compose.waitForText(words(R.string.reminders_deleted))
+        captureWindows("FormSnackbar")
+    }
+
     /** A save that the database refused: the words above the buttons, and what was typed. */
     @Test
     fun theFormAfterASaveThatFailed() {

@@ -39,8 +39,9 @@ import app.shkriuss.feature.reminders.TappedReminder
  *
  * A tap on a notification opens the form of its reminder on the list it
  * is in, or Upcoming if that reminder is gone (spec, "The notification",
- * point 6). The question for notifications is drawn here, over every
- * destination.
+ * point 6). The reminder is looked up when this is first drawn, that is
+ * after the app lock, and once no dialog of a backup or a restore shows.
+ * The question for notifications is drawn here, over every destination.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open forms are in the
@@ -52,6 +53,12 @@ fun RemindersScreens(models: RemindersModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(RemindersDestination.UPCOMING) }
     var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val notifications by models.notifications.state.collectAsState()
+    // Drawn only after the app lock. A tapped reminder is looked up, and its form opens, only once no dialog of a backup or a
+    // restore shows: the form would lie over that dialog, and its Delete would change what the backup reads.
+    LaunchedEffect(models) {
+        models.backup.untilNoDialogShows()
+        models.notifications.showing()
+    }
     LaunchedEffect(notifications.tapped) {
         when (val tapped = notifications.tapped) {
             null -> return@LaunchedEffect

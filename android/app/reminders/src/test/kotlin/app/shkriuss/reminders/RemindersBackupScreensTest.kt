@@ -1,5 +1,6 @@
 package app.shkriuss.reminders
 
+import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -35,6 +37,8 @@ import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -232,6 +236,40 @@ class RemindersBackupScreensTest {
         assertNotShown(words(BackupR.string.backup_writing))
         assertNotShown(words(BackupR.string.backup_written_title))
         assertTrue(TestDocuments.file(BACKUP_NAME).length() == 0L)
+    }
+
+    /**
+     * A tap closes every screen of Reminders and starts it anew (`RemindersApp`). The reminder of the tap waits for **OK**: over the
+     * dialog, its **Delete** would change what the backup reads. Then its form opens as the reminder is by then.
+     */
+    @Test
+    fun aReminderTappedWhileABackupIsWrittenOpensOnceItsDialogIsClosed() {
+        val pills = runBlocking { testApp.test.services.repository.addSaved("Pills", Schedule(Repeat.DAILY, THE_TIME.toLocalDate(), 9 * 60)) }
+        openSettings()
+        val answers = CountDownLatch(1)
+        TestDocuments.onOpen = { mode -> if (mode == "wt") check(answers.await(60, TimeUnit.SECONDS)) { "The test never goes on" } }
+        val form = hasText(words(R.string.reminders_edit_reminder)) and isHeading()
+        try {
+            compose.tap(BackupR.string.backup_make_backup)
+            compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
+            compose.theOpenedScreenCloses(scenario, picked = document)
+            compose.waitForText(words(BackupR.string.backup_writing))
+
+            scenario.close()
+            scenario = ActivityScenario.launch(openReminders(testApp as Application).setIdentifier(pills.id))
+
+            compose.waitForText(words(BackupR.string.backup_writing))
+            seed { changeTitle(pills.id, "Vitamins") }
+            compose.waitForIdle()
+            compose.onAllNodes(form).assertCountEquals(0)
+        } finally {
+            answers.countDown()
+        }
+        compose.waitForText("The backup is written and checked. It holds 1 reminder.")
+        compose.onAllNodes(form).assertCountEquals(0)
+        compose.tap(BackupR.string.backup_ok)
+        compose.waitFor(form)
+        compose.waitFor(hasText("Vitamins") and hasSetTextAction())
     }
 
     // A restore.

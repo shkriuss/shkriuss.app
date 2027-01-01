@@ -30,6 +30,12 @@ class NotificationsViewModelTest {
 
     private fun model() = NotificationsViewModel(setup.alarms, setup.repository, setup.services.time, Dispatchers.Unconfined)
 
+    /** A tap on the notification of the reminder [id], then the screens show, after the app lock. */
+    private fun NotificationsViewModel.tapThenShow(id: String) {
+        tapped(id)
+        showing()
+    }
+
     @Test
     fun whileNotificationsShowThereIsNoLine() {
         assertNull(model().state.value.line)
@@ -105,14 +111,34 @@ class NotificationsViewModelTest {
         checkNotNull(setup.shown(bank))
         val model = model()
 
-        model.open(pills.id)
+        model.tapThenShow(pills.id)
         assertEquals(TappedReminder.Open(pills, past = false), model.state.await { it.tapped != null }.tapped)
         model.tapOpened()
         // The screen's state follows on the thread that last changed it, here the database's: it is awaited, not read at once.
         assertNull(model.state.await { it.tapped == null }.tapped)
 
-        model.open(bank.id)
+        model.tapThenShow(bank.id)
         assertEquals("a one-time reminder that showed is past", TappedReminder.Open(bank, past = true), model.state.await { it.tapped != null }.tapped)
+    }
+
+    @Test
+    fun aTappedReminderIsLookedUpWhenTheScreensShowAsItIsThen() {
+        val pills = setup.add("Pills", pills(), savedAt = day(-1, 9, 30))
+        val model = model()
+
+        model.tapped(pills.id)
+        // The lock screen or the dialog of a restore shows. Nothing is looked up, and the reminder gets another title.
+        assertNull(model.state.value.tapped)
+        runBlocking { setup.repository.changeTitle(pills.id, "Vitamins") }
+        model.showing()
+
+        val opened = model.state.await { it.tapped != null }.tapped as TappedReminder.Open
+        assertEquals("Vitamins", opened.reminder.title)
+        model.tapOpened()
+        model.state.await { it.tapped == null }
+        // The tap is done: the screens that show again open nothing.
+        model.showing()
+        stays { model.state.value.tapped == null }
     }
 
     @Test
@@ -121,12 +147,12 @@ class NotificationsViewModelTest {
         runBlocking { setup.repository.delete(listOf(pills.id)) }
         val model = model()
 
-        model.open(pills.id)
+        model.tapThenShow(pills.id)
         assertEquals(TappedReminder.Missing, model.state.await { it.tapped != null }.tapped)
         model.tapOpened()
         // Gone first, so that the next answer is the one for the unknown id.
         model.state.await { it.tapped == null }
-        model.open("no-such-reminder")
+        model.tapThenShow("no-such-reminder")
         assertEquals(TappedReminder.Missing, model.state.await { it.tapped != null }.tapped)
     }
 }

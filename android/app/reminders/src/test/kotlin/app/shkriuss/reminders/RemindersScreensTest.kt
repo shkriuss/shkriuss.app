@@ -432,14 +432,35 @@ class RemindersScreensTest {
         assertEquals(listOf("Pills"), storedReminders().map { it.title })
     }
 
+    /** The sheet of a form covers the bottom of the list, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItInReach() {
+        seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Vitamins")
+
+        // On the sheet, and there alone.
+        compose.waitFor(hasText(words(R.string.reminders_deleted)) and ON_THE_SHEET)
+        compose.onAllNodes(hasText(words(R.string.reminders_deleted))).assertCountEquals(1)
+        compose.tap(hasText(words(DesignR.string.shk_undo)) and ON_THE_SHEET)
+
+        compose.waitUntil(5_000) { storedReminders().map { it.title } == listOf("Pills") }
+        // What was typed stays.
+        compose.field(words(R.string.reminders_title)).assert(hasText("Vitamins"))
+        compose.tap(R.string.reminders_cancel)
+        compose.waitForText("Pills")
+    }
+
     /**
      * **Undo** pressed in the moment the next delete ends, before the
      * screen shows its snackbar: the reminder of the snackbar on screen
      * comes back, not the one just deleted, whose own Undo then shows.
-     * Beside the list, the form leaves the snackbar in reach.
      */
     @Test
-    @Config(qualifiers = TABLET)
     fun undoPressedAsTheNextDeleteEndsBringsBackItsOwnReminder() {
         seed {
             addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60))
@@ -521,6 +542,29 @@ class RemindersScreensTest {
         compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Dentist")
         assertEquals(setOf("Pills", "Dentist", "Call the bank"), storedReminders().map { it.title }.toSet())
+    }
+
+    /** Past has a form of its own: its snackbar moves to the sheet too, and back to the list once the sheet closes. */
+    @Test
+    fun theUndoOfPastMovesToAFormThatOpensAndBackToTheList() {
+        seed {
+            addSaved("Dentist", Schedule(Repeat.ONCE, TODAY.minusDays(3), 10 * 60))
+            addSaved("Call the bank", Schedule(Repeat.ONCE, TODAY, 8 * 60))
+        }
+        start()
+        compose.tap(R.string.reminders_past)
+        compose.tap("Dentist")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap("Call the bank")
+        compose.waitFor(hasText(words(R.string.reminders_deleted)) and ON_THE_SHEET)
+        compose.onAllNodes(hasText(words(R.string.reminders_deleted))).assertCountEquals(1)
+
+        compose.tap(R.string.reminders_cancel)
+        compose.waitFor(hasText(words(R.string.reminders_deleted)) and !ON_THE_SHEET)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitForText("Dentist")
+        assertEquals(setOf("Dentist", "Call the bank"), storedReminders().map { it.title }.toSet())
     }
 
     @Test
@@ -744,6 +788,10 @@ private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
 /** Monday, Wednesday and Friday, as "Gym" in the spec's examples. */
 private val MONDAY_WEDNESDAY_FRIDAY: Int = Weekdays.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+
+/** In the window of an open sheet: the one with the handle. */
+private val ON_THE_SHEET: SemanticsMatcher
+    get() = hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
 
 /** Long enough for the end of a write to reach a ViewModel, in milliseconds. */
 private const val A_MOMENT = 200L

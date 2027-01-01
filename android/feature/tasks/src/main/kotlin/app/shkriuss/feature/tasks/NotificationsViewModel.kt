@@ -118,11 +118,11 @@ class NotificationsViewModel(
     }
 
     /**
-     * The screens show, after the app lock. A tap that waits opens: the
-     * task's list, with its form open, or Today if it is deleted or there
-     * is none. A task whose list is gone shows in Inbox, so Inbox opens
-     * then. A read that fails opens Today. With no tap waiting, nothing
-     * happens.
+     * The screens show, after the app lock, and no dialog of a backup or a
+     * restore. A tap that waits opens: the task's list, with its form open,
+     * or Today if it is deleted or there is none. A task whose list is gone
+     * shows in Inbox, so Inbox opens then. A read that fails opens Today.
+     * With no tap waiting, nothing happens.
      */
     fun showing() {
         val id = waitingTap.getAndUpdate { null } ?: return

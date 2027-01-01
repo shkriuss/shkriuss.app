@@ -42,8 +42,8 @@ import app.shkriuss.feature.tasks.TappedTask
  * A tap on a notification opens Lists, on the task's list, with its form
  * open, or Today if that task is gone (spec, "The notification", point
  * 2). The task is looked up when this is first drawn, that is after the
- * app lock. The question for notifications is drawn here, over every
- * destination.
+ * app lock, and once no dialog of a backup or a restore shows. The
+ * question for notifications is drawn here, over every destination.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open list and forms are in the
@@ -56,8 +56,12 @@ fun TasksScreens(models: TasksModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(TasksDestination.TODAY) }
     var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val notifications by models.notifications.state.collectAsState()
-    // Drawn only after the app lock: a tapped task is looked up now, as it is after the unlock.
-    LaunchedEffect(Unit) { models.notifications.showing() }
+    // Drawn only after the app lock. A tapped task is looked up, and its form opens, only once no dialog of a backup or a
+    // restore shows: the form would lie over that dialog, and its Delete would change what the backup reads.
+    LaunchedEffect(models) {
+        models.backup.untilNoDialogShows()
+        models.notifications.showing()
+    }
     LaunchedEffect(notifications.tapped) {
         when (val tapped = notifications.tapped) {
             null -> return@LaunchedEffect

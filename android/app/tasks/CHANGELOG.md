@@ -26,8 +26,8 @@ specification is
   saved without your **Save**.
 - If you tapped a reminder while Tasks wrote a backup, the backup could
   stop half way, and nothing said so. An older backup that you saved
-  over was then lost. Now Tasks finishes the backup and shows how it
-  ended, and the same for a restore.
+  over was then lost. Now Tasks finishes the backup, shows how it ended,
+  and then opens the task. The same for a restore.
 - If Tasks is closed before a backup or a restore is done, for example
   because you swipe it away, it says so when you open it again.
 - If a title or a list name that you pasted started with an invisible
