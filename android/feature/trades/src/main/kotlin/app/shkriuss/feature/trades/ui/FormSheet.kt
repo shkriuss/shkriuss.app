@@ -18,6 +18,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -141,7 +142,13 @@ internal fun FormEnd(form: OpenForm<*, *>, model: FormViewModel<*, *>, notSaved:
     // A form that comes back, because the database refused its Save after its sheet had gone, starts at its top. The words
     // come into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.notSaved) { if (form.notSaved) place.bringIntoView() }
+    LaunchedEffect(form.notSaved) {
+        if (form.notSaved) {
+            // The sheet has the snackbars again in the next frame. Their room makes the form's window lower, so it must be there first.
+            repeat(2) { withFrameNanos {} }
+            place.bringIntoView()
+        }
+    }
     Column(Modifier.bringIntoViewRequester(place)) {
         if (form.notSaved) {
             Spacer(Modifier.height(ShkSpacing.Small))

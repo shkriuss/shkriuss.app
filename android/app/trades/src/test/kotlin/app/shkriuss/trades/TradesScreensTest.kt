@@ -552,6 +552,29 @@ class TradesScreensTest {
         assertShowsWhole(save)
     }
 
+    /** After the refusal the sheet makes room for the snackbar again. That room hides neither the words nor Save. */
+    @Test
+    fun whileUndoShowsAFormSaysInSightThatItsSaveWasRefused() {
+        seed { newAapl() }
+        start(ready = "AAPL")
+        compose.openTrade("AAPL")
+        askToDelete("AAPL")
+        compose.tap(R.string.trades_delete)
+        compose.waitForText(words(R.string.trades_trade_deleted))
+        compose.openNewTrade()
+        fillInABuy()
+        refuseWritesTo("trade")
+        scrollToSave()
+        compose.tap(R.string.trades_save)
+
+        compose.waitForText(words(R.string.trades_trade_not_saved))
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet)
+        compose.waitFor(undo)
+        assertShowsWhole(hasText(words(R.string.trades_trade_not_saved)))
+        assertIsUnder(undo, save)
+    }
+
     @Test
     fun aFormKeepsWhatIsTypedWhenThePhoneIsTurned() {
         seed { newTrade("BTC", buy("0.5", "61250.75")) }
