@@ -315,7 +315,10 @@ As in [Notes](../notes/spec.md#removing-a-file-and-the-wipe), with
 3. A photo removed in the form has no **Undo**: **Cancel** was the way
    back. It is wiped right after the Save, and its stream removed.
 4. At every start, before a backup and after a restore, Meals sweeps as
-   Notes does: it wipes every deleted record not wiped yet, but those of
+   Notes does: it repairs each meal that Meals 1.0.2 or older stored with
+   a name or a note outside its limits, such as with a space at its start
+   ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)),
+   but those of an open **Undo**; it wipes every deleted record not wiped yet, but those of
    an open **Undo**; deletes and wipes with its meal's time each photo
    of a deleted and wiped meal that is older than the meal; and removes
    every stream that no unwiped photo names, but those of the new
@@ -441,7 +444,9 @@ its content or exactly its wiped form. In a backup, each photo's
 photo without its meal; sync may bring one before its meal, as in
 Notes ([Sync](#sync), point 3). Meals never writes a value outside
 them. A restore refuses a record with any value outside them, and
-rolls back ([Backup contents](#backup-contents)).
+rolls back ([Backup contents](#backup-contents)). Only a name or a note
+that an older version stored with a space or a line break at an end is
+cleaned instead.
 
 ### Stopped between two writes
 
@@ -568,7 +573,9 @@ Wiped: `00 00000000 0000 00000000 0000 0000`, and
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at: another type name;
    a length other than its fields give; a name or note not in UTF-8;
-   any value outside the limits of [the tables](#data), with
+   any value outside the limits of [the tables](#data), but for a name or
+   a note that only has to be cleaned
+   ([Every stored value has limits](#every-stored-value-has-limits)), with
    [the wiped form](#the-wiped-form); a record ID that is not a version
    4 UUID; a record time outside its limits
    ([data.md](../../architecture/data.md#records-from-a-backup)); an ID

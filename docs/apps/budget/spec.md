@@ -542,7 +542,9 @@ join two columns. The form and the dialogs never write a value outside
 them. A restore refuses a record with any value outside them, and rolls
 back ([Backup contents](#backup-contents)). The one exception is a
 deleted record in exactly its [wiped form](#the-wiped-form). A record
-that is only partly wiped is refused.
+that is only partly wiped is refused. Only a name or a note that an
+older version stored with a space at an end, or an empty name, is
+cleaned instead ([Backup contents](#backup-contents), point 5).
 
 ### Stopped between two writes
 
@@ -658,13 +660,13 @@ settings with GEL:
    - a name or a note that is not UTF-8;
    - any value outside the limits of [the tables](#data), a name and a
      note too, except in a deleted record that is exactly in its
-     [wiped form](#the-wiped-form). These include a code that is not in
+     [wiped form](#the-wiped-form), and but for point 5. These include a code that is not in
      Budget's table, a day or a month after 2100, a limit with an amount
      and no currency or a currency and no amount, and a `categoryId`
      that is neither zero nor a version 4 UUID in an entry, or not a
      version 4 UUID in a limit;
-   - a record that is not deleted in the wiped form, a deleted one
-     that is partly wiped, or a deleted settings record;
+   - an entry or a limit that is not deleted in the wiped form, a
+     deleted record that is partly wiped, or a deleted settings record;
    - a record ID that is not a version 4 UUID, which `takeFromBackup`
      does not check;
    - a record time outside its limits
@@ -680,6 +682,17 @@ settings with GEL:
    closes.
 4. An entry with a 10-byte note takes 39 + 5 + 44 = 88 bytes in the
    body. 100,000 entries take about 8.8 MB.
+5. Budget 1.1.2 and older could store a name or a note that starts with
+   an invisible character in another form: with a space at its start, or
+   empty. A backup that holds one failed its check, and other phones skip
+   it in sync. So at every start, before a backup and after a restore,
+   the sweep cleans such a text as a typed one, and a name that is left
+   empty becomes "?". The record keeps its `updatedAt` and gets a new
+   change number, so sync sends it. A record of the **Undo** that is open
+   waits for the next sweep. A restore takes such a text from a backup,
+   without the spaces at its ends, and an empty name of a category that
+   is not deleted as "?"
+   ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 
 ## Sync
 

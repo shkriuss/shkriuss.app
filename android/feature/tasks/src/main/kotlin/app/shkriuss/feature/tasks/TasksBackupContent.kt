@@ -139,8 +139,8 @@ internal class TasksBackupChecks(dataVersion: Int) : BackupChecker {
         val ofItsType = seen[record.type] ?: throw UnreadableBackupException("a record of the type ${record.type}")
         if (!ofItsType.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
         return when (record.type) {
-            TaskListEntity.TABLE -> TasksBackupCodec.decodeList(record)
-            else -> TasksBackupCodec.decodeTask(record)
+            TaskListEntity.TABLE -> TasksBackupCodec.decodeList(record, cleansTexts = true)
+            else -> TasksBackupCodec.decodeTask(record, cleansTexts = true)
         }
     }
 
@@ -234,16 +234,20 @@ object TasksBackupCodec {
      * [UnreadableBackupException] for another type, an ID that is not a
      * version 4 UUID, another length, a name outside its limits, or a
      * `createdAt`, `updatedAt` or `deletedAt` that no record can hold.
+     *
+     * With [cleansTexts], a name comes back without the spaces that an
+     * older version may have stored at its ends (ADR 0061): a restore
+     * takes it so, and sync does not.
      */
-    fun decodeList(record: BackupRecord): TaskListEntity {
+    fun decodeList(record: BackupRecord, cleansTexts: Boolean = false): TaskListEntity {
         if (record.type != TaskListEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         checkId(record)
         val bytes = record.content
         if (bytes.size < LIST_FIXED_LENGTH) throw lengthProblem(TaskListEntity.TABLE, bytes.size)
         val nameLength = ByteBuffer.wrap(bytes).short.toInt() and SHORT_MASK
         if (bytes.size != LIST_FIXED_LENGTH + nameLength) throw lengthProblem(TaskListEntity.TABLE, bytes.size)
-        val name = utf8(bytes.copyOfRange(LIST_FIXED_LENGTH, bytes.size))
-        within(nameLength in 1..MOST_NAME_BYTES && name != null, TaskListEntity.TABLE, "name")
+        val name = utf8(bytes.copyOfRange(LIST_FIXED_LENGTH, bytes.size))?.let { if (cleansTexts) TextRules.NAME.ofBackup(it) else it }
+        within(nameLength <= MOST_NAME_BYTES && name != null, TaskListEntity.TABLE, "name")
         val row = TaskListEntity(record.fields, NO_CHANGE_NUMBER, name = checkNotNull(name))
         within(TaskRules.isStored(row), TaskListEntity.TABLE, "name")
         within(record.fields.timesAreWithinLimits, TaskListEntity.TABLE, "createdAt, updatedAt or deletedAt")
@@ -257,9 +261,10 @@ object TasksBackupCodec {
      * version 4 UUID, another length, a title or a value outside its
      * limits, the rules that join two values included
      * (`TaskRules.isStored`), or a `createdAt`, `updatedAt` or `deletedAt`
-     * that no record can hold.
+     * that no record can hold. [cleansTexts] is as in [decodeList], for
+     * the title.
      */
-    fun decodeTask(record: BackupRecord): TaskEntity {
+    fun decodeTask(record: BackupRecord, cleansTexts: Boolean = false): TaskEntity {
         if (record.type != TaskEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         checkId(record)
         val bytes = record.content
@@ -274,8 +279,8 @@ object TasksBackupCodec {
         val doneAt = content.long
         val titleLength = content.short.toInt() and SHORT_MASK
         if (bytes.size != TASK_FIXED_LENGTH + titleLength) throw lengthProblem(TaskEntity.TABLE, bytes.size)
-        val title = utf8(bytes.copyOfRange(TASK_FIXED_LENGTH, bytes.size))
-        within(titleLength in 1..MOST_TITLE_BYTES && title != null, TaskEntity.TABLE, "title")
+        val title = utf8(bytes.copyOfRange(TASK_FIXED_LENGTH, bytes.size))?.let { if (cleansTexts) TextRules.TITLE.ofBackup(it) else it }
+        within(titleLength <= MOST_TITLE_BYTES && title != null, TaskEntity.TABLE, "title")
         // -1 is "none". Any other negative number is outside the limits, and TaskRules refuses it.
         val row = TaskEntity(
             record.fields,

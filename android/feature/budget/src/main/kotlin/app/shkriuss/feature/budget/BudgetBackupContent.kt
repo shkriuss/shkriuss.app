@@ -189,7 +189,7 @@ internal class BudgetBackupChecks(dataVersion: Int) : BackupChecker {
         // Budget writes each record once. Of two with one ID in one type only one would stay, though the question counted both.
         val ofItsType = seen[record.type] ?: throw UnreadableBackupException("a record of the type ${record.type}")
         if (!ofItsType.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
-        return BudgetBackupCodec.decode(record)
+        return BudgetBackupCodec.decode(record, cleansTexts = true)
     }
 
     override fun record(record: BackupRecord) {
@@ -312,13 +312,19 @@ object BudgetBackupCodec {
      * name or a note that is not UTF-8, a value outside its limits
      * (`BudgetRules.mayBeTaken`, the wiped form included), or a
      * `createdAt`, `updatedAt` or `deletedAt` that no record can hold.
+     *
+     * With [cleansTexts], a name or a note comes back without the spaces that an
+     * older version may have stored at its ends (ADR 0061): a restore
+     * takes it so, and sync does not.
      */
-    fun decode(record: BackupRecord): Record<*> {
+    fun decode(record: BackupRecord, cleansTexts: Boolean = false): Record<*> {
         // takeFromBackup does not check the form of an ID, and an entry or a limit names its category by it.
         if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         val row = when (record.type) {
-            CategoryEntity.TABLE -> decodeCategory(record).also { within(BudgetRules.mayBeTaken(it), record.type, "kind or name") }
-            EntryEntity.TABLE -> decodeEntry(record).also {
+            CategoryEntity.TABLE -> decodeCategory(record).let { if (cleansTexts) BudgetRules.ofBackup(it) else it }.also {
+                within(BudgetRules.mayBeTaken(it), record.type, "kind or name")
+            }
+            EntryEntity.TABLE -> decodeEntry(record).let { if (cleansTexts) BudgetRules.ofBackup(it) else it }.also {
                 within(BudgetRules.mayBeTaken(it), record.type, "categoryId, kind, amount, currency, day or note")
             }
             MonthLimitEntity.TABLE -> decodeLimit(record).also {

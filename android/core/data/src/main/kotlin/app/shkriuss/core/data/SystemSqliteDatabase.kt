@@ -165,7 +165,7 @@ internal class SystemSqliteDatabase(private val database: SQLiteDatabase, privat
 
         override fun bindDouble(index: Int, value: Double) = program.bindDouble(index, value)
 
-        override fun bindString(index: Int, value: String) = program.bindString(index, value)
+        override fun bindString(index: Int, value: String) = program.bindString(index, boundText(value))
 
         override fun bindBlob(index: Int, value: ByteArray) = program.bindBlob(index, value)
 

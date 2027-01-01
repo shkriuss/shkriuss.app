@@ -98,9 +98,9 @@ class RemindersSyncContent(
         database.reminders().find(id)?.let { SyncRecord(RemindersBackupCodec.encode(it), changeNumber = it.changeNumber) }
 
     /**
-     * A record that came, read as a restore reads it: the same type, the
-     * same length and the same limits. Reminders has one data version, so
-     * a record of another one is not valid.
+     * A record that came, read as a restore reads it, but with no text
+     * cleaned: the same type, the same length and the same limits. Reminders
+     * has one data version, so a record of another one is not valid.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
         if (dataVersion != RemindersBackupContent.DATA_VERSION) return null

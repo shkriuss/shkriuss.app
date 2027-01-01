@@ -24,6 +24,15 @@ specification is
   the next task you added or opened. The time picker still showed the
   time you had typed before. Now it goes with its form. Nothing was
   saved without your **Save**.
+- If a title or a list name that you pasted started with an invisible
+  character and a space, every backup said "This backup cannot be used"
+  until you found it and typed it again. Tasks now keeps such a text as
+  you pasted it, mends the ones it stored before when it starts, and
+  restores the backups that hold one. One that was left empty and needs
+  a name is then called "?".
+- If another app cut an emoji in half, and you paste that text, Tasks
+  puts a "?" in the place of the half. Before, the character after it
+  could change.
 
 ## 1.1.1 (2026-12-30)
 

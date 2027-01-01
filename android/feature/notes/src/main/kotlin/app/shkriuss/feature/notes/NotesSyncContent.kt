@@ -89,11 +89,11 @@ class NotesSyncContent(
         database.notes().find(id)?.let(::syncRecordOf) ?: database.attachments().find(id)?.let(::syncRecordOf)
 
     /**
-     * A record that came, read as a restore reads it: the same types, the
-     * same lengths and the same limits, the wiped form included, and an ID
-     * that is a version 4 UUID, because a file's ID names its stream on the
-     * phone. Notes has one data version, so a record of another one is not
-     * valid.
+     * A record that came, read as a restore reads it, but with no text
+     * cleaned: the same types, the same lengths and the same limits, the
+     * wiped form included, and an ID that is a version 4 UUID, because a
+     * file's ID names its stream on the phone. Notes has one data version,
+     * so a record of another one is not valid.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
         if (dataVersion != NotesBackupContent.DATA_VERSION || !RecordIds.allows(entry.fields.id)) return null
