@@ -11,6 +11,9 @@ import java.io.FileNotFoundException
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.channels.FileChannel
+import java.nio.channels.SeekableByteChannel
+import java.nio.file.StandardOpenOption
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -155,6 +158,44 @@ class StreamReader(
         OpenFile(decrypting) { damaged.found(id, stream) }
     }
 
+    /**
+     * Opens the file [id] of [size] bytes to be read from any place, as a
+     * player and the reader of a PDF do ("Reading from the middle" in
+     * docs/architecture/large-files.md). Throws [BlobException] or
+     * [IOException] if it cannot be opened, as when its stream is cut or
+     * longer: the file is damaged from then on. Close it after use.
+     * [openChannel] opens its stream file. Tests pass one that fails.
+     */
+    suspend fun openAtAnyPlace(
+        id: String,
+        size: Long,
+        openChannel: (File) -> SeekableByteChannel = { FileChannel.open(it.toPath(), StandardOpenOption.READ) },
+    ): OpenPlaces {
+        var opened: OpenPlaces? = null
+        try {
+            return withContext(work) { openPlaces(id, size, openChannel).also { opened = it } }
+        } catch (cancelled: CancellationException) {
+            // The caller went while the file opened, and never gets it: nobody else can close it.
+            opened?.close()
+            throw cancelled
+        }
+    }
+
+    private suspend fun openPlaces(id: String, size: Long, openChannel: (File) -> SeekableByteChannel): OpenPlaces {
+        val key = keyOf(id) ?: throw FileNotFoundException("The file is deleted")
+        // Before the file is opened, as in [open].
+        val stream = damaged.streamOf(id)
+        val input = openChannel(records.store.stream(id))
+        val decrypting = try {
+            key.decryptingChannel(id, size, input)
+        } catch (failed: Exception) {
+            input.close()
+            if (failed is BlobException) damaged.found(id, stream)
+            throw failed
+        }
+        return OpenPlaces(decrypting) { damaged.found(id, stream) }
+    }
+
     /** Opens the stream of the file [id] as it is stored, encrypted. Throws an [IOException] if it cannot be opened. */
     internal fun openStored(id: String): InputStream = openStream(records.store.stream(id))
 
@@ -255,13 +296,18 @@ class StreamReader(
      * content, decrypted. One copy at a time. A copy that meets damage
      * or a failed write stops. The document stays: it is never deleted here,
      * and the result says whether it was kept as it was.
+     *
+     * [written] gets the bytes written so far, after each piece. An app with
+     * large files shows them, and lets the user stop the copy there: a
+     * `CancellationException` that [written] throws ends the copy and is
+     * thrown on. What was written stays in the document.
      */
-    suspend fun saveCopy(id: String, size: Long, target: CopyTarget): CopyResult {
+    suspend fun saveCopy(id: String, size: Long, target: CopyTarget, written: (bytes: Long) -> Unit = {}): CopyResult {
         if (!copying.tryLock()) return CopyResult.BUSY
         try {
             return withContext(work) {
                 val opened = Opened()
-                val outcome = copy(id, size, target, opened)
+                val outcome = copy(id, size, target, opened, written)
                 val asItWas = { target.keptAsItWas(opened.document) }
                 when (outcome) {
                     Outcome.SAVED -> CopyResult.SAVED
@@ -281,7 +327,7 @@ class StreamReader(
         var document = false
     }
 
-    private suspend fun copy(id: String, size: Long, target: CopyTarget, opened: Opened): Outcome {
+    private suspend fun copy(id: String, size: Long, target: CopyTarget, opened: Opened, show: (Long) -> Unit): Outcome {
         val source = try {
             open(id)
         } catch (refused: BlobException) {
@@ -292,7 +338,7 @@ class StreamReader(
             return Outcome.FAILED
         }
         try {
-            return writeCopy(source, size, target, opened)
+            return writeCopy(source, size, target, opened, show)
         } finally {
             try {
                 source.close()
@@ -303,7 +349,7 @@ class StreamReader(
     }
 
     /** Writes [file], of [size] bytes, into [target], and marks [opened] once the document is open. */
-    private fun writeCopy(file: OpenFile, size: Long, target: CopyTarget, opened: Opened): Outcome {
+    private fun writeCopy(file: OpenFile, size: Long, target: CopyTarget, opened: Opened, show: (Long) -> Unit): Outcome {
         val output = try {
             target.open()
         } catch (_: Exception) {
@@ -325,6 +371,7 @@ class StreamReader(
                 if (read < 0) break
                 output.write(buffer, 0, read)
                 written += read
+                show(written)
             }
             output.close()
             // A stream that decrypts to another length than its record says is not the file that was stored.

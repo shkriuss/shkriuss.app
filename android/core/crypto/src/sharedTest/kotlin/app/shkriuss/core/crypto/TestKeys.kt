@@ -10,6 +10,7 @@ import com.google.crypto.tink.util.SecretBytes
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.channels.SeekableByteChannel
 import java.nio.file.Files
 import java.security.MessageDigest
 
@@ -74,6 +75,10 @@ internal object TestKeys {
     /** Decrypts a whole file blob. Throws what the stream throws. */
     fun decryptFile(key: FileKey, fileId: String, blob: ByteArray): ByteArray =
         key.decryptingStream(fileId, ByteArrayInputStream(blob)).use { it.readBytes() }
+
+    /** Opens a whole file blob to be read from any place. [size] is the length of the file. */
+    fun channelOf(key: FileKey, fileId: String, size: Long, blob: ByteArray): SeekableByteChannel =
+        key.decryptingChannel(fileId, size, StoredBytes(blob.size.toLong()) { place, target -> target.put(blob, place.toInt(), target.remaining()) })
 
     /** What two prompts in a row say about a damaged file: the first refusal can be chance, and only asks to try again. */
     val DAMAGED_THE_SECOND_TIME: List<BlobAnswer?> = listOf(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, BlobAnswer.DAMAGED_OR_CHANGED)

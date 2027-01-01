@@ -19,4 +19,8 @@ object StreamLength {
         val segments = if (size <= FIRST) 1L else 1L + (size - FIRST + LATER - 1) / LATER
         return 45L + size + 16L * segments
     }
+
+    /** Where the segment ends that holds the byte at [position] of a file: the place of the first byte after it, if the file goes on. */
+    internal fun endOfSegment(position: Long): Long =
+        if (position < FIRST) FIRST else FIRST + ((position - FIRST) / LATER + 1) * LATER
 }
