@@ -7,6 +7,9 @@ Its specification is
 
 ## Unreleased
 
+- If you tapped **Save** or **Cancel** twice quickly in the form of a
+  meal, Meals could stop answering your taps until you turned the phone
+  or closed Meals. Nothing was lost. Now the form always closes.
 - If a name or a note that you pasted started with an invisible
   character and a space, every backup said "This backup cannot be used"
   until you found it and typed it again. Meals now keeps such a text as

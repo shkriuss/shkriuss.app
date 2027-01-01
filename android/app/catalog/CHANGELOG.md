@@ -5,6 +5,8 @@ development.
 
 ## Unreleased
 
+- **Bottom sheets**: the sheet that shows a snackbar makes room for it
+  under its rows, so it covers none of them.
 - **Month grids**, a new page: a month of days with today, a chosen day,
   dots, a "+" and lines, days that cannot be chosen, and one to try.
 - **Colours** shows the eight colours of the marks and their contrast.
@@ -37,8 +39,6 @@ development.
 - **Progress bars** shows the progress circle, a turning circle for
   work under way in a small place, as the square of a photo that Meals
   is making.
-- **Bottom sheets** has a sheet to try that shows a snackbar at its
-  bottom, over it, as Meals' meal form does.
 - **Lists** shows a list item with a progress bar under its text, as
   Budget's categories have.
 - **Top bars** shows a top bar whose title TalkBack says each time it

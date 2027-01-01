@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
  * Screenshots of the components that open in a window of their own, open,
  * in the four standard configurations: the dialog, the bottom sheet, the
  * menu, the date picker and the time picker, and the snackbar above its
- * floating action button. Each is opened from "Try it" on its Catalog
+ * floating action button and under the rows of a sheet. Each is opened from "Try it" on its Catalog
  * page, the way a user opens it. The image is the whole screen, with the
  * page dimmed behind the window, so it shows where the window sits and
  * that nothing in it is cut off at font scale 2.0.
@@ -55,6 +55,14 @@ class OpenComponentsScreenshotTest(private val config: ScreenshotConfig) {
         open(CatalogPage.BottomSheets)
         tapButton(R.string.sample_open_sheet)
         capture("BottomSheetOpen")
+    }
+
+    @Test
+    fun bottomSheetWithASnackbar() {
+        open(CatalogPage.BottomSheets)
+        tapButton(R.string.sample_open_sheet_snackbar)
+        showSnackbarWith(compose.onNode(hasText(text(R.string.sample_show_message)) and hasClickAction()))
+        capture("BottomSheetSnackbar")
     }
 
     @Test
@@ -85,14 +93,19 @@ class OpenComponentsScreenshotTest(private val config: ScreenshotConfig) {
         // the page it is whole in the window, at font scale 2.0 too.
         compose.onNode(hasScrollAction() and !hasAnyAncestor(hasScrollAction()))
             .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, Float.MAX_VALUE) }
-        // A snackbar goes away by itself. The clock stands still from the
-        // tap, and moves only far enough for it to appear. TalkBack's tap
-        // runs at once, with the clock still.
-        compose.mainClock.autoAdvance = false
-        compose.onNode(hasContentDescription(text(R.string.sample_new_note)))
-            .performSemanticsAction(SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(SNACKBAR_APPEARS_MILLIS)
+        showSnackbarWith(compose.onNode(hasContentDescription(text(R.string.sample_new_note))))
         capture("SnackbarShown")
+    }
+
+    /**
+     * Taps [button], which shows a snackbar. That goes away by itself. So
+     * the clock stands still from the tap, and moves only far enough for
+     * it to appear. TalkBack's tap runs at once, with the clock still.
+     */
+    private fun showSnackbarWith(button: SemanticsNodeInteraction) {
+        compose.mainClock.autoAdvance = false
+        button.performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(SNACKBAR_APPEARS_MILLIS)
     }
 
     private fun open(page: CatalogPage) {
