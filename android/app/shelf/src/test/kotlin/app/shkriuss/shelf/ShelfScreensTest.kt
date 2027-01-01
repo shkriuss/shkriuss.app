@@ -641,6 +641,53 @@ class ShelfScreensTest {
         assertShowsWhole(save)
     }
 
+    /** The snackbar is on the screen while the form is away, and comes back with it. The room that the sheet makes for it hides neither the words nor Save. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun whileUndoShowsAFormThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newChair() }
+        start(ready = "Folding chair")
+        compose.openItem("Folding chair, ")
+        compose.tap(R.string.shelf_delete)
+        compose.waitForText(words(R.string.shelf_item_deleted))
+        compose.openNewItem()
+        compose.type(R.string.shelf_name, "Drill")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+
+        assertTheWordsAndSaveAreAboveUndo()
+        // The same after Keep editing, at once too, when the sheet has not quite gone.
+        for (atOnce in listOf(false, true)) {
+            askAndKeepEditing(atOnce)
+            assertTheWordsAndSaveAreAboveUndo()
+        }
+    }
+
+    /** The form has the snackbar. Its words of a refused save, **Save** and **Undo** all show, in this order. */
+    private fun assertTheWordsAndSaveAreAboveUndo() {
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
+        compose.waitFor(undo)
+        assertIsUnder(save, hasText(words(R.string.shelf_item_not_saved)))
+        assertIsUnder(undo, save)
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.shelf_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.shelf_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
     /** The refusal comes before the screen has drawn once without the sheet: the sheet must open again, and not stay in its window unseen. */
     @Test
     fun aFormComesBackAlsoIfItsSaveIsRefusedInTheMomentOfTheSwipe() {

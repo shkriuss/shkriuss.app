@@ -924,7 +924,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 306 tests: the units, the
+- `feature/water` has 17 test classes with 307 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -1027,7 +1027,8 @@ second build must write the same mapping file, or the release stops. See
     shows in its hidden form, without buttons. Its app class has the app
     lock on.
   - `WaterScreensTest`: what the screens do and what TalkBack hears,
-    with the switch of sync, the pokes after each write and **Open Sync**.
+    with **Undo** under an open sheet, the switch of sync, the pokes
+    after each write and **Open Sync**.
   - `WaterBackupScreensTest`: the rows of Backup and Security, also
     while the recovery key cannot be read, and what each opens, the
     first-need dialog and "go on after", a backup and a
@@ -1233,8 +1234,8 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet. A tick is a real touch on the tick box, or
     TalkBack's action on the row. It also checks that the keyboard is
     asked not to learn a title or a list's name, in the windows of the
-    sheet and the dialog. It also checks the switch of sync, the pokes
-    after each write and **Open Sync**.
+    sheet and the dialog. It also checks **Undo** under an open form, the
+    switch of sync, the pokes after each write and **Open Sync**.
   - `TasksNotificationsTest` and
     `TasksNotificationsWithTheAppLockTest`: the reminders from end to
     end through Robolectric's `AlarmManager` and the receivers of the
@@ -1915,7 +1916,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 356 tests: the schema,
+- `feature/meals` has 16 test classes with 357 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -2063,7 +2064,8 @@ second build must write the same mapping file, or the release stops. See
     before a changed form closes and none for an unchanged one, a time
     that has not come yet, a refused Save that scrolls to the wrong name
     or time, on a phone held sideways and under a long note, there too a
-    Save that the database refuses after its form was swiped away, a meal
+    Save that the database refuses after its form was swiped away, an
+    Undo that shows under the buttons of a form that opens, a meal
     saved with a clock far off, the date picker that takes the new day,
     also while it is open and after a stop, the time picker that comes
     back after a stop with its form, History with a day open in
@@ -2318,7 +2320,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 17 test classes with 334 tests: the schema,
+- `feature/shelf` has 17 test classes with 335 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every

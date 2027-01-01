@@ -360,6 +360,21 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("FormNotSaved", config, FORM)
     }
 
+    /** The form of a task that opens right after another was ticked: "Task done" with Undo in the sheet, under the buttons. */
+    @Test
+    fun theFormWithTheSnackbarAfterATick() {
+        seedTasks()
+        start(ready = "Pills")
+        compose.tick("Call the bank", R.string.tasks_mark_done)
+        compose.waitForText(words(R.string.tasks_task_done))
+        compose.waitForGone(rowMatcher("Call the bank"))
+        compose.tap(rowMatcher("Pills"))
+        compose.waitForText(words(R.string.tasks_edit_task))
+        // The snackbar moves with the form, in one step.
+        compose.waitForText(words(R.string.tasks_task_done))
+        captureWindows("FormSnackbar")
+    }
+
     /**
      * "Call the bank", due today, with **Remind me** turned on and saved
      * after sync removed its due date: the form shows no due date, and the

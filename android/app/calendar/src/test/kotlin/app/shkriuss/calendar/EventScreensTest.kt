@@ -491,14 +491,66 @@ class EventScreensTest {
         testApp.test.databaseWork.close()
         scrollToSave()
         compose.tap(R.string.calendar_save)
-        val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
-        compose.onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
+        swipeTheFormAway()
         compose.waitForGone(titleField)
         testApp.test.databaseWork.open()
 
         compose.waitForText(words(R.string.calendar_event_not_saved))
         assertShowsWhole(hasText(words(R.string.calendar_event_not_saved)))
         assertShowsWhole(save)
+    }
+
+    /** After the refusal, and after **Keep editing**, the sheet makes room for the snackbar again. That room hides neither the words nor Save. */
+    @Test
+    fun whileUndoShowsAFormSaysInSightThatItsSaveWasRefused() {
+        seed { newEvent("Dentist", allDay(TODAY)) }
+        openSheet("Dentist")
+        compose.tap(R.string.calendar_delete)
+        compose.waitForText(words(R.string.calendar_event_deleted))
+        addEvent()
+        compose.onNode(titleField).performTextInput("Lunch")
+        refuseWritesTo("event")
+        scrollToSave()
+        compose.tap(R.string.calendar_save)
+
+        compose.waitForText(words(R.string.calendar_event_not_saved))
+        assertTheWordsAndSaveAreAboveUndo()
+        // The same after Keep editing, at once too, when the sheet has not quite gone.
+        for (atOnce in listOf(false, true)) {
+            askAndKeepEditing(atOnce)
+            assertTheWordsAndSaveAreAboveUndo()
+        }
+    }
+
+    /** The form has the snackbar. Its words of a refused save, **Save** and **Undo** all show, in this order. */
+    private fun assertTheWordsAndSaveAreAboveUndo() {
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
+        compose.waitFor(undo)
+        assertIsUnder(save, hasText(words(R.string.calendar_event_not_saved)))
+        assertIsUnder(undo, save)
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.calendar_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        swipeTheFormAway()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.calendar_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
+    /** What a swipe down on the sheet does, as TalkBack does it. */
+    private fun swipeTheFormAway() {
+        compose.onNode(hasContentDescription(words(DesignR.string.shk_drag_handle))).performSemanticsAction(SemanticsActions.Dismiss)
     }
 
     /** **Save** of the open form. */

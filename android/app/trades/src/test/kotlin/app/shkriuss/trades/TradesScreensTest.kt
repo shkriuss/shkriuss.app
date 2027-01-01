@@ -552,7 +552,7 @@ class TradesScreensTest {
         assertShowsWhole(save)
     }
 
-    /** After the refusal the sheet makes room for the snackbar again. That room hides neither the words nor Save. */
+    /** After the refusal, and after **Keep editing**, the sheet makes room for the snackbar again. That room hides neither the words nor Save. */
     @Test
     fun whileUndoShowsAFormSaysInSightThatItsSaveWasRefused() {
         seed { newAapl() }
@@ -568,11 +568,38 @@ class TradesScreensTest {
         compose.tap(R.string.trades_save)
 
         compose.waitForText(words(R.string.trades_trade_not_saved))
-        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
-        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet)
+        assertTheWordsAndSaveAreAboveUndo()
+        // The same after Keep editing, at once too, when the sheet has not quite gone.
+        for (atOnce in listOf(false, true)) {
+            askAndKeepEditing(atOnce)
+            assertTheWordsAndSaveAreAboveUndo()
+        }
+    }
+
+    /** The form has the snackbar. Its words of a refused save, **Save** and **Undo** all show, in this order. */
+    private fun assertTheWordsAndSaveAreAboveUndo() {
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
         compose.waitFor(undo)
-        assertShowsWhole(hasText(words(R.string.trades_trade_not_saved)))
+        assertIsUnder(save, hasText(words(R.string.trades_trade_not_saved)))
         assertIsUnder(undo, save)
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.trades_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.trades_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
     }
 
     @Test
