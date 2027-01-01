@@ -3,13 +3,17 @@ package app.shkriuss.drive
 import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.photos.files.FilesPicked
+import app.shkriuss.core.security.LOCK_SCREEN_TEST_TAG
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.findDamaged
@@ -17,6 +21,7 @@ import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.drive.FIRST_LEVEL
@@ -33,6 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowBiometricPrompt
 
 /**
  * With the app lock on and Drive locked, every activity of its merged
@@ -127,6 +133,33 @@ class EveryScreenIsBehindTheAppLockTest {
     fun renameGoesWhenTheAppLocks() = withAFewThings {
         compose.actionOfRow("Garden.jpg, ", R.string.drive_rename)
         compose.waitFor(NAME)
+    }
+
+    /** What the dialog's own window knows is gone then, such as where the cursor was. */
+    @Test
+    @Config(application = AppLockOnDriveApp::class)
+    fun aNameThatWasTypedGoesOnAfterTheUnlock() {
+        aFewThings()
+        ActivityScenario.launch(DriveActivity::class.java).use {
+            compose.waitForText("Trips", substring = true)
+            compose.actionOfRow("Garden.jpg, ", R.string.drive_rename)
+            compose.waitFor(NAME)
+            lockAndUnlockOver(hasText("Garden.jpg"))
+            compose.onNode(NAME).performTextInput("Harvest")
+            compose.waitFor(NAME and hasText("Harvest.jpg"))
+            lockAndUnlockOver(hasText("Harvest.jpg"))
+            compose.onNode(NAME).performTextInput("X")
+            compose.waitFor(NAME and hasText("Harvest.jpgX"))
+        }
+    }
+
+    /** Locks the app over the field **Name**, and waits until it shows [text] again. */
+    private fun lockAndUnlockOver(text: SemanticsMatcher) {
+        lockTheApp()
+        AppLockCheck.checkLockedNow(compose, DriveActivity::class.java.name)
+        unlock()
+        compose.waitFor(NAME and text)
+        compose.waitForIdle()
     }
 
     @Test
@@ -230,6 +263,8 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    private val app get() = ApplicationProvider.getApplicationContext<AppLockOnDriveApp>()
+
     /** The screen of the test that runs now, for the answer of a picker. */
     private var shown: ActivityScenario<DriveActivity>? = null
 
@@ -265,13 +300,24 @@ class EveryScreenIsBehindTheAppLockTest {
             compose.waitForIdle()
             if (inAWindowOfItsOwn) assertTrue("A sheet, a dialog or a menu opened in a window of its own", windows() > windowsBefore)
 
-            val app = ApplicationProvider.getApplicationContext<AppLockOnDriveApp>()
-            shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
-            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
-            shadowOf(Looper.getMainLooper()).idle()
-
+            lockTheApp()
             AppLockCheck.checkLockedNow(compose, DriveActivity::class.java.name)
         }
+    }
+
+    /** The screen turns off, so the app locks. */
+    private fun lockTheApp() {
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** The user turns the screen on, and answers the system prompt of the lock screen. */
+    private fun unlock() {
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+        compose.waitUntil(WAIT_MILLIS) { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        compose.runOnIdle { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
+        compose.waitForGone(hasTestTag(LOCK_SCREEN_TEST_TAG))
     }
 
     private fun windows(): Int = compose.onAllNodes(isRoot()).fetchSemanticsNodes().size

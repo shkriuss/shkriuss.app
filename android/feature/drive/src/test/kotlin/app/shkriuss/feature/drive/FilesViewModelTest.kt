@@ -2,6 +2,7 @@ package app.shkriuss.feature.drive
 
 import androidx.lifecycle.SavedStateHandle
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -118,6 +119,33 @@ class FilesViewModelTest {
         models.toTrash(year)
         assertEquals("The nearest one that still shows", trips, files.state.await { it.loading == Loading.DONE && it.folder == it.open && it.open != may }.open)
         assertTrue(files.shows().hasNothing)
+    }
+
+    /** A search finds the folders above too, so the open one can go with a row. */
+    @Test
+    fun ifTheOpenFolderGoesAwayUnderASearchTheOneAboveOpensToo() {
+        val trips = drive.folder("Trips")
+        val year = drive.folder("2026", trips)
+        val may = drive.folder("May", year)
+        drive.file("May.pdf")
+        val pauses = AtomicInteger()
+        val files = models.files { pauses.incrementAndGet() }
+        files.open(trips)
+        files.shows("2026")
+        files.open(year)
+        files.shows("May")
+        files.open(may)
+        files.state.await { it.folder == may && it.hasNothing }
+        files.search("may")
+        assertEquals("The open folder stays open under its search", may, files.shows("May", "May.pdf").open)
+        models.toTrash(year)
+        val found = files.state.await { it.folder == trips && it.open == trips }
+        assertEquals("The nearest one that still shows", listOf("Trips"), found.path.map { it.name })
+        assertEquals("may", files.shows("May.pdf").typed)
+        assertEquals("It does not wait as after a key", 1, pauses.get())
+        models.toTrash(trips)
+        assertEquals("may", files.state.await { it.folder == FIRST_LEVEL && it.open == FIRST_LEVEL }.typed)
+        assertTrue(files.shows("May.pdf").path.isEmpty())
     }
 
     /** A folder that Android kept can be gone at the next start. */

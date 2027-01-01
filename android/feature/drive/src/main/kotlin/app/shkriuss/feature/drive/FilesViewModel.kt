@@ -150,10 +150,17 @@ class FilesViewModel(
     /** The rows, and the path of the open folder. */
     private class FilesRows(val path: List<FolderHead>, val rows: List<DriveItem>)
 
+    /** The last search whose pause is over. */
+    private var waited = Search("")
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun follow() = screen.map { Wanted(it.open, Search(it.typed)) }.distinctUntilChanged()
-        // A cleared field shows the folder at once.
-        .mapLatest { wanted -> wanted.also { if (!it.search.isEmpty) wait(PAUSE_MILLIS) } }
+        // A cleared field shows the folder at once, and the same search goes on at once in another folder.
+        .mapLatest { wanted ->
+            if (!wanted.search.isEmpty && wanted.search != waited) wait(PAUSE_MILLIS)
+            waited = wanted.search
+            wanted
+        }
         // What was typed and taken back within the pause reads nothing again.
         .distinctUntilChanged()
         .flatMapLatest { wanted -> combine(phone.order, language.current, ::DriveLists).flatMapLatest { lists -> read(wanted, lists) } }
@@ -162,8 +169,12 @@ class FilesViewModel(
     private fun read(wanted: Wanted, lists: DriveLists): Flow<ReadFiles> = if (wanted.search.isEmpty) {
         repository.folder(wanted.folder).map { read -> ReadFiles(wanted, read.map { open -> open?.let { FilesRows(it.path, lists.rowsOf(it)) } }) }
     } else {
-        repository.everyItem().map { read -> ReadFiles(wanted, read.map { all -> FilesRows(all.folders.pathOf(wanted.folder), lists.rowsOf(all, wanted.search)) }) }
+        repository.everyItem().map { read -> ReadFiles(wanted, read.map { all -> found(all, wanted, lists) }) }
     }
+
+    /** What a search found. The folder that is open under it can go away too. */
+    private fun found(all: EveryItem, wanted: Wanted, lists: DriveLists): FilesRows? =
+        if (all.folders.isShown(wanted.folder)) FilesRows(all.folders.pathOf(wanted.folder), lists.rowsOf(all, wanted.search)) else null
 
     private fun show(files: ReadFiles) = screen.update { before ->
         val folder = files.wanted.folder

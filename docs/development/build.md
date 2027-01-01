@@ -2619,7 +2619,7 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has 17 test classes with 189 tests: the schema,
+- `feature/drive` has 17 test classes with 190 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the numbers
@@ -2651,7 +2651,8 @@ second build must write the same mapping file, or the release stops. See
     screen while the app is locked. It also locks the app over an open
     folder and an open file, every menu, dialog and sheet, the line of
     adding, the trash, the progress dialog of **Save a copy**, held open by
-    the test, and the questions about a damaged file.
+    the test, and the questions about a damaged file. A name that was typed
+    goes on after the unlock.
   - `DamagedFileTest`, as in Notes, with the stream of a file.
   - `DriveActivityTest`: the Undo of the snackbar ends when Drive leaves
     the screen, but a turn of the phone keeps it; the file keys may be

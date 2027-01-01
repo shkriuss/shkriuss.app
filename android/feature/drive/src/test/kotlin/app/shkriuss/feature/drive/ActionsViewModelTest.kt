@@ -51,6 +51,7 @@ class ActionsViewModelTest {
         val id = drive.file("ticket.pdf")
         names.openRename(item(id))
         names.onNameChange("flight.pdf")
+        assertNull("The next key would replace what was typed", names.state.value?.selectedAtStart)
         names.save()
         names.state.await { it == null }
         assertEquals(listOf("flight.pdf"), drive.names())
