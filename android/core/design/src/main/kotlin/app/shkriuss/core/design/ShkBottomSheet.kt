@@ -21,19 +21,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -128,42 +129,34 @@ fun ShkBottomSheet(
     // and leaves at once when it is no longer. So it stays composed after
     // [visible] turns false, until it has slid down.
     var inWindow by remember { mutableStateOf(visible) }
-    // True from the start of a slide down until the sheet has left its
-    // window. If [visible] is true again before then, the sheet slides
-    // back up here, also from all the way down: Material 3 does that only
-    // in a new window, and in this one the sheet would stay unseen while
-    // the window takes every tap.
-    var leaving by remember { mutableStateOf(false) }
-    // How often a swipe, a tap above the sheet, Back or TalkBack closed
-    // it. [visible] can be true again before it was ever seen as false.
-    var dismissals by remember { mutableIntStateOf(0) }
-    // Material 3 keeps the first function it gets for a swipe that starts
-    // on the content, so that one calls the newest [onDismissRequest].
-    val askToClose by rememberUpdatedState(onDismissRequest)
-    val onDismissed = {
-        leaving = true
-        dismissals++
-        askToClose()
-    }
-    LaunchedEffect(visible, dismissals) {
+    // True from the start of a slide down until it ends. If [visible]
+    // turns true again before then, the slide is cut short and the sheet
+    // slides back up.
+    var sliding by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
         if (visible) {
             inWindow = true
-            if (leaving) {
-                leaving = false
+            if (sliding) {
+                sliding = false
                 state.show()
             }
         } else if (inWindow) {
-            leaving = true
+            sliding = true
             state.hideAllTheWay()
+            sliding = false
             inWindow = false
         }
     }
-    if (!visible && !inWindow) {
-        SideEffect { leaving = false }
-        return
+    // Apart from the effect above, which ends when a finger stops its slide.
+    LaunchedEffect(visible) {
+        if (visible) state.keepInSight()
     }
+    // Material 3 keeps the first function it gets for a swipe that starts
+    // on the content, so that one calls the newest [onDismissRequest].
+    val askToClose by rememberUpdatedState(onDismissRequest)
+    if (!visible && !inWindow) return
     ModalBottomSheet(
-        onDismissRequest = onDismissed,
+        onDismissRequest = { askToClose() },
         modifier = modifier,
         sheetState = state,
         shape = SheetShape,
@@ -181,7 +174,7 @@ fun ShkBottomSheet(
             title = title,
             inWindow = true,
             onHandleDismiss = {
-                scope.launch { state.hide() }.invokeOnCompletion { onDismissed() }
+                scope.launch { state.hide() }.invokeOnCompletion { askToClose() }
             },
             snackbarHostState = snackbarHostState,
             roomForSnackbar = roomForSnackbar,
@@ -206,6 +199,32 @@ private suspend fun SheetState.hideAllTheWay() {
             currentCoroutineContext().ensureActive()
             // While a finger holds the sheet, every try fails at once. So there is one for each frame.
             withFrameNanos {}
+        }
+    }
+}
+
+/**
+ * Slides the sheet up again when it has stopped and is not open, for as
+ * long as its screen shows it. Otherwise it would stay unseen, and its
+ * window would take every tap. Material 3 itself slides a sheet up only
+ * once in each window. And it gets a sheet wrong whose content or window
+ * changes its height in the very frame in which a slide ends: it takes an
+ * open sheet for a closed one, which it then puts below the window, or
+ * does not say that a swipe has closed it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private suspend fun SheetState.keepInSight() {
+    while (true) {
+        snapshotFlow { isAnimationRunning || (hasExpandedState && !isVisible) }.first { it }
+        snapshotFlow { isAnimationRunning }.first { !it }
+        // A frame later, a sheet that a gesture closed is no longer shown, and one that opens has begun to slide.
+        withFrameNanos {}
+        if (isAnimationRunning || (isVisible && targetValue != SheetValue.Hidden)) continue
+        try {
+            show()
+        } catch (_: CancellationException) {
+            // Ends here if the sheet is closed. Otherwise a finger or another slide took over, and is waited for.
+            currentCoroutineContext().ensureActive()
         }
     }
 }
