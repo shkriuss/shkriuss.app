@@ -910,9 +910,16 @@ samples are on the Catalog's page Grids of squares.
    24 dp wide, so that they can be seen on a white picture and on a black
    one. They have no text beside them, so they keep their size.
 5. A heading keeps the room for its check, so nothing moves when choosing
-   starts or ends.
+   starts or ends, at any text size.
 6. A square with words under it has the round corners of a `Field`. One
    without has none, so that many of them stand close together.
+7. Give each square a `key`, such as the photo's `id`. Without one, a
+   finger that is down while a photo comes in or goes opens or chooses
+   another photo than the one it touched.
+8. With a keyboard, the square that has the focus has a ring in the text's
+   colour, 3 dp wide, with a rim of 2 dp in the background's colour inside
+   it. On a dark or a light picture Material 3's light layer alone can
+   hardly be seen.
 
 ### Optional part for the user's own text
 
@@ -1530,7 +1537,7 @@ starts where it did.
 5. All days are equally tall. The names of the weekdays are short, and one
    letter where the short ones don't fit, as in French at 2.0 in 336 dp.
 
-`ShkSquareGridTest` checks the grid of squares at font scale 1.0 and 2.0:
+`ShkSquareGridTest` checks the grid of squares at font scale 0.85, 1.0 and 2.0:
 
 1. In windows from 320 to 800 dp, a row holds as many squares of 112 dp as
    fit. They are as tall as wide, 2 dp apart, and fill the width, 8 dp past
@@ -1542,9 +1549,10 @@ starts where it did.
    squares are being chosen it says "chosen" or "not chosen".
 4. A tap and a long press each do their own. The long press that starts the
    choosing is no tap as well. After it, a tap chooses.
-5. The ring, the check and the frame are drawn on a black and on a white
-   picture, the sign on its disc, and the icon only without a picture. The
-   words under a square wrap and are not cut.
+5. The ring, the check, the frame and the ring of the focus are drawn on a
+   black and on a white picture, the sign on its disc, and the icon only
+   without a picture. A wide picture fills its square. The words under a
+   square wrap and are not cut.
 6. The check of a heading is there only while squares are being chosen. It
    is at least 48 by 48 dp, over no square, and nothing moves when it
    comes.
@@ -2057,8 +2065,9 @@ while the snackbar shows, so it does not go away before the capture.
   may refine.
 - A shared icon set for the apps. Each icon is drawn for the suite until
   then.
-- Focus uses Material 3's light state layer. There is no separate focus
-  ring for keyboards.
+- Focus uses Material 3's light state layer. Only a square of a grid has a
+  separate focus ring for keyboards
+  ([Parts for Photos' screens](#parts-for-photos-screens)).
 - When to look again at the suite's own adaptive layouts, for example for
   foldable devices: see [ADR 0024](../adr/0024-own-adaptive-layouts.md).
   Water, the first app, does not use Navigation 3

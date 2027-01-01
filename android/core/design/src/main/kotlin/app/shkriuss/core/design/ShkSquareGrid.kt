@@ -1,15 +1,19 @@
 package app.shkriuss.core.design
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +32,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +58,11 @@ import androidx.compose.ui.unit.dp
  * Photos. Each is a [ShkSquare], added with `items`. A row holds as many
  * squares of at least [minSquareSize] as fit, [spacing] apart, and they
  * share the width that is left. Only the rows that show are composed, so
- * the grid may hold a hundred thousand of them: give each a `key`.
+ * the grid may hold a hundred thousand of them.
+ *
+ * Give each square a `key`, such as the photo's `id`. Without one, a finger
+ * that is down while a photo comes in or goes opens or chooses another
+ * photo than the one it touched.
  *
  * What is as wide as the grid is added with [shkGridRow]: a
  * [ShkSquareGridHeading] above the squares of a day, or a line of text
@@ -112,9 +122,9 @@ fun ShkSquareGridHeading(
 ) {
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         ShkSectionHeader(text, Modifier.weight(1f))
-        // The room of the check stays without it, so the text wraps the same.
+        // The room of the check stays without it, so the text wraps the same and the heading is as tall.
         Box(Modifier.width(ShkSpacing.MinTouchTarget - RowReach).fillMaxHeight()) {
-            if (allChosen != null) CheckOfGroup(allChosen, allDescription, onChooseAll)
+            if (allChosen != null) CheckOfGroup(allChosen, allDescription, onChooseAll) else Spacer(Modifier.aroundMark().height(SquareMarkSize))
         }
     }
 }
@@ -138,12 +148,16 @@ private fun BoxScope.CheckOfGroup(allChosen: Boolean, description: String, onCho
                 contentDescription = description
                 stateDescription = state
             }
-            .padding(top = ShkSpacing.ExtraLarge, bottom = ShkSpacing.Small, end = RowReach),
+            .aroundMark()
+            .padding(end = RowReach),
         contentAlignment = Alignment.CenterEnd,
     ) {
         ChoiceMark(allChosen)
     }
 }
+
+/** The space above and below the mark of a heading, as a [ShkSectionHeader] has it around its text. */
+private fun Modifier.aroundMark(): Modifier = padding(top = ShkSpacing.ExtraLarge, bottom = ShkSpacing.Small)
 
 /**
  * One square of a [ShkSquareGrid]: a picture, such as the thumbnail of a
@@ -173,6 +187,9 @@ private fun BoxScope.CheckOfGroup(allChosen: Boolean, description: String, onCho
  * 24 December 2026, 14:05". It offers "Choose" and then [actions], such as
  * those of a menu. While squares are being chosen it reads "chosen" or
  * "not chosen" too, and offers no action but the tap.
+ *
+ * With a keyboard, a ring shows which square has the focus: on a dark or a
+ * light picture Material 3's light layer alone can hardly be seen.
  */
 @Composable
 fun ShkSquare(
@@ -189,14 +206,17 @@ fun ShkSquare(
     actions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val shape = if (title != null || line != null) ShkShapes.Field else RectangleShape
+    val presses = remember { MutableInteractionSource() }
+    val isFocused by presses.collectIsFocusedAsState()
     Column(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .squareAction(spoken, onClick, onChoose, chosen, actions),
+            .squareAction(spoken, onClick, onChoose, chosen, actions, presses),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Picture(image, icon, if (chosen == true) Modifier.chosenFrame(shape) else Modifier.clip(shape))
+            if (isFocused) Box(Modifier.matchParentSize().focusRing(shape))
             if (sign != null) CornerSign(sign, Modifier.align(Alignment.BottomEnd).padding(ShkSpacing.ExtraSmall))
             if (chosen != null) ChoiceMark(chosen, Modifier.align(Alignment.TopStart).padding(ShkSpacing.ExtraSmall))
         }
@@ -212,13 +232,14 @@ private fun Modifier.squareAction(
     onChoose: (() -> Unit)?,
     chosen: Boolean?,
     actions: List<CustomAccessibilityAction>,
+    presses: MutableInteractionSource,
 ): Modifier {
     val choose = stringResource(R.string.shk_choose)
     val leaveOut = stringResource(R.string.shk_leave_out)
     val state = stringResource(if (chosen == true) R.string.shk_chosen else R.string.shk_not_chosen)
     if (chosen != null && onChoose != null) {
         return this
-            .combinedClickable(role = Role.Button, onClickLabel = if (chosen) leaveOut else choose, onClick = onChoose)
+            .combinedClickable(presses, LocalIndication.current, role = Role.Button, onClickLabel = if (chosen) leaveOut else choose, onClick = onChoose)
             .semantics {
                 contentDescription = spoken
                 stateDescription = state
@@ -228,6 +249,8 @@ private fun Modifier.squareAction(
     val offered = listOfNotNull(chooseAction) + actions
     return this
         .combinedClickable(
+            interactionSource = presses,
+            indication = LocalIndication.current,
             role = Role.Button,
             onLongClickLabel = choose.takeIf { onChoose != null },
             onLongClick = onChoose,
@@ -257,6 +280,13 @@ private fun BoxScope.Picture(image: Painter?, icon: Painter?, modifier: Modifier
 @Composable
 private fun Modifier.chosenFrame(shape: Shape): Modifier =
     border(ChosenFrameWidth, ShkTheme.colors.accent, shape).padding(ShkSpacing.Small).clip(ShkShapes.Field)
+
+/** The ring of a square that has the focus of a keyboard: a line in the text's colour along its edge, with a rim inside it against the picture. */
+@Composable
+private fun Modifier.focusRing(shape: Shape): Modifier {
+    val colors = ShkTheme.colors
+    return border(FocusRingWidth, colors.text, shape).border(FocusRingWidth + MarkRim, colors.background, shape)
+}
 
 /** The words under a [ShkSquare]. TalkBack reads the words of the square in their place. */
 @Composable
@@ -319,11 +349,14 @@ private val SquareSignSize = 16.dp
 /** The size of the icon in place of a picture. */
 private val SquareIconSize = 32.dp
 
-/** The width of the ring of a mark, and of the rim around it. */
+/** The width of the ring of a mark, of the rim around it, and of the one inside the ring of the focus. */
 private val MarkRim = 2.dp
 
 /** The width of the line around a chosen square. */
 private val ChosenFrameWidth = 3.dp
+
+/** The width of the line around a square that has the focus. */
+private val FocusRingWidth = 3.dp
 
 /** What the rows of a grid have in common, so that it uses their layout again only for each other. */
 private object GridRow

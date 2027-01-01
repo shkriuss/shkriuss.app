@@ -13,11 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -33,6 +40,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +61,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Checks [ShkSquareGrid], [ShkSquare] and [ShkSquareGridHeading]
  * (docs/apps/photos/spec.md, "Photos, the timeline", "Albums" and
- * "TalkBack"), at font scale 1.0 and 2.0:
+ * "TalkBack"), at font scale 0.85, the smallest of Android's settings, 1.0
+ * and 2.0:
  *
  * - as many squares as fit are in a row, as wide as they are tall, 2dp
  *   apart, and the headings start where other text does,
@@ -62,8 +71,9 @@ import org.robolectric.annotation.GraphicsMode
  *   "Choose" and the app's actions, and the words under it not at all,
  * - a tap and a long press each do their own, and while squares are being
  *   chosen a tap chooses,
- * - the mark, the frame, the sign and the icon are drawn where they belong,
- *   also on a black and on a white picture,
+ * - a picture fills its square and is cut to it,
+ * - the mark, the frame, the sign, the icon and the ring of the focus are
+ *   drawn where they belong, also on a black and on a white picture,
  * - a heading has a check only while squares are being chosen, and nothing
  *   moves when it comes,
  * - from right to left, all of it is mirrored.
@@ -220,6 +230,61 @@ class ShkSquareGridTest(private val fontScale: Float) {
             val middle = all.width / 2
             assertTrue("The picture is inside the frame", all[middle, dp(9f).toInt()].isAbout(it))
             assertTrue("There is a gap after the frame", all[middle, dp(5f).toInt()].isAbout(LightShkColors.background))
+        }
+    }
+
+    /** A photo that is twice as wide as tall loses its two sides, and leaves nothing of the square empty. */
+    @Test
+    fun aWidePictureFillsTheSquareAndIsCutToIt() {
+        val wide = object : Painter() {
+            override val intrinsicSize = Size(200f, 100f)
+
+            override fun DrawScope.onDraw() {
+                drawRect(SIGN)
+                drawRect(PICTURE, topLeft = Offset(size.width / 4, 0f), size = Size(size.width / 2, size.height))
+            }
+        }
+        compose.setContent { ShkTheme(darkTheme = false) { Square(wide) } }
+
+        val all = drawn()
+        val edge = dp(2f).toInt()
+        listOf(edge to edge, all.width - 1 - edge to edge, edge to all.height - 1 - edge, all.width / 2 to all.height / 2).forEach { (x, y) ->
+            assertTrue("$x, $y", all[x, y].isAbout(PICTURE))
+        }
+    }
+
+    /**
+     * Android draws its light layer over the ring too, so the test asks for
+     * the contrast that a ring needs, 3 to 1, and not for its exact colours.
+     */
+    @Test
+    fun withAKeyboardARingShowsTheFocusOnEveryPicture() {
+        var picture by mutableStateOf(Color.Black)
+        var dark by mutableStateOf(false)
+        lateinit var input: InputModeManager
+        compose.setContent {
+            input = LocalInputModeManager.current
+            ShkTheme(darkTheme = dark) { Square(ColorPainter(picture)) }
+        }
+        square().performClick()
+        val middle = drawn().width / 2
+        assertTrue("A tap leaves no ring", drawn()[middle, 1].isAbout(Color.Black))
+
+        compose.runOnUiThread { input.requestInputMode(InputMode.Keyboard) }
+        square().requestFocus()
+        listOf(false, true).forEach { theme ->
+            listOf(Color.Black, Color.White).forEach { color ->
+                listOf(null, setOf(1)).forEach { choice ->
+                    dark = theme
+                    picture = color
+                    chosen = choice
+                    val all = drawn()
+                    val rim = all[middle, dp(4f).toInt()]
+                    listOf(1, all.height - 2).forEach { y ->
+                        assertTrue("dark $theme, $color, $choice: ${all[middle, y]} on $rim", contrast(all[middle, y], rim) >= 3)
+                    }
+                }
+            }
         }
     }
 
@@ -382,12 +447,17 @@ class ShkSquareGridTest(private val fontScale: Float) {
         return compose.drawnIn(squares().single().boundsInRoot)
     }
 
+    private fun contrast(one: Color, other: Color): Float {
+        val (light, dark) = listOf(one.luminance(), other.luminance()).sortedDescending()
+        return (light + 0.05f) / (dark + 0.05f)
+    }
+
     private fun dp(value: Float): Float = value * compose.density.density
 
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "font {0}")
-        fun parameters(): List<Array<Any>> = listOf(1.0f, 2.0f).map { arrayOf(it) }
+        fun parameters(): List<Array<Any>> = listOf(0.85f, 1.0f, 2.0f).map { arrayOf(it) }
 
         private const val SPOKEN = "Photo, 24 December 2026, 14:05"
         private const val TODAY = "Today"
