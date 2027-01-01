@@ -51,10 +51,11 @@ Not released yet.
   once as much was sold as bought. Before that the trade is open and has
   none. Nothing is converted between currencies.
 - Results moves to the new year on 1 January. The three forms ask before
-  they close with changes, and write only what you changed.
-- Deleting a trade, or one buy or sell, offers **Undo**. When the Undo
-  ends, what was deleted is wiped. At every start Trades wipes what a stop
-  left.
+  they close with changes, and write only what you changed. If a form
+  cannot be saved, it stays or opens again, and shows why.
+- Deleting a trade, or one buy or sell, offers **Undo**, also under the
+  buttons of a form that you open meanwhile. When the Undo ends, what was
+  deleted is wiped. At every start Trades wipes what a stop left.
 - Every screen, sheet, dialog and menu of Trades is behind the app lock,
   and a test checks it for each. Trades does not sync yet.
 - Permissions: the two of the app lock's screens

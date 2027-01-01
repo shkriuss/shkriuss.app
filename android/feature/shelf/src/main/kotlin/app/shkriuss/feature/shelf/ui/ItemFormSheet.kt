@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,9 +62,9 @@ import app.shkriuss.feature.shelf.ShelfText
  * [onDismiss]; the sheet has gone then, and stays away until [visible] was
  * false once.
  *
- * [snackbar] is Shelf's one snackbar while the sheet shows, so that its
- * words, such as why a photo was not added, are not under the sheet; null
- * while it shows elsewhere.
+ * [snackbar] is Shelf's one snackbar while the sheet shows, under the
+ * buttons of the form, so that its words, such as why a photo was not
+ * added, are not under the sheet; null while it shows elsewhere.
  */
 @Composable
 internal fun ItemFormSheet(
@@ -83,6 +84,7 @@ internal fun ItemFormSheet(
         onDismissRequest = onDismiss,
         title = form?.let { stringResource(if (it.itemId == null) R.string.shelf_new_item else R.string.shelf_edit_item) },
         snackbarHostState = snackbar,
+        roomForSnackbar = true,
     ) {
         if (form != null) key(form.opening) { FormFields(form, shown, models, actions, closing = screen.form == null) }
     }
@@ -92,9 +94,10 @@ internal fun ItemFormSheet(
  * The fields of the form, from top to bottom: the name, the place, the
  * spot, how many there are, the photos, the note, and the buttons. A wrong
  * field shows its words under it, and TalkBack announces them; after a
- * refused Save the first of them comes into sight. The keyboard does not
- * open by itself, so a photo can come first, and it is asked not to learn
- * the name, the spot and the note.
+ * refused Save the first of them comes into sight, and after one that
+ * wrote nothing the words that say why, with the buttons. The keyboard does
+ * not open by itself, so a photo can come first, and it is asked not to
+ * learn the name, the spot and the note.
  *
  * The dialog "Place" shows over the form while it is open. Once the form is
  * [closing], as when its item is deleted elsewhere, it goes at once, not
@@ -221,21 +224,27 @@ private fun OwnTextField(
 /** The end of the form: why the last Save wrote nothing, and the buttons. **Save** is off while a photo is on the way. */
 @Composable
 private fun FormEnd(form: ItemForm, screen: ItemFormScreen, model: ItemFormViewModel, format: ShelfFormat) {
-    form.saveProblem?.let { problem ->
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(format.saveProblem(problem))
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
+    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveProblem) { if (form.saveProblem != null) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        form.saveProblem?.let { problem ->
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(format.saveProblem(problem))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (form.itemId != null) ShkTextButton(text = stringResource(R.string.shelf_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.shelf_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.shelf_save), onClick = model::save, enabled = !form.isSaving && !screen.photos.isAdding)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (form.itemId != null) ShkTextButton(text = stringResource(R.string.shelf_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.shelf_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.shelf_save), onClick = model::save, enabled = !form.isSaving && !screen.photos.isAdding)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
 }
 
 /**

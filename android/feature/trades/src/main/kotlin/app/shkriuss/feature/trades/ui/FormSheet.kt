@@ -1,6 +1,7 @@
 package app.shkriuss.feature.trades.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +52,7 @@ import app.shkriuss.feature.trades.TradeText
  * all that was typed.
  *
  * While the sheet shows and nothing is being saved, it has the snackbars
- * of [place].
+ * of [place], under the buttons of the form.
  */
 @Composable
 internal fun <S : Any, T, F> FormSheet(
@@ -83,6 +84,7 @@ internal fun <S : Any, T, F> FormSheet(
         },
         title = shownForm?.let { title(shown) },
         snackbarHostState = place.onSheet(model),
+        roomForSnackbar = true,
     ) {
         if (shownForm != null) key(shownForm.opening) { fields(shown, shownForm) }
     }
@@ -131,26 +133,32 @@ private fun DiscardDialog(model: FormViewModel<*, *>) {
 
 /**
  * The end of a form: the words of a Save that the database refused,
- * [notSaved], or null, and the buttons. [onDelete] is for a form that edits
- * a buy or sell.
+ * [notSaved], which come into sight with the buttons, and the buttons.
+ * [onDelete] is for a form that edits a buy or sell.
  */
 @Composable
 internal fun FormEnd(form: OpenForm<*, *>, model: FormViewModel<*, *>, notSaved: String, onDelete: (() -> Unit)? = null) {
-    if (form.notSaved) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(notSaved)
+    // A form that comes back, because the database refused its Save after its sheet had gone, starts at its top. The words
+    // come into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.notSaved) { if (form.notSaved) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        if (form.notSaved) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(notSaved)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (onDelete != null) ShkTextButton(text = stringResource(R.string.trades_delete), onClick = onDelete)
+            ShkTextButton(text = stringResource(R.string.trades_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.trades_save), onClick = model::save, enabled = !form.saving)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (onDelete != null) ShkTextButton(text = stringResource(R.string.trades_delete), onClick = onDelete)
-        ShkTextButton(text = stringResource(R.string.trades_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.trades_save), onClick = model::save, enabled = !form.saving)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
 }
 
 /** The fields of the three forms that can be wrong, from the top of a form to its end. */

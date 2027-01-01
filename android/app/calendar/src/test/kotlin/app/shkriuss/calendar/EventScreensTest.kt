@@ -1,6 +1,7 @@
 package app.shkriuss.calendar
 
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
@@ -77,6 +80,7 @@ class EventScreensTest {
 
     @After
     fun closeTheScreen() {
+        testApp.test.databaseWork.open()
         if (::scenario.isInitialized) scenario.close()
     }
 
@@ -238,13 +242,18 @@ class EventScreensTest {
         val inTheSheet = hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
         compose.waitFor(deleted and inTheSheet)
         compose.onAllNodes(deleted).assertCountEquals(1)
+        // Under the sheet's buttons, not over them.
+        val undo = hasText(words(DesignR.string.shk_undo))
+        assertIsUnder(undo, hasText(words(R.string.calendar_edit)) and hasClickAction())
 
         compose.tap(R.string.calendar_edit)
         compose.waitFor(field(words(R.string.calendar_title)) and hasText("Lunch"))
         compose.waitFor(deleted and inTheSheet)
         compose.onAllNodes(deleted).assertCountEquals(1)
         compose.onNode(field(words(R.string.calendar_title))).performTextReplacement("Late lunch")
-        compose.tap(hasText(words(DesignR.string.shk_undo)) and inTheSheet)
+        scrollToSave()
+        assertIsUnder(undo, save)
+        compose.tap(undo and inTheSheet)
         compose.waitForGone(deleted)
         compose.onNode(field(words(R.string.calendar_title))).assert(hasText("Late lunch"))
 
@@ -370,7 +379,7 @@ class EventScreensTest {
         compose.tap(R.string.calendar_every_day)
         compose.onNode(field(words(R.string.calendar_every))).performTextReplacement("0")
         compose.onNode(field(words(R.string.calendar_note))).performTextInput("n".repeat(2_001))
-        compose.onNode(hasText(words(R.string.calendar_save)) and hasClickAction()).performScrollTo()
+        scrollToSave()
         compose.onNode(field(words(R.string.calendar_every))).assertIsNotDisplayed()
         compose.tap(R.string.calendar_save)
         compose.waitFor(hasError("Enter a number from 1 to 99."))
@@ -450,6 +459,68 @@ class EventScreensTest {
         compose.tap(R.string.calendar_save)
         compose.waitForText(words(R.string.calendar_event_not_saved))
         compose.onNode(titleField).assert(hasText("Dentist"))
+    }
+
+    /** A new event opens with the keyboard on its title. One that comes back does not: the keyboard would cover its words. */
+    @Test
+    fun aNewEventThatComesBackShowsThatItsSaveWasRefused() {
+        openNewEvent()
+        compose.onNode(titleField).performTextInput("Dentist")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+        compose.onNode(titleField).assert(hasText("Dentist")).assertIsNotFocused()
+    }
+
+    @Test
+    fun anEventThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newEvent("Dentist", timed(TODAY, "14:00", "15:00")) }
+        openSheet("Dentist")
+        compose.tap(R.string.calendar_edit)
+        compose.waitFor(titleField)
+        compose.onNode(field(words(R.string.calendar_note))).performTextReplacement("Bring the card.\n".repeat(20) + "Be early.")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form comes back, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
+    private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
+        refuseWritesTo("event")
+        testApp.test.databaseWork.close()
+        scrollToSave()
+        compose.tap(R.string.calendar_save)
+        val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
+        compose.onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
+        compose.waitForGone(titleField)
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.calendar_event_not_saved))
+        assertShowsWhole(hasText(words(R.string.calendar_event_not_saved)))
+        assertShowsWhole(save)
+    }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.calendar_save)) and hasClickAction() }
+
+    /** Scrolls the open form to its end, where Save is. */
+    private fun scrollToSave() {
+        compose.onNode(save).performScrollTo()
+    }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
     }
 
     @Test

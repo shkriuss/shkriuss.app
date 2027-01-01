@@ -37,8 +37,8 @@ import java.time.ZoneId
  * "The event sheet"): what the event holds, to read, with **Edit** and
  * **Delete**, and the dialog that asks which dates are meant. Nothing in
  * its texts is a link. A long note scrolls with the sheet. It has the
- * [snackbar] of Calendar while it is in front, so an **Undo** stays in
- * reach.
+ * [snackbar] of Calendar while it is in front, under its buttons, so an
+ * **Undo** stays in reach.
  */
 @Composable
 internal fun EventSheetContent(models: CalendarModels, snackbar: ShkSnackbarHostState?) {
@@ -55,9 +55,9 @@ internal fun EventSheetContent(models: CalendarModels, snackbar: ShkSnackbarHost
         onDismissRequest = model::close,
         title = shown?.opened?.item?.title,
         snackbarHostState = snackbar,
+        roomForSnackbar = true,
     ) {
         shown?.let { SheetParts(it, format, clock.zone, cityOf = { zone -> zones.zones?.cityOf(zone) ?: zone }, model) }
-        if (snackbar != null) SnackbarRoom(models.snackbars)
     }
     sheet?.let { open -> open.asks?.let { WhichDatesDialog(it, format.shortDay(open.opened.originalDay, clock.today), model) } }
 }

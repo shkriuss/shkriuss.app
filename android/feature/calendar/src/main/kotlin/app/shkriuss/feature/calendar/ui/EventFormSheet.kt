@@ -64,7 +64,8 @@ import java.time.LocalDate
  * it and Back close it when nothing changed, and ask first when something
  * did. While Save writes they only move the sheet away: it comes back if
  * the write fails, and says so. It has the [snackbar] of Calendar while it
- * is in front, so the **Undo** of a delete just before stays in reach.
+ * is in front, under its buttons, so the **Undo** of a delete just before
+ * stays in reach.
  *
  * The questions of the form and the time zone dialog are drawn here too,
  * after the sheet, so they come over it. The time zone dialog closes with
@@ -92,10 +93,10 @@ internal fun EventFormSheet(models: CalendarModels, snackbar: ShkSnackbarHostSta
         },
         title = shown.form?.let { titleOf(it.target, format, clock.today) },
         snackbarHostState = snackbar,
+        roomForSnackbar = true,
     ) {
         val form = shown.form ?: return@ShkBottomSheet
         key(form.opening) { FormFields(form, shown, models, format, clock.today, closing = !isOpen) }
-        if (snackbar != null) SnackbarRoom(models.snackbars)
     }
     val form = screen.form ?: return
     if (form.asksDiscard) DiscardDialog(model)
@@ -114,8 +115,9 @@ private fun titleOf(target: FormTarget, format: CalendarFormat, today: LocalDate
 /**
  * The fields of the form, from top to bottom, and its buttons. A wrong
  * field shows its words under it, and TalkBack announces them. After a
- * refused Save the first of them is in sight. A new event starts with the
- * keyboard on the title.
+ * refused Save the first of them is in sight, and after one that wrote
+ * nothing the words that say why, with the buttons. A new event starts with
+ * the keyboard on the title.
  *
  * The pickers and the lists to choose from show over the form while it is
  * open. Once it is [closing] they go at once, not after the sheet has slid
@@ -170,29 +172,42 @@ private fun FormFields(form: EventForm, screen: EventFormScreen, models: Calenda
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         keyboardLearns = false,
     )
-    form.notice?.let {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(noticeText(it, format))
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        ShkTextButton(text = stringResource(R.string.calendar_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.calendar_save), onClick = model::save)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
+    FormEnd(form, model, format)
 
     open?.takeUnless { closing }?.let { FormPartDialog(it, form, screen, model, format, onClose = { open = null }) }
+}
+
+/** The end of the form: why the last Save wrote nothing, and the buttons. */
+@Composable
+private fun FormEnd(form: EventForm, model: EventFormViewModel, format: CalendarFormat) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
+    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.notice) { if (form.notice != null) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        form.notice?.let {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(noticeText(it, format))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            ShkTextButton(text = stringResource(R.string.calendar_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.calendar_save), onClick = model::save)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+    }
 }
 
 /** **Title**, one line. The keyboard opens on it for a new event only, and is asked not to learn it. */
 @Composable
 private fun TitleField(form: EventForm, model: EventFormViewModel, format: CalendarFormat, modifier: Modifier) {
     val field = remember { FocusRequester() }
-    if (form.target is FormTarget.New) LaunchedEffect(Unit) { field.requestFocus() }
+    // Not when the form comes back after a Save that wrote nothing: the keyboard would cover the words that say why.
+    if (form.target is FormTarget.New) LaunchedEffect(Unit) { if (form.notice == null) field.requestFocus() }
     ShkTextField(
         value = form.fields.title,
         onValueChange = model::onTitleChange,
