@@ -19,6 +19,13 @@ again with search. Its specification is
 - If another app cut an emoji in half, and you paste that text, Notes puts
   a "?" in the place of the half. Before, the character after it could
   change.
+- A small image can be made on purpose so that it fills the phone's memory
+  when it opens. Android then closed Notes each time you opened the note
+  with it. Now Notes does not open the huge second picture that a small
+  photo can hide, and shows an image of more than 200 million pixels as a
+  file. If an image still closes Notes twice, Notes no longer opens it by
+  itself: a tap on its row offers **Save a copy** and **Open anyway**. We
+  know of no such case.
 
 ## 1.1.3 (2027-01-01)
 

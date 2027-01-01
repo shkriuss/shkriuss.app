@@ -41,6 +41,7 @@ import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.giveTheAppARecoveryKey
 import app.shkriuss.core.testing.hasError
@@ -55,6 +56,7 @@ import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.testPreferences
 import app.shkriuss.core.testing.theOpenedScreenCloses
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
@@ -696,6 +698,20 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         checkNotNull(scenario).onActivity { ViewModelProvider(it)[OpenNoteViewModel::class.java].openImage(scan) }
         compose.waitForText(words(R.string.notes_cannot_show))
         compose.captureWholeScreen("ImageCannotShow", config)
+    }
+
+    /** An image that ended Notes twice while it was decoded: "Notes closed while it opened this image.", with Save a copy and Open anyway. */
+    @Test
+    fun anImageThatEndedNotes() {
+        val trip = seedNotes()
+        start()
+        compose.addFiles(trip, BytesPick("sunset.dng", "image/x-adobe-dng", pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT)))
+        endsTheApp(storedFiles().single().id, times = 2, testPreferences(NotesServices.PHONE_FILE))
+        openNote("Trip")
+        compose.waitFor(hasContentDescription("sunset.dng, image", substring = true))
+        compose.tap(rowMatcher("sunset.dng"))
+        compose.waitForText(words(R.string.notes_closed_by_image))
+        compose.captureWholeScreen("ImageClosedNotes", config)
     }
 
     // Settings.

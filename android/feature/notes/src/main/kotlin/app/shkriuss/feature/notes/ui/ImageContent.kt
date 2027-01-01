@@ -36,6 +36,7 @@ import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.feature.notes.NoteFile
+import app.shkriuss.feature.notes.NoteImage
 import app.shkriuss.feature.notes.NoteImages
 import app.shkriuss.feature.notes.R
 
@@ -44,7 +45,9 @@ import app.shkriuss.feature.notes.R
  * the note, in the same pane. Its top bar has Back, the file's name, and a
  * menu with **Save a copy** and **Remove**. Back goes to the note. While
  * the image is decoded it shows `ShkLoadingState`; when it cannot be
- * shown, "Notes cannot show this image.", with **Save a copy**.
+ * shown, "Notes cannot show this image.", with **Save a copy**. An image
+ * that ended Notes is not decoded before the user asks for it: "Notes
+ * closed while it opened this image.", with **Open anyway** too.
  *
  * The image fits the pane. Pinch to zoom from 1× to 5×, drag to move it
  * while zoomed, double tap to switch between 1× and 2.5×. TalkBack reads
@@ -67,28 +70,24 @@ internal fun ImageContent(file: NoteFile, images: NoteImages, actions: FileActio
             // Fitted in the pane as it is, so a pane that is not square holds no more than the image shows.
             val width = with(LocalDensity.current) { maxWidth.roundToPx() }
             val height = with(LocalDensity.current) { maxHeight.roundToPx() }
-            val decoded by produceState<Decoded>(Decoded.Loading, file.id, width, height) {
-                value = images.decode(file, width, height)?.let { Decoded.Shown(it.asImageBitmap()) } ?: Decoded.Failed
+            var anyway by remember(file.id) { mutableStateOf(false) }
+            val decoded by produceState<NoteImage?>(null, file.id, width, height, anyway) {
+                if (value == NoteImage.ClosedNotes) value = null
+                value = images.imageOf(file, width, height, anyway = anyway)
             }
+            val saveCopy = ShkStateAction(stringResource(R.string.notes_save_copy)) { actions.saveCopy(file) }
             when (val image = decoded) {
-                Decoded.Loading -> ShkLoadingState(text = stringResource(R.string.notes_opening_image))
-                Decoded.Failed -> ShkErrorState(
-                    title = stringResource(R.string.notes_cannot_show),
-                    action = ShkStateAction(stringResource(R.string.notes_save_copy)) { actions.saveCopy(file) },
+                null -> ShkLoadingState(text = stringResource(R.string.notes_opening_image))
+                NoteImage.CannotShow -> ShkErrorState(title = stringResource(R.string.notes_cannot_show), action = saveCopy)
+                NoteImage.ClosedNotes -> ShkErrorState(
+                    title = stringResource(R.string.notes_closed_by_image),
+                    action = saveCopy,
+                    secondAction = ShkStateAction(stringResource(R.string.notes_open_anyway)) { anyway = true },
                 )
-                is Decoded.Shown -> ZoomableImage(image.bitmap, file.name)
+                is NoteImage.Shown -> ZoomableImage(remember(image) { image.bitmap.asImageBitmap() }, file.name)
             }
         }
     }
-}
-
-/** How far the decoding of the image has got. */
-private sealed interface Decoded {
-    data object Loading : Decoded
-
-    data object Failed : Decoded
-
-    data class Shown(val bitmap: ImageBitmap) : Decoded
 }
 
 /**
