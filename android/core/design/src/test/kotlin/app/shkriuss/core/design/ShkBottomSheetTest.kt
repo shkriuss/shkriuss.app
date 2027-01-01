@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,10 @@ import org.robolectric.shadows.ShadowDialog
  *   a swipe (owner decision). Shown again on the way
  *   down, it comes back up. Closed just after it opened, with a double
  *   tap, or while a finger holds it, it goes all the same.
+ * - After a swipe, a tap above it, Back or TalkBack's "Dismiss", it comes
+ *   back up if its screen keeps it visible, or shows it again in the
+ *   frame in which it has slid away. Each of them calls the newest
+ *   function that the screen gave it.
  * - With a snackbar state, a snackbar shows at the bottom of the part of
  *   the sheet that shows, inside the margins, over content taller than the
  *   window, and TalkBack announces it.
@@ -405,6 +410,103 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         }
     }
 
+    @Test
+    fun aSheetThatItsScreenKeepsVisibleComesBackUp() {
+        var dismissals = 0
+        show {
+            ShkBottomSheet(visible = true, title = TITLE, onDismissRequest = { dismissals++ }) {
+                ShkListItem(headline = DUPLICATE, onClick = {})
+                SaveButton()
+            }
+        }
+        val open = handleTop()
+
+        Gesture.entries.forEachIndexed { index, gesture ->
+            close(gesture)
+            compose.waitForIdle()
+            assertEquals("$gesture should ask the screen", index + 1, dismissals)
+            assertOpenAndTakesTaps("$gesture", open)
+        }
+    }
+
+    @Test
+    fun aSheetShownAgainAfterAGestureComesBackUp() {
+        var visible by mutableStateOf(true)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) { SaveButton() }
+        }
+        val open = handleTop()
+
+        // While it slides down, in the frame or two in which it is all the way down and still in its window, and after that.
+        repeat(SLIDE_FRAMES) { frames ->
+            compose.mainClock.autoAdvance = false
+            close(Gesture.BACK)
+            passFrames(frames)
+            compose.runOnIdle { visible = true }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            // Shown again before Back had closed it, it is closed by it all the same.
+            compose.runOnIdle { visible = true }
+            assertOpenAndTakesTaps("$frames frames", open)
+        }
+    }
+
+    @Test
+    fun aGestureCallsTheNewestFunctionOfTheScreen() {
+        var visible by mutableStateOf(false)
+        var function by mutableStateOf("")
+        val called = mutableListOf<String>()
+        show {
+            val name = function
+            val dismiss = {
+                called += name
+                visible = false
+            }
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = dismiss) { ShkListItem(headline = DUPLICATE, onClick = {}) }
+        }
+
+        for (gesture in Gesture.entries) {
+            compose.runOnIdle {
+                function = "The one it opened with"
+                visible = true
+            }
+            compose.runOnIdle { function = "The newest for $gesture" }
+            compose.waitForIdle()
+            close(gesture)
+            compose.runOnIdle { assertEquals("The newest for $gesture", called.last()) }
+        }
+        assertEquals("Each gesture should call one function: $called", Gesture.entries.size, called.size)
+    }
+
+    /** The sheet has its handle at [open] again, and a tap on it reaches its button. */
+    private fun assertOpenAndTakesTaps(after: String, open: Float) {
+        assertEquals("The sheet should be open again after $after", open, handleTop(), 1f)
+        val before = saves
+        compose.onNode(hasText(SAVE)).performClick()
+        compose.runOnIdle { assertEquals("The sheet should take taps after $after", before + 1, saves) }
+    }
+
+    /** What closes a sheet from outside its screen. */
+    private enum class Gesture { SWIPE_ON_THE_HANDLE, SWIPE_ON_THE_CONTENT, TAP_ABOVE, BACK, TALKBACK }
+
+    private fun close(gesture: Gesture) {
+        when (gesture) {
+            Gesture.SWIPE_ON_THE_HANDLE -> swipeDownFrom(hasContentDescription(HANDLE))
+            Gesture.SWIPE_ON_THE_CONTENT -> swipeDownFrom(hasText(DUPLICATE))
+            Gesture.TAP_ABOVE -> tapTheSheetAt(Offset(windowWidth() / 2, handleTop() / 2))
+            Gesture.BACK -> compose.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+            Gesture.TALKBACK -> compose.onNode(hasContentDescription(HANDLE)).performSemanticsAction(SemanticsActions.Dismiss)
+        }
+    }
+
+    private fun swipeDownFrom(matcher: SemanticsMatcher) {
+        compose.onNode(matcher).performTouchInput {
+            down(center)
+            repeat(SWIPE_STEPS) { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop)) }
+            up()
+        }
+    }
+
     private fun tapTheSheetAt(place: Offset) {
         val window = compose.onNode(isRoot() and hasAnyDescendant(hasContentDescription(HANDLE)))
         window.performTouchInput { down(place) }
@@ -550,6 +652,9 @@ class ShkBottomSheetTest(private val fontScale: Float) {
 
         /** So many small moves of a finger that it drags the sheet, and not so many that this closes it. */
         private const val DRAG_STEPS = 3
+
+        /** So many moves of a finger that they close the sheet. */
+        private const val SWIPE_STEPS = 8
 
         /** How long a finger stays down for a tap. */
         private const val FRAMES_OF_A_TAP = 3

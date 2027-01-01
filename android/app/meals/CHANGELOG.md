@@ -10,6 +10,9 @@ Its specification is
 - If you tapped **Save** or **Cancel** twice quickly in the form of a
   meal, Meals could stop answering your taps until you turned the phone
   or closed Meals. Nothing was lost. Now the form always closes.
+- The same could happen, very rarely, if you swiped the form away while
+  Meals was saving, and the phone refused the save in that very moment,
+  as when its storage is full. Now the form comes back and says so.
 
 ## 1.0.2 (2027-01-01)
 

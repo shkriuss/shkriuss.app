@@ -25,11 +25,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -72,7 +75,8 @@ import kotlinx.coroutines.launch
  * dimmed screen above it, Back, or something else the screen's state
  * says (owner decision). A finger that holds the sheet only delays that.
  * A swipe, a tap above it and Back call [onDismissRequest]; set [visible]
- * to false there.
+ * to false there. If [visible] stays true, or is true again at once, as
+ * when the database refuses a Save just then, the sheet slides back up.
  *
  * [title] is optional. TalkBack reads it as a heading. [content] goes
  * under it, one item under the other. Put [ShkListItem]s with `onClick`
@@ -124,27 +128,42 @@ fun ShkBottomSheet(
     // and leaves at once when it is no longer. So it stays composed after
     // [visible] turns false, until it has slid down.
     var inWindow by remember { mutableStateOf(visible) }
-    // True from the start of a slide down until it ends. If [visible]
-    // turns true again before then, the slide is cut short and the sheet
-    // slides back up.
-    var sliding by remember { mutableStateOf(false) }
-    LaunchedEffect(visible) {
+    // True from the start of a slide down until the sheet has left its
+    // window. If [visible] is true again before then, the sheet slides
+    // back up here, also from all the way down: Material 3 does that only
+    // in a new window, and in this one the sheet would stay unseen while
+    // the window takes every tap.
+    var leaving by remember { mutableStateOf(false) }
+    // How often a swipe, a tap above the sheet, Back or TalkBack closed
+    // it. [visible] can be true again before it was ever seen as false.
+    var dismissals by remember { mutableIntStateOf(0) }
+    // Material 3 keeps the first function it gets for a swipe that starts
+    // on the content, so that one calls the newest [onDismissRequest].
+    val askToClose by rememberUpdatedState(onDismissRequest)
+    val onDismissed = {
+        leaving = true
+        dismissals++
+        askToClose()
+    }
+    LaunchedEffect(visible, dismissals) {
         if (visible) {
             inWindow = true
-            if (sliding) {
-                sliding = false
+            if (leaving) {
+                leaving = false
                 state.show()
             }
         } else if (inWindow) {
-            sliding = true
+            leaving = true
             state.hideAllTheWay()
-            sliding = false
             inWindow = false
         }
     }
-    if (!visible && !inWindow) return
+    if (!visible && !inWindow) {
+        SideEffect { leaving = false }
+        return
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = onDismissed,
         modifier = modifier,
         sheetState = state,
         shape = SheetShape,
@@ -162,7 +181,7 @@ fun ShkBottomSheet(
             title = title,
             inWindow = true,
             onHandleDismiss = {
-                scope.launch { state.hide() }.invokeOnCompletion { onDismissRequest() }
+                scope.launch { state.hide() }.invokeOnCompletion { onDismissed() }
             },
             snackbarHostState = snackbarHostState,
             roomForSnackbar = roomForSnackbar,

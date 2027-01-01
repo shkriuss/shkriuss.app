@@ -15,6 +15,9 @@ get reminders during the hours you choose. Its specification is
   drink, Water could stop answering your taps until you turned the
   phone or closed Water. Nothing was lost. Now the sheet always
   closes.
+- The same could happen, very rarely, if you swiped the sheet away while
+  Water was saving, and the phone refused the save in that very moment,
+  as when its storage is full. Now the sheet comes back and says so.
 - If the phone's storage fails and Water cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on
