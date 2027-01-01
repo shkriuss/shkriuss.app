@@ -99,9 +99,9 @@ class PickedFileWriter(
      * so does its [stop], which is heard once its turn comes.
      *
      * [look] may read all of the file before it is kept ([NewFileWriter.write]).
-     * What it throws is thrown on, and nothing of the file is kept. It must
-     * listen to [stop] itself: a file that was stopped meanwhile is not kept
-     * either.
+     * What it throws is thrown on, and nothing of the file is kept. But an
+     * [IOException] is [PickedFileProblem.NOT_STORED]. It must listen to
+     * [stop] itself: a file that was stopped meanwhile is not kept either.
      *
      * Call it in a scope that lives as long as the app, as [NewFileWriter]
      * needs it too: a caller that is cancelled never hears of the file that

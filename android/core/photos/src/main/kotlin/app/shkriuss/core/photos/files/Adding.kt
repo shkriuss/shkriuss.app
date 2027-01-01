@@ -109,7 +109,7 @@ sealed interface Looked<out R> {
  * Nothing here has a default: an app that forgot an answer could lose a
  * file, or say that one was added that was not. What the database refuses
  * may leave each of them as an `SQLException`: then the file could not be
- * stored.
+ * stored, or the flush did not work.
  */
 interface FilesToAdd<P, R : Any> {
     /** What the app will store of a file of which its provider says [facts]. */
@@ -123,10 +123,17 @@ interface FilesToAdd<P, R : Any> {
 
     /**
      * What the app finds in the file once it is written whole, before it is
-     * kept ([PickedFileWriter.write]). It runs also while the app is locked,
-     * and must not wait for an unlock. It may take long: once [stop] is
+     * kept ([PickedFileWriter.write]). It may take long: once [stop] is
      * cancelled, its answer no longer counts, unless it is
-     * [Looked.HereAlready].
+     * [Looked.HereAlready], and it may throw what `stop.throwIfCanceled`
+     * throws.
+     *
+     * It runs also while the app is locked, and holds up the move of the
+     * file keys and every other file. So it must not wait for an unlock, as
+     * [StreamReader.open] of another file does: end such a read once the
+     * file keys may not be used. An `IOException` that leaves it says that
+     * the phone could not store the file. So catch those of what is only
+     * looked for, such as the time of a photo or the same file.
      */
     suspend fun look(record: R, content: NewContent, stop: CancellationSignal): Looked<R>
 

@@ -2,6 +2,7 @@ package app.shkriuss.core.photos.files
 
 import android.database.SQLException
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -155,7 +156,8 @@ class FileAdds<P, R : Any>(
                 line.update { it?.copy(now = FileBeingAdded(number = it.asked - waiting.size)) }
                 next to stopSignal.value
             }
-            val end = addOne(next, signal)
+            // Why a file is not added is no news once the user stopped it: a provider that was stopped gave no facts to judge.
+            val end = addOne(next, signal).let { if (it is End.Refused && isStopped(signal)) End.Stopped else it }
             line.update { line ->
                 when (end) {
                     End.Added -> line?.copy(added = line.added + 1)
@@ -189,6 +191,7 @@ class FileAdds<P, R : Any>(
         combine(fileKeysUsable, stopSignal) { usable, current -> usable || current !== signal }.first { it }
         if (isStopped(signal)) return End.Stopped
         val facts = writer.facts(next.file, signal)
+        if (isStopped(signal)) return End.Stopped
         val record = app.recordOf(facts, next.place)
         line.update { it?.copy(now = it.now?.copy(name = app.nameOf(record), size = facts.size)) }
         // The phone may have refused the number when the file was picked. Without it nobody would hear of a stop of the app.
@@ -209,6 +212,10 @@ class FileAdds<P, R : Any>(
             }
         } catch (ended: NotWanted) {
             return ended.end
+        } catch (stopped: OperationCanceledException) {
+            // What the look of the app throws when it hears the signal.
+            if (!isStopped(signal)) throw stopped
+            return End.Stopped
         }
         return when (written) {
             PickedFileWritten.Stopped -> End.Stopped
@@ -223,7 +230,7 @@ class FileAdds<P, R : Any>(
             is Looked.Add -> looked.record
             // Also after a Stop: what the app wrote about the file that is here stays.
             Looked.HereAlready -> throw NotWanted(End.HereAlready)
-            is Looked.Refuse -> throw NotWanted(if (isStopped(signal)) End.Stopped else End.Refused(looked.problem))
+            is Looked.Refuse -> throw NotWanted(End.Refused(looked.problem))
         }
 
     /** The last step. Once the record is being written, the file is added, also if a **Stop** comes. */
@@ -242,10 +249,16 @@ class FileAdds<P, R : Any>(
     private suspend fun flush(): Boolean {
         if (line.value?.isHere == 0) return true
         for (pause in FLUSH_PAUSES) {
-            if (app.flush()) return true
+            if (tryFlush()) return true
             wait(pause)
         }
-        return app.flush()
+        return tryFlush()
+    }
+
+    private suspend fun tryFlush(): Boolean = try {
+        app.flush()
+    } catch (_: SQLException) {
+        false
     }
 
     private companion object {

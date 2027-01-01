@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.SharedPreferences
 import android.database.SQLException
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -428,6 +429,30 @@ class FileAddsTest {
         assertEquals(emptyList<String>(), app.names)
     }
 
+    /** The app may end its look with what the signal throws, or meet an error as its reads end. */
+    @Test
+    fun aLookThatFailsAfterAStopIsAStop() {
+        val failures = listOf(OperationCanceledException(), IOException("closed"), SQLException("closed"))
+        failures.forEach { failure ->
+            val gate = Gate()
+            app.looking = { _, _, stop ->
+                gate.hold()
+                eventually { stop.isCanceled }
+                throw failure
+            }
+            adds.pick(Picked("a.pdf"))
+            gate.awaitReached()
+            adds.stop()
+            gate.goOn()
+            assertEquals("$failure", Adding(asked = 1, isStopped = true), adds.awaitEnd())
+            assertNothingIsLeft()
+            adds.close()
+        }
+        app.looking = { _, _, _ -> throw IOException("The storage fails") }
+        adds.pick(Picked("a.pdf"))
+        assertEquals("Without a stop it is an error of the storage", listOf(NotAdded("a.pdf", AddProblem.NOT_STORED)), adds.awaitEnd()?.notAdded)
+    }
+
     /** What the app wrote about the file that is here stays, so the line counts it, and it is flushed. */
     @Test
     fun aStopDoesNotTakeBackThatAFileIsHereAlready() {
@@ -472,6 +497,33 @@ class FileAddsTest {
         assertEquals(emptyList<Pair<Int, Int>>(), told)
         adds.stop()
         assertEquals("A Stop that comes late does nothing", line, adds.state.value)
+    }
+
+    /** A provider that is stopped says nothing, and what the app would judge then is not the file. */
+    @Test
+    fun aStopWhileTheProviderIsAskedIsNoRefusal() {
+        app.problem = { AddProblem.WRONG_TYPE }
+        val gate = Gate()
+        val slow = object : PickedFile by Picked("a.pdf") {
+            override fun facts(stop: CancellationSignal): PickedFacts = PickedFacts("a.pdf").also { gate.hold() }
+        }
+        adds.pick(slow)
+        gate.awaitReached()
+        adds.stop()
+        assertEquals(Adding(asked = 1, isStopped = true), adds.awaitEnd())
+        gate.goOn()
+    }
+
+    /** The user no longer wants it, so why it would not have been added is no news. */
+    @Test
+    fun aRefusalAfterAStopIsAStop() {
+        val gate = Gate()
+        app.problem = { AddProblem.TOO_MANY.also { gate.hold() } }
+        adds.pick(Picked("a.pdf"))
+        gate.awaitReached()
+        adds.stop()
+        gate.goOn()
+        assertEquals(Adding(asked = 1, isStopped = true), adds.awaitEnd())
     }
 
     /** The whole file is there by then, and only its record is missing. */
@@ -606,8 +658,12 @@ class FileAddsTest {
         adds.pick(Picked("b.pdf"))
         assertEquals(Adding(asked = 1, added = 1, isNotConfirmed = true), adds.awaitEnd())
         assertEquals(listOf(1_000L, 1_000L, 5_000L), waits)
+        adds.close()
+        app.flushing = { throw SQLException("full") }
+        adds.pick(Picked("c.pdf"))
+        assertEquals("The database may say so itself", Adding(asked = 1, added = 1, isNotConfirmed = true), adds.awaitEnd())
         assertEquals("The snackbar would say that the originals can go", listOf(1 to 0), told)
-        assertEquals(listOf("a.pdf", "b.pdf"), app.names)
+        assertEquals(listOf("a.pdf", "b.pdf", "c.pdf"), app.names)
     }
 
     @Test

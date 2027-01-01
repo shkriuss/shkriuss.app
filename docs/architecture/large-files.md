@@ -97,10 +97,11 @@ thumbnails are kept.
    and flushes the folder. Only then does one transaction write the
    record.
    - Before the flush, the app may read the whole part, decrypted in
-     memory with the key that is still there. So it can find the time of a
-     photo, or that it has the same file already, also if it locked
-     meanwhile. It must not wait for an unlock there. If it does not want
-     the file, the part is deleted.
+     memory with the key that is still there, also if it locked meanwhile.
+     So Photos finds the time of a photo. It can also find that it has the
+     same file already, but only while it may open that one: it must not
+     wait for an unlock there. If it does not want the file, the part is
+     deleted.
 7. That transaction is not flushed by itself: after a power loss the
    record can be gone, and the next start would remove the stream. So the
    app flushes the database, with a checkpoint of the write-ahead file,
