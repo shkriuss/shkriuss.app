@@ -3,6 +3,7 @@ package app.shkriuss.core.photos.files
 import android.app.Application
 import android.database.SQLException
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.crypto.FileCrypto
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -11,6 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
 /** The database file of the test's app, with the folder of its files. Robolectric gives each test a phone with nothing on it. */
 internal fun testDatabaseFile(clock: TestClock = TestClock()): DatabaseWithFiles =
     DatabaseWithFiles(ApplicationProvider.getApplicationContext<Application>(), "test.db", "files", clock)
+
+/** The thumbnail of the file [id], decrypted, as an app on the screen reads one. */
+internal fun ThumbnailStore.read(id: String, files: FileCrypto): ByteArray? = stored(id)?.let { open(id, it, files) }
 
 /**
  * The file records of an app, in memory: what an app's repository does

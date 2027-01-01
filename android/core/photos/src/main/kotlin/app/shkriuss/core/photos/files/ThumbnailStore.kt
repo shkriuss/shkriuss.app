@@ -35,31 +35,38 @@ class ThumbnailStore internal constructor(filesFolder: File) {
     /** Held while a thumbnail is written, from the seal of its key on, and while the move of the file keys ends. */
     private val writing = Mutex()
 
-    /**
-     * The thumbnail of the file [id], decrypted, or null if there is none. One
-     * that does not open is deleted: it is made again. Throws a
-     * [BlobException] if the app cannot use its file keys now: that says
-     * nothing against the thumbnail.
-     */
-    internal fun read(id: String, files: FileCrypto): ByteArray? {
+    /** The thumbnail of the file [id] as it is stored, encrypted, or null if there is none. [open] opens it. */
+    internal fun stored(id: String): ByteArray? {
         val file = File(folder, id)
-        val stored = try {
+        return try {
             if (file.length() > MOST_BYTES) ByteArray(0) else file.readBytes()
         } catch (_: IOException) {
-            return null
+            null
         }
+    }
+
+    /**
+     * Decrypts [stored], the thumbnail of the file [id]. One that does not
+     * open gives null and is deleted: it is made again. Throws a
+     * [BlobException] if the app cannot use its file keys now: that says
+     * nothing against the thumbnail.
+     *
+     * It loads the file keys into memory. So ask whether the app may use them
+     * right before it, and not only before the read from the storage.
+     */
+    internal fun open(id: String, stored: ByteArray, files: FileCrypto): ByteArray? {
         val content = try {
-            open(id, stored, files)
+            contentOf(id, stored, files)
         } catch (refused: BlobException) {
             if (refused.answer == BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW) throw refused
             null
         }
-        if (content == null) file.delete()
+        if (content == null) remove(id)
         return content
     }
 
     /** The content of [stored], the thumbnail of the file [id], or null if its first bytes are not those of a thumbnail. */
-    private fun open(id: String, stored: ByteArray, files: FileCrypto): ByteArray? {
+    private fun contentOf(id: String, stored: ByteArray, files: FileCrypto): ByteArray? {
         if (stored.size < LENGTH_BYTES) return null
         val length = ByteBuffer.wrap(stored).getShort().toInt() and 0xFFFF
         val start = LENGTH_BYTES + length

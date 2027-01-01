@@ -841,7 +841,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 31 test classes with 360 tests. The file part: the
+- `core/photos` has 31 test classes with 361 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read

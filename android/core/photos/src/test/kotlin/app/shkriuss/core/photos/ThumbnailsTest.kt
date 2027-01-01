@@ -14,6 +14,7 @@ import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.NewFileWriter
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.TestRecords
+import app.shkriuss.core.photos.files.read
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.png
 import java.io.ByteArrayOutputStream
@@ -21,6 +22,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -30,7 +32,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -74,13 +79,14 @@ class ThumbnailsTest {
     private fun thumbnails(
         look: ThumbnailLook = WHOLE,
         mostMillis: Long = 60_000,
+        fileKeysUsable: Flow<Boolean> = usable,
         ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
     ): Thumbnails {
         val firstImage = { video: MediaDataSource, _: ThumbnailLook ->
             asked.incrementAndGet()
             image(video)
         }
-        return Thumbnails(reader, records.store, keys.crypto.files, usable, look, Dispatchers.IO, mostMillis, firstImage, ofPicture)
+        return Thumbnails(reader, records.store, keys.crypto.files, fileKeysUsable, look, Dispatchers.IO, mostMillis, firstImage, ofPicture)
     }
 
     private val thumbnails by lazy { thumbnails() }
@@ -339,6 +345,37 @@ class ThumbnailsTest {
         image = { createBitmap(10, 10) }
         usable.value = true
         assertEquals(10 to 10, row.await().size())
+    }
+
+    /** The app leaves the screen while the thumbnail is read from the storage, and drops its file keys. */
+    @Test
+    fun aStoredThumbnailDoesNotBringTheKeysBackAfterTheAppLeft() = runBlocking {
+        val file = stored(jpeg())
+        assertEquals(320 to 240, thumbnails.ofPicture(file).size())
+        val loaded = CopyOnWriteArrayList<String>()
+        val looks = AtomicInteger()
+        val leaves = flow {
+            // The first look is the one before the read.
+            if (looks.incrementAndGet() == 2) {
+                usable.value = false
+                keys.crypto.onScreenOff()
+                keys.keysetReadFails = { name ->
+                    loaded += name
+                    false
+                }
+            }
+            emitAll(usable)
+        }
+        val row = async(Dispatchers.IO) { thumbnails(fileKeysUsable = leaves).ofPicture(file) }
+
+        until { looks.get() == 3 }
+        delay(100)
+        assertFalse(row.isCompleted)
+        assertEquals("No key is loaded", emptyList<String>(), loaded)
+
+        usable.value = true
+        assertEquals(320 to 240, row.await().size())
+        assertEquals("It is loaded now", setOf("file-key"), loaded.toSet())
     }
 
     /** Opening a stored one would bring the file keys back into memory. */

@@ -215,10 +215,11 @@ drawn in the app's own process.
    given up, and made when a row needs it. It is not flushed to the
    storage, because a lost one is made again.
    - A picture is read into memory for it, up to the limit in the app's
-     specification. One of more than 200 million pixels gives none, and
-     neither does a file that Android cannot decode. The gain map of an
-     "Ultra HDR" photo, a second picture inside it, is not decoded: it can
-     be huge in a small photo, and Android does not say how large it is.
+     specification. One that Android says has more than 200 million pixels
+     gives none, and neither does a file that Android cannot decode. The
+     gain map of an "Ultra HDR" photo, a second picture inside it, is not
+     decoded: it can be huge in a small photo, and Android does not say how
+     large it is.
    - Android's own media processes look for the first image of a video,
      and decode a HEIC or AVIF picture, as
      [for their time](#showing-a-file-without-writing-it-out).
@@ -229,6 +230,10 @@ drawn in the app's own process.
      then no other picture is decoded for a thumbnail, and the rows wait.
      Stored thumbnails show meanwhile, and a video is decoded outside the
      app.
+   - The limit counts the size that Android says. A raw picture (DNG) and
+     an icon file (ICO) can hold much more than that, and no check of the
+     app finds all of it. So one that is made for it can still fill the
+     memory, and Android then ends the app. Nothing stored is lost.
 4. It is never in a backup, and will not sync. Another phone makes its
    own from the file. So a change of its size or its format is never a
    change of a format of the suite.

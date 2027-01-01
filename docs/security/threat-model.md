@@ -1921,13 +1921,15 @@ Status: **Met for what is built.**
     Photos, where the keys are, and it takes every format that Android
     knows. A fault in it could give a picture what Photos can reach.
     Android's updates fix such faults, and Photos has no internet
-    permission. A picture of more than 100 MB or 200 million pixels is
-    not decoded, and neither is the gain map of an "Ultra HDR" photo, a
-    second picture whose size Android does not say. Photos waits at most
-    20 seconds for a picture. One that breaks the decoder gives no
-    thumbnail. One made to use up memory can make Android end Photos, and
-    nothing that is stored is lost by that. Of a video, Android's own
-    media process gives the first image
+    permission. A picture of more than 100 MB is not decoded, nor one that
+    Android says has more than 200 million pixels, nor the gain map of an
+    "Ultra HDR" photo, a second picture whose size Android does not say.
+    Photos waits at most 20 seconds for a picture. One that breaks the
+    decoder gives no thumbnail. One made to use up memory can make Android
+    end Photos, and nothing that is stored is lost by that. A raw picture
+    or an icon file can do it within these limits, because it can hold much
+    more than the size that Android says. Of a video, Android's own media
+    process gives the first image
     ([large-files.md](../architecture/large-files.md#thumbnails)).
   - The receivers ignore every action they do not expect.
   - No input is read as serialized Java objects.

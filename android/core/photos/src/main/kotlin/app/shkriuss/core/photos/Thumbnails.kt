@@ -140,7 +140,12 @@ class Thumbnails(
     private fun mayGive(source: Source): Boolean =
         source.isVideo || (source.isPicture && source.size in 1..look.mostBytesOfAPicture)
 
-    private fun stored(source: Source): Made? = store.thumbnails.read(source.id, files)?.let(Made::Thumbnail)
+    private suspend fun stored(source: Source): Made? {
+        val stored = store.thumbnails.stored(source.id) ?: return null
+        // The app can leave the screen during the read, and opening it would bring the file keys back into memory.
+        if (!fileKeysUsable.first()) return Made.Locked
+        return store.thumbnails.open(source.id, stored, files)?.let(Made::Thumbnail)
+    }
 
     /** Makes the thumbnail of [source] and stores it. Once begun it is finished also if its row goes, but not if the app locks. */
     private suspend fun makeNow(source: Source): Made {
