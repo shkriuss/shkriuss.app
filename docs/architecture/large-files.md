@@ -4,14 +4,17 @@ How an app keeps files of up to several gigabytes: how they are
 encrypted, added, read, shown, backed up and erased, and how their
 thumbnails are kept.
 
-- Status: agreed for Drive and Photos. Not built. Drive builds it, and
-  Photos then uses the same code.
+- Status: agreed for Drive and Photos. Drive builds it, and Photos then
+  uses the same code. Built so far, in the shared modules: reading from
+  the middle, writing a picked file, and the progress of **Save a copy**.
+  No app uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
-  This page changes neither. The build adds the two uses that are new,
-  [reading from the middle](#reading-from-the-middle) and
-  [the thumbnail's ID](#the-bytes-of-a-thumbnail), to that page.
+  This page changes neither. Of its two new uses,
+  [reading from the middle](#reading-from-the-middle) is on that page
+  too. The build of the thumbnails adds
+  [the thumbnail's ID](#the-bytes-of-a-thumbnail).
 - What one app shows, its limits and its words are in its specification,
   [Drive's](../apps/drive/spec.md) or [Photos'](../apps/photos/spec.md).
 
@@ -110,19 +113,21 @@ thumbnails are kept.
 A video that starts at minute 40, or a page at the end of a PDF, needs
 bytes from the middle of a stream.
 
-1. `core/crypto` gets one more call on a file key. It takes the file ID
-   and a channel that can move to any place of the stream, and gives a
-   channel of the plain bytes that can do the same. Inside is Tink's
-   `StreamingAead.newSeekableDecryptingChannel`, over the same bytes,
-   the same key and the same associated data as today.
+1. `core/crypto` has one more call on a file key,
+   `FileKey.decryptingChannel`. It takes the file ID, the size in the
+   file's record and a channel that can move to any place of the stream,
+   and gives a channel of the plain bytes that can do the same. Inside is
+   Tink's `StreamingAead.newSeekableDecryptingChannel`, over the same
+   bytes, the same key and the same associated data as a read from the
+   start.
 2. It loads and checks one segment at a time, and gives out bytes only of
    a segment that passed. The number of a segment is in its nonce, so a
    segment in the wrong place does not pass.
 3. Tink works out the length of the file from the length of the stream,
-   without a check. Two things make it sure: the app compares the
-   stream's length with the size in the record, and the call reads the
-   last segment before it gives out anything. Only the true last segment
-   passes as the last.
+   without a check. Two things make it sure, both inside the call: it
+   compares the stream's length with the size in the record, and it reads
+   the last segment before it gives out anything. Only the true last
+   segment passes as the last.
 4. So a stream that is cut or longer is refused when it is opened. A
    segment that is damaged in the middle is found when it is reached, and
    what was shown before it was right. The app then says that the file is
@@ -286,7 +291,10 @@ many minutes.
      restore of the same backup brings the files that are missing
      ([backup-format.md](backup-format.md#changing-the-app)).
 4. Every such work can be stopped by the user, but for the last step of
-   a restore, once it writes.
+   a restore, once it writes. While a file is added, **Stop** does not
+   wait until the app is unlocked, nor for the storage app that gives the
+   file. The app asks that one on a thread of its own, and leaves the
+   thread to close the file once an answer comes.
 5. A backup or a restore starts only when no file is being added or saved
    as a copy, and none of these starts while it runs.
 
@@ -391,7 +399,8 @@ the stream when sync first needs them
 |---|---|
 | Reading from the middle | `core/crypto`, beside `FileKey` |
 | The folder of streams, the writing of a new one, the states of a file, the move of the file keys, **Save a copy** | The file part of `core/photos` ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#corephotos-and-later-drive-and-photos)). It stays in that module. |
-| Counting against the size the picker gave, the check of the free room, stopping, and progress | The file part of `core/photos`, as options that the app names |
+| A picked file with its facts, counting against the size the picker gave, the check of the free room, stopping, and progress | The file part of `core/photos` (`PickedFile`, `PickedFileWriter`), with the limits that the app names |
+| The places of an open file, for a player and a PDF | The file part of `core/photos` (`OpenPlaces`) |
 | Thumbnails, and the player for video and sound | `core/photos`, beside its photo part |
 | The check of the room before a restore, and **Stop** in the backup dialogs | `core/backup` |
 | The PDF process | `feature/drive`. Photos does not need it. |

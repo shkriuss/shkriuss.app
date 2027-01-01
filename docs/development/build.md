@@ -421,7 +421,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 35 test classes with 467 tests. They are the items 1
+- `core/crypto` has 36 test classes with 479 tests. They are the items 1
   to 8 and 10 to 18 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -461,6 +461,11 @@ second build must write the same mapping file, or the release stops. See
   - `LargeStreamTest` encrypts and decrypts one stream that is longer
     than all the memory the test JVM may use, a little over 2 GiB,
     without ever holding it. It takes about 10 seconds.
+  - `SeekableStreamTest` reads a file stream from any place and compares
+    it with a read from the start, also in a stream of 4 GB, of which
+    `ReferenceStream` builds only the segments that are read. A stream
+    that is cut, longer, damaged, mixed up or of another file is refused,
+    and a failed read stays one.
   - `CryptoBoundaryTest` reads the source of every other module under
     `android/`, and fails if a file names `com.google.crypto.tink`,
     `javax.crypto`, `java.security.KeyStore` or
@@ -812,7 +817,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 20 test classes with 192 tests. The file part: the
+- `core/photos` has 23 test classes with 234 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -820,8 +825,18 @@ second build must write the same mapping file, or the release stops. See
   cannot be stored, whose content fails, or whose app locks, of which
   nothing stays, and one whose caller goes, which is finished
   (`NewFileWriterTest`); the states of a file, also while a keyset file
-  is damaged, and a copy that is saved, that damage stops, or that fails
-  (`StreamReaderTest`); the new files until their records are written,
+  is damaged, and a copy that is saved, that damage stops, that fails, or
+  that is stopped where it is (`StreamReaderTest`); a file that is read
+  from any place, by several threads too, one that is damaged, cut or
+  gone, a read that the storage fails, and one that is closed while it
+  opens or is read (`OpenPlacesTest`); a picked
+  file with a provider that ends early, gives no size, a wrong one or no
+  end, or fails, a phone without room before and while it is written, the
+  largest file, a locked app, and **Stop** at each step, also while a
+  provider that does not listen keeps the app waiting
+  (`PickedFileWriterTest`); what a provider says of a file, and that no
+  address is in the log (`PickedDocumentTest`);
+  the new files until their records are written,
   and which streams go, also while a Save writes, while a backup reads,
   and when the database refuses the look (`StreamKeeperTest`); the look
   through every file before a backup, with a file that fails once or
