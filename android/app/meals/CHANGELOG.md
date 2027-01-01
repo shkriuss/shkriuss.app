@@ -34,6 +34,14 @@ Its specification is
   of the form is open, the picker is there again when you come back.
   Before, it was gone if the form was not the first one you had opened
   since Meals started. What you had typed in the form itself was kept.
+- If a name or a note that you pasted started with an invisible
+  character and a space, every backup said "This backup cannot be used"
+  until you found it and typed it again. Meals now keeps such a text as
+  you pasted it, mends the ones it stored before when it starts, and
+  restores the backups that hold one.
+- If another app cut an emoji in half, and you paste that text, Meals puts
+  a "?" in the place of the half. Before, the character after it could
+  change.
 
 ## 1.0.1 (2026-12-29)
 

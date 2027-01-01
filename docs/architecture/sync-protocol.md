@@ -1566,9 +1566,10 @@ Rules that keep every device ending the same:
    over the one it replaced. A wipe does (step 2.2). Sealing a file
    key again under the current key does (step 2.3). The repair of a
    record outside the limits keeps it when only `createdAt` or a day is
-   outside them. It need not win, because no device takes the record
-   it replaces
-   ([data.md](data.md#the-repair-of-times-outside-the-limits)). No
+   outside them, and the repair of a text keeps it always. It need not
+   win, because no device takes the record it replaces
+   ([times](data.md#the-repair-of-times-outside-the-limits),
+   [texts](data.md#the-repair-of-texts)). No
    other write keeps `updatedAt`.
 5. The record keeps its `id`, `createdAt`, `updatedAt` and
    `deletedAt` as they came. The clock and the ID source are not
@@ -1590,9 +1591,10 @@ Rules that keep every device ending the same:
    Notes, Budget, Meals, Calendar, Trades, Shelf and Repairs wipe.
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
-    the time of the record it belongs to, as below, or to repair a time
-    or a day stored outside the limits, which no device takes
-    ([data.md](data.md#the-repair-of-times-outside-the-limits)).
+    the time of the record it belongs to, as below, or to repair a time,
+    a day or a text stored outside the limits, which no device takes
+    ([times](data.md#the-repair-of-times-outside-the-limits),
+    [texts](data.md#the-repair-of-texts)).
     It never deletes or changes a record with the time of now because
     another record is deleted or missing. Such a write would carry the time of now, win
     on every device, and could destroy a record that another device

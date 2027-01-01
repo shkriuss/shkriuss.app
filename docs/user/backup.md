@@ -115,7 +115,7 @@ it. You do not have to ask for the check.
 | The app says | What it means | What to do |
 |---|---|---|
 | Backup written | The file is written and passed the check. | Nothing. |
-| This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. If Water or Reminders says so every time, see [Known problems](#known-problems). |
+| This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. If an app says so every time, see [Known problems](#known-problems). |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. Or the phone was locked before the check ended. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
@@ -246,7 +246,7 @@ has changed after these either:
 |---|---|---|
 | The file could not be read | Reading the file failed, for example because the storage was taken out. | Try again. |
 | Not enough room on the phone | The app could not put the backup aside before the restore, or could not write what the backup holds. | Free room for about the size of the backup, then try again. |
-| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. In Water, Reminders and Tasks, see also [Known problems](#known-problems). |
+| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. See also [Known problems](#known-problems). |
 
 ## Keep your backups safe
 
@@ -295,3 +295,15 @@ has changed after these either:
    deleted. If two of your phones held the same list or task, each
    makes its own copy. After sync, or a restore of the other phone's
    backup, you have it twice.
+3. **Reminders, Tasks, Notes, Budget and Meals: a text that starts with
+   an invisible character.** A name, a title or a note that you copied
+   from a file or a web page can start with one. If a space follows it,
+   or nothing at all, the app stores that text with a space at its start,
+   or empty. From then on each backup says "This backup cannot be used",
+   and your other phones skip that one in sync. To mend it, open it,
+   delete the text, type it again and save.
+
+   From their next versions on, these apps keep such a text as you
+   pasted it. When they start, they mend the texts that are stored
+   already, and one that is empty but needs a name is then called "?".
+   They also restore the backups that hold such a text.

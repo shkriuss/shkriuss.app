@@ -23,6 +23,12 @@ year. Its specification is
 - If Android stopped Reminders in the background while you were choosing
   a date or a time, that choice opened again over the next reminder you
   opened. Now it does not.
+- If a title that you pasted started with an invisible character and a
+  space, every backup said "This backup cannot be used" until you found
+  it and typed it again. Reminders now keeps such a text as you pasted
+  it, mends the ones it stored before when it starts, and restores the
+  backups that hold one. One that was left empty and needs a name is
+  then called "?".
 
 ## 1.1.1 (2026-12-30)
 

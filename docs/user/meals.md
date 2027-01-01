@@ -674,7 +674,8 @@ Other:
 25. If you paste a text in which another app cut an emoji in half, the
     character after the half can change when Meals saves the text. If
     more emoji follow the half directly, they all change, and so does the
-    character after them.
+    character after them. From its next version on, Meals puts a "?" in
+    the place of the half, and everything else stays.
 26. Another app can open a second screen of Meals over the first. If you
     then tap **Take a photo** in a form on each, both cameras write into
     the same file. A photo can get lost, or show in the other form. Meals
