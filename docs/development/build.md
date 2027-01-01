@@ -817,13 +817,14 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 23 test classes with 234 tests. The file part: the
+- `core/photos` has 27 test classes with 298 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
   (`StreamStoreTest`); a new file whose key cannot be made, whose stream
   cannot be stored, whose content fails, or whose app locks, of which
-  nothing stays, and one whose caller goes, which is finished
+  nothing stays, one whose caller goes, which is finished, and one that
+  the app looks into before it keeps it, also while it is locked
   (`NewFileWriterTest`); the states of a file, also while a keyset file
   is damaged, and a copy that is saved, that damage stops, that fails, or
   that is stopped where it is (`StreamReaderTest`); a file that is read
@@ -832,10 +833,20 @@ second build must write the same mapping file, or the release stops. See
   opens or is read (`OpenPlacesTest`); a picked
   file with a provider that ends early, gives no size, a wrong one or no
   end, or fails, a phone without room before and while it is written, the
-  largest file, a locked app, and **Stop** at each step, also while a
-  provider that does not listen keeps the app waiting
+  largest file, a locked app, a file that the app does not want once it
+  saw it, and **Stop** at each step, also while a provider that does not
+  listen keeps the app waiting, and while the file waits behind another
   (`PickedFileWriterTest`); what a provider says of a file, and that no
-  address is in the log (`PickedDocumentTest`);
+  address is in the log (`PickedDocumentTest`); what the app asks the
+  picker for, and that it takes no file of its own from it
+  (`FilePickerTest`); the names and types that it stores
+  (`FileNamesTest`); the adding of several files one after the other with
+  its line: each reason why one is not added, one that is here already,
+  **Stop** at each step, a second pick, a locked app, a database or a
+  phone that refuses, a flush that fails, and a stop of the app
+  (`FileAddsTest`); the trash that empties itself, and that a wrong clock
+  does not empty it, with what the app keeps of both on this phone only
+  (`TrashByAgeTest`);
   the new files until their records are written,
   and which streams go, also while a Save writes, while a backup reads,
   and when the database refuses the look (`StreamKeeperTest`); the look

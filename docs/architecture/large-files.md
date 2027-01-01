@@ -6,8 +6,9 @@ thumbnails are kept.
 
 - Status: agreed for Drive and Photos. Drive builds it, and Photos then
   uses the same code. Built so far, in the shared modules: reading from
-  the middle, writing a picked file, and the progress of **Save a copy**.
-  No app uses them yet.
+  the middle, the adding of picked files one after the other, the trash
+  that empties itself, and the progress of **Save a copy**. No app uses
+  them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
@@ -95,6 +96,11 @@ thumbnails are kept.
 6. It closes the stream, flushes it to the storage, renames it to `<id>`
    and flushes the folder. Only then does one transaction write the
    record.
+   - Before the flush, the app may read the whole part, decrypted in
+     memory with the key that is still there. So it can find the time of a
+     photo, or that it has the same file already, also if it locked
+     meanwhile. It must not wait for an unlock there. If it does not want
+     the file, the part is deleted.
 7. That transaction is not flushed by itself: after a power loss the
    record can be gone, and the next start would remove the stream. So the
    app flushes the database, with a checkpoint of the write-ahead file,
@@ -400,13 +406,16 @@ the stream when sync first needs them
 | Reading from the middle | `core/crypto`, beside `FileKey` |
 | The folder of streams, the writing of a new one, the states of a file, the move of the file keys, **Save a copy** | The file part of `core/photos` ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#corephotos-and-later-drive-and-photos)). It stays in that module. |
 | A picked file with its facts, counting against the size the picker gave, the check of the free room, stopping, and progress | The file part of `core/photos` (`PickedFile`, `PickedFileWriter`), with the limits that the app names |
+| The picker with the check of what it gave, the names and types, the line of files that are added one after the other with its **Stop** and the flush at its end, and what the phone keeps of it | The file part of `core/photos` (`FilePicker`, `FileNames`, `FileAdds`, `FilesOnPhone`). The app answers what differs: `FilesToAdd`. |
+| The trash that empties itself after 30 days, also with a wrong clock | The file part of `core/photos` (`TrashByAge`). The app erases. |
 | The places of an open file, for a player and a PDF | The file part of `core/photos` (`OpenPlaces`) |
 | Thumbnails, and the player for video and sound | `core/photos`, beside its photo part |
 | The check of the room before a restore, and **Stop** in the backup dialogs | `core/backup` |
 | The PDF process | `feature/drive`. Photos does not need it. |
 
-What Photos takes over as it is: the streams, reading from the middle,
-the thumbnails, the player, the rules for room and long work.
+What Photos takes over as it is: the streams, the adding, the trash,
+reading from the middle, the thumbnails, the player, the rules for room
+and long work.
 [Its specification](../apps/photos/spec.md) says what is its own: the time
 and the place in a photo, the photo from the camera, exact copies, and
 many copies into one folder.
