@@ -1,0 +1,47 @@
+package app.shkriuss.feature.photos
+
+import android.os.CancellationSignal
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
+
+/**
+ * Lets a reader of Android or of Google's library look into a photo, on a
+ * thread of its own. A photo can be made so that its reader works for hours
+ * on a few bytes that it has already, and nothing can end that. Android's
+ * media service can also not answer at all. So the wait for the answer ends
+ * after [mostMillis], and the thread is left behind.
+ */
+internal class ReaderThread(private val mostMillis: Long) {
+    /**
+     * The answer of [read], or null if it takes too long or [stop] is
+     * cancelled. Then it cancels [givenUp]: whoever gives the reader its
+     * bytes gives it no more. Throws what [read] throws.
+     */
+    fun <T : Any> ask(stop: CancellationSignal, givenUp: CancellationSignal, read: () -> T?): T? {
+        val answer = FutureTask(read)
+        val reader = thread(isDaemon = true, name = NAME) { answer.run() }
+        // Short waits, each counted as it ends: an app that Android paused in one goes on with the rest of them.
+        var waited = 0L
+        while (waited < mostMillis && !stop.isCanceled) {
+            try {
+                return answer.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+                waited += WAIT_MILLIS
+            } catch (failed: ExecutionException) {
+                throw failed.cause ?: failed
+            }
+        }
+        givenUp.cancel()
+        // It works on with what the rest of the phone leaves it, until it is done or the app ends.
+        reader.priority = Thread.MIN_PRIORITY
+        return null
+    }
+
+    internal companion object {
+        const val NAME = "photo-reader"
+        private const val WAIT_MILLIS = 50L
+    }
+}

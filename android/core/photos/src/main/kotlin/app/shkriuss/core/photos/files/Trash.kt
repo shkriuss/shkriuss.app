@@ -29,10 +29,10 @@ object TrashAge {
  * Erases what was in the trash for 30 days ("The trash", points 3 and 4, in
  * docs/apps/drive/spec.md). A wrong clock must not empty it: after a time
  * that went back and with no last look, nothing is erased by age for a day.
- * After more than a week without a look, only what was old enough at the
+ * After more than a day without a look, only what was old enough at the
  * last one is erased, and nothing else for a day. So one clock that jumps
- * ahead, and is put right within a day, erases nothing too early, and the
- * trash of an app that is opened rarely still empties itself.
+ * ahead, and is put right within a day, erases nothing more than a day too
+ * early, and the trash of an app that is opened rarely still empties itself.
  */
 class TrashByAge(
     private val phone: FilesOnPhone,
@@ -86,7 +86,7 @@ class TrashByAge(
     private companion object {
         const val HOUR = 60L * 60 * 1_000
         const val WAIT_MILLIS = 24 * HOUR
-        const val LONGEST_PAUSE_MILLIS = 7 * 24 * HOUR
+        const val LONGEST_PAUSE_MILLIS = 24 * HOUR
 
         /** What the phone-only file holds after a look at [now], when it held [last]. */
         fun timesAt(now: Long, last: TrashTimes?): TrashTimes {

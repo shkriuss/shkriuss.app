@@ -265,7 +265,8 @@ class MealFormViewModel(
         viewModelScope.launch {
             // Until it is known whether the Save was written, [saved] stays as it is, for another stop.
             if (kept != null && made != null && mayComeBack(made)) restore(kept, before)
-            combine(form, queue.state, ::Pair).collect { (open, now) -> keep(open, now.form) }
+            // What is open now, never what the change came with: after a Save, that can still be the form from before it.
+            combine(form, queue.state) { _, _ -> }.collect { keep(form.value, queue.state.value.form) }
         }
         // The stored photos of the open meal, read again after each write; null while they cannot be read, until a read works.
         viewModelScope.launch(work) {

@@ -30,6 +30,9 @@ tink = "1.24.0"
 # load in this lint version. 2.11.0 fixes them. A version constraint holds
 # every Lifecycle library at it. core/security uses its ViewModel directly.
 lifecycle = "2.11.0"
+# The time that a camera wrote into a picture (ADR 0062). Only
+# feature/photos uses it. Android Lint refuses Android's own reader.
+exifinterface = "1.4.2"
 # Not direct dependencies. Used as version constraints only.
 # Compose UI tests ask for Espresso 3.5, which fails on the Android 17
 # image. 3.7.0 works.
@@ -56,6 +59,7 @@ lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.r
 lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
+exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
 
 # Build time only. Room's code generator, run by KSP.

@@ -19,11 +19,19 @@ Decisions:
   files and their thumbnails.
 - [ADR 0057](../../adr/0057-what-photos-keeps-of-a-photo.md): what Photos
   keeps of a photo, and where.
+- [ADR 0062](../../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md):
+  the library that reads the time in a picture.
 
-Code, once it is built:
+Code:
 
-- `android/feature/photos`: the data and logic, the timeline, the albums,
-  the trash, backup and restore, and the screens.
-- `android/app/photos`: the app.
+- `android/feature/photos`: the data and logic, with the adding of picked
+  photos, their time, the albums and the trash. The camera, the
+  thumbnails, the screens, and backup and restore come next.
+- `android/app/photos`: the app. Until the screens come, it shows one
+  line.
+- `android/core/photos`: the code for encrypted files, shared with other
+  apps.
+- What changed:
+  [CHANGELOG.md](../../../android/app/photos/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

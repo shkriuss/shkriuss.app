@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 
@@ -78,8 +79,9 @@ import androidx.compose.ui.text.input.VisualTransformation
  *
  * With [selectedAtStart], those characters of [value] are selected when
  * the field first shows, such as the name of a file without its ending, so
- * that typing replaces them. Give the field the focus too. A later change
- * of it does nothing.
+ * that typing replaces them. Give the field the focus too. An empty range,
+ * as for a name without an ending, selects nothing. A later change of it
+ * does nothing.
  */
 @Composable
 fun ShkTextField(
@@ -270,7 +272,7 @@ private fun FieldWithItsSelection(
     decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit,
 ) {
     // What it was when the field first showed.
-    val selected = remember { selectedAtStart?.let { TextRange(it.first, it.last + 1) } }
+    val selected = remember { selectedAtStart?.takeUnless { it.isEmpty() }?.let { TextRange(it.first, it.last + 1) } }
     // Null until the user types or moves the cursor. Kept over a turn of
     // the phone only where the start would select the characters again.
     var selection by if (selected == null) {
@@ -288,7 +290,8 @@ private fun FieldWithItsSelection(
     val touch = remember { TouchOnField() }
     var startsAfterText by remember { mutableStateOf(false) }
     val atStart = if (startsAfterText) TextRange(value.length) else TextRange.Zero
-    val shown = TextFieldValue(value, selection ?: atStart, composed)
+    val text = remember(value) { neverTheSame(value) }
+    val shown = TextFieldValue(text, selection ?: atStart, composed)
     // A range past the end of the text ends there, also once the caller
     // gives a longer one.
     SideEffect {
@@ -317,6 +320,18 @@ private fun FieldWithItsSelection(
         cursorBrush = cursorBrush,
         decorationBox = decorationBox,
     )
+}
+
+/**
+ * [value] for the field to draw, with a mark that nobody sees and that no
+ * change from the keyboard has. Without it, Compose would not report a
+ * change that brings back the very text it drew last, such as a letter that
+ * is typed and deleted again before the next frame, and the letter would
+ * stay.
+ */
+private fun neverTheSame(value: String): AnnotatedString = buildAnnotatedString {
+    append(value)
+    addStringAnnotation(tag = "drawn", annotation = "", start = 0, end = 0)
 }
 
 /** Tells whether the field gets the focus from a tap on it. */

@@ -4,11 +4,13 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -258,6 +260,88 @@ class ShkTextFieldTest(private val fontScale: Float) {
         assertEquals(TextRange(2), selection())
     }
 
+    /**
+     * Keyboards send more than one change before the next frame. Compose does
+     * not report a change that brings back the text it drew last, so a letter
+     * that was typed and deleted again would stay.
+     */
+    @Test
+    fun noChangeOfTheKeyboardIsLostWithinOneFrame() {
+        var value by mutableStateOf("ab")
+        val told = mutableListOf<String>()
+        compose.setContent {
+            ShkTheme {
+                ShkTextField(
+                    value,
+                    {
+                        told += it
+                        value = it
+                    },
+                    LABEL,
+                )
+            }
+        }
+        keyboardRequest()
+        fun inOneFrame(vararg changes: InputConnection.() -> Unit) {
+            told.clear()
+            compose.runOnUiThread {
+                keyboard.setSelection(2, 2)
+                changes.forEach { it(keyboard) }
+            }
+            assertEquals(TextRange(2), selection())
+            assertEquals("ab", value)
+            assertEquals("ab", shownText())
+        }
+
+        inOneFrame({ commitText("c", 1) }, { deleteSurroundingText(1, 0) })
+        assertEquals(listOf("abc", "ab"), told)
+        inOneFrame({ deleteSurroundingText(1, 0) }, { commitText("b", 1) })
+        assertEquals(listOf("a", "ab"), told)
+        inOneFrame({ setSelection(0, 2) }, { commitText("x", 1) }, { deleteSurroundingText(1, 0) }, { commitText("ab", 1) })
+        assertEquals(listOf("x", "", "ab"), told)
+        inOneFrame({ setSelection(0, 0) }, { setSelection(2, 2) })
+        assertEquals("A cursor that moves is no new text", emptyList<String>(), told)
+    }
+
+    /** Most keyboards mark the word that is being typed, and change all of it with each letter. */
+    @Test
+    fun aWordIsComposedOverManyFrames() {
+        var value by mutableStateOf("my ")
+        compose.setContent { ShkTheme { ShkTextField(value, { value = it }, LABEL) } }
+        keyboardRequest()
+        compose.runOnUiThread { keyboard.setSelection(3, 3) }
+        compose.waitForIdle()
+
+        listOf("t", "ti", "tic", "tick").forEach { word ->
+            compose.runOnUiThread { keyboard.setComposingText(word, 1) }
+            compose.runOnIdle { assertEquals("my $word", value) }
+        }
+        compose.runOnUiThread { keyboard.commitText("ticket", 1) }
+        compose.runOnIdle { assertEquals("my ticket", value) }
+        compose.runOnUiThread { keyboard.setComposingText("s", 1) }
+        compose.runOnUiThread { keyboard.finishComposingText() }
+        compose.waitForIdle()
+        compose.runOnUiThread { keyboard.setComposingText("!", 1) }
+        compose.runOnIdle { assertEquals("A word that is done stays", "my tickets!", value) }
+    }
+
+    /** As for a file whose name has no ending, or is nothing but one. */
+    @Test
+    fun anEmptyPartSelectsNothing() {
+        val focus = FocusRequester()
+        var part by mutableStateOf(0 until -1)
+        compose.setContent {
+            ShkTheme {
+                key(part) { ShkTextField(VALUE, {}, LABEL, Modifier.focusRequester(focus), selectedAtStart = part) }
+            }
+        }
+        compose.runOnUiThread { focus.requestFocus() }
+        assertEquals(TextRange(VALUE.length), selection())
+        compose.runOnIdle { part = 0 until 0 }
+        compose.runOnUiThread { focus.requestFocus() }
+        assertEquals(TextRange(VALUE.length), selection())
+    }
+
     @Test
     fun aPartIsSelectedAtTheStartAndTypingReplacesIt() {
         var value by mutableStateOf(FILE_NAME)
@@ -329,12 +413,17 @@ class ShkTextFieldTest(private val fontScale: Float) {
     private fun selection(field: Int = 0): TextRange =
         compose.onAllNodes(IS_TEXT_FIELD)[field].fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
+    private fun shownText(): String = compose.onNode(IS_TEXT_FIELD).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** What the keyboard types through, since [keyboardRequest]. */
+    private lateinit var keyboard: InputConnection
+
     /** What the field tells the keyboard once it has the focus. */
     private fun keyboardRequest(): EditorInfo {
         compose.onNode(IS_TEXT_FIELD).performClick()
         compose.waitForIdle()
         val info = EditorInfo()
-        compose.runOnUiThread { checkNotNull(textEditor(compose.activity.window.decorView)).onCreateInputConnection(info) }
+        compose.runOnUiThread { keyboard = checkNotNull(checkNotNull(textEditor(compose.activity.window.decorView)).onCreateInputConnection(info)) }
         return info
     }
 

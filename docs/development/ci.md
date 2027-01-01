@@ -399,9 +399,11 @@ Each job waits for "Gradle wrapper". Then:
    reports their certificates.
 8. It makes an emulator with `avdmanager` and starts it with `emulator`,
    with no window, no sound and no saved state. Both tools are told the
-   same folder for the emulator's files. It waits until Android has
-   started, turns the animations off, keeps the screen on and unlocks
-   it.
+   same folder for the emulator's files. The emulator gets 6 GB for the
+   apps and their data: with each new app there are more APKs on it, and
+   the tests of Notes at its limits need 480 MB of free room beside
+   them. It waits until Android has started, turns the animations off,
+   keeps the screen on and unlocks it.
 9. It installs the apps with `adb`, then each test APK, and runs each
    test APK with `am instrument -w`. It opens no app. The project's own
    runner writes one line per test

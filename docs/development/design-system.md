@@ -874,7 +874,7 @@ bars and Text fields pages.
 | `ShkListItem` | `onLongClick` and `longClickLabel` | A long press on the row, such as one that chooses it among several. It needs `onClick`. TalkBack offers it in the words of `longClickLabel`, such as "Choose". Nobody sees that a row has a long press, so offer the same in a menu or with a button. |
 | `ShkListItem` | `bold` | Ranges of the headline drawn bold, such as what matches a search, as in `ShkText`. |
 | `ShkTopBar` | `onCancel` | A cross in the place of Back, which TalkBack reads as "Cancel", while rows are chosen: the title says "3 chosen", with `announceTitle`, and the actions are for what is chosen. Cancel ends the choosing, and so must the system Back. |
-| `ShkTextField` | `selectedAtStart` | The characters that are selected when the field first shows, such as the name of a file without its ending, so that typing replaces them. Give the field the focus too. |
+| `ShkTextField` | `selectedAtStart` | The characters that are selected when the field first shows, such as the name of a file without its ending, so that typing replaces them. Give the field the focus too. An empty range selects nothing. |
 
 While rows are chosen, give every row its tick box (`onCheckedChange`),
 with "chosen" and "not chosen" as its `checkedDescription`.
@@ -1282,6 +1282,9 @@ for every component with an icon next to text.
 7. Without a tap the cursor starts after the text, also when the caller
    changes the text then. A tap puts it where the finger is, also before
    the first letter.
+8. Through the keyboard's own connection: no change is lost when several
+   come before the next frame, each new text is told once, and a word is
+   composed over many frames.
 
 `ShkProgressCircleTest` checks the progress circle at font scale 1.0 and
 2.0:

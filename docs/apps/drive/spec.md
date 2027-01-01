@@ -352,10 +352,11 @@ it ends.
 4. **A wrong clock must not empty the trash.** Drive keeps on this phone
    when it last looked. If a look finds a time before the last one, or no
    last one at all, Drive erases nothing by age for the next 24 hours. The
-   same after a restore. If a look comes more than 7 days after the last
+   same after a restore. If a look comes more than 24 hours after the last
    one, Drive erases only what was already 30 days old at that last look,
    and nothing else by age for the next 24 hours. So one clock that jumps
-   ahead, and is put right within a day, erases nothing too early.
+   ahead, and is put right within a day, erases nothing more than a day too
+   early.
 5. **Erasing** a folder erases everything in it, on every level, also an
    item in it that was trashed by itself. One transaction deletes and wipes
    all the records. After it, the streams and the thumbnails go, and the
@@ -533,7 +534,7 @@ keeps free make that rare.
 | Change | What follows |
 |---|---|
 | Another time zone | Days and times show in the new zone. The 30 days count real hours, so nothing moves. |
-| The clock is set ahead by more than 7 days | The trash waits 24 hours before it erases by age ([The trash](#the-trash), point 4). A clock that stays wrong for longer than that erases what is 30 days old by that clock. |
+| The clock is set ahead by more than 24 hours | The trash erases only what was 30 days old at the last look, and then waits 24 hours before it erases by age ([The trash](#the-trash), point 4). A clock that stays wrong for longer than that erases what is 30 days old by that clock. |
 | The clock is set back | The trash waits 24 hours, and an item stays longer. One that was trashed under a clock far ahead stays until then, or until you erase it. It says "30 days left". |
 | The clock is far behind when you move something to the trash | Once it is right again, the item can be erased after one day instead of 30. |
 | A file added under a wrong clock | It keeps that day. |
@@ -820,7 +821,7 @@ Choices this page made without a decision by the owner on that point.
 4. An item whose folder is gone shows on the first level, and so does one
    folder of a ring.
 5. The trash waits 24 hours after a jump of the clock, after a restore, and
-   after more than 7 days without a look, as
+   after more than 24 hours without a look, as
    [The trash](#the-trash), point 4, says.
 6. Nothing opens from the trash. Restore it first.
 7. The files in the trash are in a backup, and count in the limits of

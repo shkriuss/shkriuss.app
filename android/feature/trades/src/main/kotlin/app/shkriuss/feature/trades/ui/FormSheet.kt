@@ -139,11 +139,12 @@ private fun DiscardDialog(model: FormViewModel<*, *>) {
  */
 @Composable
 internal fun FormEnd(form: OpenForm<*, *>, model: FormViewModel<*, *>, notSaved: String, onDelete: (() -> Unit)? = null) {
-    // A form that comes back, because the database refused its Save after its sheet had gone, starts at its top. The words
-    // come into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    // A form that comes back, because the database refused its Save after its sheet had gone, starts at its top. After a
+    // quick Keep editing it stands where it was. The words come into sight together with the buttons: alone they would
+    // stop at the window's edge, under the navigation bar.
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.notSaved) {
-        if (form.notSaved) {
+    LaunchedEffect(form.notSaved, form.asksDiscard) {
+        if (form.notSaved && !form.asksDiscard) {
             // The sheet has the snackbars again in the next frame. Their room makes the form's window lower, so it must be there first.
             repeat(2) { withFrameNanos {} }
             place.bringIntoView()

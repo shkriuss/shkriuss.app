@@ -1104,8 +1104,10 @@ jobs:
           mkdir "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name test --package "$IMAGE" > /dev/null
           # More memory than the default, and a hardware keyboard, so that no
-          # on-screen keyboard covers what the tests type into.
-          printf 'hw.ramSize=4096\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
+          # on-screen keyboard covers what the tests type into. And 6 GB for
+          # the apps and their data: by default, Android 17 has no room left
+          # for all of them.
+          printf 'hw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
 
           # -no-window starts the emulator's windowless program. The one with
           # a window needs a sound library that the runner does not have.

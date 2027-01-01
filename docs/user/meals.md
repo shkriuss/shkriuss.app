@@ -663,7 +663,8 @@ Other:
     pass on a phone stands in for them.
 23. A message that shows while a meal's form is open, such as "Meals
     cannot read this photo.", covers the bottom of the form, with
-    **Save** and **Cancel**. Wait a few seconds until it goes.
+    **Save** and **Cancel**. Wait a few seconds until it goes. From its
+    next version on, Meals shows such a message under these buttons.
 24. If "Could not open your meals." stays for more than a few seconds,
     swipe Meals away in the list of recent apps, and open it again.
 25. If you paste a text in which another app cut an emoji in half, the

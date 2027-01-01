@@ -1,12 +1,12 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Seven modules have them: `core/crypto`,
+are called instrumented tests. Eight modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
 `core/photos`, for the stored photo, `feature/notes`, for Notes at its
 limits on a real Android heap, for the words of a wiped note and for
-stored texts, and the apps Sync and Water, for the courier interface
+stored texts, `feature/photos`, for the time of a photo, and the apps Sync and Water, for the courier interface
 between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
@@ -354,11 +354,10 @@ database, opened as the app opens it. The file records have no streams.
    each with the longest key of 1,024 bytes, that the keys are at least
    a tenth larger than the heap. On a heap of 201 MB that is 44 files
    for each note: 220,000 file records. A restore can bring a note more
-   than 20 files. The names are short, so that the test fits the
-   emulator's room.
+   than 20 files. The names are short, which keeps the database small.
 
-One database with both would need more room than the emulator of
-Android 17 has.
+Each has a database of its own, so a failure says which of the two did
+not fit in memory.
 
 What each test then runs, as Notes does:
 
@@ -370,8 +369,7 @@ What each test then runs, as Notes does:
    every stream is counted as left out.
 4. The read of the move of the file keys.
 5. The sweep, after the first 200 notes were marked deleted: it wipes
-   them and their files. In the first test these are long notes. Wiping
-   every long note at once would need more room than the emulator has.
+   them and their files. In the first test these are long notes.
 
 Code that holds every text, or every file record, in memory at once
 runs out of memory, and the run fails. If that happens in the list or
@@ -456,6 +454,28 @@ reads the gain map from it. Without that check, the test would pass
 and show nothing. Then it makes the stored photo. Android must find
 no gain map in it, and its bytes must not name one. One photo keeps its
 size, and the other is made smaller.
+
+## The tests of the time of a photo
+
+`feature/photos` has four tests on the emulator, in
+`PhotoTimesOnAndroidTest`. Android's media service reads the time of a
+video, and finds the Exif part of a HEIC picture. It runs in another
+process and asks Photos for the bytes, which Photos decrypts while it
+waits. Robolectric has no such service, so the unit tests use a stand-in
+([Photos' spec.md](../apps/photos/spec.md#the-time-of-a-photo)).
+
+Each test stores a photo first, encrypted with keys of the emulator's
+Keystore, and reads its time as Photos does.
+
+1. A video that Android's own `MediaMuxer` has just written has the time
+   of now, and with another time in its header that one, in the phone's
+   zone.
+2. A video whose header says 1904 has no time, and neither has what is no
+   video.
+3. A HEIC picture has the time in its Exif part, with the part of a
+   second. The picture is in the test, as text.
+4. A video whose stream is damaged is told as one that cannot be read, not
+   as one without a time.
 
 ## The tests of the courier interface
 
