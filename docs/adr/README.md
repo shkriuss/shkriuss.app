@@ -150,4 +150,4 @@ How a record may be edited or replaced is in point 7 of
 | 0058 | [Grammar runs Harper in a sealed process and holds no key](0058-grammar-runs-harper-sealed-and-holds-no-key.md) | Accepted |
 | 0059 | [How Grammar's engine is built](0059-how-grammars-engine-is-built.md) | Accepted |
 | 0060 | [Eight colours for marks](0060-eight-colours-for-marks.md) | Accepted |
-| 0061 | [Texts that SQLite stored in another form](0061-texts-that-sqlite-stored-in-another-form.md) | Proposed |
+| 0061 | [Texts that SQLite stored in another form](0061-texts-that-sqlite-stored-in-another-form.md) | Accepted |

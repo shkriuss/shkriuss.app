@@ -1,12 +1,13 @@
 # 0061 Texts that SQLite stored in another form
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-01
 - Source: the final review of
   [pull request 390](https://github.com/shkriuss/shkriuss.app/pull/390#issuecomment-8268238756)
   found the fault. Claude proposed the decision in the pull request that
   adds this record. Point 5 changes a sentence of five approved
-  specifications, so the owner decides it.
+  specifications. On 2027-01-01 the owner chose it: "Clean the text and
+  restore".
 
 ## Context
 
@@ -73,7 +74,8 @@
   text and sends it, and both phones hold the same version, by the order
   of the conflict rules. If it breaks no limit, the phone lacks only the
   U+FEFF, which nobody sees, until the next edit of that record. After a
-  U+FFFE, which no keyboard types, it keeps the changed letters.
+  U+FFFE, which no keyboard types, it keeps the changed letters, and a
+  comparison of everything can bring them to the other phone.
 - Calendar, Trades, Shelf and Repairs need no repair: no released version
   of them stored such a text.
 - A new app needs nothing for this. Every text goes through the driver.
