@@ -490,6 +490,21 @@ class DriveScreensTest : DriveScreenTest() {
         compose.waitFor(NAME and hasText("flight.jpg"))
     }
 
+    @Test
+    fun aTurnKeepsWhereTheCursorIsInAName() {
+        aFewThings()
+        start()
+        compose.actionOfRow("Garden.jpg, ", R.string.drive_rename)
+        compose.waitFor(NAME)
+        compose.onNode(NAME).performTextInput("Harvest")
+        compose.waitFor(NAME and hasText("Harvest.jpg"))
+        compose.waitForIdle()
+        scenario.recreate()
+        compose.waitFor(NAME and hasText("Harvest.jpg"))
+        compose.onNode(NAME).performTextInput(" of 2026")
+        compose.waitFor(NAME and hasText("Harvest of 2026.jpg"))
+    }
+
     /** Android stops Drive in the background. Only which folder, which file and which destination are kept, as `id`s, and no word that was typed. */
     @Test
     fun theOpenFolderAndTheOpenFileComeBackAfterAStop() {

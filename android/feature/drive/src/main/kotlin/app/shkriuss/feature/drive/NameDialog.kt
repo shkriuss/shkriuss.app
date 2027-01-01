@@ -56,13 +56,9 @@ data class NameScreen(
     /** True while Save writes. The dialog then takes no other press and no change. */
     val isSaving: Boolean = false,
 ) {
-    /**
-     * What is selected when **Rename** opens: of a file, the part before its
-     * ending, so that typing keeps that. Null for a new folder, and once
-     * another name is typed: the field starts anew after the app lock.
-     */
+    /** What is selected when **Rename** opens: of a file, the part before its ending, so that typing keeps that. Null for a new folder. */
     val selectedAtStart: IntRange?
-        get() = item?.takeIf { it.name == name }?.let { 0 until if (it.isFolder) it.name.length else FileNames.endingOf(it.name) }
+        get() = item?.let { 0 until if (it.isFolder) it.name.length else FileNames.endingOf(it.name) }
 }
 
 /**

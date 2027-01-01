@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,9 @@ private fun NameDialogs(dialog: NameDialog, format: DriveFormat) {
         dismissAction = ShkDialogAction(text = stringResource(R.string.drive_cancel), onClick = {}),
         onDismissRequest = dialog::cancel,
     ) {
+        // Nothing is selected again in a name that was typed, when the field starts anew after the app lock. Over a turn of the
+        // phone this is kept, as the field keeps its cursor.
+        val isAsItWas = rememberSaveable { screen.name == screen.item?.name }
         ShkTextField(
             value = screen.name,
             onValueChange = dialog::onNameChange,
@@ -96,7 +100,7 @@ private fun NameDialogs(dialog: NameDialog, format: DriveFormat) {
             keyboardActions = KeyboardActions(onDone = { dialog.save() }),
             // A name is the user's own text: the keyboard is asked not to learn it.
             keyboardLearns = false,
-            selectedAtStart = screen.selectedAtStart,
+            selectedAtStart = screen.selectedAtStart.takeIf { isAsItWas },
         )
         LaunchedEffect(Unit) { field.requestFocus() }
     }

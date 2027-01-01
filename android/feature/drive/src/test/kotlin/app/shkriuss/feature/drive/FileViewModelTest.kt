@@ -41,14 +41,17 @@ class FileViewModelTest {
     fun anotherFileTakesThePlaceOfTheOpenOne() {
         val a = drive.file("a.pdf")
         val b = drive.file("b.pdf")
+        val c = drive.file("c.pdf")
         val file = models.file()
         file.open(a)
         file.shows("a.pdf")
         file.open(b)
         file.shows("b.pdf")
+        // Of two taps the second one counts. The first file may show until then.
         file.open(a)
-        file.open(b)
-        stays { file.state.value?.id == b }
+        file.open(c)
+        file.shows("c.pdf")
+        stays { file.state.value?.id == c }
         file.open(a)
         file.close()
         file.state.await { it == null }
