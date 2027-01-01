@@ -353,6 +353,8 @@ Every column above, and every value of the phone-only file, has its
 limits in its table, also the rules that join two columns. The form
 never writes a value outside them. A restore refuses a record with any
 value outside them and rolls back ([Backup contents](#backup-contents)).
+Only a name or a title that an older version stored with a space at an
+end, or as empty, is cleaned instead (point 7 there).
 A count is not a limit of a value: a restore can bring more than 100
 lists or 5,000 tasks.
 
@@ -480,7 +482,7 @@ at 14:05 in Tbilisi:
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at: another type name; a
    length other than 2 + n or 40 + n; a name or title that is not UTF-8
-   or breaks its limits; any value outside the limits of
+   or breaks its limits, but for point 7; any value outside the limits of
    [the tables](#data), which include a repeat without a due day, days
    for a repeat other than every week, a `repeatFrom` missing or out of
    place, a due day that is not a date of its repeat, a reminder without
@@ -532,6 +534,16 @@ at 14:05 in Tbilisi:
    refused, for example because the phone's storage is full, the next
    start repairs the rest
    ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
+7. Tasks 1.1.1 and older could store a name or a title that starts with
+   an invisible character in another form: with a space at its start, or
+   empty. A backup that holds one failed its check, and other phones skip
+   it in sync. So at every start, with the repair of point 6, Tasks
+   cleans such a text as a typed one, and one that is left empty becomes
+   "?". The record keeps its `updatedAt` and gets a new change number, so
+   sync sends it. What was ticked or deleted since that start waits for
+   the next one, so its **Undo** still works. A restore takes such a text
+   from a backup, without the spaces at its ends, or as "?" if it is empty
+   ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 
 ## Sync
 

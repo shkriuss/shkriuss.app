@@ -79,11 +79,11 @@ class BudgetSyncContent(
             ?.let(::syncRecordOf)
 
     /**
-     * A record that came, read as a restore reads it
-     * ([BudgetBackupCodec.decode]): the same four types, the same lengths
-     * and the same limits, the wiped form of a deleted record included, an
-     * ID that is a version 4 UUID, and no deleted settings record. Budget
-     * has one data version, so a record of another one is not valid.
+     * A record that came, read as a restore reads it, but with no text cleaned
+     * ([BudgetBackupCodec.decode]): the same four types, the same lengths and
+     * the same limits, the wiped form of a deleted record included, an ID that
+     * is a version 4 UUID, and no deleted settings record. Budget has one data
+     * version, so a record of another one is not valid.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
         if (dataVersion != BudgetBackupContent.DATA_VERSION) return null

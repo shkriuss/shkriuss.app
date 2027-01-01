@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.meals.MealLimits
 
 /**
  * One meal: its kind, its day and time, what you ate and a note (table
@@ -77,6 +78,20 @@ interface MealDao : RecordDao<MealEntity> {
             "AND (kind != 0 OR name != '' OR day != 0 OR minuteOfDay != 0 OR note != '' OR photoChanges != 0)",
     )
     suspend fun deletedNotWipedIds(): List<String>
+
+    /**
+     * The `id`s of the meals, not deleted, with a name or a note outside
+     * its limits, which an older version stored. The sweep repairs them.
+     */
+    @Query(
+        "SELECT id FROM meal WHERE deletedAt IS NULL AND (trim(name, " + RecordSql.SPACES + ") != name" +
+            " OR name GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(name) > ${MealLimits.MOST_NAME}" +
+            " OR trim(note, " + RecordSql.SPACES + ") != note" +
+            " OR note GLOB " + RecordSql.CONTROL_CHARACTER_IN_LINES + " OR instr(note, char(9)) > 0" +
+            " OR length(note) > ${MealLimits.MOST_NOTE})",
+    )
+    suspend fun idsOutsideLimits(): List<String>
 }
 
 /** How many meals, or photos of meals, one day has. */

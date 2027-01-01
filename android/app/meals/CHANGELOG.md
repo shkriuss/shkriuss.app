@@ -13,6 +13,14 @@ Its specification is
 - The same could happen, very rarely, if you swiped the form away while
   Meals was saving, and the phone refused the save in that very moment,
   as when its storage is full. Now the form comes back and says so.
+- If a name or a note that you pasted started with an invisible
+  character and a space, every backup said "This backup cannot be used"
+  until you found it and typed it again. Meals now keeps such a text as
+  you pasted it, mends the ones it stored before when it starts, and
+  restores the backups that hold one.
+- If another app cut an emoji in half, and you paste that text, Meals puts
+  a "?" in the place of the half. Before, the character after it could
+  change.
 
 ## 1.0.2 (2027-01-01)
 

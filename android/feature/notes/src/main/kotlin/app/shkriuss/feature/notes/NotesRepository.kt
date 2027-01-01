@@ -539,7 +539,8 @@ class NotesRepository(
      * What Notes does at every start, before a backup lists its records,
      * and after a restore, in this order (spec, "Removing a file, and the
      * wipe", point 3): it repairs each note and file that an older version
-     * stored with a time outside the limits ([repairOutsideLimits]); it
+     * stored with a time or a text outside the limits
+     * ([repairOutsideLimits]); it
      * wipes every deleted record that is not wiped
      * yet; deletes and wipes, with its note's time, each file of a deleted
      * and wiped note that is older than the note ("A file of a deleted
@@ -560,9 +561,10 @@ class NotesRepository(
      */
     suspend fun sweep(turns: UndoTurns): Boolean = withContext(NonCancellable) {
         val wrote = try {
+            val withTextOutsideLimits = notes.idsWithTextOutsideLimits()
             turns.inTurn { openUndo ->
                 database.withWriteTransaction<Boolean> {
-                    val repaired = repairOutsideLimits(openUndo)
+                    val repaired = repairOutsideLimits(withTextOutsideLimits, openUndo)
                     val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
                     val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
                     // An empty note that is deleted looks wiped while its Undo is open: its files wait for the end of the Undo.
@@ -582,9 +584,11 @@ class NotesRepository(
 
     /**
      * Repairs, inside the caller's transaction, each note and file that an
-     * older version of Notes stored while the phone's clock was before
-     * 1970 or past the year 9999 (ADR 0049; docs/apps/notes/spec.md,
-     * "Removing a file, and the wipe", point 3). A time before 1970
+     * older version of Notes stored outside the limits
+     * (docs/apps/notes/spec.md, "Removing a file, and the wipe", point 3):
+     * with a time of a clock before 1970 or past the year 9999 (ADR 0049),
+     * or with a title, a text or a file name that SQLite changed as it was
+     * stored ([NoteRules.repaired], ADR 0061). A time before 1970
      * becomes 0, and a time past the year 9999 becomes now
      * (`RecordWriter.repair`): one time for every record of the sweep, so
      * that a note and its files that held such times keep their order.
@@ -593,12 +597,13 @@ class NotesRepository(
      * repaired record gets a new change number, so sync sends it. The
      * records of the Undo that is open, [openUndo], are left alone, so
      * that the Undo still brings them back: the next sweep repairs them.
-     * Returns how many records it repaired.
+     * [withText] are the notes that were found with a text outside its
+     * limits before the transaction. Returns how many records it repaired.
      */
-    private suspend fun repairOutsideLimits(openUndo: Set<String>): Int {
+    private suspend fun repairOutsideLimits(withText: List<String>, openUndo: Set<String>): Int {
         val at = clock.nowMillis()
-        return notes.idsOutsideLimits().filter { it !in openUndo }.count { noteWriter.repair(it, at) != null } +
-            attachments.idsOutsideLimits().filter { it !in openUndo }.count { fileWriter.repair(it, at) != null }
+        return (notes.idsOutsideLimits() + withText).distinct().filter { it !in openUndo }.count { noteWriter.repair(it, at, NoteRules::repaired) != null } +
+            attachments.idsOutsideLimits().filter { it !in openUndo }.count { fileWriter.repair(it, at, NoteRules::repaired) != null }
     }
 
     /**
