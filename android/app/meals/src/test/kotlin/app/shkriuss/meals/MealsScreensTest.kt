@@ -288,6 +288,77 @@ class MealsScreensTest {
         aSaveRefusedAfterTheSwipeSaysSoInSight()
     }
 
+    /** A sheet covers the bottom of the screen under it, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItUnderItsButtons() {
+        deleteAMeal()
+        openANewMeal()
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Soup")
+
+        compose.waitFor(undoOnTheSheet)
+        compose.onAllNodes(hasText(words(R.string.meals_meal_deleted))).assertCountEquals(1)
+        scrollToSave()
+        assertIsUnder(undoOnTheSheet, save)
+        compose.tap(undoOnTheSheet)
+
+        compose.waitForGone(undoOnTheSheet)
+        compose.waitUntil(30_000) { runBlocking { testApp.test.services.repository.shownMealCount() } == 1 }
+        // What was typed stays.
+        compose.onNode(field(words(R.string.meals_what_you_ate)) and hasText("Soup", substring = true)).assertExists()
+        closeTheForm()
+        compose.waitFor(rowMatcher("Khachapuri, "))
+    }
+
+    /** The snackbar is on the screen while the form is away, and comes back with it. The room that the sheet makes for it hides neither the words nor Save. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun whileUndoShowsAFormThatOpensAgainShowsThatItsSaveWasRefused() {
+        deleteAMeal()
+        openANewMeal()
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+
+        assertTheWordsAndSaveAreAboveUndo()
+        // The same after Keep editing, at once too, when the sheet has not quite gone.
+        for (atOnce in listOf(false, true)) {
+            askAndKeepEditing(atOnce)
+            assertTheWordsAndSaveAreAboveUndo()
+        }
+    }
+
+    /** Leaves Today with no meal, and with the **Undo** of one. */
+    private fun deleteAMeal() {
+        seed { newMeal("Khachapuri") }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        compose.tap(R.string.meals_delete)
+        compose.waitForText(words(R.string.meals_meal_deleted))
+    }
+
+    /** The form has the snackbar. Its words of a refused save, **Save** and **Undo** all show, in this order. */
+    private fun assertTheWordsAndSaveAreAboveUndo() {
+        compose.waitFor(undoOnTheSheet)
+        assertIsUnder(save, hasText(words(R.string.meals_not_saved)))
+        assertIsUnder(undoOnTheSheet, save)
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.meals_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.meals_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
     /**
      * Swipes the form away while its Save waits for the database, which then
      * refuses it: the form opens again, and its words are in sight with Save
@@ -305,7 +376,7 @@ class MealsScreensTest {
 
         compose.waitForText(words(R.string.meals_not_saved))
         assertShowsWhole(hasText(words(R.string.meals_not_saved)))
-        assertShowsWhole(hasText(words(R.string.meals_save)) and hasClickAction())
+        assertShowsWhole(save)
     }
 
     /** The words of the note stand next to Save: nothing has to scroll. */
@@ -860,15 +931,31 @@ class MealsScreensTest {
         }
     }
 
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.meals_save)) and hasClickAction() }
+
+    /** **Undo** in the window of the form's sheet. */
+    private val undoOnTheSheet by lazy {
+        hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
+    }
+
     /** Scrolls the open form to its end, where Save is. */
     private fun scrollToSave() {
-        compose.onNode(hasText(words(R.string.meals_save)) and hasClickAction()).performScrollTo()
+        compose.onNode(save).performScrollTo()
     }
 
     /** What [matcher] finds is on the screen from its top to its bottom. */
     private fun assertShowsWhole(matcher: SemanticsMatcher) {
         val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
         assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
     }
 
     private fun openANewMeal() {

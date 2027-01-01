@@ -1688,6 +1688,37 @@ class ViewModelsTest {
         staysOnMain { back.state.value.form == null }
     }
 
+    /**
+     * The photo is done on another thread, and the main thread has not
+     * heard of that when the user types and saves. Android can stop Meals
+     * after any of its next steps. If it kept the form of before the Save,
+     * the form would come back, and another Save would add the meal twice.
+     */
+    @Test
+    fun aSaveRightAfterAPhotoIsKeptAsASaveAtEachMoment() {
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        shadowOf(Looper.getMainLooper()).idle()
+        pick(model, TestSource())
+        model.onNameChange("Soup")
+        gate.close()
+        model.save()
+        val made = checkNotNull(saved.get<String>("meal_form_makes"))
+        val main = shadowOf(Looper.getMainLooper())
+        var steps = 0
+        while (!main.isIdle) {
+            main.runOneTask()
+            assertEquals("After step ${++steps}", made, saved.get<String>("meal_form_makes"))
+        }
+        assertTrue(steps > 0)
+        gate.open()
+        model.state.awaitOnMain { it.form == null }
+        assertEquals(made, shownMeals().single().id)
+    }
+
     @Test
     fun aMealThatAStopKeptFromBeingWrittenComesBackAsItWasTyped() {
         val gate = Gate()

@@ -1905,7 +1905,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 356 tests: the schema,
+- `feature/meals` has 16 test classes with 357 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -2053,7 +2053,8 @@ second build must write the same mapping file, or the release stops. See
     before a changed form closes and none for an unchanged one, a time
     that has not come yet, a refused Save that scrolls to the wrong name
     or time, on a phone held sideways and under a long note, there too a
-    Save that the database refuses after its form was swiped away, a meal
+    Save that the database refuses after its form was swiped away, an
+    Undo that shows under the buttons of a form that opens, a meal
     saved with a clock far off, the date picker that takes the new day,
     also while it is open and after a stop, the time picker that comes
     back after a stop with its form, History with a day open in
@@ -2308,7 +2309,7 @@ second build must write the same mapping file, or the release stops. See
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.
-- `feature/shelf` has 17 test classes with 334 tests: the schema,
+- `feature/shelf` has 17 test classes with 335 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every

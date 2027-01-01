@@ -27,6 +27,13 @@ Its specification is
 - If another app cut an emoji in half, and you paste that text, Meals puts
   a "?" in the place of the half. Before, the character after it could
   change.
+- A message that showed while a meal's form was open, such as "Meal
+  deleted" with **Undo**, covered **Save** and **Cancel** until it was
+  gone. Now it shows under the buttons, and covers none of them.
+- If you tapped **Save** right after you added a photo, and Android stopped
+  Meals in that moment, the form could come back, very rarely, although
+  the meal was saved. Another **Save** then added the meal twice. Now the
+  form stays closed.
 
 ## 1.0.2 (2027-01-01)
 

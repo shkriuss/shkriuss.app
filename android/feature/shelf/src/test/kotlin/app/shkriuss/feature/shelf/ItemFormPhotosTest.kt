@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf
 
 import android.os.Bundle
+import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.room3.withWriteTransaction
@@ -40,6 +41,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The photos of the item form, the photo view and **Save a copy**
@@ -846,6 +848,41 @@ class ItemFormPhotosTest {
         eventually { kept.keepsNoForm() }
         stays { back.state.value.form == null }
         assertEquals(2, shelf.find(id)?.photos?.size)
+    }
+
+    /**
+     * The photo is done on another thread, and the main thread has not
+     * heard of that when the user types and saves. Android can stop Shelf
+     * after any of its next steps. If it kept the form of before the Save,
+     * the form would come back, and another Save would add the item twice.
+     */
+    @Test
+    fun aSaveRightAfterAPhotoIsKeptAsASaveAtEachMoment() {
+        val pause = pauseTheMaking()
+        val saved = SavedStateHandle()
+        val form = newItem(saved)
+        val main = shadowOf(Looper.getMainLooper())
+        form.pick(*pickedPhotos(1))
+        pause.awaitStart()
+        form.awaitPhotos { it.isMaking }
+        main.idle()
+        pause.end()
+        // Not await, which lets the main thread go on.
+        val end = System.nanoTime() + 30_000_000_000
+        while (form.photos.isAdding || form.photos.photos.isEmpty()) check(System.nanoTime() < end) { "The photo was not made" }
+        form.onNameChange("Table")
+        whileTheDatabaseIsBusy {
+            form.save()
+            val made = checkNotNull(form.state.value.form?.makes)
+            var steps = 0
+            while (!main.isIdle) {
+                main.runOneTask()
+                assertEquals("After step ${++steps}", made, saved.get<Bundle>("itemForm")?.getString("makes"))
+            }
+            assertTrue(steps > 0)
+        }
+        form.awaitClosed()
+        assertEquals("Table", database.items().all().single().name)
     }
 
     @Test
