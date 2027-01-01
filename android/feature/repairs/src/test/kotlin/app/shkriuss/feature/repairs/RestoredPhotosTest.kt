@@ -245,13 +245,18 @@ class RestoredPhotosTest {
         assertArrayEquals(pictures[1], phone.read(notFound))
     }
 
+    /** Writes a backup into [older] whose copy of [photo] is damaged. */
+    private fun backUpWithADamagedCopyOf(photo: Photo) {
+        val records = phone.contentOfABackup()
+        val streams = photos.map { it.id to phone.stream(it).readBytes().apply { if (it == photo) this[size / 2] = (this[size / 2] + 1).toByte() } }
+        writeBackup(phone.crypto, RepairsServices.APP_NAME, OtherContent(1, records, streams), phone.clock, older)
+    }
+
     /** One read met a fault of the storage that passed: the photo looks damaged, and its stream is whole. */
     @Test
     fun aDamagedCopyInABackupNeverReplacesTheStoredPhoto() {
         val photo = photos.first()
-        val records = phone.contentOfABackup()
-        val streams = photos.map { it.id to phone.stream(it).readBytes().apply { if (it == photo) this[size / 2] = (this[size / 2] + 1).toByte() } }
-        writeBackup(phone.crypto, RepairsServices.APP_NAME, OtherContent(1, records, streams), phone.clock, older)
+        backUpWithADamagedCopyOf(photo)
         val stored = phone.stream(photo).readBytes()
         phone.storage.wrong[photo.id] = 1
         assertCannotBeRead(photo)
@@ -273,6 +278,23 @@ class RestoredPhotosTest {
         assertEquals(BackupStep.Restored, phone.restore(older))
 
         assertEquals("a failed read is no damage", before, Files.getAttribute(phone.stream(photo).toPath(), "unix:ino"))
+    }
+
+    @Test
+    fun aPhotoWhoseFileCannotBeLookedAtIsReplacedOnlyByAWholeCopy() {
+        val photo = photos.first()
+        phone.backUp(document)
+        backUpWithADamagedCopyOf(photo)
+        // A link to itself: every look at it fails, and nothing says that there is no photo.
+        val stream = phone.stream(photo).toPath()
+        Files.delete(stream)
+        Files.createSymbolicLink(stream, stream)
+
+        phone.restore(older)
+        assertTrue("the damaged copy did not move in", Files.isSymbolicLink(stream))
+        assertEquals(BackupStep.Restored, phone.restore(document))
+
+        assertArrayEquals(pictures[0], phone.read(photo))
     }
 
     /** No Repairs writes such a backup: the `id` of a photo has one content for good. If one comes, its stream is not the photo's. */

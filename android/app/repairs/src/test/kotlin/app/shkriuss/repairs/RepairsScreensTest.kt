@@ -489,7 +489,9 @@ class RepairsScreensTest {
 
         val undo = hasText(words(DesignR.string.shk_undo)) and hasClickAction()
         compose.waitFor(undo and hasAnyAncestor(isDialog()))
-        compose.onNode(undo).assertIsDisplayed()
+        // Under the form's buttons, not over them.
+        scrollToSave()
+        assertIsUnder(undo, save)
         compose.tap(undo)
         compose.waitForGone(undo)
         compose.waitUntil(WAIT_MILLIS) { entriesOf(car).size == 2 }
@@ -561,6 +563,64 @@ class RepairsScreensTest {
         testApp.test.databaseWork.open()
         compose.waitForText(words(R.string.repairs_entry_not_saved))
         compose.onNode(field(R.string.repairs_what_was_done) and hasText("Oil change", substring = true)).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        startInCar()
+        compose.openNewEntry()
+        compose.type(R.string.repairs_what_was_done, "Oil change")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    @Test
+    fun underALongNoteAFormThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newEntry(newThing("Car")) }
+        start(ready = "Car")
+        compose.openThing("Car")
+        compose.openEntry("Oil change")
+        compose.type(R.string.repairs_note, "New filter.\n".repeat(40) + "5W-30.")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    /** The snackbar is on the screen while the form is away, and comes back with it. The room that the sheet makes for it hides neither the words nor Save. */
+    @Test
+    fun whileUndoShowsAFormThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newThing("Car").also { newEntry(it) } }
+        start(ready = "Car")
+        compose.openThing("Car")
+        compose.openEntry("Oil change")
+        compose.tap(R.string.repairs_delete)
+        compose.waitForText(words(R.string.repairs_entry_deleted))
+        compose.openNewEntry()
+        compose.type(R.string.repairs_what_was_done, "Tyres")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasClickAction()
+        compose.waitFor(undo and hasAnyAncestor(isDialog()))
+        assertShowsWhole(hasText(words(R.string.repairs_entry_not_saved)))
+        assertIsUnder(undo, save)
+    }
+
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form comes back, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
+    private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
+        refuseWritesTo("entry")
+        testApp.test.databaseWork.close()
+        scrollToSave()
+        compose.tap(R.string.repairs_save)
+        compose.swipeTheSheetDown()
+        compose.waitForGone(field(R.string.repairs_what_was_done))
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.repairs_entry_not_saved))
+        assertShowsWhole(hasText(words(R.string.repairs_entry_not_saved)))
+        assertShowsWhole(save)
     }
 
     /** The sheet of a form that closed still slides down. A choice of a currency would have no form left to go to. */
@@ -998,8 +1058,26 @@ class RepairsScreensTest {
         compose.waitForText(words(R.string.repairs_delete_question, thing))
     }
 
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.repairs_save)) and hasClickAction() }
+
+    /** Scrolls the open form to its end, where Save is. */
     private fun scrollToSave() {
-        compose.onNode(hasText(words(R.string.repairs_save)) and hasClickAction()).performScrollTo()
+        compose.onNode(save).performScrollTo()
+    }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
     }
 
     /** The entry [id], which is deleted, loses its words. */

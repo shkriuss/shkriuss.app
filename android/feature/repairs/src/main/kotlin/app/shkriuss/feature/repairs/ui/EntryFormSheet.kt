@@ -76,9 +76,9 @@ private data class ShownForm(val form: EntryForm, val around: EntryFormScreen)
  * Save writes, they only put the sheet away. It comes back if the database
  * refuses that Save, with all that was typed.
  *
- * [snackbar] is Repairs' one snackbar while the sheet shows, so its words,
- * such as why a photo was not added, are not under the sheet; null while
- * it shows elsewhere.
+ * [snackbar] is Repairs' one snackbar while the sheet shows, under the
+ * buttons of the form, so that its words, such as why a photo was not
+ * added, are not under the sheet; null while it shows elsewhere.
  */
 @Composable
 internal fun EntryFormSheet(
@@ -109,6 +109,7 @@ internal fun EntryFormSheet(
             },
             title = stringResource(if (shown.form.entryId == null) R.string.repairs_new_entry else R.string.repairs_edit_entry),
             snackbarHostState = snackbar,
+            roomForSnackbar = true,
         ) {
             val titleField = remember { FocusRequester() }
             FormFields(shown, models, actions, titleField, isClosing = form == null)
@@ -127,8 +128,9 @@ internal fun EntryFormSheet(
  * thing, the date, the cost with its currency, the photos, the note, the
  * next one, and the buttons. A wrong field shows its words under it, and
  * TalkBack announces them. After a refused Save the first of them is in
- * sight. The keyboard is asked not to learn what was done, the cost or the
- * note.
+ * sight, and after one that wrote nothing the words that say why, with the
+ * buttons. The keyboard is asked not to learn what was done, the cost or
+ * the note.
  *
  * The pickers and the dialog "Thing" show over the form while it is open.
  * Once it [isClosing], as when its entry is deleted elsewhere, they go at
@@ -256,27 +258,33 @@ private fun NextOneFields(form: EntryForm, canAdd: Boolean, model: EntryFormView
 /** The end of the form: why the last Save wrote nothing, and the buttons. **Save** is off while a photo is on the way. */
 @Composable
 private fun FormEnd(form: EntryForm, around: EntryFormScreen, model: EntryFormViewModel, format: RepairsFormat) {
-    form.saveProblem?.let { problem ->
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(
-            when (problem) {
-                SaveProblem.REFUSED -> stringResource(R.string.repairs_entry_not_saved)
-                SaveProblem.TOO_MANY_ENTRIES -> format.counted(R.plurals.repairs_too_many_entries, RepairsLimits.MOST_ENTRIES)
-            },
-        )
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
+    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveProblem) { if (form.saveProblem != null) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        form.saveProblem?.let { problem ->
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(
+                when (problem) {
+                    SaveProblem.REFUSED -> stringResource(R.string.repairs_entry_not_saved)
+                    SaveProblem.TOO_MANY_ENTRIES -> format.counted(R.plurals.repairs_too_many_entries, RepairsLimits.MOST_ENTRIES)
+                },
+            )
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (around.offersLogIt) ShkTextButton(text = stringResource(R.string.repairs_log_it), onClick = model::logIt)
+            if (form.entryId != null) ShkTextButton(text = stringResource(R.string.repairs_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.repairs_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.repairs_save), onClick = model::save, enabled = !around.photos.isAdding && !form.isBusy)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (around.offersLogIt) ShkTextButton(text = stringResource(R.string.repairs_log_it), onClick = model::logIt)
-        if (form.entryId != null) ShkTextButton(text = stringResource(R.string.repairs_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.repairs_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.repairs_save), onClick = model::save, enabled = !around.photos.isAdding && !form.isBusy)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
 }
 
 /** The dialog or picker [part] of the form. */

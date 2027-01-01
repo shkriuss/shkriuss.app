@@ -2420,7 +2420,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-- `feature/repairs` has 25 test classes with 598 tests: the schema,
+- `feature/repairs` has 25 test classes with 601 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2546,13 +2546,14 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question to discard changes, **Log
     it**, the next one with its two pickers, **Remove**, and Settings. It
     checks the words of a thing, an entry and a delete that the disk
-    refuses, a form swiped away while its Save still writes, an Undo that
-    stays in sight over a form that opens, a form and an open thing on a
-    phone that is turned and after Android stopped Repairs, also with a
-    date picker over the form, a form that was saved after a turn and does
-    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
-    its form or its question goes with it. It also checks that the
-    keyboard is asked not to learn any field.
+    refuses, a form swiped away while its Save still writes, that it shows
+    why when it comes back, an Undo that shows under the buttons of a form
+    that opens, a form and an open thing on a phone that is turned and
+    after Android stopped Repairs, also with a date picker over the form,
+    a form that was saved after a turn and does not come back, and that
+    two quick presses open one form. When an entry or a thing is deleted
+    elsewhere, its form or its question goes with it. It also checks that
+    the keyboard is asked not to learn any field.
   - `RepairsPhotosTest`: the photos of the form: the camera through the
     camera provider, also one that crashed after it wrote the photo and
     one that gave none, the picker with the free places, a full entry, a
