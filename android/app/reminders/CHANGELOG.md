@@ -44,6 +44,9 @@ year. Its specification is
   **Discard** and **Keep editing**. On a wide screen, where the form is
   beside the list, it also asks if you tap another reminder. **Cancel**
   still closes the form at once.
+- If a save failed in the form of a reminder on a small screen, or with
+  large text, the words "Could not save the reminder. Try again." could
+  be out of sight. Now the form scrolls to them.
 - If you tapped a reminder while Reminders wrote a backup, the backup
   could stop half way, and nothing said so. An older backup that you
   saved over was then lost. Now Reminders finishes the backup, shows how

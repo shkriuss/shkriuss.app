@@ -1,6 +1,7 @@
 package app.shkriuss.feature.tasks.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkText
@@ -67,10 +69,12 @@ import java.time.LocalDate
  * does, but a form with a change asks first. [today] is the first day the
  * date picker offers.
  *
- * While the database cannot be read, the sheet says so, with Cancel.
+ * While the database cannot be read, the sheet says so, with Cancel. The
+ * [snackbars] of the screen show at the bottom of the sheet while it is
+ * open ([showsSheet]), and are null otherwise.
  */
 @Composable
-internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: TasksFormat) {
+internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: TasksFormat, snackbars: ShkSnackbarHostState?) {
     // When Android stops Tasks, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
     // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
     key(model.id) {
@@ -80,9 +84,11 @@ internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: T
         if (screen.form != null) shown = screen
         val form = shown.form
         ShkBottomSheet(
-            visible = screen.form?.asksDiscard == false,
+            visible = screen.showsSheet,
             onDismissRequest = model::dismissSheet,
             title = form?.let { stringResource(if (it.isEdit) R.string.tasks_edit_task else R.string.tasks_new_task) },
+            snackbarHostState = snackbars,
+            roomForSnackbar = true,
         ) {
             if (form == null) return@ShkBottomSheet
             key(shown.opening) {
@@ -92,13 +98,21 @@ internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: T
                         action = ShkStateAction(stringResource(R.string.tasks_cancel), model::cancel),
                     )
                 } else {
-                    FormFields(form, shown, model, format, today)
+                    FormFields(form, shown, model, format, today, visible = screen.showsSheet)
                 }
             }
         }
         if (screen.form?.asksDiscard == true) DiscardDialog(model)
     }
 }
+
+/**
+ * True while the form has its sheet, which covers the bottom of the screen
+ * and the **Undo** there. While "Discard your changes?" shows, the sheet
+ * has gone.
+ */
+internal val FormScreen.showsSheet: Boolean
+    get() = form?.asksDiscard == false
 
 /**
  * "Discard your changes?", with **Discard** and **Keep editing**, when a
@@ -120,14 +134,24 @@ private fun DiscardDialog(model: TaskFormViewModel) {
  * due date, and with a due date the repeat, its days and dates, and the
  * reminder; for a done task when it was done; and the buttons. A wrong
  * field shows its words under it, and TalkBack announces them. A Save
- * refused for the title scrolls to it. A new task starts with the keyboard
- * on the title. The keyboard is asked not to learn the title.
+ * refused for the title scrolls to it, and one that wrote nothing to the
+ * words that say why. A new task starts with the keyboard on the title, but
+ * not when it comes back with such words: the keyboard would cover them.
+ * The keyboard is asked not to learn the title. [visible] is false while
+ * the sheet slides down.
  */
 @Composable
-private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewModel, format: TasksFormat, today: LocalDate) {
+private fun FormFields(
+    form: TaskForm,
+    screen: FormScreen,
+    model: TaskFormViewModel,
+    format: TasksFormat,
+    today: LocalDate,
+    visible: Boolean,
+) {
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
     val titleField = remember { FocusRequester() }
-    if (!form.isEdit) LaunchedEffect(Unit) { titleField.requestFocus() }
+    LaunchedEffect(Unit) { if (!form.isEdit && !form.saveRefused) titleField.requestFocus() }
     // On a phone held sideways the title is out of sight at Save, and its words would be too.
     val titlePlace = remember { BringIntoViewRequester() }
     LaunchedEffect(form.titleRefusals) { if (form.titleError != null) titlePlace.bringIntoView() }
@@ -180,27 +204,7 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
         Spacer(Modifier.height(ShkSpacing.Small))
         ShkText(text = stringResource(R.string.tasks_form_done_on, format.day(day, today)), color = ShkTheme.colors.textSecondary)
     }
-    if (form.limitError) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        val most = TaskLimits.MOST_TASKS
-        ShkErrorLine(pluralStringResource(R.plurals.tasks_tasks_limit, most, format.number(most)))
-    }
-    if (form.saveFailed) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(stringResource(R.string.tasks_task_not_saved))
-    }
-
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (form.isEdit) ShkTextButton(text = stringResource(R.string.tasks_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.tasks_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.tasks_save), onClick = model::save)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
+    FormEnd(form, model, format, visible)
 
     val close = { open = null }
     when (open) {
@@ -230,6 +234,41 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
             )
         }
         null -> Unit
+    }
+}
+
+/**
+ * The end of the form: why the last Save wrote nothing, and the buttons.
+ * The words come into sight with the buttons.
+ */
+@Composable
+private fun FormEnd(form: TaskForm, model: TaskFormViewModel, format: TasksFormat, visible: Boolean) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was, but a snackbar took its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveRefused, visible) { if (visible && form.saveRefused) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        if (form.limitError) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            val most = TaskLimits.MOST_TASKS
+            ShkErrorLine(pluralStringResource(R.plurals.tasks_tasks_limit, most, format.number(most)))
+        }
+        if (form.saveFailed) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(stringResource(R.string.tasks_task_not_saved))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (form.isEdit) ShkTextButton(text = stringResource(R.string.tasks_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.tasks_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.tasks_save), onClick = model::save)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
 }
 

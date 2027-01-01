@@ -302,9 +302,9 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
 
     /**
      * Back, a swipe down or a tap outside a form with a change: the
-     * question, with the sheet gone. On a tablet the form stands beside the
-     * list and nothing there asks. The question can show there only after
-     * the window grew, as when a phone unfolds.
+     * question, with the sheet gone. On a tablet it shows over the form,
+     * which stands beside the list. Here the window grew while the question
+     * showed, as when a phone unfolds.
      */
     @Test
     fun theQuestionToDiscardChanges() {

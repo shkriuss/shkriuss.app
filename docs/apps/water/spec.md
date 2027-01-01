@@ -127,7 +127,9 @@ From top to bottom, in one column:
    - With no drinks: "No drinks yet today."
 
 After each new drink a snackbar says "Added 250 ml", with **Undo**. Undo
-marks that drink as deleted.
+marks that drink as deleted. If a sheet opens while a snackbar shows, the
+snackbar moves into the sheet, under the buttons, and goes back to the
+screen with the sheet.
 
 A quick amount, a delete or an **Undo** that the database refuses, as on
 a full disk, changes nothing: the snackbar says "Could not change your
@@ -207,10 +209,10 @@ Rules:
 4. Save with no change closes the sheet and writes nothing.
 5. A Save that the database refuses, as on a full disk, changes nothing.
    The sheet opens again with what was typed, and says above its
-   buttons: "Could not save the drink. Try again." The words stay until
-   the next Save. If another sheet or another day opens before you see
-   it, that one stays, and the snackbar says "Could not change your
-   drinks. Try again."
+   buttons: "Could not save the drink. Try again." The sheet scrolls to
+   the words, and they stay until the next Save. If another sheet or
+   another day opens before you see it, that one stays, and the snackbar
+   says "Could not change your drinks. Try again."
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
 than the design system's sheet allows.

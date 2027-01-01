@@ -36,6 +36,12 @@ specification is
   save it in that moment. Now Tasks asks "Discard your changes?", with
   **Discard** and **Keep editing**. **Cancel** still closes the form at
   once.
+- If you opened a task right after you ticked or deleted another, the form
+  covered the message with **Undo** until it was gone. Now the message
+  shows under the form, and covers none of its buttons.
+- If a save failed in the form of a task on a small screen, or with large
+  text, the words "Could not save the task. Try again." could be out of
+  sight. Now the form scrolls to them.
 - If you tapped a reminder while Tasks wrote a backup, the backup could
   stop half way, and nothing said so. An older backup that you saved
   over was then lost. Now Tasks finishes the backup, shows how it ended,

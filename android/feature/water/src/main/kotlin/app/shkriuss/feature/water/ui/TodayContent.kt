@@ -39,7 +39,8 @@ import app.shkriuss.feature.water.RemindersViewModel
  * the quick amounts and "Other amount", the reminder line while reminders
  * are on, and the drinks of today. One column that scrolls below 840dp;
  * from 840dp two panes side by side, each scrolling on its own, with the
- * reminder line in the start pane.
+ * reminder line in the start pane. The snackbars show on the sheet of a
+ * drink while it is open, and otherwise on the screen.
  */
 @Composable
 internal fun TodayContent(
@@ -56,7 +57,8 @@ internal fun TodayContent(
         topBar = { ShkTopBar(title = stringResource(R.string.water_today)) },
         // The error fills the screen and scrolls by itself.
         scrollable = !twoPanes && !screen.failed,
-        snackbarHostState = snackbars,
+        // One place at a time, so TalkBack announces each snackbar once.
+        snackbarHostState = snackbars.takeIf { screen.sheet == null },
     ) {
         if (screen.failed) {
             ShkErrorState(title = stringResource(R.string.water_could_not_open), modifier = Modifier.weight(1f))
@@ -84,7 +86,7 @@ internal fun TodayContent(
             DrinkList(screen, format, onEdit = model::openEdit)
         }
     }
-    DrinkSheetHost(screen, model, format)
+    DrinkSheetHost(screen, model, format, snackbars.takeIf { screen.sheet != null })
     NotificationQuestion(reminders)
 }
 

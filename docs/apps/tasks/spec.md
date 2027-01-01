@@ -177,7 +177,9 @@ Rules:
 5. A wrong field shows its words under it, and Save does nothing. Save
    with no change writes nothing. A new task: the snackbar "Task added".
 6. Delete closes the form, with the snackbar "Task deleted" and
-   **Undo**.
+   **Undo**. If a form opens while a snackbar shows, the snackbar moves
+   into the sheet, under the buttons, and goes back to the screen with
+   the sheet.
 7. If the task is deleted elsewhere while its form is open, the form
    closes.
 8. A save writes only what changed in the form, so it never brings back
@@ -403,7 +405,7 @@ minute before the start.
 
 | What fails | What follows |
 |---|---|
-| Saving the form | Nothing changes. The form stays open with what was typed, and says above its buttons: "Could not save the task. Try again." The form is a sheet over the bottom of the screen, where a snackbar would be hidden. The words stay until the next Save. |
+| Saving the form | Nothing changes. The form stays open with what was typed, and says above its buttons: "Could not save the task. Try again." A snackbar would go away by itself. The form scrolls to the words, as it does to those of a count that is full, and they stay until the next Save. |
 | Saving a list's name, in **New list** or **Rename** | Nothing changes. The dialog stays open with the name, and says under the field: "Could not save the list. Try again." |
 | A tick, a delete, an Undo | Nothing changes. The row stays as it was. A snackbar: "Could not change your tasks. Try again." |
 | The phone-only file, after the database | The database change stays. Entries written for an old reminder number, or for a task that is done, deleted or not stored, count as missing: the mark is the current minute, with no snooze and no `showing`. So an old snooze never fires for a new due day. At a start the mark is the minute before, because Android may have started Tasks for that very reminder. |
@@ -753,7 +755,7 @@ the clock or the time zone changes
 For the screens, six more:
 
 6. A save of the form that fails says so in the form, above its
-   buttons, not in a snackbar, which the sheet would hide
+   buttons, not in a snackbar, which would go away by itself
    ([A write fails](#a-write-fails)).
 7. A row in a list says its due day, "Today" or its date, and not the
    list's name ([A list](#a-list), point 2). A date has its year only

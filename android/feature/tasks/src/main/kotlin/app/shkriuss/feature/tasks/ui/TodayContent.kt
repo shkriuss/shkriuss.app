@@ -34,7 +34,8 @@ import app.shkriuss.feature.tasks.TodayViewModel
  * has a task (the owner's decision), or "Nothing due today."; a tick on a
  * row, with its snackbar; and the floating button "Add a task", which
  * opens the [form] due today, in Inbox. A tap on a row opens its form.
- * The form is a bottom sheet at every width ([TaskFormSheet]).
+ * The form is a bottom sheet at every width ([TaskFormSheet]). While it is
+ * open, the snackbars show on it.
  */
 @Composable
 internal fun TodayContent(model: TodayViewModel, form: TaskFormViewModel, notifications: NotificationsViewModel) {
@@ -57,7 +58,8 @@ internal fun TodayContent(model: TodayViewModel, form: TaskFormViewModel, notifi
                 modifier = Modifier.onSizeChanged { buttonHeight = it.height },
             )
         },
-        snackbarHostState = snackbars,
+        // One place at a time, so TalkBack announces each snackbar once.
+        snackbarHostState = snackbars.takeIf { !formScreen.showsSheet },
     ) {
         if (screen.loaded && !screen.failed && screen.reminderToCome) {
             notificationsScreen.line?.let { line ->
@@ -95,7 +97,7 @@ internal fun TodayContent(model: TodayViewModel, form: TaskFormViewModel, notifi
             }
         }
     }
-    TaskFormSheet(form, screen.today, format)
+    TaskFormSheet(form, screen.today, format, snackbars.takeIf { formScreen.showsSheet })
 }
 
 /** The keys of the two headings. No task has them as its `id`. */

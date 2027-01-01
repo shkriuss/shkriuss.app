@@ -73,9 +73,13 @@ data class ReminderForm(
     val isEdit: Boolean
         get() = reminderId != null
 
+    /** True after a Save that wrote nothing and says why above the buttons, until the next Save. */
+    val saveRefused: Boolean
+        get() = saveFailed || limitError
+
     /** True if Back, a swipe down or a tap outside asks before it closes the form: it has a change, or its last Save was refused. */
     val asksBeforeClosing: Boolean
-        get() = saveFailed || limitError || FormRules.isChanged(this)
+        get() = saveRefused || FormRules.isChanged(this)
 
     /** True while the buttons and the fields of the form count. */
     internal val takesPresses: Boolean

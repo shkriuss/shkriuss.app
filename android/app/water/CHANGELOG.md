@@ -30,6 +30,12 @@ get reminders during the hours you choose. Its specification is
   opened by itself over the next **Add a drink** or **Edit drink**. It
   still showed the time you had typed before. Now it goes with its
   sheet. Nothing was saved without your **Save**.
+- If you opened the sheet of a drink right after you added or deleted
+  another, the sheet covered the message with **Undo** until it was gone.
+  Now the message shows under the sheet, and covers none of its buttons.
+- If a save failed in the sheet of a drink on a small screen with large
+  text, the words "Could not save the drink. Try again." could be out of
+  sight. Now the sheet scrolls to them.
 - If you tapped a reminder while Water wrote a backup, the backup could
   stop half way, and nothing said so. An older backup that you saved
   over was then lost. Now Water finishes the backup and shows how it

@@ -15,12 +15,15 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
@@ -43,6 +46,7 @@ import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.WaterUnit
 import app.shkriuss.feature.water.data.IntakeEntity
 import app.shkriuss.feature.water.data.SettingsEntity
+import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -230,6 +234,90 @@ class WaterScreensTest {
         compose.waitForText("14:05 · 330 ml")
         compose.waitForText("Added 330 ml")
         compose.waitForGone(hasText(refused))
+    }
+
+    /** The sheet covers the bottom of the screen, where the snackbar was. */
+    @Test
+    fun aSheetThatOpensWhileUndoShowsHasItInReach() {
+        start()
+        compose.onNode(hasContentDescription("Add 250 millilitres") and hasClickAction()).tapAsTalkBack()
+        compose.waitForText("Added 250 ml")
+        compose.tap(R.string.water_other_amount)
+        compose.waitFor(amountField)
+        field(R.string.water_amount).performTextReplacement("330")
+
+        // On the sheet, under its buttons, and there alone.
+        compose.waitFor(hasText("Added 250 ml") and ON_THE_SHEET)
+        compose.onAllNodes(hasText("Added 250 ml")).assertCountEquals(1)
+        assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitUntil(5_000) { drinksOf(THE_DAY).isEmpty() }
+
+        // What was typed stays, and its own snackbar shows on the screen.
+        field(R.string.water_amount).assert(hasText("330"))
+        compose.tap(R.string.water_save)
+        compose.waitFor(hasText("Added 330 ml") and !ON_THE_SHEET)
+        assertEquals(listOf(330), drinksOf(THE_DAY))
+    }
+
+    /** A day of History has a snackbar of its own. It goes back to the screen with the sheet. */
+    @Test
+    fun theUndoOfADayMovesToASheetThatOpensAndBackToTheDay() {
+        val day = THE_DAY.minusDays(1)
+        seed {
+            addDrink(day, 9 * 60, 500)
+            addDrink(day, 10 * 60, 300)
+        }
+        start()
+        compose.tap(R.string.water_history)
+        compose.tap(words(R.string.water_yesterday))
+        compose.tap("09:00 · 500 ml")
+        compose.tap(R.string.water_delete)
+        val deleted = hasText(words(R.string.water_drink_deleted))
+        compose.waitFor(deleted)
+        compose.tap("10:00 · 300 ml")
+        compose.waitFor(deleted and ON_THE_SHEET)
+        compose.onAllNodes(deleted).assertCountEquals(1)
+
+        compose.tap(R.string.water_cancel)
+        compose.waitFor(deleted and !ON_THE_SHEET)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitForText("09:00 · 500 ml")
+    }
+
+    /**
+     * The words and Save under them are in sight, also while the snackbar
+     * takes its room under them, and at each Save that is refused. Words at
+     * the edge of the window would be under a phone's navigation bar, which
+     * Robolectric does not have.
+     */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE, fontScale = 2f)
+    fun onAPhoneHeldSidewaysARefusedSaveIsInSightAlsoWhileUndoShows() {
+        start()
+        compose.onNode(hasContentDescription("Add 250 millilitres") and hasClickAction()).tapAsTalkBack()
+        compose.waitForText("Added 250 ml")
+        refuseWritesTo(IntakeEntity.TABLE)
+        compose.onNode(hasText(words(R.string.water_other_amount)) and hasClickAction()).performScrollTo()
+        compose.tap(R.string.water_other_amount)
+        compose.waitFor(amountField)
+        field(R.string.water_amount).performTextReplacement("330")
+        val undo = hasText(words(DesignR.string.shk_undo))
+        // Save closes the sheet. It comes back once it has gone, or while it still slides down.
+        for (stillSlides in listOf(false, false, true)) {
+            compose.onNode(save).performScrollTo()
+            compose.mainClock.autoAdvance = !stillSlides
+            whileTheDatabaseIsHeld {
+                compose.tap(R.string.water_save)
+                if (stillSlides) compose.mainClock.advanceTimeBy(SLIDING_MILLIS) else compose.waitForGone(amountField)
+            }
+            compose.mainClock.autoAdvance = true
+
+            compose.waitFor(undo and ON_THE_SHEET)
+            compose.waitForIdle()
+            assertShowsWhole(hasText(words(R.string.water_drink_not_saved)))
+            assertIsUnder(undo, save)
+        }
     }
 
     @Test
@@ -704,6 +792,30 @@ class WaterScreensTest {
         hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText),
     )
 
+    /** The field of the open sheet. */
+    private val amountField by lazy { hasText(words(R.string.water_amount)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) }
+
+    /** **Save** of the open sheet. */
+    private val save by lazy { hasText(words(R.string.water_save)) and hasClickAction() }
+
+    /** The amounts of the drinks of [day] in the database, in millilitres. */
+    private fun drinksOf(day: LocalDate): List<Int> =
+        runBlocking { testApp.test.services.repository.drinksOf(day).first().getOrThrow().map { it.amountMl } }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
+    }
+
     private fun destination(label: Int) = compose.onNode(
         hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected),
     )
@@ -725,8 +837,18 @@ class WaterScreensTest {
     private fun settings() = runBlocking { testApp.test.services.repository.settings().first().getOrThrow() }
 }
 
+/** In the window of an open sheet: the one with the handle. */
+private val ON_THE_SHEET: SemanticsMatcher
+    get() = hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
+
+/** So long after a Save the sheet still slides down. */
+private const val SLIDING_MILLIS = 64L
+
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** A phone held sideways: medium width and little height. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
 
 /** A medium window, from 600dp: a small tablet, or a phone on its side. */
 private const val MEDIUM = "w700dp-h900dp-xlarge-port-xhdpi"

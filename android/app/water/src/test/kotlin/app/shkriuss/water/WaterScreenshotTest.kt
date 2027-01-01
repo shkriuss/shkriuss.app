@@ -260,6 +260,22 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("AddDrinkNotSaved")
     }
 
+    /** The sheet "Edit drink" that opens right after a quick amount: the snackbar with Undo in the sheet, under the buttons. */
+    @Test
+    fun editADrinkWithTheSnackbarAfterAQuickAmount() {
+        seed { addDrink(THE_DAY, 9 * 60 + 30, 300) }
+        start()
+        compose.waitForText("09:30", substring = true)
+        compose.onNode(hasContentDescription("Add 250 millilitres")).tapAsTalkBack()
+        compose.waitForText(words(R.string.water_added, "250 ml"))
+        compose.waitForText("14:05 · 250 ml")
+        compose.tap("09:30", substring = true)
+        compose.waitForText(words(R.string.water_edit_drink))
+        // The snackbar moves with the sheet, in one step.
+        compose.waitForText(words(R.string.water_added, "250 ml"))
+        captureWindows("EditDrinkSnackbar")
+    }
+
     /** A quick amount that the database refuses: nothing is added, and the snackbar says so, with no Undo. */
     @Test
     fun todayWhenAQuickAmountCannotBeSaved() {

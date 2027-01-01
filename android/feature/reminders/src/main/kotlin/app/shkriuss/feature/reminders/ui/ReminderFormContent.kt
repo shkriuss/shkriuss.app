@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,7 +146,7 @@ private fun FormPane(screen: FormScreen, model: ReminderFormViewModel, format: R
     }
     key(screen.opening) {
         ShkScreen(topBar = { ShkTopBar(title = formTitle(open), onBack = onBack) }, scrollable = true) {
-            FormFields(open, screen.next, model, format, today)
+            FormFields(open, screen.next, model, format, today, visible = true)
         }
     }
 }
@@ -175,7 +176,7 @@ private fun FormSheet(
         snackbarHostState = snackbars,
         roomForSnackbar = true,
     ) {
-        if (form != null) key(shown.opening) { FormFields(form, screen.next, model, format, today) }
+        if (form != null) key(shown.opening) { FormFields(form, screen.next, model, format, today, visible = screen.showsSheet) }
     }
 }
 
@@ -188,15 +189,24 @@ private fun formTitle(form: ReminderForm): String =
  * The fields of the form, from top to bottom (spec, "The reminder form"):
  * the title, the repeat, the date or the days, the time, the line "Next",
  * and the buttons. A wrong field shows its words under it, and TalkBack
- * announces them. A Save refused for the title scrolls to it. A new
- * reminder starts with the keyboard on the title. The keyboard is asked
- * not to learn the title.
+ * announces them. A Save refused for the title scrolls to it, and one
+ * that wrote nothing to the words that say why. A new reminder starts with
+ * the keyboard on the title, but not when it comes back with such words:
+ * the keyboard would cover them. The keyboard is asked not to learn the
+ * title. [visible] is false while the sheet slides down.
  */
 @Composable
-private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: ReminderFormViewModel, format: RemindersFormat, today: LocalDate) {
+private fun FormFields(
+    form: ReminderForm,
+    next: LocalDateTime?,
+    model: ReminderFormViewModel,
+    format: RemindersFormat,
+    today: LocalDate,
+    visible: Boolean,
+) {
     var picker by rememberSaveable { mutableStateOf<FormPicker?>(null) }
     val titleField = remember { FocusRequester() }
-    if (!form.isEdit) LaunchedEffect(Unit) { titleField.requestFocus() }
+    LaunchedEffect(Unit) { if (!form.isEdit && !form.saveRefused) titleField.requestFocus() }
     // On a phone held sideways the title is out of sight at Save, and its words would be too.
     val titlePlace = remember { BringIntoViewRequester() }
     LaunchedEffect(form.titleRefusals) { if (form.titleError != null) titlePlace.bringIntoView() }
@@ -238,27 +248,7 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
         Spacer(Modifier.height(ShkSpacing.Small))
         ShkText(text = stringResource(R.string.reminders_next, format.dateTime(next, today)), color = ShkTheme.colors.textSecondary)
     }
-    if (form.limitError) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        val most = ReminderLimits.MOST_REMINDERS
-        ShkErrorLine(pluralStringResource(R.plurals.reminders_limit, most, format.number(most)))
-    }
-    if (form.saveFailed) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(stringResource(R.string.reminders_reminder_not_saved))
-    }
-
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (form.isEdit) ShkTextButton(text = stringResource(R.string.reminders_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.reminders_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.reminders_save), onClick = model::save)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
+    FormEnd(form, model, format, visible)
 
     val close = { picker = null }
     when (picker) {
@@ -287,6 +277,41 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
             )
         }
         null -> Unit
+    }
+}
+
+/**
+ * The end of the form: why the last Save wrote nothing, and the buttons.
+ * The words come into sight with the buttons.
+ */
+@Composable
+private fun FormEnd(form: ReminderForm, model: ReminderFormViewModel, format: RemindersFormat, visible: Boolean) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was, but a snackbar took its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveRefused, visible) { if (visible && form.saveRefused) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        if (form.limitError) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            val most = ReminderLimits.MOST_REMINDERS
+            ShkErrorLine(pluralStringResource(R.plurals.reminders_limit, most, format.number(most)))
+        }
+        if (form.saveFailed) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(stringResource(R.string.reminders_reminder_not_saved))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (form.isEdit) ShkTextButton(text = stringResource(R.string.reminders_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.reminders_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.reminders_save), onClick = model::save)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
 }
 

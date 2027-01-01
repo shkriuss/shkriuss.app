@@ -61,9 +61,9 @@ data class TaskForm(
     val dueDateGone: DueDateNeededFor? = null,
     /**
      * After a Save that the database refused: "Could not save the task. Try
-     * again.", in the form, above its buttons. The form is a sheet over the
-     * bottom of the screen, where a snackbar would be hidden (the owner's
-     * decision). Nothing was written. It stays until the next Save.
+     * again.", in the form, above its buttons (the owner's decision). A
+     * snackbar would go away by itself. Nothing was written. It stays until
+     * the next Save.
      */
     val saveFailed: Boolean = false,
     /** Counts the Saves refused for a wrong title. At each one the screen scrolls to the title, which may be out of sight. */
@@ -81,9 +81,13 @@ data class TaskForm(
     val isEdit: Boolean
         get() = taskId != null
 
+    /** True after a Save that wrote nothing and says why above the buttons, until the next Save. */
+    val saveRefused: Boolean
+        get() = saveFailed || limitError
+
     /** True if Back, a swipe down or a tap outside asks before it closes the form: it has a change, or its last Save was refused. */
     val asksBeforeClosing: Boolean
-        get() = saveFailed || limitError || FormRules.isChanged(this)
+        get() = saveRefused || FormRules.isChanged(this)
 
     /** True while the buttons and the fields of the form count. */
     internal val takesPresses: Boolean

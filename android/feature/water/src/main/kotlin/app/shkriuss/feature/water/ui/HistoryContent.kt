@@ -139,7 +139,8 @@ internal fun DayContent(model: DayViewModel, day: LocalDate, isToday: Boolean, o
         topBar = { ShkTopBar(title = format.dayTitle(day, isToday), onBack = onBack) },
         // The error fills the screen and scrolls by itself.
         scrollable = !screen.failed,
-        snackbarHostState = snackbars,
+        // One place at a time, so TalkBack announces each snackbar once.
+        snackbarHostState = snackbars.takeIf { screen.sheet == null },
     ) {
         if (screen.failed) {
             ShkErrorState(title = stringResource(R.string.water_could_not_open), modifier = Modifier.weight(1f))
@@ -152,5 +153,5 @@ internal fun DayContent(model: DayViewModel, day: LocalDate, isToday: Boolean, o
         Spacer(Modifier.height(ShkSpacing.Small))
         DrinkList(screen, format, onEdit = model::openEdit)
     }
-    DrinkSheetHost(screen, model, format)
+    DrinkSheetHost(screen, model, format, snackbars.takeIf { screen.sheet != null })
 }
