@@ -35,6 +35,22 @@ month against the limits you plan. Its specification is
 - If another app cut an emoji in half, and you paste that text, Budget puts
   a "?" in the place of the half. Before, the character after it could
   change.
+- If you opened an entry on a phone right after you deleted something,
+  the form covered the message with **Undo** until it was gone. Now the
+  message shows under the form, and covers none of its buttons.
+- If you changed something in the form of an entry and then closed it with
+  **Back**, a swipe down or a tap outside it, the change was gone without
+  a question. That also happened, rarely, if the phone could not save it
+  in that moment. Now Budget asks "Discard your changes?", with
+  **Discard** and **Keep editing**. **Cancel** still closes the form at
+  once.
+- If you swiped the form away while it saved, and the save then failed,
+  the form came back at its top. On a small screen, or with large text,
+  the words "Could not save the entry. Try again." were out of sight. Now
+  the form scrolls to them.
+- If you tapped **Add an entry** right after you opened Budget, before the
+  month showed, nothing happened. Now the form opens as soon as the month
+  is read.
 
 ## 1.1.2 (2026-12-29)
 

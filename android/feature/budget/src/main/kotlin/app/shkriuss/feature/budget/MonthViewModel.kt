@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
@@ -62,7 +63,7 @@ data class MonthScreen(
  * **Next month** and **This month** move [shownMonth], which Entries
  * shares. A tap on a row opens the [CategoryViewModel]; **New category**
  * the [CategoryDialogViewModel]; **Add an entry** the
- * [EntryFormViewModel] with [MonthScreen.newEntry].
+ * [EntryFormViewModel] with [newEntry].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(
@@ -86,6 +87,9 @@ class MonthViewModel(
             )
         }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MonthScreen(loaded = false, bar = shownMonth.current))
+
+    /** What **Add an entry** opens, once the month was read: a tap can come before that. Null if it cannot be read. */
+    suspend fun newEntry(): NewEntryStart? = state.first { it.loaded }.newEntry
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()
@@ -138,6 +142,9 @@ class EntriesViewModel(
             )
         }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, EntriesScreen(loaded = false, bar = shownMonth.current))
+
+    /** What **Add an entry** opens, once the month was read: a tap can come before that. Null if it cannot be read. */
+    suspend fun newEntry(): NewEntryStart? = state.first { it.loaded }.newEntry
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()

@@ -1725,7 +1725,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 16 test classes with 266 tests: the schema,
+- `feature/budget` has 16 test classes with 273 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1756,9 +1756,12 @@ second build must write the same mapping file, or the release stops. See
   waits for its turn, that Back closes a category
   after a failed read,
   that a save refused after its sheet was swiped away, by the database
-  or at 100,000 entries, opens the form again, that **Add an entry**
-  reads the clock at the press, and that the settings currency follows
-  a change of the region
+  or at 100,000 entries, opens the form again, that a form with any
+  change asks before it closes, also when its save is refused while the
+  sheet still slides down, and then takes no other press, and that one
+  without a change closes at once, that **Add an entry** reads the clock
+  at the press, and waits for a month that is still being read, and that
+  the settings currency follows a change of the region
   (`ViewModelsTest`); that Month, Entries, a category, the form with
   what is typed, and Settings show their data again after a read failed,
   or if the database could not be read when they started, with and
@@ -1820,13 +1823,13 @@ second build must write the same mapping file, or the release stops. See
     the last page, and a page never throws.
 - `app/budget` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
-    locks the app over the form, new and to edit, its category dialog
-    and its date picker, the currency dialog from the form, from the
-    limit dialog and from Settings, New category from the form and from
-    Month's menu, Month's menu, a category's menu, Rename, the question
-    of Delete category, the limit dialog, the dialogs of backup and
-    restore and the progress dialog, held open by the test, and the
-    Licences list and a notice.
+    locks the app over the form, new and to edit, its question to discard
+    changes, its category dialog and its date picker, the currency dialog
+    from the form, from the limit dialog and from Settings, New category
+    from the form and from Month's menu, Month's menu, a category's menu,
+    Rename, the question of Delete category, the limit dialog, the dialogs
+    of backup and restore and the progress dialog, held open by the test,
+    and the Licences list and a notice.
   - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
@@ -1856,7 +1859,13 @@ second build must write the same mapping file, or the release stops. See
     Delete category with **Undo**, a new category from the form, the
     currency dialog and its search, and the settings currency. It
     checks the words of an entry, a category, a limit, a delete and a
-    currency that the disk refuses. When an entry is deleted elsewhere,
+    currency that the disk refuses, which an entry's form scrolls to on a
+    phone held sideways, also when it comes back after a swipe and over
+    an **Undo** that shows. A form that opens while **Undo** shows has it
+    under its buttons, and "Entry added" never shows on the sheet. A
+    sheet with a change asks before its form closes, and **Keep editing**
+    brings it back. **Add an entry** tapped before the month is read
+    opens the form once it is. When an entry is deleted elsewhere,
     its form's date picker, currency dialog and New category go with
     the form; when a category is, the limit dialog's currency dialog
     goes with it. It also checks that the keyboard is asked not to
@@ -1864,13 +1873,13 @@ second build must write the same mapping file, or the release stops. See
     windows of the sheet and the dialogs, and the switch of sync, the
     pokes after the writes of the screens and **Open Sync**.
   - `BudgetScreenshotTest`: the screenshots of every screen, sheet,
-    dialog and menu, and of the snackbar of Delete category, with each
-    dialog of backup and restore, Settings with each state of the
-    recovery key and the app lock and with sync on, with and without
-    the Sync app, the first-need dialog for sync, and Licences with the
-    notice of a part. It also captures what goes wrong: Month, Entries,
-    an open category, the form and Settings when the database cannot
-    be read; the form, New category and the limit dialog when the
+    dialog and menu, and of the snackbar of Delete category and the one
+    on the sheet of the form, with each dialog of backup and restore,
+    Settings with each state of the recovery key and the app lock and
+    with sync on, with and without the Sync app, the first-need dialog
+    for sync, and Licences with the notice of a part. It also captures
+    what goes wrong: Month, Entries, an open category, the form and
+    Settings when the database cannot be read; the form, New category and the limit dialog when the
     database refuses a save; the form at 100,000 entries, New category
     at 100 categories and the limit dialog with an amount too large;
     and the snackbars of a refused Undo, of a limit saved after its

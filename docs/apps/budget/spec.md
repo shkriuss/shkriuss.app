@@ -117,7 +117,9 @@ Budget starts on this month.
    December 2026. Tap Add an entry to start."
 6. A floating button, **Add an entry**: [the form](#the-entry-form), as
    spending, in No category. Its date is today in this month, or the
-   1st of the shown month in any other.
+   1st of the shown month in any other. A tap before the month is read,
+   as right after a start, opens the form once it is. While the month
+   cannot be read, a tap opens nothing.
 7. A tap on a row opens [the category](#a-category). Under 840dp it
    opens in place, with Back. From 840dp, `ShkListDetailScaffold`: Month
    360dp wide, and the open category beside it, or "Choose a category."
@@ -219,13 +221,24 @@ Rules:
    elsewhere while the form is open, Save still names it, and the entry
    shows under No category.
 6. **Delete** closes the form, with the snackbar "Entry deleted" and
-   **Undo**.
+   **Undo**. If a form opens while a snackbar shows, the snackbar moves
+   into the sheet, under the buttons, and goes back to the screen with
+   the sheet.
 7. **Add again** shows only while the form has no change. It closes the
    form and opens a new one with the entry as it is stored: the same
    kind, amount, currency, category and note, and today's date. Nothing
    is written until its Save.
 8. If the entry is deleted elsewhere while its form is open, the form
    closes.
+9. **Cancel** writes nothing. Back, a swipe down or a tap outside does
+   the same when nothing changed. With a change, or while the form says
+   that its save was refused (rule 3 and [A write fails](#a-write-fails)),
+   they ask "Discard your changes?", with **Discard** and **Keep
+   editing**, as in [Meals](../meals/spec.md#the-meal-form). An amount
+   typed in another way, as 12.5 for 12.50, is no change, as in Save.
+   While Save writes, they close the form at once, and the save goes on.
+   If it is refused, the form opens again with what was typed and shows
+   why, unless another form opened meanwhile.
 
 ### The category dialog
 
@@ -564,7 +577,7 @@ database.
 
 | What fails | What follows |
 |---|---|
-| Saving the form | Nothing changes. The form stays open with what was typed, and says above its buttons: "Could not save the entry. Try again." The words stay until the next Save. |
+| Saving the form | Nothing changes. The form stays open with what was typed, and says above its buttons: "Could not save the entry. Try again." The form scrolls to the words, and they stay until the next Save. |
 | Saving the category dialog or the limit dialog | Nothing changes. The dialog stays open, and says under the field: "Could not save the category. Try again." or "Could not save the limit. Try again." |
 | Choosing the currency in Settings | Nothing changes. A snackbar: "Could not save the currency. Try again." |
 | A delete or an **Undo** | Nothing changes. A snackbar: "Could not change your budget. Try again." |
@@ -861,7 +874,7 @@ notifications in `core/security`.
 
 The app's three rules: money as whole minor units, never floating
 point; currencies; no network price data
-([Money](#money)). And nine answers:
+([Money](#money)). And ten answers:
 
 1. Budget keeps spending and income in categories, with an optional
    monthly limit for each spending category. No accounts, balances or
@@ -899,6 +912,10 @@ point; currencies; no network price data
    phone keeps such a limit. A start in between can still take it, and
    the owner keeps that as a known limit
    ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
+10. Back, a swipe down or a tap outside a form with a change, or one
+    whose save was refused, asks "Discard your changes?" first, as in
+    Meals. **Cancel** never asks ([The entry form](#the-entry-form),
+    rule 9).
 
 ## Assumptions
 

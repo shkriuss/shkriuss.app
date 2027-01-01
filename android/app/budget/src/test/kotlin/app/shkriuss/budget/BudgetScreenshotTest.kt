@@ -411,6 +411,35 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FormCouldNotOpen")
     }
 
+    /** Back, a swipe down or a tap outside a form with a change: the question, with the sheet gone. */
+    @Test
+    fun theQuestionToDiscardChanges() {
+        seedMonth()
+        start(ready = "Food")
+        compose.openNewEntry()
+        compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.50")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.budget_discard_question))
+        compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+        captureWindows("DiscardChanges")
+    }
+
+    /** A form opened right after a delete: the snackbar, with **Undo**, shows on its sheet and not under it. */
+    @Test
+    fun theSnackbarOnTheSheetOfTheForm() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(R.string.budget_entries)
+        compose.tap(rowMatcher("Food, Lunch"))
+        compose.tap(R.string.budget_delete)
+        compose.waitForText(words(R.string.budget_entry_deleted))
+        compose.waitForGone(hasText(words(R.string.budget_edit_entry)))
+        compose.tap(R.string.budget_add_entry)
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        compose.waitFor(hasText(words(R.string.budget_entry_deleted)) and hasAnyAncestor(sheet))
+        captureWindows("FormSnackbar")
+    }
+
     /** The dialog of the field Category: No category and each spending category, with **New category**. */
     @Test
     fun theCategoryDialogOfTheForm() {
