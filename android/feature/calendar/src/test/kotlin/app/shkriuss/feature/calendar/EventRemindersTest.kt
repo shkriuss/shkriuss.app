@@ -764,6 +764,70 @@ class EventRemindersTest {
         assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
     }
 
+    // A restore. What follows one through the services is in CalendarBackupTest.
+
+    /** A restore that takes the events whose `id`s [write] gives, once it has written them. */
+    private fun restore(write: () -> List<String>) = runBlocking {
+        phone.reminders.followingARestore { write().associateWith { checkNotNull(phone.repository.findEvent(it)).timingKey } }
+    }
+
+    /** Those that were here, and those that are new, count from the end of the restore. One that it did not take still shows. */
+    @Test
+    fun aReminderThatPassesWhileARestoreIsWrittenDoesNotShow() {
+        val known = phone.addDentist(reminders = listOf(5, 15))
+        phone.addDentist()
+        phone.setClock("2026-11-16T13:44:59")
+        restore {
+            phone.change(known, titled("Newer"), with = phone.unfollowed)
+            listOf(known, phone.addStandup(reminders = listOf(5, 15), with = phone.unfollowed)).also { phone.setClock("2026-11-16T13:45:01") }
+        }
+        assertEquals(
+            listOf("Mon 16 Nov 13:45 Dentist: 14:00", "Mon 16 Nov 13:55 Newer: 14:00", "Mon 16 Nov 13:55 Standup: 14:00 · Room 2"),
+            phone.passTo("2026-11-16T13:56"),
+        )
+    }
+
+    /** After the transaction and before anything else (spec, "Stopped between two writes"). */
+    @Test
+    fun aStopRightAfterTheRecordsOfARestoreLosesNoReminder() {
+        val known = phone.addDentist()
+        phone.setClock("2026-11-16T13:44:59")
+        phone.change(known, titled("Newer"), with = phone.unfollowed)
+        phone.addStandup(reminders = listOf(5), with = phone.unfollowed)
+        phone.setClock("2026-11-16T13:50")
+        phone.start()
+        assertEquals(
+            "It keeps the mark that it had here",
+            listOf("Mon 16 Nov 13:50 Newer: 14:00", "Mon 16 Nov 13:55 Standup: 14:00 · Room 2"),
+            phone.passTo("2026-11-16T13:56"),
+        )
+    }
+
+    @Test
+    fun aReminderThatShowsWhileTheRestoreWaitsForItsTurnDoesNotShowTwice() {
+        val id = phone.addStandup(reminders = listOf(15))
+        phone.setClock("2026-11-16T13:44:59")
+        phone.afterTheNextLookAtTheClock = {
+            phone.setClock("2026-11-16T13:45:00")
+            device.fireTheAlarm()
+            assertEquals("14:00 · Room 2", textOf(id))
+        }
+        restore {
+            phone.change(id, titled("Newer"), with = phone.unfollowed)
+            listOf(id)
+        }
+        assertNull("It goes with what was here before", device.shown(id))
+        assertEquals(listOf("Thu 19 Nov 13:45"), phone.alarms())
+    }
+
+    @Test
+    fun aClockSetBackDuringARestoreCountsFromTheNewTime() {
+        val id = phone.addDentist()
+        phone.passTo("2026-11-16T13:50")
+        restore { listOf(id).also { phone.setClock("2026-11-16T10:00") } }
+        assertEquals(listOf("Mon 16 Nov 13:45"), phone.alarms())
+    }
+
     @Test
     fun aSaveAndTheThreadOfTheAlarmsTakeTurns() {
         phone.addDentist()

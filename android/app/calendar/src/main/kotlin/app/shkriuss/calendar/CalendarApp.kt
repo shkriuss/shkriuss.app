@@ -34,7 +34,7 @@ class CalendarApp : Application(), SecurityHost, CalendarHost, NotifyHost {
         val file = CalendarDatabase.file(this)
         // A tap closes whatever was open in Calendar, also a form, and starts it anew, behind the app lock.
         val open = Intent(this, CalendarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        CalendarServices(this, file, CalendarDatabase.open(file), Clock.System, IdSource.RandomUuid, open, notify = { notify })
+        CalendarServices(this, file, CalendarDatabase.open(file), Clock.System, IdSource.RandomUuid, open, notify = { notify }, crypto)
     }
 
     override val notify: Notify by lazy {

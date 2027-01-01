@@ -752,6 +752,8 @@ class CalendarRepositoryTest {
                     throw refused
                 }
             }
+
+            override suspend fun followingARestore(restore: suspend () -> Map<String, String>) = error("No repository restores")
         }
         val followed = CalendarRepository(database, clock, TestIdSource(), checkpoint = { log.add("checkpoint") }, reminders = follower, changed = { log += "poke" })
         suspend fun logOf(write: suspend () -> Unit): List<String> = log.also { it.clear() }.let { write(); it.toList() }

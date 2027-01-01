@@ -1,5 +1,6 @@
 package app.shkriuss.calendar
 
+import android.app.Application
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -10,10 +11,12 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.findDamaged
@@ -39,6 +42,7 @@ import app.shkriuss.feature.calendar.Timing
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.After
@@ -358,6 +362,56 @@ class CalendarScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Settings", config, scrollerWith(R.string.calendar_version))
     }
 
+    /** Before the recovery key is set up. */
+    @Test
+    @Config(application = NewCalendarApp::class)
+    fun settingsWithNoRecoveryKey() {
+        openSettings()
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, scrollerWith(R.string.calendar_version))
+    }
+
+    @Test
+    @Config(application = StoppedSetupCalendarApp::class)
+    fun settingsAfterASetupThatStopped() {
+        openSettings()
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, scrollerWith(R.string.calendar_version))
+    }
+
+    /** While Android cannot read the key file that says whether Calendar has its keys. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        openSettings()
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, scrollerWith(R.string.calendar_version))
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on. The first bytes of
+     * the file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Calendar would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, scrollerWith(R.string.calendar_version))
+    }
+
+    /** With the owner's sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewCalendarApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForTheAppLock() {
+        openSettings()
+        compose.tap(SecurityR.string.sec_settings_app_lock)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedAppLock")
+    }
+
     @Test
     fun licences() {
         start()
@@ -580,8 +634,7 @@ class CalendarScreenshotTest(private val config: ScreenshotConfig) {
 
     private fun openSettings(ready: String = words(R.string.calendar_nothing_on_this_day)) {
         start(ready)
-        compose.goTo(R.string.calendar_settings)
-        compose.waitForText(words(R.string.calendar_orthodox_feasts))
+        compose.openSettings()
     }
 
     /** Opens the sheet of [title], which today shows. */

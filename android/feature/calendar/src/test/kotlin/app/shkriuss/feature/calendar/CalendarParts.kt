@@ -1,6 +1,7 @@
 package app.shkriuss.feature.calendar
 
 import androidx.lifecycle.ViewModel
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -21,15 +22,16 @@ import kotlinx.coroutines.runBlocking
  * What the ViewModels of one test work on: a database in memory, the
  * repository on it, the snackbars, and a clock at the time of the spec's
  * examples that moves only when the test reads it again (`now.check()`).
+ * A second phone needs other [ids]: two [TestIdSource] give the same ones.
  * Call [close] at the end of the test.
  */
-internal class CalendarParts {
+internal class CalendarParts(val ids: IdSource = TestIdSource()) {
     val clock: TestClock = clockAt()
 
     /** The phone's time zone. */
     var zone: ZoneId = TBILISI
     val database: CalendarDatabase = memoryDatabase()
-    val repository: CalendarRepository = CalendarRepository(database, clock, TestIdSource(), checkpoint = { true })
+    val repository: CalendarRepository = CalendarRepository(database, clock, ids, checkpoint = { true })
     val work: CoroutineContext = Dispatchers.Unconfined
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
     val snackbars: CalendarSnackbars = CalendarSnackbars(repository, scope, work)
