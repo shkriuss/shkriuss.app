@@ -530,6 +530,24 @@ class RunningBackupTest {
         assertEquals(emptyMap<Uri, Int>(), phone.kept)
     }
 
+    /** With the last dialog the user can begin the next work, perhaps on the same document: its access must not go with this one's. */
+    @Test
+    fun theAccessIsGivenBackBeforeTheLastDialogShows() {
+        val threads = LastFirst()
+        runner = runner(work = threads)
+        val screen = Screen()
+        val keptAtTheEnd = mutableListOf<Set<Uri>>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch {
+            runner.running.step.collect { if (it is BackupStep.Written) keptAtTheEnd += phone.kept.keys.toSet() }
+        }
+
+        screen.model.write(document)
+        threads.runAll()
+        watching.cancel()
+
+        assertEquals(listOf(emptySet<Uri>()), keptAtTheEnd)
+    }
+
     @Test
     fun theDocumentOpensAgainForTheRestoreAfterTheScreenOfTheLookHasEnded() {
         aBackupOfTwo()
