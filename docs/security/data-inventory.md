@@ -1920,8 +1920,12 @@ Android Keystore holds.
   file-based encryption.
 - While a photo is added, Photos holds a small piece of it in memory, and
   the names of the photos that wait. To find the time in a picture, it can
-  hold up to 100 MB of it, which then are dropped. Nothing of it is
-  written anywhere but into the stream, encrypted.
+  hold up to 100 MB of it, which then are dropped. Only a picture that is
+  made to keep its reader busy for hours can stay in memory until Photos
+  ends
+  ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md),
+  point 4). Nothing of it is written anywhere but into the stream,
+  encrypted.
 - To find the time in a video, or in a HEIC or AVIF picture, Android's own
   media process asks Photos for pieces of it and gets them decrypted
   ([large-files.md](../architecture/large-files.md#showing-a-file-without-writing-it-out)).

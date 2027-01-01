@@ -24,11 +24,12 @@
   has already. Google signs it with the same key as the other AndroidX
   libraries.
 - Read in its source: it takes a failed read for the end of the picture.
-  A picture can be made so that it runs out of memory or out of stack. Its
-  `getLatLong()` writes a place that it cannot read to the phone's log.
-  While it opens a picture it logs only what is wrong with the structure,
-  such as an impossible size in pixels. It logs more on a phone where a
-  developer has turned that on for this library.
+  A picture can be made so that it runs out of memory or out of stack, or
+  copies the same piece of it for hours. Then it asks for no more bytes,
+  and nothing can end it. Its `getLatLong()` writes a place that it cannot
+  read to the phone's log. While it opens a picture it logs only what is
+  wrong with the structure, such as an impossible size in pixels. It logs
+  more on a phone where a developer has turned that on for this library.
 
 ## Decision
 
@@ -40,7 +41,12 @@
 3. It gets the decrypted bytes as a stream, never a file. A failed read of
    the storage is kept beside it, so it never counts as "no time".
 4. Whatever the picture does to it, also running out of memory or stack,
-   the picture has no time and is added all the same.
+   the picture has no time and is added all the same. It runs on a thread
+   of its own, and Photos waits for it at most 10 seconds, and no longer
+   than until **Stop**. A thread that is left behind gets no more bytes of
+   the picture. It works on, behind everything else, until it is done or
+   Photos ends. Android's reader of videos gets the same thread and the
+   same wait.
 5. **Details** may use it too. It must not call `getLatLong()`: it takes
    the raw values and reads the place itself, since nothing of a photo
    may be in the log.

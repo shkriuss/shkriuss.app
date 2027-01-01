@@ -2660,8 +2660,9 @@ second build must write the same mapping file, or the release stops. See
   - `PhotoFilesTest`: what Photos answers `core/photos` about its photos.
   - `PhotoTimesTest`: the time in a picture, in each of its three places,
     with parts of a second, in a JPEG, a PNG and a raw picture; texts that
-    are no time; pictures made to break their reader; the time of a video,
-    with a stand-in for Android's media service; a stored photo that
+    are no time; pictures made to break their reader, or to keep it busy
+    for hours; the time of a video, with a stand-in for Android's media
+    service, also one that hangs, and **Stop** then; a stored photo that
     cannot be read back; and that nothing of a photo is in the log.
   - `PhotosAddsTest`: the adding, with real keys: each photo byte for byte
     with its time, each reason why one is not added, and the search for an

@@ -28,7 +28,11 @@ class PhotoTimes(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** What Android says of the time of a video. Tests have no such service and pass their own. */
     private val dateOfVideo: (MediaDataSource) -> String? = ::dateFromAndroid,
+    /** How long a photo may be read for its time. Long enough for the largest on a slow phone. */
+    mostMillis: Long = 10_000,
 ) {
+    private val reader = ReaderThread(mostMillis)
+
     /** The time of a photo that holds none: when its file last changed, at [changedAt], or now if that is null or outside the limits. */
     fun without(changedAt: Long?): TakenTime {
         val zone = zone()
@@ -40,25 +44,28 @@ class PhotoTimes(
     /**
      * The clock time that the photo [content] of the type [mimeType] holds,
      * or null if it holds none that can be read. A picture that is too large
-     * is not read. A photo can be made to break whatever reads it, and then
-     * has no time. Throws an [IOException] if the storage does not give back
-     * the photo. Once [stop] is cancelled, it ends soon, and its answer means
-     * nothing.
+     * is not read. A photo can be made to break whatever reads it, or to keep
+     * it busy for hours, and then has no time. Throws an [IOException] if the
+     * storage does not give back the photo. Once [stop] is cancelled, it ends
+     * soon, and its answer means nothing.
      */
     fun inPhoto(content: OpenPlaces, mimeType: String, stop: CancellationSignal): Long? {
         val isVideo = isVideo(mimeType)
         if (!isVideo && content.size > PhotosLimits.MOST_BYTES_OF_A_PICTURE_READ) return null
-        val bytes = PhotoBytes(content, stop)
-        val found = try {
-            if (isVideo) ofVideo(dateOfVideo(bytes.asMedia())) else ofPicture(ExifInterface(bytes.asStream())::getAttribute)
-        } catch (_: IOException) {
-            null
-        } catch (_: RuntimeException) {
-            null
-        } catch (_: OutOfMemoryError) {
-            null
-        } catch (_: StackOverflowError) {
-            null
+        val givenUp = CancellationSignal()
+        val bytes = PhotoBytes(content, givenUp)
+        val found = reader.ask(stop, givenUp) {
+            try {
+                if (isVideo) ofVideo(dateOfVideo(bytes.asMedia())) else ofPicture(ExifInterface(bytes.asStream())::getAttribute)
+            } catch (_: IOException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            } catch (_: StackOverflowError) {
+                null
+            }
         }
         bytes.throwWhatFailed()
         return found

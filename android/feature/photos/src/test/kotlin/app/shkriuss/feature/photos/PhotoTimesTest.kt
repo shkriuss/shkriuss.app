@@ -16,6 +16,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Optional
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.zip.CRC32
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -231,17 +236,76 @@ class PhotoTimesTest {
         }
     }
 
-    @Test
-    fun afterAStopNothingMoreIsRead() {
-        var given = 0
+    /** Lets the service of Android hang with a video, and does [meanwhile]. What the service gets of the video when it goes on. */
+    private fun bytesAfterTheWait(times: PhotoTimes, stop: CancellationSignal, meanwhile: () -> Unit): Int {
+        val asked = CountDownLatch(1)
+        val goesOn = CountDownLatch(1)
+        val given = CompletableFuture<Int>()
         ofVideo = { video ->
-            given = video.readAt(0, ByteArray(10), 0, 10)
+            asked.countDown()
+            goesOn.await()
+            given.complete(video.readAt(0, ByteArray(10), 0, 10))
+            "20261224T183005.000Z"
+        }
+        val answer = CompletableFuture.supplyAsync { Optional.ofNullable(streams.opened(ByteArray(10)) { times.inPhoto(it, "video/mp4", stop) }) }
+        try {
+            assertTrue(asked.await(30, TimeUnit.SECONDS))
+            meanwhile()
+            assertEquals(Optional.empty<Long>(), answer.get(30, TimeUnit.SECONDS))
+        } finally {
+            goesOn.countDown()
+        }
+        return given.get(30, TimeUnit.SECONDS)
+    }
+
+    /** Else a video with which the service of Android hangs could not be stopped, and every later file would wait. */
+    @Test
+    fun aStopEndsTheWaitForAReaderThatHangs() {
+        val stop = CancellationSignal()
+        val patient = PhotoTimes(clock, dateOfVideo = { ofVideo(it) }, mostMillis = 3_600_000)
+        assertEquals("It gets no more bytes", -1, bytesAfterTheWait(patient, stop, meanwhile = stop::cancel))
+        ofVideo = { throw AssertionError("It is not even asked") }
+        assertNull(timeIn(ByteArray(10), "video/mp4", stop))
+        assertNull(timeIn(pictureWith(TAG_DATETIME_ORIGINAL to "2026:12:24 14:05:12"), stop = stop))
+    }
+
+    @Test
+    fun aVideoThatTakesTooLongHasNoTime() {
+        val hasty = PhotoTimes(clock, dateOfVideo = { ofVideo(it) }, mostMillis = 200)
+        assertEquals("It gets no more bytes", -1, bytesAfterTheWait(hasty, CancellationSignal()) {})
+    }
+
+    /**
+     * Lists of tags that lie in each other, and each tag holds the same long
+     * text: the reader copies it again and again, in memory, and asks for
+     * nothing more. This one takes it some seconds. A larger one takes hours.
+     */
+    @Test
+    fun aPictureThatKeepsItsReaderBusyHasNoTime() {
+        val busy = pngWithExif(listsInEachOther(first = 3, second = 32_767))
+        assertNull(streams.opened(busy) { PhotoTimes(clock, mostMillis = 100).inPhoto(it, "image/png", CancellationSignal()) })
+        val readers = Thread.getAllStackTraces().keys.filter { it.name == ReaderThread.NAME && it.isAlive }
+        assertEquals("It works on, behind everything else", setOf(Thread.MIN_PRIORITY), readers.map { it.priority }.toSet())
+        readers.forEach { it.join(60_000) }
+    }
+
+    @Test
+    fun aVideoThatTheStorageDoesNotGiveBackIsToldAlsoIfItsReaderIsGivenUp() {
+        val stop = CancellationSignal()
+        val goesOn = CountDownLatch(1)
+        ofVideo = { video ->
+            video.readAt(0, ByteArray(10), 0, 10)
+            stop.cancel()
+            goesOn.await()
             null
         }
-        val stopped = CancellationSignal().apply { cancel() }
-        assertNull(timeIn(ByteArray(10), "video/mp4", stopped))
-        assertEquals(-1, given)
-        assertNull(timeIn(pictureWith(TAG_DATETIME_ORIGINAL to "2026:12:24 14:05:12"), stop = stopped))
+        val content = ByteArray(1_500_000)
+        val id = streams.photo(content)
+        streams.damage(id, index = 1_400_000)
+        runBlocking { streams.reader.openAtAnyPlace(id, content.size.toLong()) }.use {
+            assertThrows(IOException::class.java) { times.inPhoto(it, "video/mp4", stop) }
+        }
+        goesOn.countDown()
     }
 
     /** Anyone with the phone's log could read there where a photo was taken. */
@@ -267,8 +331,10 @@ class PhotoTimesTest {
         const val TAG_NUMBER_DIGITIZED = 0x9004
         const val EXIF_LIST = 0x8769
         const val SUB_LIST = 0x14A
+        const val COMMENT = 0x9286
         const val TEXT = 2
         const val LONG = 4
+        const val UNDEFINED = 7
 
         /** A list of one tag: its count, the tag, and where the next list is. */
         const val LIST_BYTES = 2 + 12 + 4
@@ -277,6 +343,33 @@ class PhotoTimesTest {
         val TIFF_START = byteArrayOf(0x49, 0x49, 0x2A, 0, 8, 0, 0, 0)
 
         fun ByteBuffer.tag(number: Int, type: Int, count: Int, value: Int): ByteBuffer = putShort(number.toShort()).putShort(type.toShort()).putInt(count).putInt(value)
+
+        /**
+         * [first] tags that each lead to a list of [second] tags. Those lists
+         * start twelve bytes apart, so they lie in each other, and each tag of
+         * them holds all that comes after the byte 32,767.
+         */
+        fun listsInEachOther(first: Int, second: Int): ByteArray {
+            val start = 8 + 2 + first * 12 + 4
+            val size = start + 2 + (first + second) * 12 + 4
+            val bytes = ByteBuffer.allocate(size).order(ByteOrder.BIG_ENDIAN).put("MM".toByteArray()).putShort(42).putInt(8)
+            bytes.putShort(first.toShort())
+            repeat(first) { bytes.tag(EXIF_LIST, LONG, 1, start + it * 12) }
+            bytes.putInt(0).putShort(second.toShort())
+            // The low half of its place is the count of the list that starts there.
+            repeat(first + second) { bytes.tag(COMMENT, UNDEFINED, size - second, second) }
+            return bytes.array()
+        }
+
+        fun pngWithExif(exif: ByteArray): ByteArray {
+            fun chunk(type: String, data: ByteArray): ByteArray {
+                val sum = CRC32().apply { update(type.toByteArray() + data) }.value.toInt()
+                return ByteBuffer.allocate(data.size + 12).putInt(data.size).put(type.toByteArray()).put(data).putInt(sum).array()
+            }
+            val plain = png(1, 1, 0xFF00FF00.toInt())
+            val afterHeader = 8 + 12 + 13
+            return plain.copyOf(afterHeader) + chunk("eXIf", exif) + plain.copyOfRange(afterHeader, plain.size)
+        }
 
         /** A raw picture, as a large camera writes it, with the [texts] in its Exif list and no pixels. */
         fun tiff(vararg texts: Pair<Int, String>): ByteArray {
