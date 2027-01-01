@@ -4,7 +4,7 @@ What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
 - Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget,
-  Meals, Calendar, Trades, Shelf and Repairs. It is
+  Meals, Calendar, Trades, Shelf, Repairs and Drive. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -34,7 +34,7 @@ what leaves the phone and how.
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes, Budget, Meals, Calendar, Trades, Shelf and Repairs do.
+   Notes, Budget, Meals, Calendar, Trades, Shelf, Repairs and Drive do.
 7. **A damaged database is kept.** If SQLite finds an app's database
    damaged, the app never deletes it. A database that is empty or gone
    counts as damaged too, if the app had one. The empty file
@@ -46,7 +46,8 @@ what leaves the phone and how.
    goes at the next start that can read that folder.
    **Start empty** moves what there is into `shk-damaged/` in the
    app's no-backup folder: the database, its write-ahead file, and in
-   Notes, Meals, Shelf and Repairs the folder of the encrypted files.
+   Notes, Meals, Shelf, Repairs and Drive the folder of the encrypted
+   files.
    It holds what was left of the database, not encrypted by the app, and
    is in no backup and never leaves the phone. It stays until the user
    deletes it in Settings or clears the app's storage. The empty file
@@ -55,8 +56,8 @@ what leaves the phone and how.
 
 ### The database file after a wipe
 
-This is for the seven apps that wipe: Notes, Budget, Meals, Calendar,
-Trades, Shelf and Repairs.
+This is for the eight apps that wipe: Notes, Budget, Meals, Calendar,
+Trades, Shelf, Repairs and Drive.
 
 1. When rows grow and move, SQLite can leave an old copy of a row in the
    unused part of a page, also of a row that is wiped later. So after a
@@ -1790,3 +1791,70 @@ the usual copy and paste, so a text you copy goes to the clipboard.
 - Backup files and copies stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
   that holds its keys on a phone.
+
+## Drive (`app.shkriuss.drive`)
+
+Drive is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and no file can
+be added and no folder made yet. It makes no backup, does not sync and
+shows no notification. When it starts, it sweeps: it removes the streams
+that no file needs. Then it erases what was in the trash for 30 days.
+
+### On the phone
+
+Everything is in Drive's private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `drive.db` | Drive's database folder | Two record tables ([spec.md](../apps/drive/spec.md#data)). `folder`, one row per folder: **its name**, the random ID of the folder it is in, and when it was moved to the trash. `file`, one row per file: **its name**, the random ID of its folder, its type, its size, when the original last changed, when it was moved to the trash, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. **The names of files and folders are not encrypted by the app**, only by Android (owner's decision). | Not yet |
+| The streams of the files, `files/` | Drive's no-backup folder | One file per stored file, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). Its length says how large the file is. While a file is added, `<id>.part`, deleted at every start. The folder is made with the first file. | Not yet |
+| The preferences file `app.shkriuss.drive` | Drive's preferences folder | The order of the lists, when Drive last looked at the trash and from when it may erase by age, whether the dialog about originals was shown, and how many files Drive was asked to add and has not told the end of ([spec.md](../apps/drive/spec.md#on-this-phone-only)). Numbers and times only. Never a name. | No |
+| The preferences file `app.shkriuss.core.security` | Drive's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Drive has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Drive's no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first file. Drive has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The note of the recovery key, the file `shk-keys-recovery-key-id` | Drive's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Drive's no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that could not be read, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- **What you delete goes to the trash first.** It stays there for 30 days
+  with its name and its content, then Drive erases it. You can erase it
+  before that ([spec.md](../apps/drive/spec.md#the-trash)).
+- **Erased files and folders are wiped.** In one step the names, the
+  folder, the type, the size, the times and the wrapped keys are cleared
+  in the database. Then the streams are removed. Erasing a folder erases
+  everything in it. What is left is the deletion marker: the random ID and
+  the record's times
+  ([spec.md](../apps/drive/spec.md#the-wiped-form)). A stream that a stop
+  left is removed at the next start.
+- `drive.db` is opened with SQLite's `secure_delete` on, so the bytes a
+  write clears are written over. After an erase, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead files `drive.db-wal` and `drive.db-shm` next to the
+  database. They can hold rows and names too, until SQLite writes them
+  into `drive.db`. After an erase, after files were added, and at every
+  start, Drive moves them into `drive.db` and cuts the write-ahead file to
+  zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps, of
+  the streams, of `drive.db` and of its write-ahead file, under Android's
+  file-based encryption.
+- While a file is added, Drive holds a small piece of it in memory, and
+  the names of the files that wait. Nothing of it is written anywhere but
+  into the stream, encrypted.
+
+Android also keeps a picture of Drive's screen in the recent apps, as for
+Water.
+
+### What leaves the phone, and how
+
+Nothing. Drive makes no backup and does not sync, and no screen of it
+saves a copy of a file yet. It has no courier provider, and the handover
+between apps gives nothing, since Drive keeps no recovery key
+([permissions.md](permissions.md#drive-appshkriussdrive)).
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Drive**, **Storage**, and
+  tap **Clear storage**. Everything above goes, the keys too.
+  Uninstalling Drive does the same.
+- The originals of the files that you added stay where they were.

@@ -12,11 +12,13 @@ does not. It ends with the OWASP MASVS controls and every open question.
   nothing is decided, it says **Open**. Every open point is listed at
   the [end](#open-questions).
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
-  Meals, Calendar, Trades, Shelf, Repairs, and the core modules
+  Meals, Calendar, Trades, Shelf, Repairs, Drive, and the core modules
   ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
-  seventh, Trades the eighth, Shelf the ninth and Repairs the tenth.
+  seventh, Trades the eighth, Shelf the ninth, Repairs the tenth and
+  Drive the eleventh. Drive is not released yet. It has its data and its
+  logic, and no screens. It does not sync in its first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
   Repairs also their reminders. None of the four syncs yet.
@@ -204,8 +206,8 @@ What stops it:
    on or off.
 6. Android's own backup and device transfer are off. crypto-design.md
    asks this of every app ("Where keys are stored", point 1). Catalog,
-   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf
-   and Repairs turn both off.
+   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf,
+   Repairs and Drive turn both off.
 
 What does not:
 
@@ -275,7 +277,11 @@ What does not:
    wrapped keys are cleared, and the streams are removed
    ([its spec](../apps/repairs/spec.md#deleting-and-the-wipe)). Before a
    backup, Repairs too wipes every deleted record first, and makes no
-   backup if it cannot.
+   backup if it cannot. Drive moves what is deleted to a trash, where it
+   stays as it was for 30 days, or until the user erases it. Erasing wipes
+   in the same way, in the step that deletes: the names, the folders, the
+   types, sizes and times and the wrapped keys are cleared, and the streams
+   are removed ([its spec](../apps/drive/spec.md#the-trash)).
    After a wipe, SQLite writes the database file anew, so that no old copy
    of a wiped row stays in it. In rare cases it cannot, such as for a file
    larger than 100 MB, and then the old copy can stay
@@ -345,7 +351,7 @@ What stops it:
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
      shell hold. Water, Reminders, Tasks, Notes, Budget, Meals, Calendar,
-     Trades, Shelf, Repairs and Sync remove it
+     Trades, Shelf, Repairs, Drive and Sync remove it
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).

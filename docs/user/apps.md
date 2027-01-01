@@ -18,7 +18,7 @@ example `app.shkriuss.catalog`.
 | Shelf | Keep a list of the things you own and where each one is, with photos if you want them, encrypted on your phone, and find them with search. | In development |
 | Trades | Keep a journal of your trades: what you bought and sold at the prices and fees you type, why, the result, and what you learned. It looks up no prices. | In development |
 | Calendar | Keep your events, once or repeating, beside the Georgian public holidays and the main Orthodox feasts, computed on the phone. | In development |
-| Drive | An encrypted vault for files on the phone, with optional sync. | Planned |
+| Drive | An encrypted vault for files on the phone, with optional sync. | In development |
 | Photos | An encrypted vault for photos on the phone, with optional sync. | Planned |
 | Grammar | Grammar checking on the phone, with the Harper engine. | Planned |
 

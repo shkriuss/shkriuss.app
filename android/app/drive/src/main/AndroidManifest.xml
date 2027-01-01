@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Drive (app.shkriuss.drive). Its permissions are listed in
+    docs/security/permissions.md: the two of core/security, which that module
+    adds with its eight screens and its status provider, for the system prompt
+    (ADR 0031) and for hiding other apps' windows (ADR 0033). It declares none
+    of its own, and its allow list in the APK rules check has no other: no
+    network, no notifications, no storage and no camera
+    (docs/apps/drive/spec.md, "Permissions").
+
+    Drive backs up only into the backup file of the suite, so Android backup
+    and device-to-device transfer are off.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        androidx.core adds this permission for Android 12 and older only,
+        below the minimum. Removed for good, as in Water.
+    -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+
+    <application
+        android:name=".DriveApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Shk">
+
+        <!--
+            Drive keeps the original of every video. Without this, Android may
+            hand over a converted one in its place (docs/apps/drive/spec.md,
+            "Permissions", point 3).
+        -->
+        <property
+            android:name="android.media.PROPERTY_MEDIA_CAPABILITIES"
+            android:resource="@xml/media_capabilities" />
+
+        <!--
+            The one screen of Drive's own, and the only exported part declared
+            here. All of its content is in AppLockGate, and it takes nothing
+            from another app, no file either. Two more exported parts come from
+            the manifest of core/security: the handover screen and the status
+            provider (ADR 0041). Each checks its caller. DriveManifestTest
+            checks that there are only these three.
+        -->
+        <activity
+            android:name=".DriveActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            androidx.profileinstaller adds this receiver, exported to the
+            system and the developer shell. Removed, as in Water: the start-up
+            profile is still installed when the app starts.
+
+            Lint cannot see this class: the library comes in only at run time.
+            DriveManifestTest checks the removal in the merged manifest, so
+            MissingClass is ignored here only.
+        -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+
+        <!--
+            Emoji support would look for a font from a system font provider,
+            on most phones Google Play services, which the suite never uses.
+            Android ships its own. Removed, as in Water.
+
+            Lint cannot see this provider class, which Compose uses only at run
+            time (androidx.startup), so MissingClass is ignored here only.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:ignore="MissingClass"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>
