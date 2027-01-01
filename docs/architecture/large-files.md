@@ -222,6 +222,11 @@ drawn in the app's own process.
      [for their time](#showing-a-file-without-writing-it-out).
    - A file can be made to keep Android busy for hours. So the app waits
      at most 20 seconds for it. Then the file gives none.
+   - A small picture can be made so that it takes more than a gigabyte to
+     decode, and one that was given up keeps that until it ends. Until
+     then no other picture is decoded for a thumbnail, and the rows wait.
+     Stored thumbnails show meanwhile, and a video is decoded outside the
+     app.
 4. It is never in a backup, and will not sync. Another phone makes its
    own from the file. So a change of its size or its format is never a
    change of a format of the suite.

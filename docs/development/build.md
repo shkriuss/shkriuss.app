@@ -841,7 +841,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 31 test classes with 355 tests. The file part: the
+- `core/photos` has 31 test classes with 358 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -901,9 +901,10 @@ second build must write the same mapping file, or the release stops. See
   than its record says (`PhotoImagesTest`); the thumbnails of pictures, and
   of videos with a stand-in for Android's media service: their size and
   shape, one at a time, a row that goes, a lock at each step, a file that
-  gives none, and a service that never answers (`ThumbnailsTest`), and how
-  an image is made smaller and cut (`ImageFitTest`); the capture files, one for
-  each camera, and which of them go (`PhotoCameraTest`); the camera
+  gives none, a service that never answers, and a picture that was given
+  up and still works (`ThumbnailsTest`), and how an image is made smaller
+  and cut (`ImageFitTest`); the capture files, one for each camera, and
+  which of them go (`PhotoCameraTest`); the camera
   provider in an app that has no camera, and with another authority
   (`CameraProviderTest`); what an app starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes

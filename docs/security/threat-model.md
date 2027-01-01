@@ -284,8 +284,9 @@ What does not:
    in the same way, in the step that deletes: the names, the folders, the
    types, sizes and times and the wrapped keys are cleared, and the streams
    are removed ([its spec](../apps/drive/spec.md#the-trash)). Photos does
-   the same with photos and videos. A deleted album is wiped at once, and
-   its photos stay ([its spec](../apps/photos/spec.md#the-trash)).
+   the same with photos and videos, and with their thumbnails. A deleted
+   album is wiped at once, and its photos stay
+   ([its spec](../apps/photos/spec.md#the-trash)).
    After a wipe, SQLite writes the database file anew, so that no old copy
    of a wiped row stays in it. In rare cases it cannot, such as for a file
    larger than 100 MB, and then the old copy can stay
@@ -1908,13 +1909,24 @@ Status: **Met for what is built.**
     Android's image decoder, and refused before it is decoded if it has more than
     200 million pixels
     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
-  - Photos keeps a picked photo as it is. When it adds one, it only looks
-    for its time: in a picture through AndroidX ExifInterface, which is
-    Java only and runs inside Photos, and in a video through Android's own
+  - Photos keeps a picked photo as it is. When it adds one, it looks for
+    its time: in a picture through AndroidX ExifInterface, which is Java
+    only and runs inside Photos, and in a video through Android's own
     media process. For a HEIC or AVIF picture the library asks that
     process too. A picture or a video that is made to break the reader,
     or to use up its memory, has no time and is added all the same
     ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md)).
+  - Photos also makes a thumbnail of each picture, as it came from a
+    stranger, with Android's image decoder. That is native code inside
+    Photos, where the keys are, and it takes every format that Android
+    knows. A fault in it could give a picture what Photos can reach.
+    Android's updates fix such faults, and Photos has no internet
+    permission. A picture of more than 100 MB or 200 million pixels is
+    not decoded, and Photos waits at most 20 seconds for one. One that
+    breaks the decoder gives no thumbnail. One made to use up memory can
+    make Android end Photos, and nothing that is stored is lost by that.
+    Of a video, Android's own media process gives the first image
+    ([large-files.md](../architecture/large-files.md#thumbnails)).
   - The receivers ignore every action they do not expect.
   - No input is read as serialized Java objects.
 - MASWE-0029, deep links: there are none. MASWE-0034 and 0035: there is

@@ -15,6 +15,15 @@ import kotlin.concurrent.thread
  * after [mostMillis], and the thread is left behind.
  */
 class ReaderThread(private val mostMillis: Long) {
+    @Volatile
+    private var leftBehind: Thread? = null
+
+    /**
+     * True while the reader that was given up last still works, with all that
+     * it holds in memory. Ask before the next one, if that can be much.
+     */
+    val isOneLeftBehind: Boolean get() = leftBehind?.isAlive == true
+
     /**
      * The answer of [read], or null if it takes too long or [stop] is
      * cancelled. Then it cancels [givenUp], so that the [FileBytes] of the
@@ -37,6 +46,7 @@ class ReaderThread(private val mostMillis: Long) {
         givenUp.cancel()
         // It works on with what the rest of the phone leaves it, until it is done or the app ends.
         reader.priority = Thread.MIN_PRIORITY
+        leftBehind = reader
         return null
     }
 

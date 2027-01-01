@@ -28,6 +28,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -70,11 +71,17 @@ class ThumbnailsTest {
     @Volatile
     private var image: (MediaDataSource) -> Bitmap? = { createBitmap(640, 480) }
 
-    private fun thumbnails(look: ThumbnailLook = WHOLE, mostMillis: Long = 60_000) =
-        Thumbnails(reader, records.store, keys.crypto.files, usable, look, Dispatchers.IO, mostMillis) { video, _ ->
+    private fun thumbnails(
+        look: ThumbnailLook = WHOLE,
+        mostMillis: Long = 60_000,
+        ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
+    ): Thumbnails {
+        val firstImage = { video: MediaDataSource, _: ThumbnailLook ->
             asked.incrementAndGet()
             image(video)
         }
+        return Thumbnails(reader, records.store, keys.crypto.files, usable, look, Dispatchers.IO, mostMillis, firstImage, ofPicture)
+    }
 
     private val thumbnails by lazy { thumbnails() }
 
@@ -412,6 +419,89 @@ class ThumbnailsTest {
         image = { createBitmap(10, 10) }
         assertNull(withTimeout(30_000) { hasty.ofVideo(slow) })
         assertEquals(1, asked.get())
+    }
+
+    /** Decodes pictures, but hangs with the bytes of [bomb] until [goesOn], and counts how many are decoded at a time. */
+    private class Decoder(private val bomb: ByteArray) {
+        val goesOn = CountDownLatch(1)
+        val began = CountDownLatch(1)
+        private val now = AtomicInteger()
+        val most = AtomicInteger()
+
+        fun ofPicture(bytes: ByteArray, look: ThumbnailLook): ByteArray? {
+            most.accumulateAndGet(now.incrementAndGet(), ::maxOf)
+            try {
+                if (!bytes.contentEquals(bomb)) return ThumbnailMaker.ofPicture(bytes, look)
+                began.countDown()
+                goesOn.await()
+                return null
+            } finally {
+                now.decrementAndGet()
+            }
+        }
+    }
+
+    /** A small picture can be made so that Android takes more than a gigabyte for it. Some of them in a row would end the app. */
+    @Test
+    fun noPictureIsDecodedWhileOneThatWasGivenUpStillWorks() = runBlocking {
+        val bomb = jpeg(50, 50)
+        val decoder = Decoder(bomb)
+        // Long enough for a good video on a slow machine.
+        val thumbnails = thumbnails(mostMillis = 3_000, ofPicture = decoder::ofPicture)
+        val file = stored(bomb)
+        val stored = stored(jpeg(60, 50))
+        assertEquals(60 to 50, thumbnails.ofPicture(stored).size())
+        assertNull(thumbnails.ofPicture(file))
+
+        val next = stored(jpeg(70, 50))
+        val row = async(Dispatchers.IO) { thumbnails.ofPicture(next) }
+        withTimeout(20_000) { thumbnails.make(next.id, next.size, "image/jpeg") }
+        assertNull("It is not tried again", thumbnails.ofPicture(file))
+        assertEquals("A stored one shows", 60 to 50, thumbnails.ofPicture(stored).size())
+        assertEquals("A video is decoded outside the app", 320 to 240, withTimeout(20_000) { thumbnails.ofVideo(video()) }.size())
+        delay(700)
+        assertFalse(row.isCompleted)
+
+        decoder.goesOn.countDown()
+        assertEquals(70 to 50, withTimeout(30_000) { row.await() }.size())
+        assertEquals(1, decoder.most.get())
+    }
+
+    /** A video that hangs takes no memory of the app. */
+    @Test
+    fun aPictureDoesNotWaitForAVideoThatWasGivenUp() = runBlocking {
+        val goesOn = CountDownLatch(1)
+        image = {
+            goesOn.await()
+            null
+        }
+        val thumbnails = thumbnails(mostMillis = 3_000)
+        assertNull(thumbnails.ofVideo(video()))
+        assertEquals(60 to 50, withTimeout(30_000) { thumbnails.ofPicture(stored(jpeg(60, 50))) }.size())
+        goesOn.countDown()
+    }
+
+    /** A lock leaves the decoder behind too, and the user can be back before it ends. */
+    @Test
+    fun afterALockTheNextPictureWaitsForTheDecoderOfBefore() = runBlocking {
+        val bomb = jpeg(50, 50)
+        val decoder = Decoder(bomb)
+        val thumbnails = thumbnails(ofPicture = decoder::ofPicture)
+        val first = stored(bomb)
+        val row = launch(Dispatchers.IO) { thumbnails.ofPicture(first) }
+        until { decoder.began.count == 0L }
+        usable.value = false
+        delay(300)
+        row.cancelAndJoin()
+        usable.value = true
+        val second = stored(jpeg(60, 50))
+        val next = async(Dispatchers.IO) { thumbnails.ofPicture(second) }
+        delay(700)
+        assertFalse(next.isCompleted)
+
+        decoder.goesOn.countDown()
+        assertEquals(60 to 50, withTimeout(30_000) { next.await() }.size())
+        assertEquals(1, decoder.most.get())
     }
 
     /** That says nothing of the file: the next row tries again. */

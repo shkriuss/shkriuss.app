@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -47,9 +48,16 @@ class Thumbnails(
     mostMillis: Long = 20_000,
     /** The first image of a video, or null if it has none. Tests have no media service and pass their own. */
     private val firstImage: (MediaDataSource, ThumbnailLook) -> Bitmap? = ThumbnailMaker::firstImage,
+    /** The thumbnail of the picture in these bytes, or null if it gives none. Tests pass one that hangs. */
+    private val ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
 ) {
-    /** A file can be made to keep Android busy for hours. */
-    private val reading = ReaderThread(mostMillis)
+    /**
+     * A file can be made to keep Android busy for hours. A picture is decoded
+     * in the app itself, a video outside it: one that hangs there must not
+     * keep the pictures waiting.
+     */
+    private val pictures = ReaderThread(mostMillis)
+    private val videos = ReaderThread(mostMillis)
 
     /** Held while one is made: a list full of large pictures never holds several of them in memory. */
     private val making = Mutex()
@@ -64,8 +72,8 @@ class Thumbnails(
      * icon.
      *
      * Call it for a row that shows, and cancel it when the row goes. It waits
-     * while the app may not use its file keys, and while another thumbnail is
-     * made.
+     * while the app may not use its file keys, while another thumbnail is
+     * made, and for a picture also while one that was given up still works.
      */
     suspend fun of(id: String, size: Long, mimeType: String, pixels: Int): Bitmap? = withContext(work) {
         if (pixels <= 0) return@withContext null
@@ -74,14 +82,16 @@ class Thumbnails(
         do {
             fileKeysUsable.first { it }
             made = quietly { find(source) }
-        } while (made == Made.Locked)
+            if (made == Made.Busy) delay(BUSY_MILLIS)
+        } while (made == Made.Locked || made == Made.Busy)
         (made as? Made.Thumbnail)?.let { ThumbnailMaker.shown(it.webp, pixels) }
     }
 
     /**
      * Makes the thumbnail of a file that was just added, so that it is there
      * when its row shows. It does nothing while the app may not use its file
-     * keys: the row makes it then. Call it from [FilesToAdd.added], so that
+     * keys, or while a picture that was given up still works: the row makes
+     * it then. Call it from [FilesToAdd.added], so that
      * the next file is read only after it.
      */
     suspend fun make(id: String, size: Long, mimeType: String): Unit = withContext(work) {
@@ -102,6 +112,9 @@ class Thumbnails(
 
         /** The app may not use its file keys any more. */
         data object Locked : Made
+
+        /** A picture that was given up still works, and can hold more than a gigabyte until it ends: never two of them. */
+        data object Busy : Made
     }
 
     /** A thumbnail is no reason for an error: whatever fails, the row shows an icon. */
@@ -133,6 +146,7 @@ class Thumbnails(
     private suspend fun makeNow(source: Source): Made {
         val stream = source.id to reader.streamOf(source.id)
         if (stream in givingNone || reader.isFoundDamaged(source.id)) return Made.None
+        if (source.isPicture && pictures.isOneLeftBehind) return Made.Busy
         return withContext(NonCancellable) {
             untilLocked { stop ->
                 val webp = reader.openAtAnyPlace(source.id, source.size).use { webpOf(source, it, stop) }
@@ -157,12 +171,10 @@ class Thumbnails(
     private fun webpOf(source: Source, file: OpenPlaces, stop: CancellationSignal): ByteArray? {
         val givenUp = CancellationSignal()
         val bytes = FileBytes(file, givenUp)
-        val webp = reading.ask(stop, givenUp) {
-            if (source.isVideo) {
-                ThumbnailMaker.ofImage(look) { firstImage(bytes.asMedia(), look) }
-            } else {
-                ThumbnailMaker.allOf(bytes, source.size)?.let { ThumbnailMaker.ofPicture(it, look) }
-            }
+        val webp = if (source.isVideo) {
+            videos.ask(stop, givenUp) { ThumbnailMaker.ofImage(look) { firstImage(bytes.asMedia(), look) } }
+        } else {
+            pictures.ask(stop, givenUp) { ThumbnailMaker.allOf(bytes, source.size)?.let { ofPicture(it, look) } }
         }
         bytes.throwWhatFailed()
         return webp
@@ -203,5 +215,10 @@ class Thumbnails(
         } finally {
             lock.cancel()
         }
+    }
+
+    private companion object {
+        /** How long a row waits before it looks again whether the picture that was given up has ended. */
+        const val BUSY_MILLIS = 500L
     }
 }
