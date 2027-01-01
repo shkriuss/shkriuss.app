@@ -51,7 +51,8 @@ import app.shkriuss.feature.calendar.offeredUndo
  *
  * After a tap on a notification the day and the sheet of its event open
  * (spec, "The notification", point 3). They are looked up when this is
- * first drawn, that is after the app lock.
+ * first drawn, that is after the app lock, and once no dialog of a backup
+ * or a restore shows.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the sheet, the form and the dialogs are
@@ -69,8 +70,12 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
             destination = to
         }
     }
-    // Drawn only after the app lock: what a tapped notification is about is looked up now.
-    LaunchedEffect(Unit) { models.reminders.unlocked(models.sheet::open) }
+    // Drawn only after the app lock. What a tapped notification is about is looked up, and its sheet opens, only once no dialog
+    // of a backup or a restore shows: the sheet would lie over that dialog, and its Delete would change what the backup reads.
+    LaunchedEffect(models) {
+        models.backup.untilNoDialogShows()
+        models.reminders.unlocked(models.sheet::open)
+    }
     // Licences has a Back of its own.
     BackHandler(enabled = destination != CalendarDestination.MONTH) { go(CalendarDestination.MONTH) }
     val snackbar = rememberShkSnackbarHostState()

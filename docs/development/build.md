@@ -2156,9 +2156,11 @@ second build must write the same mapping file, or the release stops. See
     lock.
   - `CalendarBackupScreensTest`: the section "Backup", which shows only
     once the keys were read, a backup and a restore through the file
-    picker, with the words that count the events, the events on their day
-    and their alarms after a restore, and the dialog for the moment the
-    recovery key is first needed, which goes on to the file picker.
+    picker, with the words that count the events, a tap on a reminder
+    while a backup is written, whose sheet opens only after the dialog,
+    the events on their day and their alarms after a restore, and the
+    dialog for the moment the recovery key is first needed, which goes on
+    to the file picker.
   - `BackupScreenshotTest`: the screenshots of every dialog of a backup
     and a restore.
   - `CalendarNotificationsTest`: a tap on a reminder, which opens its day

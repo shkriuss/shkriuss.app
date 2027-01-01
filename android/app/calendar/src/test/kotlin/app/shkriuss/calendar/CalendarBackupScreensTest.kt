@@ -1,10 +1,13 @@
 package app.shkriuss.calendar
 
+import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -26,12 +29,15 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.calendar.EventEdit
 import app.shkriuss.feature.calendar.MY_CALENDAR
 import app.shkriuss.feature.calendar.NewEvent
 import app.shkriuss.feature.calendar.R
 import app.shkriuss.feature.calendar.Timing
 import java.time.Instant
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -169,6 +175,44 @@ class CalendarBackupScreensTest {
         assertNotShown(words(BackupR.string.backup_writing))
         assertNotShown(words(BackupR.string.backup_written_title))
         assertEquals(0L, TestDocuments.file(BACKUP_NAME).length())
+    }
+
+    /**
+     * A tap closes every screen of Calendar and starts it anew (`CalendarApp`). The event of the tap waits for **OK**: over the
+     * dialog, its **Delete** would change what the backup reads. Then its sheet opens as the event is by then.
+     */
+    @Test
+    fun anEventTappedWhileABackupIsWrittenOpensOnceItsDialogIsClosed() {
+        // Its reminder came at 09:00, half an hour ago.
+        val dentist = seed { newEvent("Dentist", Timing(timed(TODAY, "14:00", "15:00"), repeat = null), reminders = listOf(5 * 60)) }
+        openSettings(ready = "Dentist")
+        val answers = CountDownLatch(1)
+        TestDocuments.onOpen = { mode -> if (mode == "wt") check(answers.await(60, TimeUnit.SECONDS)) { "The test never goes on" } }
+        try {
+            compose.makeABackup(scenario)
+            compose.waitForText(words(BackupR.string.backup_writing))
+
+            scenario.close()
+            scenario = ActivityScenario.launch(
+                Intent(testApp as Application, CalendarActivity::class.java).setIdentifier(dentist)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+
+            compose.waitForText(words(BackupR.string.backup_writing))
+            val yesterday = Timing(timed(TODAY.minusDays(1), "14:00", "15:00"), repeat = null)
+            seed { changeEvent(dentist, EventEdit(wasAllDay = false, title = "Doctor", timing = yesterday)) }
+            compose.waitForIdle()
+            assertNotShown(words(R.string.calendar_edit))
+        } finally {
+            answers.countDown()
+        }
+        compose.waitForText("The backup is written and checked. It holds 1 event.")
+        assertNotShown(words(R.string.calendar_edit))
+        compose.tap(BackupR.string.backup_ok)
+        compose.waitForText(words(R.string.calendar_edit))
+        compose.waitFor(hasText("Doctor") and isHeading())
+        compose.waitForText("Sun, Nov 15, 2026, 14:00 – 15:00")
+        compose.waitFor(rowMatcher("Sunday, November 15") and isSelected())
     }
 
     // A restore.

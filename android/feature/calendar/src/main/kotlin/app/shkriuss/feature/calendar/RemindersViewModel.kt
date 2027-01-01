@@ -52,7 +52,7 @@ class RemindersViewModel(
 ) : ViewModel() {
     private val question = reminders.question()
 
-    /** The item of the tapped notification, until the app lock is open. On the main thread only. */
+    /** The item of the tapped notification, until [unlocked]. On the main thread only. */
     private var tapped: String? = null
 
     /** What the screens show. */
@@ -79,16 +79,16 @@ class RemindersViewModel(
     /** What **Open settings** on the line starts, for the reason that [RemindersScreen.silent] says. */
     fun settingsIntent(): Intent = question.settingsIntent()
 
-    /** Calendar was started by a tap on the notification of the item [id]. Nothing is read before the app lock is open ([unlocked]). */
+    /** Calendar was started by a tap on the notification of the item [id]. Nothing is read before the screens show ([unlocked]). */
     fun tapped(id: String) {
         tapped = id
     }
 
     /**
-     * The screens show, after the app lock. After a tap, the day of the
-     * occurrence is chosen in Month and [openSheet] gets it,
-     * [EventSheetViewModel.open]. If it is gone, or cannot be read, or if no
-     * item has that `id`, Month is on today.
+     * The screens show, after the app lock, and no dialog of a backup or a
+     * restore. After a tap, the day of the occurrence is chosen in Month and
+     * [openSheet] gets it, [EventSheetViewModel.open]. If it is gone, or
+     * cannot be read, or if no item has that `id`, Month is on today.
      */
     fun unlocked(openSheet: (Occurrence) -> Unit) {
         val id = tapped ?: return
