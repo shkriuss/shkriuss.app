@@ -3,7 +3,11 @@ package app.shkriuss.feature.drive
 import android.app.Activity
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.photos.files.AddProblem
+import app.shkriuss.core.photos.files.FileTypes
+import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.photos.files.PickedFacts
+import app.shkriuss.core.photos.files.TrashTimes
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.drive.data.DriveDatabase
@@ -79,7 +83,7 @@ class DriveServicesTest {
         val kept = earlier.file("kept.pdf")
         earlier.store.part(idOf(1)).writeBytes(ByteArray(10))
         earlier.store.stream(idOf(2)).writeBytes(ByteArray(10))
-        services.phone.keepAdding(12)
+        services.phone.files.keepAdding(12)
         services.start()
         eventually { earlier.streams() == setOf(kept) }
         assertEquals(12, services.adds.state.value?.interrupted)
@@ -102,7 +106,7 @@ class DriveServicesTest {
         services.onScreen(true)
         services.adds.add(FilesPicked(listOf(Picked(PickedFacts()), Picked(PickedFacts("a.PDF")))), FIRST_LEVEL)
         eventually { earlier.names() == listOf("File", "a.PDF") }
-        assertEquals(mapOf("File" to DriveTypes.ANY, "a.PDF" to "application/pdf"), repository.folder(FIRST_LEVEL).now()!!.files.associate { it.name to it.mimeType })
+        assertEquals(mapOf("File" to FileTypes.ANY, "a.PDF" to "application/pdf"), repository.folder(FIRST_LEVEL).now()!!.files.associate { it.name to it.mimeType })
     }
 
     @Test
@@ -173,7 +177,7 @@ class DriveServicesTest {
     /** A start, a screen that comes, and the end of the adding each look. */
     @Test
     fun whatIsTooOldInTheTrashIsErased() {
-        services.phone.keepTrash(TrashTimes(seen = clock.nowMillis, from = 0))
+        services.phone.files.keepTrash(TrashTimes(seen = clock.nowMillis, from = 0))
         fun old(number: Int) = earlier.takeFile(idOf(number), "$number.pdf", trashedAt = 0)
         old(1)
         services.start()
@@ -205,7 +209,7 @@ class DriveServicesTest {
         services.onScreen(true)
         add("old.pdf", "a.pdf")
         keys.crypto.setup.storeDerivedKeys(keys.crypto.setup.createRecoveryKey())
-        services.phone.keepTrash(TrashTimes(seen = clock.nowMillis, from = 0))
+        services.phone.files.keepTrash(TrashTimes(seen = clock.nowMillis, from = 0))
         database.sql("UPDATE file SET trashedAt = 0 WHERE name = 'old.pdf'")
         val reading = CountDownLatch(1)
         val going = CountDownLatch(1)

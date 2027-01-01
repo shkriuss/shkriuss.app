@@ -30,9 +30,6 @@ dependencies {
     // The encrypted streams of the files, their keys, the adding of picked
     // files and Save a copy (docs/architecture/large-files.md).
     implementation(project(":core:photos"))
-    // The check that a picked file is a document of another app
-    // (BackupDocuments.isFromAnotherApp).
-    implementation(project(":core:backup"))
     // The old file keys that were kept for a damaged database go at a start
     // (deleteUnneededFileKeys).
     implementation(project(":core:security"))

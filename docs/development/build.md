@@ -2606,25 +2606,21 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has ten test classes with 142 tests: the schema,
+- `feature/drive` has nine test classes with 103 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
-  database (`DriveDatabaseTest`); the limits of every column, the names
-  that are typed, picked and taken, the types and the wiped forms
-  (`DriveRulesTest`); where each folder shows, also in a ring and when its
+  database (`DriveDatabaseTest`); the limits of every column, the numbers
+  of names that are taken and the wiped forms (`DriveRulesTest`); where each folder shows, also in a ring and when its
   own folder is not there (`FoldersTest`); the order of the lists, the
   search and the details of a folder (`ListsTest`); every action of the
   repository, also what the database refuses, what went away meanwhile,
   a folder that leaves a ring, and the limits of files, folders and levels
   (`DriveRepositoryTest`);
-  what Drive answers `core/photos` about its files (`DriveFilesTest`); the
-  picker, with documents of Drive's own that it does not take
-  (`FilePickerTest`); the adding of files, with real keys: their order,
-  each reason why one is not added, **Stop**, the flush, and a stop of
-  Drive in between (`DriveAddsTest`); the trash that empties itself, with
-  a clock that jumps, goes back and is put right, and what stays on this
-  phone only (`TrashTest`); and what every start does, and how these parts
-  work together (`DriveServicesTest`). The tests use a database in memory,
+  what Drive answers `core/photos` about its files (`DriveFilesTest`) and
+  about those that are added, with real keys (`DriveAddsTest`); what stays
+  on this phone only (`DriveOnPhoneTest`); and what every start does, and
+  how these parts work together, such as the adding, the trash and the
+  move of the file keys (`DriveServicesTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
 - `app/drive` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the

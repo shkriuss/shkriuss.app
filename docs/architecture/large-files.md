@@ -8,8 +8,8 @@ thumbnails are kept.
   uses the same code. Built so far, in the shared modules: reading from
   the middle, writing a picked file, the adding of several one after the
   other, the trash that empties itself, and the progress of **Save a
-  copy**. Drive's data and logic are built on the second, and have their
-  own copy of the next two. No screen uses them yet.
+  copy**. Drive's data and logic are built on the writing, the adding and
+  the trash. No screen uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
