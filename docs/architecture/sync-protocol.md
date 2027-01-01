@@ -792,6 +792,10 @@ In this order. Each "skipped" is one of
    of that data version. A stream part is there exactly when the
    record is a file's that is not wiped, and its length is the one
    the record's own size gives. Anything else: skipped, "not valid".
+   A text that a restore would clean first, such as a title with a
+   space at its start, is not valid here
+   ([ADR 0061](../adr/0061-texts-that-sqlite-stored-in-another-form.md),
+   point 5).
 7. A record of a lower data version is read by the app's reader for
    that version, as in a restore. The app then holds it as it holds
    every record of its own version.

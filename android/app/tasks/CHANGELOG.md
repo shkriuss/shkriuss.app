@@ -27,6 +27,9 @@ specification is
   you pasted it, mends the ones it stored before when it starts, and
   restores the backups that hold one. One that was left empty and needs
   a name is then called "?".
+- If another app cut an emoji in half, and you paste that text, Tasks
+  puts a "?" in the place of the half. Before, the character after it
+  could change.
 
 ## 1.1.1 (2026-12-30)
 

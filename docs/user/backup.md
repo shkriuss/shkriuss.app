@@ -298,10 +298,13 @@ has changed after these either:
 3. **Reminders, Tasks, Notes, Budget and Meals: a text that starts with
    an invisible character.** A name, a title or a note that you copied
    from a file or a web page can start with one. If a space follows it,
-   or nothing at all, the app stores that text with a space at its start,
-   or empty. From then on each backup says "This backup cannot be used",
-   and your other phones skip that one in sync. To mend it, open it,
-   delete the text, type it again and save.
+   the app stores that text with a space at its start. If nothing
+   follows it, a name or a title that must not be empty is stored empty.
+   From then on each backup says "This backup cannot be used", and your
+   other phones skip that one in sync. To mend it, open it, delete the
+   text, type it again and save. Do not delete a reminder, a task or a
+   list for this: the app keeps the title or name of a deleted one, and
+   you can no longer open it. In Notes, remove a file with such a name.
 
    From their next versions on, these apps keep such a text as you
    pasted it. When they start, they mend the texts that are stored

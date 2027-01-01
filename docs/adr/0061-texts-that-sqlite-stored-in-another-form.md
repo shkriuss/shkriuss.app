@@ -39,7 +39,8 @@
    at its limit. A name or a title that must not be empty becomes "?".
    The record keeps its `updatedAt`, so a newer edit on another phone
    wins. It gets a new change number, so sync sends it.
-4. A record of an **Undo** that is open is left for the next time.
+4. The repair never stops an **Undo** that is open. Where a new change
+   number would stop it, the record is left for the next time.
 5. The check of a backup and a restore take a text with a space or a line
    break at an end, or an empty name, and clean it. Everything else
    outside the limits is refused as before. Sync still refuses such a
@@ -66,9 +67,13 @@
 
 - The format of a backup and of sync does not change. A version from
   before this decision still refuses a backup that holds such a text.
-- A phone with an older version can still store a text wrongly that came
-  from a phone with a newer one. Its own update repairs it. Then both
-  phones hold the same version, by the order of the conflict rules.
+- A phone with an older version can still store a text in another form
+  that came from a phone with a newer one. If that breaks a limit, its
+  backups fail until it is updated too. Its update then repairs the
+  text and sends it, and both phones hold the same version, by the order
+  of the conflict rules. If it breaks no limit, the phone lacks only the
+  U+FEFF, which nobody sees, until the next edit of that record. After a
+  U+FFFE, which no keyboard types, it keeps the changed letters.
 - Calendar, Trades, Shelf and Repairs need no repair: no released version
   of them stored such a text.
 - A new app needs nothing for this. Every text goes through the driver.
