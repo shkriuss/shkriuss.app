@@ -65,8 +65,9 @@ import app.shkriuss.feature.tasks.TaskRow
  *
  * The dialogs of **New list**, **Rename**, **Delete list** and **Delete
  * done tasks**, and the [form] of a task, a bottom sheet, are drawn over
- * both. The snackbars show on the screen in front: the open list, or
- * Lists once it closes, and beside Lists from 840dp.
+ * both. The snackbars show on the sheet of the form while it is open, and
+ * otherwise on the screen in front: the open list, or Lists once it closes,
+ * and beside Lists from 840dp.
  */
 @Composable
 internal fun ListsContent(
@@ -83,6 +84,8 @@ internal fun ListsContent(
     val snackbars = rememberShkSnackbarHostState()
     TasksSnackbarOn(snackbars, listScreen.snackbar, listScreen.today, format, list::undo, list::snackbarDismissed)
     TasksSnackbarOn(snackbars, formScreen.snackbar, listScreen.today, format, form::undo, form::snackbarDismissed)
+    // One place at a time, so TalkBack announces each snackbar once.
+    val onScreen = snackbars.takeIf { !formScreen.showsSheet }
     val twoPanes = windowWidth == ShkWindowWidth.Expanded
     ShkListDetailScaffold(
         detailOpen = listScreen.listId != null,
@@ -95,15 +98,15 @@ internal fun ListsContent(
                 onOpen = { list.open(it.listId) },
                 onNewList = names::openNew,
                 // In one pane, Lists shows only while no list is open, and has the snackbars then.
-                snackbars = snackbars.takeIf { !twoPanes },
+                snackbars = onScreen?.takeIf { !twoPanes },
             )
         },
-        detail = { onBack -> ListPane(listScreen, list, names, form, format, snackbars, onBack) },
+        detail = { onBack -> ListPane(listScreen, list, names, form, format, onScreen, onBack) },
         windowWidth = windowWidth,
     )
     listScreen.question?.let { ListQuestionDialog(it, list, format) }
     names.state.collectAsState().value?.let { NameDialogContent(it, names, format) }
-    TaskFormSheet(form, listScreen.today, format)
+    TaskFormSheet(form, listScreen.today, format, snackbars.takeIf { formScreen.showsSheet })
 }
 
 /**
@@ -183,7 +186,7 @@ private fun ListPane(
     names: ListNameViewModel,
     form: TaskFormViewModel,
     format: TasksFormat,
-    snackbars: ShkSnackbarHostState,
+    snackbars: ShkSnackbarHostState?,
     onBack: (() -> Unit)?,
 ) {
     val listId = screen.listId

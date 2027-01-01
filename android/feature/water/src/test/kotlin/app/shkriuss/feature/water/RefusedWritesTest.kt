@@ -179,14 +179,15 @@ class RefusedWritesTest {
         val today = today()
         today.addQuick(1)
         val added = today.state.await { it.snackbar != null && it.drinks.size == 1 }
+        today.openEdit(added.drinks.single())
         database.refuseWritesTo(IntakeEntity.TABLE)
         today.undo(added.snackbar as DrinkSnackbar)
 
         today.couldNotChange()
         assertEquals("The drink stays", added.drinks, storedDrinks())
+        assertEquals("And so does its sheet", added.drinks.single().id, today.state.value.sheet?.drinkId)
 
         database.acceptWritesTo(IntakeEntity.TABLE)
-        today.openEdit(added.drinks.single())
         today.delete()
         val deleted = today.state.await { it.snackbar is DrinkSnackbar && it.drinks.isEmpty() }
         database.refuseWritesTo(IntakeEntity.TABLE)

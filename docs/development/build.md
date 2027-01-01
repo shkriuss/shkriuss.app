@@ -914,7 +914,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 306 tests: the units, the
+- `feature/water` has 17 test classes with 307 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -1017,7 +1017,8 @@ second build must write the same mapping file, or the release stops. See
     shows in its hidden form, without buttons. Its app class has the app
     lock on.
   - `WaterScreensTest`: what the screens do and what TalkBack hears,
-    with the switch of sync, the pokes after each write and **Open Sync**.
+    with **Undo** under an open sheet, the switch of sync, the pokes
+    after each write and **Open Sync**.
   - `WaterBackupScreensTest`: the rows of Backup and Security, also
     while the recovery key cannot be read, and what each opens, the
     first-need dialog and "go on after", a backup and a
@@ -1223,8 +1224,8 @@ second build must write the same mapping file, or the release stops. See
     a phone and on a tablet. A tick is a real touch on the tick box, or
     TalkBack's action on the row. It also checks that the keyboard is
     asked not to learn a title or a list's name, in the windows of the
-    sheet and the dialog. It also checks the switch of sync, the pokes
-    after each write and **Open Sync**.
+    sheet and the dialog. It also checks **Undo** under an open form, the
+    switch of sync, the pokes after each write and **Open Sync**.
   - `TasksNotificationsTest` and
     `TasksNotificationsWithTheAppLockTest`: the reminders from end to
     end through Robolectric's `AlarmManager` and the receivers of the

@@ -1,12 +1,16 @@
 package app.shkriuss.feature.water.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +26,7 @@ import app.shkriuss.core.design.ShkBottomSheet
 import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkListItem
+import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
@@ -37,9 +42,13 @@ import java.time.LocalTime
  * (docs/apps/water/spec.md, "Add a drink and edit a drink"). It is a
  * bottom sheet on every width. What is typed lives in the [DayViewModel],
  * so it stays when the phone is turned.
+ *
+ * It covers the bottom of the screen and the **Undo** there. So the
+ * [snackbars] of the screen show at the bottom of the sheet while it is
+ * open, and are null otherwise.
  */
 @Composable
-internal fun DrinkSheetHost(screen: DayScreen, model: DayViewModel, format: WaterFormat) {
+internal fun DrinkSheetHost(screen: DayScreen, model: DayViewModel, format: WaterFormat, snackbars: ShkSnackbarHostState?) {
     // When Android stops Water, the sheet goes, but Android keeps that its time picker was open. So what it keeps belongs to
     // this ViewModel, which goes with the sheet: the picker stays when the phone is turned, and never opens over a later sheet.
     key(model.id) {
@@ -52,15 +61,17 @@ internal fun DrinkSheetHost(screen: DayScreen, model: DayViewModel, format: Wate
             visible = open != null,
             onDismissRequest = model::cancel,
             title = sheet?.let { stringResource(if (it.isEdit) R.string.water_edit_drink else R.string.water_add_drink) },
+            snackbarHostState = snackbars,
+            roomForSnackbar = true,
         ) {
-            if (sheet != null) SheetFields(sheet, model, format)
+            if (sheet != null) SheetFields(sheet, model, format, visible = open != null)
         }
     }
 }
 
-/** The amount, the time, and the buttons of the sheet. */
+/** The amount, the time, and the buttons of the sheet. [visible] is false while it slides down. */
 @Composable
-private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFormat) {
+private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFormat, visible: Boolean) {
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     val unit = sheet.unit
     val limits = unit.drinkLimits
@@ -85,21 +96,7 @@ private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFor
         onClick = { pickingTime = true },
     )
     if (sheet.timeError) ShkErrorLine(stringResource(R.string.water_time_not_yet))
-    if (sheet.saveFailed) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(stringResource(R.string.water_drink_not_saved))
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (sheet.isEdit) ShkTextButton(text = stringResource(R.string.water_delete), onClick = model::delete)
-        ShkTextButton(text = stringResource(R.string.water_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.water_save), onClick = model::save)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
+    SheetEnd(sheet, model, visible)
     if (pickingTime) {
         ShkTimePicker(
             title = time,
@@ -107,6 +104,35 @@ private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFor
             onTimeChosen = { model.onTimeChange(it.hour * MINUTES_PER_HOUR + it.minute) },
             onDismissRequest = { pickingTime = false },
         )
+    }
+}
+
+/**
+ * The end of the sheet: the words of a Save that the database refused, and
+ * the buttons. The words come into sight with the buttons.
+ */
+@Composable
+private fun SheetEnd(sheet: DrinkSheet, model: DayViewModel, visible: Boolean) {
+    // Save closes the sheet, and a refusal opens it again. The words come into sight together with the buttons: alone they
+    // would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(sheet.saveFailed, visible) { if (visible && sheet.saveFailed) place.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        if (sheet.saveFailed) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(stringResource(R.string.water_drink_not_saved))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (sheet.isEdit) ShkTextButton(text = stringResource(R.string.water_delete), onClick = model::delete)
+            ShkTextButton(text = stringResource(R.string.water_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.water_save), onClick = model::save)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
 }
 
