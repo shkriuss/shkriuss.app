@@ -122,15 +122,15 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
 
     /**
      * Runs while the screens show. A currency dialog or a new category
-     * opened from the form closes when the form closes, and a currency
-     * dialog opened from the limit dialog closes when that closes, as when
-     * their entry or category is deleted elsewhere
-     * (docs/apps/budget/spec.md, "The entry form", point 8). A choice made
-     * there would have nothing left to go to.
+     * opened from the form closes when the form closes, or asks "Discard
+     * your changes?". A currency dialog opened from the limit dialog closes
+     * when that closes. So it is when their entry or category is deleted
+     * elsewhere (docs/apps/budget/spec.md, "The entry form", rule 8). A
+     * choice made there would have nothing left to go to.
      */
     suspend fun closeDialogsWithTheirOpeners(): Unit = coroutineScope {
         launch {
-            form.state.map { it.form == null }.distinctUntilChanged().filter { it }.collect {
+            form.state.map { it.form?.asksDiscard != false }.distinctUntilChanged().filter { it }.collect {
                 currencyDialog.closeIfOpenedBy(CurrencyOpener.FORM)
                 categoryDialog.closeIfOpenedByTheForm()
             }

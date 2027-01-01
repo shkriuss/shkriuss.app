@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -57,6 +58,7 @@ import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.budget.CategoryLine
 import app.shkriuss.feature.budget.CurrencyCard
+import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY
@@ -624,6 +626,226 @@ class BudgetScreensTest {
         assertEquals(listOf(lunch.money, lunch.categoryId, lunch.note, TODAY), listOf(again.money, again.categoryId, again.note, again.day))
     }
 
+    /** A sheet covers the bottom of the screen under it, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItInReach() {
+        val lunch = deleteLunch()
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+
+        // In the window of the sheet, and there alone.
+        compose.waitFor(hasText(words(R.string.budget_entry_deleted)) and onTheSheet)
+        compose.onAllNodes(hasText(words(R.string.budget_entry_deleted))).assertCountEquals(1)
+        // Under the form's buttons, not over them.
+        assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
+        compose.tap(hasText(words(DesignR.string.shk_undo)) and onTheSheet)
+
+        compose.waitUntil(5_000) { storedEntries().map { it.id } == listOf(lunch.id) }
+        // What was typed stays, and its Save says so on the screen.
+        compose.onNode(field(words(R.string.budget_amount)) and hasText("7", substring = true)).assertExists()
+        compose.tap(R.string.budget_save)
+        compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+        compose.waitFor(hasText(words(R.string.budget_entry_added)))
+        assertEquals(setOf(1_250L, 700L), storedEntries().map { it.money.minor }.toSet())
+    }
+
+    /** The words of a Save belong to the screen: on the sheet, which goes, TalkBack would announce them once more. */
+    @Test
+    fun entryAddedShowsOnTheScreenAndNeverOnTheSheet() {
+        start()
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.tap(R.string.budget_save)
+
+        val added = hasText(words(R.string.budget_entry_added))
+        compose.waitUntil(30_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodes(added and onTheSheet).assertCountEquals(0)
+            compose.onAllNodes(added).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
+    // Closing a form.
+
+    @Test
+    fun closingAFormWithAChangeAsksFirstAndKeepEditingBringsItBack() {
+        start()
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.budget_discard_question))
+        // The question stands alone: the sheet under it has gone.
+        compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+
+        compose.tap(R.string.budget_keep_editing)
+        compose.waitFor(field(words(R.string.budget_amount)))
+        compose.field(words(R.string.budget_amount)).assert(hasText("7"))
+        compose.onNode(hasText(words(R.string.budget_discard_question))).assertDoesNotExist()
+        compose.swipeTheSheetDown()
+        compose.tap(R.string.budget_discard)
+
+        compose.waitForGone(hasText(words(R.string.budget_discard_question)))
+        compose.onNode(hasText(words(R.string.budget_new_entry))).assertDoesNotExist()
+        assertTrue(storedEntries().isEmpty())
+        // What was under the sheet can be used, and the next form starts empty.
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).assert(!hasText("7"))
+    }
+
+    @Test
+    fun closingAFormWithNoChangeClosesItAtOnceAndItOpensAgain() {
+        start()
+        repeat(2) {
+            compose.openNewEntry()
+            compose.swipeTheSheetDown()
+            compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+            compose.onNode(hasText(words(R.string.budget_discard_question))).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksBeforeItClosesAndStillSaysSo() {
+        start()
+        refuseWritesTo("entry")
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        compose.tap(R.string.budget_save)
+        errorLine(words(R.string.budget_entry_not_saved))
+        compose.swipeTheSheetDown()
+
+        compose.tap(R.string.budget_keep_editing)
+        errorLine(words(R.string.budget_entry_not_saved)).assertIsDisplayed()
+        compose.field(words(R.string.budget_amount)).assert(hasText("7"))
+    }
+
+    /** The sheet has gone while the question shows, so an Undo that showed on it goes back to the screen. */
+    @Test
+    fun theUndoOnAFormThatAsksMovesBackToTheScreen() {
+        val lunch = deleteLunch()
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        compose.waitFor(hasText(words(R.string.budget_entry_deleted)) and onTheSheet)
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.budget_discard_question))
+
+        compose.waitFor(hasText(words(R.string.budget_entry_deleted)) and !onTheSheet)
+        compose.tap(R.string.budget_discard)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitUntil(5_000) { storedEntries().map { it.id } == listOf(lunch.id) }
+    }
+
+    /** A tap on **Currency** can come just before the sheet goes. A dialog over the question would change a form that takes no change. */
+    @Test
+    fun theDialogsOfTheFormGoWhenTheQuestionShows() {
+        start()
+        compose.openNewEntry()
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        val dialogs = listOf(R.string.budget_currency to field(words(MoneyR.string.money_search_currencies)), R.string.budget_date to hasText(words(DesignR.string.shk_ok)))
+        for ((row, dialog) in dialogs) {
+            compose.tap(rowMatcher("${words(row)}, "))
+            compose.waitFor(dialog)
+            compose.swipeTheSheetDown()
+            compose.waitForText(words(R.string.budget_discard_question))
+            compose.waitForGone(dialog)
+            compose.tap(R.string.budget_keep_editing)
+            compose.waitFor(field(words(R.string.budget_amount)))
+            compose.onNode(dialog).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        start()
+        refuseWritesTo("entry")
+        compose.openNewEntry()
+        aRefusedSaveSaysSoInSight(swipe = true)
+        // The keyboard would cover the words.
+        compose.field(words(R.string.budget_amount)).assertIsNotFocused()
+    }
+
+    /** The snackbar takes its room from the form, also once the form has come back and scrolled. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun aRefusedSaveIsInSightAlsoWhileUndoShowsUnderTheForm() {
+        deleteLunch()
+        refuseWritesTo("entry")
+        for (swipe in listOf(false, true)) {
+            compose.openNewEntry()
+            compose.waitFor(hasText(words(R.string.budget_entry_deleted)) and onTheSheet)
+            aRefusedSaveSaysSoInSight(swipe)
+            assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
+
+            // The same after Keep editing, at once too, when the sheet has not quite gone.
+            for (atOnce in listOf(false, true)) {
+                askAndKeepEditing(atOnce)
+                assertShowsWhole(hasText(words(R.string.budget_entry_not_saved)))
+                assertShowsWhole(save)
+                assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
+            }
+            compose.tap(R.string.budget_cancel)
+            compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+        }
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.budget_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.budget_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
+    /**
+     * Saves the open form of a new entry while the database waits, which
+     * refuses it then. With [swipe] the sheet is swiped away meanwhile, and
+     * the form comes back. Its words are in sight with Save under them:
+     * at the edge of the window they would be under a phone's navigation
+     * bar, which Robolectric does not have.
+     */
+    private fun aRefusedSaveSaysSoInSight(swipe: Boolean) {
+        compose.field(words(R.string.budget_amount)).performTextInput("7")
+        testApp.test.databaseWork.close()
+        compose.onNode(save).performScrollTo()
+        compose.tap(R.string.budget_save)
+        if (swipe) {
+            compose.swipeTheSheetDown()
+            compose.waitForGone(field(words(R.string.budget_amount)))
+        }
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.budget_entry_not_saved))
+        compose.waitForIdle()
+        assertShowsWhole(hasText(words(R.string.budget_entry_not_saved)))
+        assertShowsWhole(save)
+    }
+
+    /** A tap right after the start, before the database has answered. */
+    @Test
+    fun addAnEntryBeforeTheMonthIsReadOpensTheFormOnceItIs() {
+        testApp.test.databaseWork.close()
+        scenario = ActivityScenario.launch(BudgetActivity::class.java)
+        repeat(2) { compose.tap(R.string.budget_add_entry) }
+        assertNoText(words(R.string.budget_new_entry))
+        testApp.test.databaseWork.open()
+
+        compose.waitFor(field(words(R.string.budget_amount)))
+        compose.onNode(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("GEL")}")).assertExists()
+    }
+
     /**
      * Android keeps which dialog of the form is open, also when it stops
      * Budget. The form itself goes then, so its dialog must not open by
@@ -632,7 +854,6 @@ class BudgetScreensTest {
     @Test
     fun aPickerStaysOverItsFormAfterATurnAndIsGoneAfterAStop() {
         val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
-        // Until the first read of the month is in, Add an entry does nothing.
         val monthIsRead = words(R.string.budget_month_empty_body)
         val state = Bundle()
         Robolectric.buildActivity(BudgetActivity::class.java).setup().use { first ->
@@ -927,6 +1148,40 @@ class BudgetScreensTest {
         progress = Progress.of(BigInteger.valueOf(spent), limit),
         also = emptyList(),
     )
+
+    /** Starts Budget with one entry, and deletes it on Entries. Its **Undo** shows then. */
+    private fun deleteLunch(): Entry {
+        val lunch = seed { newEntry(1_250, newCategory("Food"), note = "Lunch") }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+        compose.waitFor(hasText(words(R.string.budget_delete)))
+        compose.onNode(hasText(words(R.string.budget_delete))).performScrollTo()
+        compose.tap(R.string.budget_delete)
+        compose.waitForText(words(R.string.budget_entry_deleted))
+        compose.waitForGone(hasText(words(R.string.budget_edit_entry)))
+        return lunch
+    }
+
+    /** In the window of the form's sheet. */
+    private val onTheSheet by lazy { hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))) }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.budget_save)) and hasClickAction() }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
+    }
 
     /** The text field labelled [label]. */
     private fun ComposeTestRule.field(label: String): SemanticsNodeInteraction = onNode(app.shkriuss.budget.field(label))

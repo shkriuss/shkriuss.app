@@ -863,7 +863,8 @@ class ViewModelsTest {
         val opening = form.state.value.opening
         form.addAgain()
         val screen = form.state.await { it.opening > opening && it.form != null }
-        assertEquals(EntryForm(null, Kind.SPENDING, "12.50", "GEL", food.id, DEC_16, "Bread"), screen.form)
+        val first = FirstFields(Kind.SPENDING, "12.50", "GEL", food.id, DEC_16, "Bread")
+        assertEquals(EntryForm(null, Kind.SPENDING, "12.50", "GEL", food.id, DEC_16, "Bread", first = first), screen.form)
         assertEquals("Nothing is written until its Save", 1, recordsBecome { true }.entries.size)
     }
 
@@ -889,6 +890,166 @@ class ViewModelsTest {
         val shown = form.state.await { it.form?.saveFailed == true }.form!!
         assertFalse(shown.saving)
         assertEquals("12.5", shown.amount)
+    }
+
+    /** Right after a start the month is still being read. The form waits for it, and opens once however often the button is pressed. */
+    @Test
+    fun addAnEntryOpensTheFormOnceTheMonthIsRead() {
+        val form = form()
+        val read = CompletableDeferred<NewEntryStart?>()
+        repeat(2) { form.openNewOnceRead(read::await) }
+        stays { form.state.value.form == null }
+        read.complete(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        assertEquals(1, form.state.await { it.form != null }.opening)
+
+        // Month and Entries give what a press then starts with, and nothing while they can't be read.
+        val starts = listOf(month()::newEntry, entries()::newEntry)
+        for (start in starts) assertEquals(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"), runBlocking { start() })
+        form.cancel()
+        form.openNewOnceRead { null }
+        stays { form.state.value.form == null }
+    }
+
+    // "Discard your changes?"
+
+    private val newGel = NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL")
+
+    /** The form, once it answered a swipe: null if it closed. Only an open form is swiped, and the state shows it a moment after it opens. */
+    private fun EntryFormViewModel.afterASwipe(): EntryForm? {
+        state.await { it.form != null }
+        dismissSheet()
+        return state.await { it.form?.asksDiscard != false }.form
+    }
+
+    @Test
+    fun aFormWithoutAChangeClosesAtOnce() {
+        val food = addCategory("Food")
+        val bread = EntryRow(addEntry(gel(1250), food.id, note = "Bread"), food)
+        val form = form()
+        val changes: List<Pair<String, (EntryForm) -> Unit>> = listOf(
+            "nothing" to {},
+            "a space at the end of the note" to { form.onNoteChange(it.note + " ") },
+            "typed and erased" to { form.onAmountChange(it.amount + "1"); form.onAmountChange(it.amount) },
+            "the same amount typed shorter" to { if (it.isEdit) form.onAmountChange("12.5") },
+            "another currency and back" to { form.onCurrencyChange("USD"); form.onCurrencyChange(it.currency) },
+            "another kind and back" to { form.onKindChange(Kind.INCOME); form.onKindChange(it.kind); form.onCategoryChange(it.categoryId) },
+            "a Save stopped by the amount" to { if (!it.isEdit) form.save() },
+        )
+        val forms = listOf<() -> Unit>({ form.openNew(newGel) }, { form.openEdit(bread) })
+        for ((change, make) in changes) for (open in forms) {
+            open()
+            make(form.state.await { it.form != null }.form!!)
+            assertNull(change, form.afterASwipe())
+        }
+
+        // Nor has the new form of Add again one.
+        form.openEdit(bread)
+        val opening = form.state.await { it.canAddAgain }.opening
+        form.addAgain()
+        form.state.await { it.opening > opening && it.form != null }
+        assertNull(form.afterASwipe())
+    }
+
+    @Test
+    fun aFormWithAChangeAsksBeforeItCloses() {
+        val food = addCategory("Food")
+        val bread = addEntry(gel(1250), food.id, note = "Bread")
+        val form = form()
+        val changes: List<Pair<String, () -> Unit>> = listOf(
+            "kind" to { form.onKindChange(Kind.INCOME) },
+            "amount" to { form.onAmountChange("7") },
+            "an amount that Save refuses" to { form.onAmountChange("7.505") },
+            "currency" to { form.onCurrencyChange("USD") },
+            "category" to { form.onCategoryChange("another") },
+            "date" to { form.onDayChange(LocalDate.of(2026, 12, 2)) },
+            "note" to { form.onNoteChange("Milk") },
+        )
+        val forms = listOf<() -> Unit>({ form.openNew(newGel) }, { form.openEdit(EntryRow(bread, food)) })
+        for ((change, make) in changes) for (open in forms) {
+            open()
+            val opened = form.state.await { it.form != null }.form
+            make()
+            val typed = form.state.await { it.form != opened }.form!!
+            assertEquals(change, typed.copy(asksDiscard = true), form.afterASwipe())
+            form.keepEditing()
+            assertEquals(change, typed, form.state.await { it.form?.asksDiscard == false }.form)
+            form.afterASwipe()
+            form.discard()
+            form.state.await { it.form == null }
+        }
+        // Cancel never asks.
+        form.openNew(newGel)
+        form.onAmountChange("7")
+        form.cancel()
+        form.state.await { it.form == null }
+        assertEquals(listOf(bread), recordsBecome { true }.entries)
+    }
+
+    /** The sheet is on its way down then, and a second press or a late one can still come. */
+    @Test
+    fun underTheQuestionNothingElseOfTheFormCounts() {
+        database.refuseWritesTo("entry")
+        val form = form()
+        form.openNew(newGel)
+        form.onAmountChange("7")
+        // No question shows yet.
+        form.discard()
+        form.dismissSheet()
+        form.dismissSheet()
+        val asked = form.state.await { it.form?.asksDiscard == true }
+
+        form.onAmountChange("8")
+        form.onDayChange(LocalDate.of(2026, 12, 2))
+        form.save()
+        form.cancel()
+        stays(300) { form.state.value == asked }
+    }
+
+    /** With its first values again after a refused Save, an edited entry's form offers Delete and Add again, which don't count under the question either. */
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksAlsoWithItsFirstValuesAgain() {
+        val bread = addEntry(gel(1250), note = "Bread")
+        database.refuseWritesTo("entry")
+        val form = form()
+        form.openEdit(EntryRow(bread, null))
+        form.onNoteChange("Milk")
+        form.save()
+        form.state.await { it.form?.saveFailed == true }
+        form.onNoteChange("Bread")
+        val asked = form.afterASwipe()
+        assertTrue(asked?.saveFailed == true)
+
+        form.addAgain()
+        form.delete()
+        stays(300) { form.state.value.form == asked }
+        assertEquals(bread, findEntry(bread.id))
+    }
+
+    /** The sheet slides for a moment after a swipe, and the save can be refused in it: the form is here still, and must not go without a word. */
+    @Test
+    fun aSaveRefusedWhileTheSheetStillSlidesDownAsksBeforeTheFormCloses() {
+        database.refuseWritesTo("entry")
+        val form = form()
+        form.openNew(newGel)
+        form.onAmountChange("7")
+        form.save()
+        form.state.await { it.form?.saveFailed == true }
+
+        assertTrue(form.afterASwipe()?.asksDiscard == true)
+        form.keepEditing()
+        val screen = form.state.await { it.form?.asksDiscard == false }
+        assertEquals(listOf("7", true, 1), listOf(screen.form?.amount, screen.form?.saveFailed, screen.opening))
+    }
+
+    @Test
+    fun anEntryDeletedElsewhereClosesItsFormAlsoUnderTheQuestion() {
+        val bread = addEntry(gel(1250), note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(bread, null))
+        form.onNoteChange("Milk")
+        assertTrue(form.afterASwipe()?.asksDiscard == true)
+        runBlocking { repository.deleteEntry(bread.id) }
+        form.state.await { it.form == null }
     }
 
     @Test

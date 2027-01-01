@@ -71,6 +71,10 @@
     <!-- The entry form. -->
     <string name="budget_new_entry">New entry</string>
     <string name="budget_edit_entry">Edit entry</string>
+    <!-- Back, a swipe down or a tap outside a form with a change. -->
+    <string name="budget_discard_question">Discard your changes?</string>
+    <string name="budget_discard">Discard</string>
+    <string name="budget_keep_editing">Keep editing</string>
     <string name="budget_amount">Amount</string>
     <string name="budget_currency">Currency</string>
     <string name="budget_category">Category</string>

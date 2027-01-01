@@ -80,13 +80,41 @@ data class EntryForm(
     val saveFailed: Boolean = false,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
+    /** True while the question "Discard your changes?" shows. */
+    val asksDiscard: Boolean = false,
     /** What an edited entry's form opened with. Null for a new entry. */
     val opened: FormValues? = null,
+    /** What the fields showed when the form opened. */
+    val first: FirstFields,
 ) {
     /** True for "Edit entry", which also offers **Delete** and **Add again**. */
     val isEdit: Boolean
         get() = entryId != null
+
+    /** True after a Save that wrote nothing though every field was right. The form says why above its buttons. */
+    val saveRefused: Boolean
+        get() = limitError || saveFailed
+
+    /** True while the buttons and the fields of the form count. */
+    internal val takesPresses: Boolean
+        get() = !saving && !asksDiscard
 }
+
+/** What the fields of a form showed when it opened, also those of a new entry: what is still the same is no change. */
+data class FirstFields(
+    /** The kind. */
+    val kind: Kind,
+    /** The amount, as typed. Empty for a new entry, but not after **Add again**. */
+    val amount: String,
+    /** The currency. */
+    val currency: String,
+    /** The category, or [NO_CATEGORY]. */
+    val categoryId: String,
+    /** The date. */
+    val day: LocalDate,
+    /** The note. */
+    val note: String,
+)
 
 /** What the form shows. */
 data class EntryFormScreen(
@@ -118,10 +146,11 @@ data class EntryFormScreen(
  * the form after it. A save the database refuses changes nothing: the
  * form stays open with what was typed, and says so
  * ([EntryForm.saveFailed]), and opens again if its sheet was swiped away
- * while it wrote ([dismissSheet]). A form open on an entry that is deleted
- * elsewhere closes. [marks] are the phone's decimal marks, read at each
- * use; the order of the categories is that of [locale] at each reading of
- * [now].
+ * while it wrote. A sheet swiped away from a form with a change asks
+ * before the form closes ([dismissSheet]). A form open on an entry that is
+ * deleted elsewhere closes. [marks] are the phone's decimal marks, read at
+ * each use; the order of the categories is that of [locale] at each reading
+ * of [now].
  *
  * Every change runs in [work] on top of the ViewModel's scope. Tests pass
  * `Dispatchers.Unconfined`.
@@ -186,7 +215,20 @@ class EntryFormViewModel(
     fun openNew(start: NewEntryStart) {
         val reading = now.check()
         val day = reading.newEntryDay(start.month ?: reading.thisMonth)
-        open(EntryForm(null, start.kind, amount = "", start.currency, start.categoryId, day, note = ""))
+        open(FirstFields(start.kind, amount = "", start.currency, start.categoryId, day, note = ""))
+    }
+
+    /**
+     * **Add an entry** on a screen that may still read its month, as right
+     * after a start: the form opens once [start] knows what it starts
+     * with. If the month cannot be read, [start] gives null, and nothing
+     * opens. Nor does it over a form that opened meanwhile.
+     */
+    fun openNewOnceRead(start: suspend () -> NewEntryStart?) {
+        viewModelScope.launch(work) {
+            val known = start() ?: return@launch
+            if (form.value == null) openNew(known)
+        }
     }
 
     /**
@@ -197,18 +239,7 @@ class EntryFormViewModel(
     fun openEdit(row: EntryRow) {
         val entry = row.entry
         val values = FormValues(entry.kind, entry.money, row.category?.id ?: NO_CATEGORY, entry.day, entry.note)
-        open(
-            EntryForm(
-                entryId = entry.id,
-                kind = values.kind,
-                amount = AmountText.of(values.money.minor, values.money.currency, marks()),
-                currency = values.money.currency,
-                categoryId = values.categoryId,
-                day = values.day,
-                note = values.note,
-                opened = values,
-            ),
-        )
+        open(fieldsOf(values, values.day), entry.id, values)
     }
 
     /** The user chose [kind]. Choosing the other kind sets the category to No category, since the category is of the old kind. */
@@ -249,9 +280,8 @@ class EntryFormViewModel(
      * was typed.
      */
     fun save() {
-        val open = form.value ?: return
-        if (open.saving) return
-        val read = AmountText.read(open.amount, open.currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR)
+        val open = form.value?.takeIf { it.takesPresses } ?: return
+        val read = amountOf(open.amount, open.currency)
         val amountProblem = (read as? TypedAmount.Refused)?.problem
         val checked = open.copy(
             amountProblem = amountProblem,
@@ -318,8 +348,7 @@ class EntryFormViewModel(
      * for its turn.
      */
     fun delete() {
-        val open = form.value ?: return
-        if (open.saving) return
+        val open = form.value?.takeIf { it.takesPresses } ?: return
         val id = open.entryId ?: return
         form.value = null
         // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
@@ -347,7 +376,7 @@ class EntryFormViewModel(
         val open = form.value ?: return
         val id = open.entryId ?: return
         val values = open.opened ?: return
-        if (open.saving || hasChange(open)) return
+        if (!open.takesPresses || hasChange(open)) return
         form.value = null
         viewModelScope.launch(work) {
             val stored = try {
@@ -359,49 +388,81 @@ class EntryFormViewModel(
             }
             // Only if no other form opened meanwhile.
             if (form.value != null) return@launch
-            open(
-                EntryForm(
-                    entryId = null,
-                    kind = stored.kind,
-                    amount = AmountText.of(stored.money.minor, stored.money.currency, marks()),
-                    currency = stored.money.currency,
-                    categoryId = stored.categoryId,
-                    day = now.check().today,
-                    note = stored.note,
-                ),
-            )
+            open(fieldsOf(stored, now.check().today))
         }
     }
 
     /** **Cancel**: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */
-    fun cancel() {
-        if (form.value?.saving == true) return
-        form.value = null
-    }
+    fun cancel() = form.update { open -> open?.takeUnless { it.takesPresses } }
 
     /**
      * The sheet of the form was swiped away, or closed with Back or by a
-     * tap above it. The sheet is gone from the screen, so the form closes
-     * at once, also while Save writes: that save goes on. A new entry it
-     * adds still shows "Entry added". If the database refuses it, or
-     * 100,000 entries are kept, the form opens again with what was typed
-     * and says so, unless another form opened meanwhile.
+     * tap above it. A form with a change, or one whose last Save was
+     * refused ([EntryForm.saveRefused]), stays, without its sheet, and
+     * "Discard your changes?" asks. Any other form closes.
+     *
+     * While Save writes, the form closes at once: that save goes on, and a
+     * new entry it adds still shows "Entry added". If the database refuses
+     * it, or 100,000 entries are kept, the form opens again with what was
+     * typed and says so, unless another form opened meanwhile. A save that
+     * is refused while the sheet still slides down finds the form here
+     * with its words, so it asks.
      */
-    fun dismissSheet() {
-        form.value = null
-    }
+    fun dismissSheet() = form.update { open -> open?.takeIf { !it.saving && (it.saveRefused || hasChange(it)) }?.copy(asksDiscard = true) }
 
-    private fun open(next: EntryForm) {
-        form.value = next
+    /** **Discard** in "Discard your changes?": the form closes and nothing is written. */
+    fun discard() = form.update { open -> open?.takeUnless { it.asksDiscard } }
+
+    /** **Keep editing** in "Discard your changes?", or Back from it: the sheet comes back with all that was typed. */
+    fun keepEditing() = form.update { it?.copy(asksDiscard = false) }
+
+    /** Opens the form of a new entry, or of the entry [id], which opened with [values], on [first]. */
+    private fun open(first: FirstFields, id: String? = null, values: FormValues? = null) {
+        form.value = EntryForm(
+            entryId = id,
+            kind = first.kind,
+            amount = first.amount,
+            currency = first.currency,
+            categoryId = first.categoryId,
+            day = first.day,
+            note = first.note,
+            opened = values,
+            first = first,
+        )
         opened.update { it + 1 }
     }
 
-    /** True if the edited entry's form [open] differs from what it opened with, in any field. A new entry always has a change. */
+    /** What the fields show for [values], dated [day]: the amount as it is typed, in the phone's decimal mark. */
+    private fun fieldsOf(values: FormValues, day: LocalDate) = FirstFields(
+        kind = values.kind,
+        amount = AmountText.of(values.money.minor, values.money.currency, marks()),
+        currency = values.money.currency,
+        categoryId = values.categoryId,
+        day = day,
+        note = values.note,
+    )
+
+    /**
+     * True if the form [open] holds something else than it opened with, as
+     * the user sees it and Save would write it: "12.5" is no change of
+     * "12.50", nor is a space at the end of the note.
+     */
     private fun hasChange(open: EntryForm): Boolean {
-        val values = open.opened ?: return true
-        val read = AmountText.read(open.amount, open.currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR) as? TypedAmount.Amount ?: return true
-        return editOf(open, Money(read.minor, open.currency), TextRules.NOTE.clean(open.note), values) != EntryEdit()
+        val first = open.first
+        return open.kind != first.kind ||
+            open.currency != first.currency ||
+            open.categoryId != first.categoryId ||
+            open.day != first.day ||
+            TextRules.NOTE.clean(open.note) != TextRules.NOTE.clean(first.note) ||
+            !isSameAmount(open.amount, first.amount, open.currency)
     }
+
+    /** True if [text] and [other] are typed alike, or are the same amount in [currency]. One that Save would refuse is like no other. */
+    private fun isSameAmount(text: String, other: String, currency: String): Boolean =
+        text == other || amountOf(text, currency).let { it is TypedAmount.Amount && it == amountOf(other, currency) }
+
+    /** What the typed amount [text] is in [currency], or why Save refuses it. */
+    private fun amountOf(text: String, currency: String): TypedAmount = AmountText.read(text, currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR)
 
     /** The entry [id] is deleted. A form open on it closes and writes nothing. One that is saving ends by its write. */
     private fun closeIfOpenOn(id: String) {
@@ -409,12 +470,11 @@ class EntryFormViewModel(
         if (open.entryId == id && !open.saving) form.compareAndSet(open, null)
     }
 
-    private fun problemOf(text: String, currency: String): AmountProblem? =
-        (AmountText.read(text, currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR) as? TypedAmount.Refused)?.problem
+    private fun problemOf(text: String, currency: String): AmountProblem? = (amountOf(text, currency) as? TypedAmount.Refused)?.problem
 
-    /** Changes the open form by [edit]. While Save writes, the form takes no change. */
+    /** Changes the open form by [edit]. While Save writes or "Discard your changes?" shows, the form takes no change. */
     private fun change(edit: (EntryForm) -> EntryForm) {
-        form.value = form.value?.let { open -> if (open.saving) open else edit(open) }
+        form.value = form.value?.let { open -> if (open.takesPresses) edit(open) else open }
     }
 
     private companion object {

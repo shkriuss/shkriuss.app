@@ -36,7 +36,7 @@ import app.shkriuss.feature.budget.R
 internal fun SettingsContent(
     models: BudgetModels,
     versionName: String,
-    snackbar: ShkSnackbarHostState,
+    snackbar: ShkSnackbarHostState?,
     firstNeed: RecoveryKeyFirstNeedState,
     onLicences: () -> Unit,
 ) {

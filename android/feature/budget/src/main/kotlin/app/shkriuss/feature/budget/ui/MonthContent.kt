@@ -68,7 +68,7 @@ import app.shkriuss.feature.budget.R
  * closes, and beside Month from 840dp.
  */
 @Composable
-internal fun MonthContent(models: BudgetModels, snackbar: ShkSnackbarHostState, windowWidth: ShkWindowWidth = ShkWindowWidth.current) {
+internal fun MonthContent(models: BudgetModels, snackbar: ShkSnackbarHostState?, windowWidth: ShkWindowWidth = ShkWindowWidth.current) {
     val month by models.month.state.collectAsState()
     val category by models.category.state.collectAsState()
     val format = rememberBudgetFormat()
@@ -83,7 +83,7 @@ internal fun MonthContent(models: BudgetModels, snackbar: ShkSnackbarHostState, 
                 format = format,
                 openKey = category.key.takeIf { twoPanes },
                 // In one pane, Month shows only while no category is open, and has the snackbar then.
-                snackbar = snackbar.takeIf { !twoPanes },
+                snackbar = snackbar?.takeIf { !twoPanes },
             )
         },
         detail = { onBack ->
@@ -123,7 +123,7 @@ private fun MonthPane(
             )
         },
         floatingActionButton = {
-            AddEntryButton(onClick = { screen.newEntry?.let(models.form::openNew) }, onHeight = { buttonHeight = it })
+            AddEntryButton(onClick = { models.form.openNewOnceRead(month::newEntry) }, onHeight = { buttonHeight = it })
         },
         snackbarHostState = snackbar,
     ) {
@@ -230,7 +230,7 @@ private fun CategoryPane(
     screen: CategoryScreen,
     models: BudgetModels,
     format: BudgetFormat,
-    snackbar: ShkSnackbarHostState,
+    snackbar: ShkSnackbarHostState?,
     onBack: (() -> Unit)?,
 ) {
     val key = screen.key

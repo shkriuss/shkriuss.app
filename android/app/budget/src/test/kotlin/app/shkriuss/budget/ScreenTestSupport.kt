@@ -3,10 +3,13 @@ package app.shkriuss.budget
 import android.app.Application
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
@@ -17,6 +20,7 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
@@ -152,6 +156,14 @@ fun ComposeTestRule.openCategory(name: String) {
 fun ComposeTestRule.openNewEntry() {
     tap(R.string.budget_add_entry)
     waitFor(field(words(R.string.budget_amount)))
+}
+
+/** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
+fun ComposeTestRule.swipeTheSheetDown() {
+    val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
+    waitFor(handle)
+    onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
+    waitForIdle()
 }
 
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:30". */
