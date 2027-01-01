@@ -54,6 +54,7 @@ enum class CatalogPage(
     Menus(R.string.page_menus_title, R.string.page_menus_summary, CatalogGroup.Components),
     DatePickers(R.string.page_date_pickers_title, R.string.page_date_pickers_summary, CatalogGroup.Components),
     MonthGrids(R.string.page_month_grids_title, R.string.page_month_grids_summary, CatalogGroup.Components),
+    SquareGrids(R.string.page_square_grids_title, R.string.page_square_grids_summary, CatalogGroup.Components),
     TimePickers(R.string.page_time_pickers_title, R.string.page_time_pickers_summary, CatalogGroup.Components),
     RecoveryKeyScreens(R.string.page_recovery_key_title, R.string.page_recovery_key_summary, CatalogGroup.Screens),
     AppLockScreens(R.string.page_app_lock_title, R.string.page_app_lock_summary, CatalogGroup.Screens),
@@ -98,6 +99,7 @@ fun CatalogApp() {
         CatalogPage.Menus -> MenusPage()
         CatalogPage.DatePickers -> DatePickersPage()
         CatalogPage.MonthGrids -> MonthGridsPage()
+        CatalogPage.SquareGrids -> SquareGridsPage()
         CatalogPage.TimePickers -> TimePickersPage()
         CatalogPage.RecoveryKeyScreens -> RecoveryKeyScreensPage()
         CatalogPage.AppLockScreens -> AppLockScreensPage()

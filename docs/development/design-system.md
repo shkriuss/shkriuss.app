@@ -80,18 +80,19 @@ optional parts that Water uses
 | `ShkMenu.kt` | `ShkMenu` and `ShkMenuItem`. |
 | `ShkDatePicker.kt` | `ShkDatePicker`. |
 | `ShkMonthGrid.kt` | `ShkMonthGrid`, a month of days with one chosen, `ShkMonthDay`, one of its days, and `ShkMonthGridMinWidth`, the narrowest window it fits in. |
+| `ShkSquareGrid.kt` | `ShkSquareGrid`, many pictures as squares that scroll, `ShkSquare`, one of them, `ShkSquareGridHeading`, the heading of a day with its check, and `shkGridRow`, which adds a row as wide as the grid. |
 | `ShkDateTimeFormat.kt` | `shkDateTimeFormatter`, which writes dates and times in the phone's language, in every language. |
 | `ShkSizeFormat.kt` | `ShkSizeFormat`, which writes the size of a file as it shows, "2.4 MB", and as TalkBack reads it, "2.4 megabytes". |
 | `ShkTimePicker.kt` | `ShkTimePicker`, and `TimeFields`, the rules of its fields, internal to `core/design`. |
 | `ShkInPlace.kt` | `ShkInPlace`, the opt-in that marks the functions that draw a dialog, a sheet, a snackbar, a menu or a picker in place on a page. Only the Catalog uses them. See [Windows of their own](#windows-of-their-own). |
-| `ShkRows.kt` | `shkRow`, the layout of every row that is one touch target: a list item and the row of a checkbox, switch or radio button. Internal to `core/design`. |
+| `ShkRows.kt` | `shkRow`, the layout of every row that is one touch target: a list item and the row of a checkbox, switch or radio button. `reachPastEdges`, which the grid of squares uses too. Internal to `core/design`. |
 | `ShkIconSize.kt` | `iconSizeNextToText`, the size of an icon next to text at the user's font size. Internal to `core/design`. |
 | `res/drawable/shk_icon_check.xml` | The check mark on a selected filter chip and on the thumb of a switch that is on. |
 | `res/drawable/shk_icon_error.xml` | The circle with an exclamation mark at the top of an error state. |
 | `res/drawable/shk_icon_back.xml` | The arrow of the Back button in a top bar. It points the other way in right-to-left languages. |
 | `res/drawable/shk_icon_cancel.xml` | The cross of the Cancel button in a top bar, in the place of Back while the user chooses items. |
 | `res/drawable/shk_icon_more.xml` | The three dots of the "More options" button in a top bar. |
-| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, "No date chosen", the name and the value of a setting as TalkBack reads them, "Undo", and the units of a file's size. |
+| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, "No date chosen", the name and the value of a setting as TalkBack reads them, the words for choosing squares of a grid, "Undo", and the units of a file's size. |
 
 ## Colour
 
@@ -399,6 +400,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkMenu` | A short list of actions that opens from a button, such as Rename and Delete behind "More options" in a top bar (`menuItems`). | More than about six actions, or actions that need a second line: use a sheet. The main action of a screen. |
 | `ShkDatePicker` | Choosing one day, such as when a task is due. | A range of days. It picks one. |
 | `ShkMonthGrid` | What a month holds, day by day, and a way to go to one of its days, as in Calendar. | Picking a date for a form: use the date picker. A window narrower than 336 dp: show a list of days. |
+| `ShkSquareGrid` | Many pictures that the user looks through, such as photos under the day they are from, or albums. | A few lines of text with a small picture each: use `ShkListItem` with `image`. |
 | `ShkTimePicker` | Choosing a time of day, such as when a reminder rings. | A length of time, such as 20 minutes: use a text field or a slider. |
 
 Material 3 also has input chips (a removable tag) and suggestion chips.
@@ -879,6 +881,39 @@ bars and Text fields pages.
 While rows are chosen, give every row its tick box (`onCheckedChange`),
 with "chosen" and "not chosen" as its `checkedDescription`.
 
+### Parts for Photos' screens
+
+Photos shows its photos, its albums and its trash as squares
+([Photos' specification](../apps/photos/spec.md#changes-to-shared-modules)).
+The parts know no photo: the app gives the pictures and the words. Their
+samples are on the Catalog's page Grids of squares.
+
+| Component | What it does |
+|---|---|
+| `ShkSquareGrid` | A grid that scrolls. A row holds as many squares of at least `minSquareSize` as fit, 112 dp by default, `spacing` apart, 2 dp by default. They share the width that is left. Only what shows is composed, so it can hold a hundred thousand squares. |
+| `shkGridRow` | A row as wide as the grid: a heading, a line of text above the squares, or the room under the last ones. |
+| `ShkSquare` | A picture, cut to a square. Without one, a quiet colour, and an `icon` in the middle if there is one, such as for a photo that cannot be opened. `sign` is a small icon in the bottom end corner, such as for a video. `title` and `line` stand under the square. |
+| `ShkSquareGridHeading` | The heading of a group, such as a day. While squares are being chosen it has a check that chooses the whole group. |
+
+1. The squares reach 8 dp past the edges of the space that the grid is
+   given, as the touch targets of rows do ([Rows](#rows)). So three
+   squares of 112 dp fit on a phone 360 dp wide. What a `shkGridRow` holds
+   starts at the edges, where all other text starts.
+2. A long press starts choosing (`onChoose`). From then on the app passes
+   `chosen` for every square and `allChosen` for every heading, and a tap
+   chooses a square or leaves it out. The top bar is as for the rows of a
+   list, with [`onCancel`](#optional-parts-for-drives-screens).
+3. Every square then has a mark in its top start corner: an empty ring, or
+   a check on the accent colour. A chosen one also has a frame in the
+   accent colour, 3 dp wide, with the picture smaller inside it.
+4. The mark and the sign stand on a disc in the background's colour,
+   24 dp wide, so that they can be seen on a white picture and on a black
+   one. They have no text beside them, so they keep their size.
+5. A heading keeps the room for its check, so nothing moves when choosing
+   starts or ends.
+6. A square with words under it has the round corners of a `Field`. One
+   without has none, so that many of them stand close together.
+
 ### Optional part for the user's own text
 
 Reminders' title field, and Tasks' title and list name fields, use one
@@ -971,7 +1006,9 @@ strip 48 dp tall across its top. Each day of the date picker, and each
 button of its month, is 48 by 48 dp, as Material 3 makes them. The time
 picker's fields are at least 56 dp tall, and AM and PM are rows of radio
 buttons, at least 48 dp tall. The "More options" button of a top bar is
-an icon button.
+an icon button. A square of a grid is one touch target with the words
+under it, 2 dp from the next. The check of a heading in a grid is 48 dp
+wide and as tall as the heading, at least 56 dp.
 
 ### Large text
 
@@ -1122,6 +1159,13 @@ an icon button.
 - Each field of the time picker is read with its label, its number and
   the range it takes, such as "Hour, 09, from 1 to 12", or its error
   instead of the range. AM and PM are radio buttons in one group.
+- A square of a grid is read as the words the app gives, `spoken`, then
+  "button": "Video, 24 December 2026, 14:05". Its sign, its icon and the
+  words under it are not read, so `spoken` must say them too. It offers
+  "Choose" and the app's `actions`. While squares are being chosen it is
+  read as "chosen" or "not chosen", and a double tap offers "Choose" or
+  "Leave out". The heading of a group is read as a heading. Its check is
+  an item of its own, in the app's words, such as "All of 24 December".
 - The "More options" button of a top bar is read as "More options".
 - A disabled component is read as "disabled".
 
@@ -1283,8 +1327,9 @@ for every component with an icon next to text.
    changes the text then. A tap puts it where the finger is, also before
    the first letter.
 8. Through the keyboard's own connection: no change is lost when several
-   come before the next frame, each new text is told once, and a word is
-   composed over many frames.
+   come before the next frame, each new text is told once, a word is
+   composed over many frames, and the same text again is told after the
+   caller emptied the field.
 
 `ShkProgressCircleTest` checks the progress circle at font scale 1.0 and
 2.0:
@@ -1485,6 +1530,26 @@ starts where it did.
 5. All days are equally tall. The names of the weekdays are short, and one
    letter where the short ones don't fit, as in French at 2.0 in 336 dp.
 
+`ShkSquareGridTest` checks the grid of squares at font scale 1.0 and 2.0:
+
+1. In windows from 320 to 800 dp, a row holds as many squares of 112 dp as
+   fit. They are as tall as wide, 2 dp apart, and fill the width, 8 dp past
+   the margins. The heading starts at the margin.
+2. Of 100,000 squares only those that show are composed, also after a jump
+   to the last one.
+3. TalkBack reads a square as one button with the app's words and nothing
+   of what is under it, and offers "Choose" and the app's actions. While
+   squares are being chosen it says "chosen" or "not chosen".
+4. A tap and a long press each do their own. The long press that starts the
+   choosing is no tap as well. After it, a tap chooses.
+5. The ring, the check and the frame are drawn on a black and on a white
+   picture, the sign on its disc, and the icon only without a picture. The
+   words under a square wrap and are not cut.
+6. The check of a heading is there only while squares are being chosen. It
+   is at least 48 by 48 dp, over no square, and nothing moves when it
+   comes.
+7. From right to left, all of it is mirrored.
+
 `ShkWindowWidthTest` checks that window widths split at 600 and 840 dp,
 and that `ShkWindowWidth.current` follows the window: compact on the
 screenshot phone, medium on the tablet held upright, expanded on the
@@ -1655,8 +1720,10 @@ while it is empty, then its text. On Navigation, a tap selects a
 destination and shows its name as the title. On List and detail, a tap on
 a note opens it in place of the list, and the back gesture, then Back in
 its top bar, closes it and leaves the page open. On Month grids, a tap on a
-day chooses it. On Dialogs, Bottom sheets, Snackbars, Menus, Date pickers
-and Time pickers, it opens each component under "Try it" in its window and uses it: the dialog's Delete
+day chooses it. On Grids of squares, a long press chooses a photo, a tap
+then another one, and the check of a day all of it. On Dialogs, Bottom
+sheets, Snackbars, Menus, Date pickers and Time pickers, it opens each
+component under "Try it" in its window and uses it: the dialog's Delete
 and Cancel, a row of the sheet, the snackbar's Undo, a row of the top
 bar's menu, a date typed in the date picker (the test window is too
 narrow for the month), and an impossible hour, then a time, in the time
@@ -1756,14 +1823,18 @@ Components:
 23. **Month grids**: March 2026 with today, another day chosen, dots, a "+"
     and lines, December 2100 with today chosen and days that cannot be
     chosen, then one to try.
-24. **Time pickers**: the picker with the 12-hour clock, with the 24-hour
+24. **Grids of squares**: two days of photos that the Catalog draws, with a
+    video, one that cannot be shown and one on its way; the same while
+    some are chosen; albums with a name and a line; squares with a line;
+    then one to try. Each is in a frame that stands for a window.
+25. **Time pickers**: the picker with the 12-hour clock, with the 24-hour
     clock, with an impossible time and with a long title, then one to
     try, which follows the phone's clock setting, and last a time refused
     with its reason.
 
 Shared screens:
 
-25. **Recovery key screens**: every state of the screens of
+26. **Recovery key screens**: every state of the screens of
     `core/security`, with sample words that are no real key: the
     security screen with no key yet, set up and kept with keys in
     StrongBox, with no screen lock and keys in software, and with a setup
@@ -1774,23 +1845,23 @@ Shared screens:
     and Back returns to the list. A switch blocks screenshots as in an
     app; it is off by default
     ([security-screens.md](../architecture/security-screens.md#catalog)).
-26. **App lock screens**: every state of the lock screen, the app lock
+27. **App lock screens**: every state of the lock screen, the app lock
     screen, its dialogs, the notices, and turning the app lock on, with
     sample data
     ([security-screens.md](../architecture/security-screens.md#catalog)).
-27. **Recovery key when first needed**: the four forms of the dialog an
+28. **Recovery key when first needed**: the four forms of the dialog an
     app shows when a backup, a restore or the app lock first needs the
     recovery key: for a backup, for the app lock, for a restore, and
     after a setup that stopped. Each opens on a screen of its own, drawn
     in place, and Back returns to the list. Their buttons do nothing:
     Catalog holds no keys
     ([security-screens.md](../architecture/security-screens.md#the-recovery-key-when-first-needed)).
-28. **Licences screen**: the Licences screen of every app, with three
+29. **Licences screen**: the Licences screen of every app, with three
     parts, notices and licences that are made up. It opens full window,
     and Back returns to the page. It does not show what Catalog itself
     contains ([third-party.md](third-party.md#open)).
 
-The samples of pages 18 to 22 and 24 are drawn in place
+The samples of pages 18 to 22 and 25 are drawn in place
 ([Windows of their own](#windows-of-their-own)); only the one under "Try
 it" opens a window. The date picker samples show a month in the past, so
 they do not change with today's date, and no day in them is marked as
