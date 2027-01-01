@@ -354,11 +354,10 @@ database, opened as the app opens it. The file records have no streams.
    each with the longest key of 1,024 bytes, that the keys are at least
    a tenth larger than the heap. On a heap of 201 MB that is 44 files
    for each note: 220,000 file records. A restore can bring a note more
-   than 20 files. The names are short, so that the test fits the
-   emulator's room.
+   than 20 files. The names are short, which keeps the database small.
 
-One database with both would need more room than the emulator of
-Android 17 has.
+Each has a database of its own, so a failure says which of the two did
+not fit in memory.
 
 What each test then runs, as Notes does:
 
@@ -370,8 +369,7 @@ What each test then runs, as Notes does:
    every stream is counted as left out.
 4. The read of the move of the file keys.
 5. The sweep, after the first 200 notes were marked deleted: it wipes
-   them and their files. In the first test these are long notes. Wiping
-   every long note at once would need more room than the emulator has.
+   them and their files. In the first test these are long notes.
 
 Code that holds every text, or every file record, in memory at once
 runs out of memory, and the run fails. If that happens in the list or
