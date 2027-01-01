@@ -14,6 +14,7 @@ import app.shkriuss.feature.shelf.data.ShelfDatabase
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
@@ -123,15 +124,15 @@ abstract class FaultyShelfApp : UnlockedAppForTests(ShelfServices.APP_NAME), She
         val services = test.services
         val jobs = services.scope.coroutineContext.job
         val before = jobs.children.toSet()
-        // Only the start's own job: those that it leaves behind, such as the key move, can run for as long as the app does.
-        // While this turn lasts, the sweep waits, so the start's job is there and no other is.
+        // Only the start's own jobs: those that they leave behind, such as the key move, can run for as long as the app does.
+        // While this turn lasts, the sweep waits, so the start's jobs are there and no other is.
         val ofTheStart = runBlocking {
             services.snackbars.inTurn {
                 services.start()
-                (jobs.children.toSet() - before).single()
+                (jobs.children.toSet() - before).toList()
             }
         }
-        runBlocking { withTimeout(START_MILLIS) { ofTheStart.join() } }
+        runBlocking { withTimeout(START_MILLIS) { ofTheStart.joinAll() } }
     }
 
     private companion object {

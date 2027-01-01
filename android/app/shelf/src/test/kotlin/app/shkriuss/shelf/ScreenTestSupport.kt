@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.photos.PhotoAdded
 import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestSource
@@ -44,6 +46,7 @@ import app.shkriuss.feature.shelf.NO_PLACE
 import app.shkriuss.feature.shelf.R
 import app.shkriuss.feature.shelf.ShelfRepository
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -117,6 +120,25 @@ fun document(name: String, bytes: ByteArray = ByteArray(0)): Uri {
 /** The stream of the photo [id] goes from the phone, as after a restore that could not move it in: "Not on this phone". */
 fun removeTheStreamOf(id: String) {
     check(testApp.test.services.repository.files.store.stream(id).delete()) { "The stream of the test was not there" }
+}
+
+/** The last byte of the stream of the photo [id] changes, as damage on the disk would do. Its length stays right. */
+fun damageTheStreamOf(id: String) {
+    val stream = testApp.test.services.repository.files.store.stream(id)
+    stream.writeBytes(stream.readBytes().apply { this[size - 1] = (this[size - 1] + 1).toByte() })
+}
+
+/** Changes the last byte of the wrapped key of the photo [id], as damage on the disk would: it can no longer move to the recovery key. */
+fun damageTheKeyOf(id: String) {
+    val key = runBlocking { checkNotNull(testApp.test.database.photos().find(id)) }.wrappedKey
+    key[key.size - 1] = (key[key.size - 1] + 1).toByte()
+    sql("UPDATE photo SET wrappedKey = x'${key.joinToString("") { "%02x".format(it) }}' WHERE id = '$id'")
+}
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** Runs [statements] on the database of the test. */
@@ -205,9 +227,27 @@ fun ComposeTestRule.type(label: Int, text: String) {
 fun ComposeTestRule.destination(label: Int) =
     tap(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
 
+/** The phone's "Use 24-hour format", for the time of a backup: "12:00". */
+fun use24HourClock() {
+    Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
+}
+
+/**
+ * Opens Settings, and waits until it shows all of its sections. Backup and
+ * Security come once the keys were read, on a thread Compose does not wait
+ * for.
+ */
+fun ComposeTestRule.openSettings() {
+    destination(R.string.shelf_settings)
+    waitForTheKeys()
+}
+
+/** Waits until Settings shows Backup and Security, which come once the keys were read. */
+fun ComposeTestRule.waitForTheKeys() = waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+
 /** Opens Licences from Settings. */
 fun ComposeTestRule.openLicences() {
-    destination(R.string.shelf_settings)
+    openSettings()
     tap(DesignR.string.shk_licences)
     waitForText(words(DesignR.string.shk_licences_intro, "Shelf"))
 }

@@ -16,17 +16,30 @@ Not released yet.
   - **Upcoming**: the next 12 months, day by day, with their events,
     public holidays and feasts.
   - **Settings**: your calendars, which of them show, whether public
-    holidays and feasts show, the version, and **Licences**: the parts
-    made by others that Calendar contains, each with its notice and its
-    licence.
+    holidays and feasts show, backup and restore, the recovery key, the
+    app lock, the version, and **Licences**: the parts made by others
+    that Calendar contains, each with its notice and its licence.
 - A tap on an event opens it, with its repeat, its reminders, its time
   zone, its place and its note. From there you change it or delete it.
 - On a wide screen the month and the chosen day stand side by side.
 - Everything Calendar stores is in one database on the phone: calendars,
   events, single dates that were changed or cancelled, and what is shown.
 - If Calendar cannot read its data any more, it says so and asks before it
-  puts the damaged file aside and starts anew. Settings can delete the
-  file that was put aside.
+  puts the damaged file aside and starts anew. Then you can restore your
+  latest backup. Settings can delete the file that was put aside.
+- **Make a backup** writes one encrypted file with your calendars, every
+  event with its changed and deleted dates, and what is shown, to the
+  place you pick, and reads it again to check it. What you deleted before
+  is wiped first, so the new backup does not hold it.
+- **Restore a backup** checks the whole file, says when it was made and
+  how many events it holds, and asks. Of each record the newer edit
+  stays, so nothing is lost and nothing is there twice, also when you
+  restore the same file again. If it cannot finish, nothing changes.
+- After a restore the reminders of its events are set at once. One whose
+  time passed before the restore does not show.
+- The **recovery key** comes when it is first needed: for a backup, a
+  restore or the **app lock**. One made in another app of the suite works
+  here too.
 - An event keeps its clock time and its time zone. Summer time, a trip,
   or new rules for a time zone never change what you typed.
 - Repeats work every day, week, month and year, with an end, and one
@@ -63,9 +76,8 @@ Not released yet.
     storage was full and Android stopped Calendar meanwhile. One that you
     snoozed with Android's own button comes back with **Snooze 10 min**
     still working, also if Calendar started meanwhile.
-- Every screen of Calendar is behind the app lock, and a test checks it
-  for every screen. Settings has no row for the app lock and the recovery
-  key yet.
+- Every screen and dialog of Calendar is behind the app lock, and a test
+  checks it for each. Calendar does not sync yet.
 - Permissions: the three for reminders and the two of the app lock's
   screens
   ([permissions.md](../../../docs/security/permissions.md#calendar-appshkriusscalendar)).
@@ -73,5 +85,6 @@ Not released yet.
   calendar.
 - No other app can reach any part of Calendar but its screen, the two
   parts of the handover between apps and the courier provider of sync.
-  The handover gives nothing, since Calendar keeps no recovery key yet,
-  and the courier provider answers nothing until Calendar syncs.
+  The handover gives another app of the suite its keys only when you allow
+  it on Calendar's screen, and the courier provider answers nothing until
+  Calendar syncs.

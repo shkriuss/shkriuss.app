@@ -23,7 +23,7 @@ One guide per app:
 - [Notes](notes.md): write notes with simple formatting, attach files,
   encrypted on your phone, and find them again with search. The list,
   search, a note, its formatting and files, Settings, backup and
-  restore, sync, the two permissions, and the known problems of 1.1.2.
+  restore, sync, the two permissions, and the known problems of 1.1.3.
   On the hub website at `/notes/`.
 - [Sync](sync.md): keep the apps the same on your phones, through a
   server of your own. Joining a server, Apps, Devices and Settings,
@@ -40,7 +40,7 @@ One guide per app:
 - [Meals](meals.md): keep a log of what you eat, meal by meal, with
   photos if you want them, encrypted on your phone. Today, History and
   a day, the meal form and its photos, Settings, backup and restore,
-  sync, the two permissions, and the known problems of 1.0.1. On the
+  sync, the two permissions, and the known problems of 1.0.2. On the
   hub website at `/meals/`.
 
 Pages:

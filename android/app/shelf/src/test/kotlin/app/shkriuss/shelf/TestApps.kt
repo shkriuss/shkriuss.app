@@ -9,6 +9,8 @@ import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -39,7 +41,7 @@ class TestShelf(
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
     databaseFile: DatabaseWithFiles = ShelfDatabase.file(app),
 ) {
-    /** Noon on Wednesday 16 December 2026, for the day on which a damaged file was put aside. Nothing else that shows needs the time. */
+    /** Noon on Wednesday 16 December 2026, for the day on which a damaged file was put aside, and the time and the name of a backup. Nothing else that shows needs the time. */
     val clock: TestClock = TestClock(LocalDate.of(2026, 12, 16).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli())
 
     /** True while the storage fails each photo that is read to show it. */
@@ -56,6 +58,7 @@ class TestShelf(
         host.crypto,
         gateOpen = host.appLock.gate.map { it == AppGate.OPEN },
         work = work,
+        zone = { ZoneOffset.UTC },
         openStream = { file -> if (photosCannotBeRead) throw IOException("The storage of the test fails") else FileInputStream(file) },
     )
 }
@@ -84,5 +87,15 @@ class AppLockOnShelfApp : AppLockOnForTests(ShelfServices.APP_NAME), ShelfTestAp
 
 /** Shelf with the app lock off, for the screenshots and the tests of the screens. */
 class UnlockedShelfApp : UnlockedAppForTests(ShelfServices.APP_NAME), ShelfTestApp {
+    override val test: TestShelf by lazy { TestShelf(this) }
+}
+
+/** Shelf with no recovery key yet, as right after it was installed. */
+class NewShelfApp : NewAppForTests(ShelfServices.APP_NAME), ShelfTestApp {
+    override val test: TestShelf by lazy { TestShelf(this) }
+}
+
+/** Shelf after a setup of the recovery key that stopped half way. */
+class StoppedSetupShelfApp : StoppedSetupAppForTests(ShelfServices.APP_NAME), ShelfTestApp {
     override val test: TestShelf by lazy { TestShelf(this) }
 }
