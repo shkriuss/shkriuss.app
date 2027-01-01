@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name that a file gets in Drive when the app it was picked from gave none. It is stored, and a number can follow: "File (2)". -->
+    <string name="file_without_name">File</string>
+</resources>

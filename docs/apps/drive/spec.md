@@ -290,6 +290,7 @@ and:
     | The read failed | "Could not be read. Pick it again." |
     | The write failed | "Could not be saved. The phone may be full." |
     | 50,000 files are in Drive | "Drive keeps 50,000 files." |
+    | The keys cannot be used now | "Drive cannot add files now. Open Recovery key in Settings." |
 
 ### Names that are taken
 
@@ -398,7 +399,8 @@ it ends.
 
 A restore keeps the newest edit of each record on its own. So it can bring
 a file whose folder was erased here, or two folders that are each in the
-other. These rules give every item exactly one place. They write nothing.
+other. These rules give every item exactly one place. They write nothing,
+but for point 5.
 
 1. An item is in the folder it names, if that folder is stored and not
    deleted.
@@ -406,6 +408,9 @@ other. These rules give every item exactly one place. They write nothing.
 3. If folders form a ring, the one with the smallest `id` is on the first
    level, and the others stay as they are.
 4. An item is in the trash if it or a folder above it is trashed.
+5. When **Move** or **Restore** takes a folder out of a ring, the folder of
+   that ring that shows on the first level is written there too, in the
+   same transaction. So nothing changes its place that nobody moved.
 
 Moving such an item writes its new place, as any move.
 
@@ -529,6 +534,7 @@ keeps free make that rare.
 | Another time zone | Days and times show in the new zone. The 30 days count real hours, so nothing moves. |
 | The clock is set ahead by more than 7 days | The trash waits 24 hours before it erases by age ([The trash](#the-trash), point 4). A clock that stays wrong for longer than that erases what is 30 days old by that clock. |
 | The clock is set back | The trash waits 24 hours, and an item stays longer. One that was trashed under a clock far ahead stays until then, or until you erase it. It says "30 days left". |
+| The clock is far behind when you move something to the trash | Once it is right again, the item can be erased after one day instead of 30. |
 | A file added under a wrong clock | It keeps that day. |
 | Midnight while a screen is open | "12 days left" follows within the hour. |
 
@@ -696,17 +702,21 @@ Drive and Photos together, as a step of its own.
 2. The manifest rules of Water: `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
    and the receiver of `androidx.profileinstaller` removed, Android's own
    backup and device transfer off.
-3. Exported: `DriveActivity`, and the handover screen and status provider
+3. The manifest says that Drive takes every kind of video that Android
+   can convert, HEVC and HDR
+   (`android.media.PROPERTY_MEDIA_CAPABILITIES`). Without it, Android may
+   hand Drive a converted video in place of the original.
+4. Exported: `DriveActivity`, and the handover screen and status provider
    of `core/security`, authority `app.shkriuss.drive.keeper`
    ([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
    `DriveActivity` has no intent filter but the launcher's, and takes no
    file from another app.
-4. Not exported: the service of
+5. Not exported: the service of
    [the PDF process](../../architecture/large-files.md#the-pdf-process),
    and two receivers registered at runtime: the screen-off receiver of the
    app lock, and one that hears that headphones were pulled out, only while
    something plays.
-5. The app lock screen leaves out "Show the text in notifications", as in
+6. The app lock screen leaves out "Show the text in notifications", as in
    Notes.
 
 ## TalkBack

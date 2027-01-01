@@ -34,7 +34,9 @@ Not released yet.
   deleted before is wiped first, so the new backup does not hold it.
   Before that, Repairs checks every photo. A photo that is missing or
   damaged on this phone, or cannot be read, is not in the backup, and
-  Repairs says how many.
+  Repairs says how many. A backup and a restore go on when you tap a
+  reminder meanwhile, and its entry opens after them. If Repairs is
+  closed before one is done, it says so when you open it again.
 - **Restore a backup** checks the whole file, says when it was made and
   how many entries and photos it holds, and asks. Of each record the newer
   edit stays, so nothing is lost and nothing is there twice, also when you

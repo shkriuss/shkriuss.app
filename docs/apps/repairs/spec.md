@@ -334,7 +334,8 @@ who sees the text. Differences:
    when its time is `showing`. No **Done**: logging needs the form.
 3. **A tap** opens Repairs, after the app lock, on the entry's thing with
    the entry's form open, where **Log it** is. If the entry is deleted or
-   not stored, Things.
+   not stored, Things. While a dialog of a backup or a restore shows, the
+   entry opens only once that is closed.
 4. The review at every start removes a notification when its entry is
    deleted, not stored or has no next one, and when its time is not the
    entry's `showing`. With no mark for its reminder number on this phone,

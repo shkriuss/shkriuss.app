@@ -715,7 +715,10 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
 6. From the writing on, the work goes on when Notes leaves the screen;
    the look through the files waits (point 2). If Android stops Notes,
    no backup was made: the unfinished file has no End and is never taken
-   for a backup. This is Notes' answer to question 3 of the format: no
+   for a backup. The next start says that the backup was not finished,
+   or, after a stop while it was checked, that it is not checked, as in
+   [Water](../water/spec.md#backup-and-restore-screens). This is Notes'
+   answer to question 3 of the format: no
    service, and no permission for one.
 7. A file whose note is not on this phone, which only sync can bring, is
    left out, its record and its stream ([Backups](#backups)).
@@ -1288,7 +1291,7 @@ Choices this page made without a decision by the owner on that point.
 2. **Backups made before a wipe** still hold the deleted text and files.
    The user guide says so.
 3. **A backup that Android stops** because Notes was left in the
-   background too long shows no result.
+   background too long must be made again. The next start says so.
 4. **How TalkBack reads the marks** in the text, such as "- [ ]". No
    check on a phone has noted it yet.
 5. **The keyboard that does not learn** ([assumption 5](#assumptions)),

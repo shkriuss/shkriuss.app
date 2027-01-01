@@ -630,7 +630,8 @@ Limits of backups:
     its files.
 14. If Android stops Notes while it writes a large backup in the
     background, no backup was made, and Notes shows nothing about it.
-    Make it again, with Notes on the screen.
+    Make it again, with Notes on the screen. From its next version on,
+    Notes says so when you open it again.
 15. A restore replaces a damaged file only if Notes has found the damage
     since it was opened: when its row says "This file is damaged"
     ([Files](#files)). Removing the file and restoring again does not

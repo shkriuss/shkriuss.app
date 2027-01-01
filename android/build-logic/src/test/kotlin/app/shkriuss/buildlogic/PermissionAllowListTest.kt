@@ -76,6 +76,12 @@ class PermissionAllowListTest {
     /** Repairs' allow list: the same five as Water's (docs/apps/repairs/spec.md, "Permissions"). */
     private val repairs = water
 
+    /** Drive's allow list: the two of core/security only (docs/apps/drive/spec.md, "Permissions"). */
+    private val drive = listOf(
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.HIDE_OVERLAY_WINDOWS",
+    )
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -111,7 +117,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfRepairsAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfRepairsDriveAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -124,6 +130,7 @@ class PermissionAllowListTest {
                 "trades" to trades.toSet(),
                 "shelf" to shelf.toSet(),
                 "repairs" to repairs.toSet(),
+                "drive" to drive.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -285,6 +292,29 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of repairs)",
                 CheckApkRulesTask.permissionProblems(requests(*(repairs + name).toTypedArray()), "repairs"),
+            )
+        }
+    }
+
+    @Test
+    fun drivesTwoPermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*drive.toTypedArray()), "drive"))
+    }
+
+    @Test
+    fun thePermissionsOfRemindersTheStorageTheCameraAndTheNetworkFailInDrive() {
+        listOf(
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.USE_EXACT_ALARM",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.MANAGE_EXTERNAL_STORAGE",
+            "android.permission.READ_MEDIA_VIDEO",
+            "android.permission.CAMERA",
+            "android.permission.INTERNET",
+        ).forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of drive)",
+                CheckApkRulesTask.permissionProblems(requests(*(drive + name).toTypedArray()), "drive"),
             )
         }
     }

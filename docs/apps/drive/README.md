@@ -18,10 +18,16 @@ Decisions:
 - [ADR 0056](../../adr/0056-large-files-and-their-thumbnails.md): large
   files and their thumbnails.
 
-Code, once it is built:
+Code:
 
-- `android/feature/drive`: the data and logic, the trash, the PDF
-  process, backup and restore, and the screens.
-- `android/app/drive`: the app.
+- `android/feature/drive`: the data and logic, with the adding of files
+  and the trash. The thumbnails, the player, the PDF process, the screens,
+  and backup and restore come next.
+- `android/app/drive`: the app. Until the screens come, it shows one
+  line.
+- `android/core/photos`: the code for encrypted files, shared with other
+  apps.
+- What changed:
+  [CHANGELOG.md](../../../android/app/drive/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

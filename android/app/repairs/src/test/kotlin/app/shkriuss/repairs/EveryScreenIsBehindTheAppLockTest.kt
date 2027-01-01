@@ -314,13 +314,34 @@ class EveryScreenIsBehindTheAppLockTest {
         shown = ActivityScenario.launch(Intent(app, RepairsActivity::class.java).setIdentifier(id))
         AppLockCheck.checkLockedNow(compose, RepairsActivity::class.java.name)
 
-        compose.waitUntil(WAIT_MILLIS) { ShadowBiometricPrompt.getCurrentPrompt() != null }
-        compose.runOnIdle { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
-        compose.waitForGone(hasTestTag(LOCK_SCREEN_TEST_TAG))
+        unlock()
 
         compose.waitFor(heading(R.string.repairs_edit_entry))
         compose.waitFor(field(R.string.repairs_what_was_done) and hasText("Oil change"))
         compose.onNode(hasText("Car") and isHeading()).assertExists()
+    }
+
+    /** The backup belongs to the app, not to the screen that began it: its dialog waits for the unlock on the next one too. */
+    @Test
+    fun aBackupThatOutlivesItsScreenShowsNothingBeforeTheUnlock() {
+        TestDocuments.onOpen = { mode -> if (mode == "wt") held.await() }
+        openThenLock {
+            compose.openSettings()
+            compose.makeABackup(checkNotNull(shown))
+            compose.waitForText(words(BackupR.string.backup_writing))
+        }
+        checkNotNull(shown).close()
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+        shown = ActivityScenario.launch(RepairsActivity::class.java)
+        AppLockCheck.checkLockedNow(compose, RepairsActivity::class.java.name)
+
+        held.countDown()
+        compose.waitUntil(WAIT_MILLIS) { TestDocuments.file(BACKUP_NAME).length() > 0 }
+        compose.waitForTheWork()
+        AppLockCheck.checkLockedNow(compose, RepairsActivity::class.java.name)
+
+        unlock()
+        compose.waitForText(words(BackupR.string.backup_written_title))
     }
 
     private fun openTheCar() = compose.openThing("Car")
@@ -353,6 +374,13 @@ class EveryScreenIsBehindTheAppLockTest {
         compose.tap(photoOf(1, 1))
         compose.waitFor(hasText(photoName(1, 1)) and isHeading())
         compose.waitFor(hasContentDescription(photoName(1, 1)) and hasZoomActions)
+    }
+
+    /** The user answers the system prompt of the lock screen. */
+    private fun unlock() {
+        compose.waitUntil(WAIT_MILLIS) { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        compose.runOnIdle { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
+        compose.waitForGone(hasTestTag(LOCK_SCREEN_TEST_TAG))
     }
 
     /** The screen turns off, so the app locks. */

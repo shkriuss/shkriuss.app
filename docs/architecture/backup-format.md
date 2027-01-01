@@ -615,6 +615,84 @@ is fixed, and a restore can always be done again:
   files are not there yet. Restoring the same backup again brings the
   files ([The restore rule](#the-restore-rule), point 5).
 
+## Work that goes on
+
+A backup or a restore belongs to the app, not to the screen that began
+it. Android ends that screen for good when, for example, the user taps a
+reminder of the app. Work that ended with it would leave a cut file, and
+nobody would be told.
+
+1. **One at a time.** The app has one backup or restore, which runs or
+   whose dialog still shows (`RunningBackup`). Every screen of the app
+   shows that dialog. While it shows, nothing else begins, also not from
+   another screen. A new screen goes on with the same dialog, behind its
+   own app lock.
+
+   Nothing that the user tapped in a notification may open over that
+   dialog: in its form the user could delete a record while the backup
+   reads it. So an app looks the record up, and opens it, only once no
+   dialog shows, and at a start once the mark of point 3 is read
+   (`BackupViewModel.untilNoDialogShows`). Repairs does.
+   Reminders, Tasks and Calendar do not yet
+   ([Open questions](#open-questions), point 10).
+2. **The document.** Android gives the access to the document to the
+   screen that opened the picker, and takes it back when that screen
+   ends. The work opens the document more than once. So the app passes
+   the access on to itself (`grantUriPermission`), to read, and for a
+   backup also to write. It does so at the tap, before the work goes to
+   another thread: the screen could end first. It gives it back when the
+   work ends, and at the question of a restore when the user closes it.
+   If Android stops the app in between, the rest ends when the phone
+   restarts. The app does not store the address, so it does not use it
+   again. If Android or the storage app refuses the access, the work
+   still runs, and ends well as long as the screen stays.
+3. **The mark.** One line in the file `shk-backup-mark`, in the app's
+   no-backup files folder, says at the next start what the user was not
+   told before the app stopped (`BackupMark`). It is flushed to storage
+   before the document is opened, and before a restore. It goes when the
+   user closes the dialog.
+
+   | The line | Written | What the next start says |
+   |---|---|---|
+   | `backup` | When a backup begins | The backup was not finished |
+   | `not-checked` and the files left out | When the document is written | Backup written, not checked |
+   | `written`, the records that the dialog counts, the files, and the files left out | When the file has passed the check | Backup written |
+   | `restore` | When **Restore** is tapped | The restore was not finished |
+   | `restored` | When the restore has ended | Backup restored |
+
+   A backup or a restore that failed, and whose dialog the user did not
+   close, counts as not finished: what to do is the same. A check before
+   the question changes nothing, so it leaves no mark. The line names no
+   document and holds nothing of a record. A line that the app does not
+   know is ignored. A mark that cannot be written stops no backup and no
+   restore.
+4. **When Android stops the app**, or the user swipes it away, the work
+   ends. No service keeps it running, and there is no permission for one.
+   What is left:
+   - Before the document is opened, as while an app looks at its files:
+     an older backup in the document is whole. The next start says "The
+     backup was not finished".
+   - While the document is written: it has no End, so it never counts as
+     a backup, and an older backup in it is gone. The next start says the
+     same.
+   - While the document is checked: it is whole. The next start says
+     "Backup written, not checked".
+   - While a restore runs: the records change in one step, so either all
+     of them came or none, and restoring the same backup again brings the
+     rest ([Changing the app](#changing-the-app)). The next start says
+     "The restore was not finished".
+
+   The app does not flush the document or its database at the end. If the
+   phone loses power in the seconds after the end, the mark can say more
+   than reached the storage.
+5. **Keys** are used as if the screen were still there: the work takes
+   each key when it needs it, and keeps none after its end
+   ([crypto-design.md](../security/crypto-design.md#keys-in-memory)).
+   The look of an app at its own files still runs only while a screen of
+   the app is open and unlocked.
+
+The mark is not part of the backup format. It never leaves the phone.
+
 ## The restore rule
 
 This section is about code. It is **not part of the file format**. It
@@ -703,8 +781,8 @@ For sync:
 | `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check of `core/backup`, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
 | `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
-| `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and empties it at app start off the main thread, which a restore waits for. It ends a pending move of the file keys in an app that stores no files, and lets an app that wipes do so before each backup. In an app that stores files, the app's own move of the file keys and its look at every file come before each backup, and each step tells its percent. Every app that makes backups uses it ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
-| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, on `BackupRunner`: which step shows, which file a restore takes, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first lets a pending move of the file keys end or go on. |
+| `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and empties it at app start off the main thread, which a restore waits for. It owns the one backup or restore of the app ([Work that goes on](#work-that-goes-on)). It ends a pending move of the file keys in an app that stores no files, and lets an app that wipes do so before each backup. In an app that stores files, the app's own move of the file keys and its look at every file come before each backup, and each step tells its percent. Every app that makes backups uses it ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
+| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, one for each screen, on `BackupRunner`: which step of the app's one backup or restore shows, when none does, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first lets a pending move of the file keys end or go on. |
 | `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its two rows and, while the app has no recovery key or its setup stopped half way, a note (`RecoveryKeyLine` of `core/security`); and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. In an app that stores files, the screen stays on while a backup or a restore works. The way on to sync is a function that the app gives, with no default. |
 | `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". An app that wipes also gives the text that says that it could not finish deleting. An app that stores files gives its words about them (`BackupFileWords`), such as "12 files" and "Checking your files". Every other word is in `core/backup`. |
 | `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. An app that stores files (`BackupFiles.Stored`) gives its own move of the file keys and its look at every file. `BackupRunner` compares the answer with the app's `DatabaseFile`, and refuses to start if only one of the two knows of files. An app that wipes (`BackupWipe.BeforeEach`) gives the wipe, which runs before each backup and says whether the backup may go on. Budget goes on when only its write-ahead file could not be cut. |
@@ -748,10 +826,13 @@ For sync:
 5. The document is opened for writing in the mode that cuts off old
    content (`wt`). Without it, writing over a longer file could leave its
    old end in place.
-6. The app asks for no storage permission and keeps no lasting permission
-   for the document. One pick is for one backup with the check that
-   follows it, or for one check with the restore that follows it. The
-   app reads the document a second time for that, with the same pick.
+6. The app asks for no storage permission and takes no lasting permission
+   for the document (`takePersistableUriPermission`). One pick is for one
+   backup with the check that follows it, or for one check with the
+   restore that follows it. The app reads the document a second time for
+   that, with the same pick. Until that work ends, it keeps the access
+   also when the screen that opened the picker is gone
+   ([Work that goes on](#work-that-goes-on), point 2).
 
 ## What a changed or cut file does
 
@@ -936,6 +1017,12 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     bytes of the document read, out of its length, up to all of it.
 15. Every word of the section and the dialogs, and the way from a tap
     through a backup and a restore.
+16. Work that goes on: a backup and a restore end after their screen is
+    gone, the next screen shows how, nothing else begins meanwhile, and
+    what the user tapped in a notification waits for the end.
+    The next start says what the user was not told, for a stop at every
+    step, and says nothing once the dialog was closed. The access to the
+    document is kept until the end, and then given back.
 
 In `core/data`: `takeFromBackup` gives each of its three answers, keeps
 the four fields, takes a change number only when it writes, and several
@@ -982,6 +1069,7 @@ On the format and `core/backup`:
 | Ties in sync | Decided with the sync protocol: one fixed order, so that all devices end the same ([sync-protocol.md](sync-protocol.md#conflict-rules)). `takeFromBackup` is not sync's function. |
 | The very large file test | If it takes more than about a minute in CI, a cheaper proof is used. |
 | A backup with a higher data version | It is refused right after the Manifest, before anything is staged. This is a rule of the order of reading, not of the file format. |
+| A backup or a restore that the app did not finish because it was stopped | The app says so at its next start, with a dialog and one **OK** ([Work that goes on](#work-that-goes-on)). |
 | A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The dialogs for a backup that could not be written, and for keys that cannot be used now, say: "An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
 
 On the backup and restore screens of Water:
@@ -1044,10 +1132,12 @@ What is left, with the work that decides it.
    backup that is being written may finish
    ([crypto-design.md](../security/crypto-design.md#keys-in-memory)).
    What keeps the app running for a backup of many gigabytes is not
-   decided. Water stores no files and has what it needs: a dialog with
-   a progress circle and no button, no way to stop in the middle, and
-   no service that keeps the app running. A restore and the step after
-   it are not stopped when the screen goes away. Answered for Notes in
+   decided. A backup or a restore goes on when its screen is gone, and
+   when Android stops the app, the next start says that it was not
+   finished ([Work that goes on](#work-that-goes-on)). Water stores no
+   files and has what it needs: a dialog with a progress circle and no
+   button, no way to stop in the middle, and no service that keeps the
+   app running. Answered for Notes in
    its [specification](../apps/notes/spec.md#writing): a progress bar
    and the percent from `BackupProgress`, the screen kept on while a
    backup, its check or a restore runs, and no service and no
@@ -1084,3 +1174,11 @@ What is left, with the work that decides it.
    How it takes the older words belongs to the screens of a new
    recovery key, which are open
    ([crypto-design.md](../security/crypto-design.md#a-new-recovery-key)).
+10. **A tap on a notification while a backup runs, in Reminders, Tasks
+    and Calendar.** The form or sheet of the tapped item still opens over
+    the dialog of the backup ([Work that goes on](#work-that-goes-on),
+    point 1). After a **Delete** in it, the **Undo** lies under the
+    dialog, and with a long backup it is gone before the user can tap it.
+    In Calendar the backup can then fail too, and an older one in the
+    same file is lost. All three are to wait for the dialog, as Repairs
+    does, before their next release.
