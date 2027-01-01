@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If Notes is closed before a backup or a restore is done, for example
+  because you swipe it away or Android stops it in the background, it
+  says so when you open it again. Before, nothing said so.
+
 ## 1.1.3 (2027-01-01)
 
 Released as `notes-v1.1.3`.

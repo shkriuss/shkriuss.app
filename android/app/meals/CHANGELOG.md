@@ -7,6 +7,10 @@ Its specification is
 
 ## Unreleased
 
+- If Meals is closed before a backup or a restore is done, for example
+  because you swipe it away or Android stops it in the background, it
+  says so when you open it again. Before, nothing said so.
+
 ## 1.0.2 (2027-01-01)
 
 Released as `meals-v1.0.2`.

@@ -632,7 +632,7 @@ nobody would be told.
    dialog: in its form the user could delete a record while the backup
    reads it. So an app looks the record up, and opens it, only once no
    dialog shows (`BackupViewModel.untilNoDialogShows`). Repairs does.
-   Reminders and Tasks do not yet
+   Reminders, Tasks and Calendar do not yet
    ([Open questions](#open-questions), point 10).
 2. **The document.** Android gives the access to the document to the
    screen that opened the picker, and takes it back when that screen
@@ -1173,10 +1173,11 @@ What is left, with the work that decides it.
    How it takes the older words belongs to the screens of a new
    recovery key, which are open
    ([crypto-design.md](../security/crypto-design.md#a-new-recovery-key)).
-10. **A tap on a notification while a backup runs, in Reminders and
-    Tasks.** The form of the tapped item still opens over the dialog of
-    the backup ([Work that goes on](#work-that-goes-on), point 1). After
-    a **Delete** in it, the **Undo** lies under the dialog, and with a
-    long backup it is gone before the user can tap it. Both are to wait
-    for the dialog, as Repairs does, before their next release. Calendar
-    too, once it has a backup.
+10. **A tap on a notification while a backup runs, in Reminders, Tasks
+    and Calendar.** The form or sheet of the tapped item still opens over
+    the dialog of the backup ([Work that goes on](#work-that-goes-on),
+    point 1). After a **Delete** in it, the **Undo** lies under the
+    dialog, and with a long backup it is gone before the user can tap it.
+    In Calendar the backup can then fail too, and an older one in the
+    same file is lost. All three are to wait for the dialog, as Repairs
+    does, before their next release.
