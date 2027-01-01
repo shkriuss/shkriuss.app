@@ -33,7 +33,7 @@ class RemindersActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         models = RemindersModels(this, remindersServices)
-        tappedReminderOf(savedInstanceState)?.let(models.notifications::open)
+        tappedReminderOf(savedInstanceState)?.let(models.notifications::tapped)
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {

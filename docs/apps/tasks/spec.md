@@ -323,7 +323,8 @@ same rules for who sees the title. Differences:
 1. On time, the text is "Due today", and the repeat after it: "Due
    today · Every day".
 2. A tap opens Tasks, after the app lock, on the task's list with its
-   form open. If the task is deleted or not stored, Today.
+   form open. If the task is deleted or not stored, Today. While a dialog
+   of a backup or a restore shows, this waits until that is closed.
 3. **Done** (action `done`) carries as its value the task's reminder
    number when the notification was shown. **Snooze 10 min** (action
    `snooze`, value 10) is as in Reminders. Both follow

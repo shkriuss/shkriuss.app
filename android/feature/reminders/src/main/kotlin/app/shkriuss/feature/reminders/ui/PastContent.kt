@@ -46,7 +46,7 @@ internal fun PastContent(
     val format = rememberRemindersFormat()
     val snackbars = rememberShkSnackbarHostState()
     PastSnackbars(screen, model, snackbars, format)
-    ListAndForm(form, screen.today, snackbars, format, windowWidth) {
+    ListAndForm(form, screen.today, snackbars, format, windowWidth) { shownHere ->
         val deleteAll = stringResource(R.string.reminders_delete_all)
         ShkScreen(
             topBar = {
@@ -59,7 +59,7 @@ internal fun PastContent(
                     },
                 )
             },
-            snackbarHostState = snackbars,
+            snackbarHostState = shownHere,
         ) {
             if (screen.failed) {
                 ShkErrorState(title = stringResource(R.string.reminders_could_not_open), modifier = Modifier.weight(1f))
