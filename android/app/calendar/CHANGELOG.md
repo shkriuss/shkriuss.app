@@ -51,13 +51,14 @@ Not released yet.
   dates. The list of public holidays is not compared with the law yet.
 - Month and Upcoming move on at midnight and with the time zone.
 - The form asks before it closes with changes, and before a new repeat
-  leaves out a date you had changed. You find a time zone by typing its
-  city.
+  leaves out a date you had changed. If it cannot be saved, it stays or
+  opens again, and shows why. You find a time zone by typing its city.
 - Each calendar has a name and one of eight colours, and can be hidden.
-- Deleting one date, an event or a calendar offers **Undo**. When the
-  Undo ends, what was deleted is wiped. At every start Calendar wipes
-  what a stop left. A tap on **Delete** counts, also if you leave
-  Calendar at once.
+- Deleting one date, an event or a calendar offers **Undo**, also under
+  the buttons of an event or a form that you open meanwhile. When the Undo
+  ends, what was deleted is wiped. At every start Calendar wipes what a
+  stop left. A tap on **Delete** counts, also if you leave Calendar at
+  once.
 - Reminders of events. Calendar explains why it needs notifications
   before Android asks, and a line in Month and Upcoming says so while they
   are off.

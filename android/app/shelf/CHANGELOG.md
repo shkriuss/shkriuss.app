@@ -19,7 +19,8 @@ Not released yet.
 - **Add an item** writes an item with its name, its place, the exact spot,
   how many there are, a note and up to 4 photos. A tap on an item opens it
   to change or delete it. The form asks before it closes with changes, and
-  writes only what you changed. A new place can be made in the form.
+  writes only what you changed. If it cannot be saved, it stays or opens
+  again, and shows why. A new place can be made in the form.
 - **Take a photo** uses the phone's camera app, and **Choose photos**
   Android's photo picker. A tap on a photo shows it large, with zoom and
   **Save a copy**. Photos are made, encrypted, read and copied with the
@@ -52,9 +53,10 @@ Not released yet.
   of their photos in one database, and each photo in a file of its own,
   encrypted with its own key.
 - Items and places are in the order of the phone's language.
-- Deleting an item or a place offers **Undo**. When the Undo ends, what
-  was deleted is wiped, and the files of the photos are removed. At every
-  start Shelf wipes what a stop left.
+- Deleting an item or a place offers **Undo**, also under the buttons of a
+  form that you open meanwhile. When the Undo ends, what was deleted is
+  wiped, and the files of the photos are removed. At every start Shelf
+  wipes what a stop left.
 - Every screen, sheet, dialog and menu of Shelf is behind the app lock,
   and a test checks it for each. Shelf does not sync yet.
 - Permissions: the two of the app lock's screens
