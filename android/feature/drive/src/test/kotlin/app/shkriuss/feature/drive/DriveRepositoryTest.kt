@@ -308,6 +308,72 @@ class DriveRepositoryTest {
 
     // The trash
 
+    /** Big, in it Trips, in it Old, and Old holds Big: three folders that are in each other, as a restore can bring them. A file is in Big. */
+    private fun takeRing() {
+        drive.takeFolder(BIG, "Big", place = OLD)
+        drive.takeFolder(TRIPS, "Trips", place = BIG)
+        drive.takeFolder(OLD, "Old", place = TRIPS)
+        drive.takeFile(idOf(9), "a.pdf", place = BIG)
+        assertEquals(listOf("Big"), drive.names())
+    }
+
+    /** "Where an item shows", point 5. Else Big would be in Old now, in the trash, and erased with it. */
+    @Test
+    fun aFolderThatLeavesARingTakesNoOtherAlong() {
+        takeRing()
+        toTrash(OLD)
+        assertEquals(Moved.Done(1), move(FIRST_LEVEL, TRIPS))
+        assertEquals(listOf("Big", "Trips"), drive.names())
+        assertEquals(FIRST_LEVEL, drive.folderRow(BIG).parentId)
+        erase(OLD)
+        assertEquals(listOf("Big", "Trips"), drive.names())
+        assertEquals(listOf("a.pdf"), drive.names(BIG))
+    }
+
+    @Test
+    fun theTopOfARingGoesOnlyWhereItIsMoved() {
+        takeRing()
+        val other = drive.folder("Other")
+        assertEquals(Moved.Done(2), move(other, TRIPS, OLD))
+        assertEquals(listOf("Big", "Other"), drive.names())
+        assertEquals(listOf("Old", "Trips"), drive.names(other))
+
+        drive.takeFolder(idOf(4), "Top", place = idOf(5))
+        drive.takeFolder(idOf(5), "In it", place = idOf(4))
+        val inRing = drive.folder("Hangs on it", idOf(5))
+        val top = drive.folderRow(idOf(4))
+        move(other, inRing)
+        assertEquals("No ring was left", top, drive.folderRow(idOf(4)))
+        move(other, idOf(4))
+        assertEquals(listOf("Hangs on it", "Old", "Top", "Trips"), drive.names(other))
+        assertEquals(listOf("In it"), drive.names(idOf(4)))
+    }
+
+    @Test
+    fun aFolderThatIsRestoredOutOfARingTakesNoOtherAlong() {
+        takeRing()
+        toTrash(TRIPS)
+        toTrash(BIG)
+        assertEquals("Big is in the trash", Restored(1, ""), restore(TRIPS))
+        assertEquals(listOf("Trips"), drive.names())
+        assertEquals(listOf("Old"), drive.names(TRIPS))
+        assertEquals(emptyList<String>(), drive.names(OLD))
+        assertEquals(listOf("Big"), drive.trash())
+        assertEquals(Restored(1, ""), restore(BIG))
+        assertEquals(listOf("Big", "Trips"), drive.names())
+    }
+
+    /** Whoever comes back to its own place leaves the ring as it is. */
+    @Test
+    fun aFolderThatIsRestoredInARingStaysInIt() {
+        takeRing()
+        val top = drive.folderRow(BIG)
+        toTrash(TRIPS)
+        assertEquals(Restored(1, "Big"), restore(TRIPS))
+        assertEquals(top, drive.folderRow(BIG))
+        assertEquals(listOf("Old"), drive.names(TRIPS))
+    }
+
     @Test
     fun whatIsInATrashedFolderGoesWithItAndOnlyTheFolderIsWritten() {
         val trips = drive.folder("Trips")
@@ -390,6 +456,41 @@ class DriveRepositoryTest {
             assertEquals(listOf("Outer"), drive.names())
             assertEquals(listOf("Inner"), drive.names(outer))
             assertEquals(listOf("a.pdf"), drive.names(inner))
+        }
+    }
+
+    /** A folder between the two that stays in the trash keeps the file from coming back to its place. */
+    @Test
+    fun anItemComesToTheFirstLevelIfAFolderAboveItStaysInTheTrash() {
+        val outer = drive.folder("Outer")
+        val inner = drive.folder("Inner", outer)
+        val file = drive.file("a.pdf", inner)
+        listOf(file, inner, outer).forEach { toTrash(it) }
+        assertEquals(Restored(2, ""), restore(file, outer))
+        assertEquals(listOf("Outer", "a.pdf"), drive.names())
+        assertEquals(emptyList<String>(), drive.names(outer))
+    }
+
+    /** With 10,000 files, a look at all names for each of them takes half a minute, and every other write waits for it. */
+    @Test
+    fun restoreAndUndoReadTheNamesOfAPlaceOnce() {
+        val reads = CountedReads()
+        val counted = TestDrive(memoryDatabase(reads))
+        try {
+            val place = counted.folder("Trips")
+            val ids = (1..4).flatMap { listOf(counted.folder("$it", place), counted.file("$it.pdf", place)) }
+            fun readsOf(action: suspend () -> Unit): List<Int> {
+                reads.of.clear()
+                runBlocking { action() }
+                return listOf("SELECT name FROM file", "SELECT id, createdAt, parentId").map { start -> reads.of.count { it.startsWith(start) } }
+            }
+            val undo = checkNotNull(runBlocking { counted.repository.moveToTrash(ids) })
+            assertEquals(listOf(1, 1), readsOf { counted.repository.undo(undo) })
+            runBlocking { counted.repository.moveToTrash(ids) }
+            assertEquals(listOf(1, 1), readsOf { counted.repository.restore(ids) })
+            assertEquals(8, counted.names(place)?.size)
+        } finally {
+            counted.close()
         }
     }
 
@@ -560,6 +661,9 @@ class DriveRepositoryTest {
     }
 
     private companion object {
+        val BIG = idOf(1)
+        val TRIPS = idOf(2)
+        val OLD = idOf(3)
         private const val COUNTER = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) "
         private const val NEW_ID = "printf('22222222-2222-4222-8222-%%012d', i), createdAt, updatedAt, deletedAt, 1000000 + i, "
         const val COPIES_OF_THE_FIRST_FILE = "INSERT INTO file (id, createdAt, updatedAt, deletedAt, changeNumber, folderId, name, mimeType, size, modifiedAt, trashedAt, wrappedKey) " +

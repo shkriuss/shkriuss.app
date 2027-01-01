@@ -44,7 +44,7 @@ enum class AddProblem {
     /** "Drive keeps 50,000 files." */
     TOO_MANY,
 
-    /** No file can be added until the recovery key is entered: "Drive cannot open its files now. Open Recovery key in Settings." */
+    /** No file can be added until the recovery key is entered: "Drive cannot add files now. Open Recovery key in Settings." */
     KEYS_NOT_USABLE,
 }
 

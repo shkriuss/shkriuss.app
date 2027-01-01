@@ -21,6 +21,7 @@ import java.io.InputStream
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +125,11 @@ class DriveServices(
     /** The language that orders the names. */
     val language: PhoneLanguage = PhoneLanguage()
 
+    /** The work of [start]. Unlike the look each hour it has an end: a test of the app class waits for it. */
+    @Volatile
+    var workOfTheStart: Job? = null
+        private set
+
     /**
      * Call once in the app class's `onCreate`. Off the main thread it tells
      * the user if Drive stopped while it added files, and removes every
@@ -135,7 +141,7 @@ class DriveServices(
      * trash each hour.
      */
     fun start() {
-        scope.launch {
+        workOfTheStart = scope.launch {
             adds.lookForInterrupted()
             snackbars.sweep { repository.sweep() }
             deleteUnneededFileKeys(databaseFile, crypto)

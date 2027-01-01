@@ -7,7 +7,8 @@ import app.shkriuss.feature.drive.data.FolderHead
  * (docs/apps/drive/spec.md, "Where an item shows"). A restore keeps the
  * newest edit of each record on its own, so it can bring a folder whose own
  * folder is gone, or folders that are in each other. These rules give every
- * item exactly one place, and write nothing.
+ * item exactly one place, and nothing is written for them until a folder
+ * leaves a ring ([topOfRing]).
  */
 class Folders(
     /** The folders, with those in the trash, in no order. */
@@ -51,6 +52,17 @@ class Folders(
 
     /** The level of the folder [id]: 1 on the first level, and 0 for the first level itself. */
     fun levelOf(id: String): Int = pathOf(id).size
+
+    /**
+     * The folder that shows on the first level only because it is in a ring
+     * with the folder [id] above it ("Where an item shows", point 3). Null if
+     * there is none. As soon as [id] names another folder, the ring is open,
+     * and that one would show in the folder it names.
+     */
+    fun topOfRing(id: String): FolderHead? {
+        val top = pathOf(id).firstOrNull() ?: return null
+        return top.takeIf { it.id != id && it.parentId in byId && pathOf(it.parentId).any { inRing -> inRing.id == id } }
+    }
 
     /** The folder [id] and every folder in it, on every level, each after the one it is in. */
     fun withAllIn(id: String): List<FolderHead> {

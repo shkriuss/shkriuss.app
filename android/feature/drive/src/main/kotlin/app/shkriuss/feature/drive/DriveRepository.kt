@@ -221,7 +221,11 @@ class DriveRepository(
         }
     }
 
-    /** **Move here**: the shown items [ids] into the folder [target], or to the [FIRST_LEVEL], all or none. A taken name gets a number. */
+    /**
+     * **Move here**: the shown items [ids] into the folder [target], or to
+     * the [FIRST_LEVEL], all or none. A taken name gets a number. Nothing
+     * else changes its place ([keepTops]).
+     */
     suspend fun move(ids: Collection<String>, target: String): Moved = writing {
         val tree = foldersNow()
         val items = ids.mapNotNull { shownItem(it, tree) }.filter { it.place != target }
@@ -232,6 +236,7 @@ class DriveRepository(
             else -> {
                 val taken = takenNames(tree, target).toMutableSet()
                 items.forEach { change(it, place = target, name = freeName(it, taken)) }
+                keepTops(tree, moving)
                 Moved.Done(items.size)
             }
         }
@@ -253,31 +258,34 @@ class DriveRepository(
 
     /** **Undo** of [moveToTrash]: takes each item out again whose change number is still the one it got there. A name that was taken meanwhile gets a number. */
     suspend fun undo(undo: TrashUndo): Unit = writing {
-        var tree = foldersNow()
+        val tree = foldersNow()
+        val taken = TakenNames(tree)
         undo.changes.forEach { (id, change) ->
             val item = trashedItem(id, tree)?.takeIf { it.changeNumber == change } ?: return@forEach
-            change(item, trashedAt = null, name = freeName(item, takenNames(tree, item.place).toMutableSet()))
-            // Its name is taken from now on.
-            if (item.isFolder) tree = foldersNow()
+            change(item, trashedAt = null, name = freeName(item, taken.of(item.place)))
         }
     }
 
     /**
      * **Restore**: takes the items [ids] out of the trash, each with all
      * that is in it ("Trash", point 5). One whose folder is in the trash or
-     * gone comes to the first level. Null if none of them is there any more.
+     * gone comes to the first level. Nothing else changes its place
+     * ([keepTops]). Null if none of them is there any more.
      */
     suspend fun restore(ids: Collection<String>): Restored? = writing {
-        var tree = foldersNow()
-        // A folder before what is in it: then that finds its folder shown again.
-        val items = ids.mapNotNull { trashedItem(it, tree) }.sortedBy { if (it.isFolder) tree.levelOf(it.id) else Int.MAX_VALUE }
+        val tree = foldersNow()
+        val taken = TakenNames(tree)
+        val items = ids.mapNotNull { trashedItem(it, tree) }
+        val restored = items.map { it.id }.toSet()
+        // A folder that is restored with them shows again, whatever is above it: if that does not show, it comes to the first level.
+        fun showsAgain(place: String) = tree.pathOf(place).takeLastWhile { it.id !in restored }.all { it.trashedAt == null }
         val places = items.map { item ->
-            val place = if (tree.isShown(item.place)) item.place else FIRST_LEVEL
-            change(item, place = place.takeIf { it == FIRST_LEVEL }, trashedAt = null, name = freeName(item, takenNames(tree, place).toMutableSet()))
-            if (item.isFolder) tree = foldersNow()
+            val place = if (showsAgain(item.place)) item.place else FIRST_LEVEL
+            change(item, place = place.takeIf { it == FIRST_LEVEL }, trashedAt = null, name = freeName(item, taken.of(place)))
             place
         }
         if (items.isEmpty()) return@writing null
+        keepTops(tree, items.filterIndexed { at, _ -> places[at] == FIRST_LEVEL }.map { it.id })
         Restored(items.size, places.distinct().singleOrNull()?.let { tree[it]?.name.orEmpty() })
     }
 
@@ -347,6 +355,13 @@ class DriveRepository(
 
     private suspend fun takenNames(tree: Folders, place: String): Set<String> = namesIn(tree, place).mapTo(HashSet(), DriveNames::keyOf)
 
+    /** The taken names of each place, read once for all items that come there in one action. */
+    private inner class TakenNames(private val tree: Folders) {
+        private val inEach = mutableMapOf<String, MutableSet<String>>()
+
+        suspend fun of(place: String): MutableSet<String> = inEach.getOrPut(place) { takenNames(tree, place).toMutableSet() }
+    }
+
     /** The name that [item] gets in a place whose names are [taken], which then holds it too. */
     private fun freeName(item: StoredItem, taken: MutableSet<String>): String =
         DriveNames.free(item.name, isFile = !item.isFolder, taken).also { taken += DriveNames.keyOf(it) }
@@ -379,6 +394,18 @@ class DriveRepository(
             fileWriter.update(item.id) { allowed(it.copy(name = name, folderId = place ?: it.folderId, trashedAt = trashedAt)) }
         }
         return checkNotNull(written) { "It was read in this transaction" }.changeNumber
+    }
+
+    /**
+     * Writes the first level into the top of each ring that one of the
+     * folders [moved] left ("Where an item shows", point 5). Else it would
+     * move into one of them with everything in it, also into the trash,
+     * though nobody asked for it. [tree] is from before the move.
+     */
+    private suspend fun keepTops(tree: Folders, moved: Collection<String>) {
+        moved.mapNotNull { tree.topOfRing(it)?.id }.distinct().filter { it !in moved }.forEach { top ->
+            storedItem(top, tree)?.let { change(it, place = FIRST_LEVEL) }
+        }
     }
 
     private suspend fun <T> writing(write: suspend () -> T): T = withContext(NonCancellable) { database.withWriteTransaction<T> { write() } }

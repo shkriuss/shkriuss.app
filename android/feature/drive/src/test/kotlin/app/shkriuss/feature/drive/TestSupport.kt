@@ -5,6 +5,9 @@ import android.os.CancellationSignal
 import android.os.Looper
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
@@ -13,6 +16,7 @@ import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.PickedFacts
 import app.shkriuss.core.photos.files.PickedFile
@@ -25,6 +29,7 @@ import app.shkriuss.feature.drive.data.FileEntity
 import app.shkriuss.feature.drive.data.FolderEntity
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
@@ -50,8 +55,21 @@ internal fun idOf(number: Int): String = "11111111-1111-4111-8111-%012d".format(
  * user of a new database is cancelled while Room opens it, the next
  * connection finds no tables.
  */
-internal fun memoryDatabase(): DriveDatabase = inMemoryTestDatabaseBuilder<DriveDatabase>(context).addCallback(SecureDelete).build()
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): DriveDatabase =
+    inMemoryTestDatabaseBuilder<DriveDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
     .also { runBlocking { it.folders().tryTables() } }
+
+/** The system SQLite driver, which writes down every statement. */
+internal class CountedReads(private val driver: SQLiteDriver = SystemSqliteDriver()) : SQLiteDriver by driver {
+    val of = CopyOnWriteArrayList<String>()
+
+    override fun open(fileName: String): SQLiteConnection {
+        val connection = driver.open(fileName)
+        return object : SQLiteConnection by connection {
+            override fun prepare(sql: String): SQLiteStatement = connection.prepare(sql).also { of += sql }
+        }
+    }
+}
 
 /** Every record of the table, deleted ones too. */
 internal fun <T : Record<T>> RecordDao<T>.all(): List<T> = runBlocking { changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE) }

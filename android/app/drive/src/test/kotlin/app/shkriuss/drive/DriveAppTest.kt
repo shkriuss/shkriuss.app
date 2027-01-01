@@ -46,12 +46,9 @@ class DriveAppTest {
     private fun start(): DriveApp {
         val app = instrumentation.newApplication(javaClass.classLoader, DriveApp::class.java.name, context) as DriveApp
         started = app
-        val jobs = app.drive.scope.coroutineContext.job
-        val before = jobs.children.toSet()
         instrumentation.callApplicationOnCreate(app)
-        // Only the first: the next one looks at the trash for as long as Drive runs, and a damaged database is tried again for 36 seconds.
-        val ofTheStart = jobs.children.first { it !in before }
-        runBlocking { withTimeout(30_000) { ofTheStart.join() } }
+        // Only this one: another job looks at the trash for as long as Drive runs, and a damaged database is tried again for 36 seconds.
+        runBlocking { withTimeout(30_000) { checkNotNull(app.drive.workOfTheStart).join() } }
         return app
     }
 

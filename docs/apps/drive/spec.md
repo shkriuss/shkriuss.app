@@ -399,7 +399,8 @@ it ends.
 
 A restore keeps the newest edit of each record on its own. So it can bring
 a file whose folder was erased here, or two folders that are each in the
-other. These rules give every item exactly one place. They write nothing.
+other. These rules give every item exactly one place. They write nothing,
+but for point 5.
 
 1. An item is in the folder it names, if that folder is stored and not
    deleted.
@@ -407,6 +408,9 @@ other. These rules give every item exactly one place. They write nothing.
 3. If folders form a ring, the one with the smallest `id` is on the first
    level, and the others stay as they are.
 4. An item is in the trash if it or a folder above it is trashed.
+5. When **Move** or **Restore** takes a folder out of a ring, the folder of
+   that ring that shows on the first level is written there too, in the
+   same transaction. So nothing changes its place that nobody moved.
 
 Moving such an item writes its new place, as any move.
 

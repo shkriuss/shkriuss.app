@@ -2568,7 +2568,7 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has ten test classes with 131 tests: the schema,
+- `feature/drive` has ten test classes with 138 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the names
@@ -2577,7 +2577,8 @@ second build must write the same mapping file, or the release stops. See
   own folder is not there (`FoldersTest`); the order of the lists, the
   search and the details of a folder (`ListsTest`); every action of the
   repository, also what the database refuses, what went away meanwhile,
-  and the limits of files, folders and levels (`DriveRepositoryTest`);
+  a folder that leaves a ring, and the limits of files, folders and levels
+  (`DriveRepositoryTest`);
   what Drive answers `core/photos` about its files (`DriveFilesTest`); the
   picker, with documents of Drive's own that it does not take
   (`FilePickerTest`); the adding of files, with real keys: their order,

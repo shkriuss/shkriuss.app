@@ -52,6 +52,14 @@ class FoldersTest {
         }
     }
 
+    /** Only a folder of the ring itself holds the top one, and the top one holds itself. */
+    @Test
+    fun theTopOfARingIsHeldByTheOthersOfTheRing() {
+        val tree = Folders(listOf(folder("b", "d"), folder("c", "b"), folder("d", "c"), folder("a", "c"), folder("e", "a"), folder("z", "z"), folder("x"), folder("y", "x")))
+        val tops = listOf("b", "c", "d", "a", "e", "z", "x", "y", "none", FIRST_LEVEL).associateWith { tree.topOfRing(it)?.id }
+        assertEquals(mapOf("c" to "b", "d" to "b"), tops.filterValues { it != null })
+    }
+
     private fun <T> permutations(all: List<T>): List<List<T>> =
         if (all.size < 2) listOf(all) else all.flatMap { first -> permutations(all - first).map { listOf(first) + it } }
 
