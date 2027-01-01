@@ -349,11 +349,12 @@ it ends.
    comes to the screen, and every hour while it shows. Never while a file
    is added or a backup runs: then right after.
 4. **A wrong clock must not empty the trash.** Drive keeps on this phone
-   when it last looked. If a look finds a time before the last one, or
-   more than 7 days after it, or no last one at all, Drive erases nothing
-   by age for the next 24 hours. The same after a restore. So a clock that
-   jumps ahead, and is put right within a day, erases nothing. After two
-   weeks without opening Drive, old items go one day later.
+   when it last looked. If a look finds a time before the last one, or no
+   last one at all, Drive erases nothing by age for the next 24 hours. The
+   same after a restore. If a look comes more than 7 days after the last
+   one, Drive erases only what was already 30 days old at that last look,
+   and nothing else by age for the next 24 hours. So one clock that jumps
+   ahead, and is put right within a day, erases nothing too early.
 5. **Erasing** a folder erases everything in it, on every level, also an
    item in it that was trashed by itself. One transaction deletes and wipes
    all the records. After it, the streams and the thumbnails go, and the
@@ -809,7 +810,8 @@ Choices this page made without a decision by the owner on that point.
 4. An item whose folder is gone shows on the first level, and so does one
    folder of a ring.
 5. The trash waits 24 hours after a jump of the clock, after a restore, and
-   after more than 7 days without a look.
+   after more than 7 days without a look, as
+   [The trash](#the-trash), point 4, says.
 6. Nothing opens from the trash. Restore it first.
 7. The files in the trash are in a backup, and count in the limits of
    files.

@@ -100,6 +100,64 @@ class TrashByAgeTest {
         assertTrue(isErased)
     }
 
+    /** Each pause is longer than a week, and each time the app is open for an hour only: so no day of waiting ever ends while it is open. */
+    @Test
+    fun theTrashOfAnAppThatIsOpenedRarelyEmptiesItself() {
+        fun dayItGoes(pause: Int): Int {
+            lookAfter(0)
+            trashAnItem()
+            lookAfter(HOUR)
+            return pause * (1..20).first {
+                lookAfter(pause * DAY - HOUR)
+                lookAfter(HOUR)
+                isErased
+            }
+        }
+        assertEquals("Old enough on day 32, and the next look erases it", 40, dayItGoes(pause = 8))
+        assertEquals(56, dayItGoes(pause = 14))
+        assertEquals(60, dayItGoes(pause = 30))
+        assertEquals(120, dayItGoes(pause = 60))
+    }
+
+    @Test
+    fun afterALongPauseOnlyWhatWasOldAtTheLastLookGoesAndTheRestWaitsADay() {
+        lookAfter(0)
+        items += clock.nowMillis - 30 * DAY
+        items += clock.nowMillis - 30 * DAY + 1
+        lookAfter(300 * DAY)
+        assertEquals(listOf(clock.nowMillis - 330 * DAY + 1), items)
+        lookAfter(DAY - 1)
+        assertEquals(1, items.size)
+        lookAfter(1)
+        assertTrue(isErased)
+    }
+
+    /** What the long pause lets go is not forgotten: the next look tries it again, also within the day of waiting. */
+    @Test
+    fun afterALongPauseWhatCannotBeErasedNowIsTriedAtTheNextLook() {
+        listOf<(Boolean) -> Unit>({ isBusy = it }, { isRefusing = it }).forEach { hinder ->
+            lookAfter(0)
+            items += 0
+            hinder(true)
+            lookAfter(8 * DAY)
+            lookAfter(HOUR)
+            assertEquals(false, isErased)
+            hinder(false)
+            lookAfter(0)
+            assertTrue(isErased)
+        }
+    }
+
+    /** What a restore brought can be older than thirty days, and the user has a day to take it out of the trash. */
+    @Test
+    fun aLongPauseAfterARestoreErasesWhatItBrought() {
+        lookAfter(0)
+        assertTrue(runBlocking { trash.waitADay() })
+        items += 0
+        lookAfter(8 * DAY)
+        assertTrue(isErased)
+    }
+
     @Test
     fun aClockThatGoesBackWaitsADay() {
         lookAfter(0)
@@ -209,7 +267,7 @@ class TrashByAgeTest {
         } catch (_: CancellationException) {
             // It looks until then.
         }
-        assertEquals(List(3) { 3_600_000L }, waits)
+        assertEquals(List(3) { HOUR }, waits)
     }
 
     @Test
@@ -250,6 +308,7 @@ class TrashByAgeTest {
     }
 
     private companion object {
-        const val DAY = 24L * 60 * 60 * 1_000
+        const val HOUR = 60L * 60 * 1_000
+        const val DAY = 24 * HOUR
     }
 }

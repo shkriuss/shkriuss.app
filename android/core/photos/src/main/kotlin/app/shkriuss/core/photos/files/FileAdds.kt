@@ -3,7 +3,9 @@ package app.shkriuss.core.photos.files
 import android.database.SQLException
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -212,10 +214,6 @@ class FileAdds<P, R : Any>(
             }
         } catch (ended: NotWanted) {
             return ended.end
-        } catch (stopped: OperationCanceledException) {
-            // What the look of the app throws when it hears the signal.
-            if (!isStopped(signal)) throw stopped
-            return End.Stopped
         }
         return when (written) {
             PickedFileWritten.Stopped -> End.Stopped
@@ -226,12 +224,27 @@ class FileAdds<P, R : Any>(
 
     /** The record of a file that is to be added. Else it throws [NotWanted]. */
     private suspend fun look(record: R, content: NewContent, signal: CancellationSignal): R =
-        when (val looked = app.look(record, content, signal)) {
+        when (val looked = lookOf(record, content, signal)) {
             is Looked.Add -> looked.record
             // Also after a Stop: what the app wrote about the file that is here stays.
             Looked.HereAlready -> throw NotWanted(End.HereAlready)
             is Looked.Refuse -> throw NotWanted(End.Refused(looked.problem))
         }
+
+    /**
+     * What the app finds. A read that ended early must not leave this as
+     * what it is, such as one that the app itself cancelled at a lock: it
+     * would end the adding of all files without a word. Here it says that
+     * the file could not be stored. After a **Stop** that is no news.
+     */
+    private suspend fun lookOf(record: R, content: NewContent, signal: CancellationSignal): Looked<R> = try {
+        app.look(record, content, signal)
+    } catch (ended: OperationCanceledException) {
+        throw IOException(ended)
+    } catch (ended: CancellationException) {
+        // It is never the end of this adding: that waits for the file (NewFileWriter.write).
+        throw IOException(ended)
+    }
 
     /** The last step. Once the record is being written, the file is added, also if a **Stop** comes. */
     private suspend fun writeRecord(file: NewFile, record: R, signal: CancellationSignal): End {

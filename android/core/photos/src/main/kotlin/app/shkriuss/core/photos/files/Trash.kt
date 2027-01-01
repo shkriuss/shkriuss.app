@@ -28,9 +28,11 @@ object TrashAge {
 /**
  * Erases what was in the trash for 30 days ("The trash", points 3 and 4, in
  * docs/apps/drive/spec.md). A wrong clock must not empty it: after a time
- * that went back, after more than a week without a look and with no last
- * look, nothing is erased by age for a day. So a clock that jumps ahead,
- * and is put right within a day, erases nothing.
+ * that went back and with no last look, nothing is erased by age for a day.
+ * After more than a week without a look, only what was old enough at the
+ * last one is erased, and nothing else for a day. So one clock that jumps
+ * ahead, and is put right within a day, erases nothing too early, and the
+ * trash of an app that is opened rarely still empties itself.
  */
 class TrashByAge(
     private val phone: FilesOnPhone,
@@ -38,7 +40,7 @@ class TrashByAge(
     /** True while files are added or a backup runs: then nothing is erased, and whoever ends that looks again. */
     private val isBusy: () -> Boolean,
     /** Erases, for good, every item that went to the trash at [TrashAge.MILLIS] before the time it gets, or earlier. */
-    private val eraseOlder: suspend (now: Long) -> Unit,
+    private val eraseOlder: suspend (time: Long) -> Unit,
 ) {
     private val turn = Mutex()
 
@@ -49,13 +51,22 @@ class TrashByAge(
      */
     suspend fun look(): Unit = turn.withLock {
         val now = now()
-        val times = timesAt(now, phone.trash())
+        val last = phone.trash()
+        // Both looks find it old enough. If it can't be erased now, this look does not count, and the next one tries it again.
+        if (last != null && now - last.seen > LONGEST_PAUSE_MILLIS && !erase(last.seen)) return
+        val times = timesAt(now, last)
         // The phone-only file first: if the app stops in between, the next look erases.
-        if (!phone.keepTrash(times) || now < times.from || isBusy()) return
-        try {
-            eraseOlder(now)
+        if (phone.keepTrash(times) && now >= times.from) erase(now)
+    }
+
+    /** Erases what was in the trash for 30 days at [time]. False if the app is busy, or the database refused it: then nothing changed. */
+    private suspend fun erase(time: Long): Boolean {
+        if (isBusy()) return false
+        return try {
+            eraseOlder(time)
+            true
         } catch (_: SQLException) {
-            // Nothing changed.
+            false
         }
     }
 

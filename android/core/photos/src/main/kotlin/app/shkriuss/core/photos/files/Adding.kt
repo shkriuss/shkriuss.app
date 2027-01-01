@@ -132,8 +132,9 @@ interface FilesToAdd<P, R : Any> {
      * file keys and every other file. So it must not wait for an unlock, as
      * [StreamReader.open] of another file does: end such a read once the
      * file keys may not be used. An `IOException` that leaves it says that
-     * the phone could not store the file. So catch those of what is only
-     * looked for, such as the time of a photo or the same file.
+     * the phone could not store the file, and so does the end of a read that
+     * the app cancelled. So catch those of what is only looked for, such as
+     * the time of a photo or the same file.
      */
     suspend fun look(record: R, content: NewContent, stop: CancellationSignal): Looked<R>
 

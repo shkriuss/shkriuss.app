@@ -16,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -432,7 +433,7 @@ class FileAddsTest {
     /** The app may end its look with what the signal throws, or meet an error as its reads end. */
     @Test
     fun aLookThatFailsAfterAStopIsAStop() {
-        val failures = listOf(OperationCanceledException(), IOException("closed"), SQLException("closed"))
+        val failures = listOf(OperationCanceledException(), CancellationException(), IOException("closed"), SQLException("closed"))
         failures.forEach { failure ->
             val gate = Gate()
             app.looking = { _, _, stop ->
@@ -448,9 +449,19 @@ class FileAddsTest {
             assertNothingIsLeft()
             adds.close()
         }
-        app.looking = { _, _, _ -> throw IOException("The storage fails") }
-        adds.pick(Picked("a.pdf"))
-        assertEquals("Without a stop it is an error of the storage", listOf(NotAdded("a.pdf", AddProblem.NOT_STORED)), adds.awaitEnd()?.notAdded)
+    }
+
+    /** An app can cancel a read of its look at a lock, or after a time limit. The other files must not wait for ever then. */
+    @Test
+    fun aLookThatFailsIsToldAndTheNextFileIsAdded() {
+        val failures = listOf(OperationCanceledException(), CancellationException(), IOException("The storage fails"), SQLException("full"))
+        failures.forEach { failure ->
+            app.looking = { row, _, _ -> if (row.name == "a.pdf") throw failure else Looked.Add(row) }
+            adds.pick(Picked("a.pdf"), Picked("b.pdf"))
+            assertEquals("$failure", Adding(asked = 2, added = 1, notAdded = listOf(NotAdded("a.pdf", AddProblem.NOT_STORED))), adds.awaitEnd())
+            adds.close()
+        }
+        assertEquals(List(failures.size) { "b.pdf" }, app.names)
     }
 
     /** What the app wrote about the file that is here stays, so the line counts it, and it is flushed. */
