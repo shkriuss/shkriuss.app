@@ -343,7 +343,7 @@ internal class MealsBackupChecks(dataVersion: Int) : BackupChecker {
         return when (record.type) {
             MealEntity.TABLE -> {
                 if (!mealIds.add(record.fields.id)) throw UnreadableBackupException("a meal ID is there twice")
-                MealsBackupCodec.decodeMeal(record)
+                MealsBackupCodec.decodeMeal(record, cleansTexts = true)
             }
             PhotoEntity.TABLE -> {
                 if (record.fields.id in backupPhotos) throw UnreadableBackupException("a photo ID is there twice")
@@ -465,8 +465,12 @@ object MealsBackupCodec {
      * [UnreadableBackupException] for another type, another length, a
      * name or note that is not UTF-8 or breaks its limits, a value outside
      * its limits, or a record time that no record can hold.
+     *
+     * With [cleansTexts], a name or a note comes back without the spaces that an
+     * older version may have stored at its ends (ADR 0061): a restore
+     * takes it so, and sync does not.
      */
-    fun decodeMeal(record: BackupRecord): MealEntity {
+    fun decodeMeal(record: BackupRecord, cleansTexts: Boolean = false): MealEntity {
         if (record.type != MealEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         val content = Reading(record.content, MealEntity.TABLE)
         val kind = content.byte()
@@ -485,7 +489,7 @@ object MealsBackupCodec {
             minuteOfDay = minuteOfDay,
             note = note,
             photoChanges = photoChanges,
-        )
+        ).let { if (cleansTexts) MealRules.ofBackup(it) else it }
         if (!MealRules.isStored(row)) throw outside(MealEntity.TABLE, "kind, name, day, minuteOfDay, note or photoChanges")
         if (!record.fields.timesAreWithinLimits) throw outside(MealEntity.TABLE, "createdAt, updatedAt or deletedAt")
         return row

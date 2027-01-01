@@ -1,6 +1,7 @@
 package app.shkriuss.feature.notes
 
 import app.shkriuss.core.data.RecordIds
+import app.shkriuss.core.data.RepairedText
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 
@@ -207,6 +208,34 @@ object NoteRules {
             row.size in 0..NoteLimits.MOST_FILE_BYTES &&
             isWrappedKey(row.wrappedKey)
         return withinLimits || (row.record.deletedAt != null && isWiped(row))
+    }
+
+    /** The note [row] with its title and its text within the limits, as the sweep repairs it (ADR 0061). */
+    fun repaired(row: NoteEntity): NoteEntity = row.copy(
+        title = if (isTitle(row.title)) row.title else RepairedText.of(row.title, NoteLimits.MOST_TITLE, NoteText::savedTitle),
+        body = if (isBody(row.body)) row.body else RepairedText.of(row.body, NoteLimits.MOST_BODY, NoteText::body),
+    )
+
+    /**
+     * The file [row] with its name within the limits, as the sweep repairs
+     * it (ADR 0061). The name of a deleted file stays: it may be in the
+     * wiped form, and else the sweep wipes it.
+     */
+    fun repaired(row: AttachmentEntity): AttachmentEntity =
+        if (row.record.deletedAt != null) row else row.copy(name = FileText.name(row.name, RepairedText.FOR_AN_EMPTY_NAME))
+
+    /** The note [row] as a restore takes it from a backup of an older version: its title without the spaces at the ends (ADR 0061). */
+    fun ofBackup(row: NoteEntity): NoteEntity = row.copy(title = row.title.trim())
+
+    /**
+     * The file [row] as a restore takes it from a backup of an older
+     * version: its name without the spaces at the ends, and not empty (ADR
+     * 0061). A deleted one with an empty name stays as it is: it may be in
+     * the wiped form.
+     */
+    fun ofBackup(row: AttachmentEntity): AttachmentEntity {
+        val name = row.name.trim()
+        return row.copy(name = if (name.isEmpty() && row.record.deletedAt == null) RepairedText.FOR_AN_EMPTY_NAME else name)
     }
 
     /** True if the title [title] is as stored: 0 to 200 code points, one line, no control character, no space at either end. */

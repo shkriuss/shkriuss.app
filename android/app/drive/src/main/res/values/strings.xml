@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's name under its icon. -->
+    <string name="app_name">Drive</string>
+    <!-- The title of the screen that stands in for Drive's screens until they are built. The screens delete it. -->
+    <string name="placeholder_title">Drive</string>
+    <!-- The one line of the screen that stands in for Drive's screens until they are built. The screens delete it. -->
+    <string name="placeholder_line">Drive\'s screens are not built yet.</string>
+</resources>

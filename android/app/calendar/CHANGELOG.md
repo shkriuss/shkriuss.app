@@ -30,7 +30,9 @@ Not released yet.
 - **Make a backup** writes one encrypted file with your calendars, every
   event with its changed and deleted dates, and what is shown, to the
   place you pick, and reads it again to check it. What you deleted before
-  is wiped first, so the new backup does not hold it.
+  is wiped first, so the new backup does not hold it. A backup and a
+  restore go on when you tap a reminder meanwhile. If Calendar is closed
+  before one is done, it says so when you open it again.
 - **Restore a backup** checks the whole file, says when it was made and
   how many events it holds, and asks. Of each record the newer edit
   stays, so nothing is lost and nothing is there twice, also when you

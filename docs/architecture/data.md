@@ -51,7 +51,7 @@ kept).
 3. Room 3 picks `AndroidSQLiteDriver` of `androidx.sqlite` when no driver
    is set. Never build a database without the builder: that driver lets
    Android delete a damaged file. `SystemSqliteDriver` works in the same
-   way but for that.
+   way but for that and for point 8.
 4. The build refuses the bundled SQLite driver (`androidx.sqlite:sqlite-bundled`)
    in every module, with a message that names hard rule 2. The APK rules
    check would also find its native library in an APK
@@ -64,6 +64,11 @@ kept).
 7. Write transactions work with `SystemSqliteDriver`. DAO calls inside
    `withWriteTransaction` run in that transaction, and a failure rolls all
    of them back. `RecordWriterTest` checks this.
+8. A text is stored as the app gave it, also one that starts with U+FEFF
+   or U+FFFE, which SQLite on its own changes. Half an emoji is stored as
+   "?", as a backup and sync write it. `boundText` in the driver does
+   both, for every value of every statement
+   ([ADR 0061](../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 
 ## Record fields
 
@@ -212,8 +217,9 @@ a `Clock` and an `IdSource` through its constructor.
     [A copy under a new ID](#a-copy-under-a-new-id).
 14. `repair(id, at) { current -> repaired }` repairs a record that an
     older version stored with times outside the limits, or with a value
-    of the app outside its limits, such as a day in Water. See
-    [The repair of times outside the limits](#the-repair-of-times-outside-the-limits).
+    of the app outside its limits, such as a day in Water or a title. See
+    [The repair of times outside the limits](#the-repair-of-times-outside-the-limits)
+    and [The repair of texts](#the-repair-of-texts).
 
 ### Records from a backup
 
@@ -336,7 +342,7 @@ points 6 and 7). None works by itself: the app names each in its own code.
    records that an **Undo** may still bring back.
 4. **`UndoSnackbars`**, the class with the snackbar itself. It decides
    when an **Undo** is over, and wipes only then. Budget, Calendar,
-   Trades, Shelf and Repairs use it. Notes and Meals each have a class of
+   Trades, Shelf, Repairs and Drive use it. Notes and Meals each have a class of
    their own with the same rules.
    - A press takes its snackbar at once. Only its write waits for a turn.
    - A press that the database refuses keeps its **Undo** open, in a
@@ -418,8 +424,8 @@ clock set before 1970 or past the year 9999, a record got a
 phone refuse such a record. So Water, Tasks, Reminders and Notes
 repair them
 ([ADR 0049](../adr/0049-repair-of-record-times-outside-the-limits.md)).
-Budget has no repair: no version of it stamped the clock's time as it
-was.
+Budget and Meals do not repair times: no version of them stamped the
+clock's time as it was.
 
 1. Each record table's DAO lists the IDs of such records, deleted ones
    too, with the condition `RecordSql.TIMES_OUTSIDE_LIMITS`:
@@ -453,6 +459,30 @@ It is the only write that changes `createdAt`. It moves `updatedAt`
 back only from a time past the year 9999. It acts only on a time that
 no backup and no other phone takes, so no copy of the record anywhere
 holds the time it replaces.
+
+### The repair of texts
+
+Older versions of the apps let SQLite change a text that starts with
+U+FEFF or U+FFFE ([The database](#the-database), point 8). So a title
+could be stored with a space at its start, or empty. Every backup check
+and every other phone refuse such a record. So Reminders, Tasks, Notes,
+Budget and Meals repair it with `repair(id) { current -> repaired }`
+([ADR 0061](../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
+
+1. A DAO finds the records with SQL: a space at an end
+   (`trim(title, RecordSql.SPACES) != title`), a control character
+   (`title GLOB RecordSql.CONTROL_CHARACTER`), a NUL where a text may
+   hold one, too many characters, or an empty name. The app's own rule
+   then decides, and a record within the limits is left alone.
+2. `RepairedText` gives the text within its limits: cleaned as a typed
+   one, cut at the limit, and "?" for a name that is left empty.
+3. The four record fields stay as they are, so a newer edit wins. The
+   record gets a new change number, so sync sends it.
+4. Tasks and Reminders repair at every start, with the times, one record
+   per write. Tasks leaves out a record that was ticked or deleted since
+   that start: a new change number would stop its **Undo**. Notes, Budget
+   and Meals repair in their sweep, and leave out the records of the open
+   **Undo**.
 
 ### Clock and IDs
 
@@ -606,16 +636,16 @@ its folder `shk-damaged/`:
   new one can start beside what is left of the old one, the marks
   included. No file is ever overwritten.
 - An app whose records name files gives `DatabaseFile` their folder, as
-  Notes, Meals, Shelf and Repairs do. Beside an empty database, the sweep at
+  Notes, Meals, Shelf, Repairs and Drive do. Beside an empty database, the sweep at
   the start of the app would delete them as files that no record needs. There is no
   default: an app that stores no files says so with an empty list.
-- An app that keeps its files with `core/photos`, as Meals, Shelf and
-  Repairs do, makes one `DatabaseWithFiles`. That is a `DatabaseFile` that names the folder
+- An app that keeps its files with `core/photos`, as Meals, Shelf,
+  Repairs and Drive do, makes one `DatabaseWithFiles`. That is a `DatabaseFile` that names the folder
   once. The app gives the same one to its database and to `StreamStore`,
   which takes its folder from it, and from nowhere else. The function that
   opens the database takes a `DatabaseWithFiles` too, as
-  `MealsDatabase.open`, `ShelfDatabase.open` and `RepairsDatabase.open`
-  do. So an app that gives its database a file that names no folder does
+  `MealsDatabase.open`, `ShelfDatabase.open`, `RepairsDatabase.open` and
+  `DriveDatabase.open` do. So an app that gives its database a file that names no folder does
   not compile.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
@@ -661,7 +691,7 @@ its folder `shk-damaged/`:
   down there would put aside a file that is fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
-- In Notes, Meals, Shelf and Repairs, the rows of a database from before the
+- In Notes, Meals, Shelf, Repairs and Drive, the rows of a database from before the
   recovery key need the random file keys. With a recovery key the app would delete
   those. It keeps them until the user deletes the last file that was put
   aside
@@ -892,6 +922,8 @@ a wrong migration and a missing step fail.
 |---|---|---|
 | `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: a time before 1970 held to 0 and one past the year 9999 moved to the time of the repair, or to a later time of the record within the limits, `createdAt` and `deletedAt` never after `updatedAt`, a given time, a later edit and delete that still move forward, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
+| `StoredTextTest` | `core/data` | A text is read back as it was given, also one that starts with U+FEFF or U+FFFE, and a query finds it; half an emoji becomes "?" and takes no character with it; a thousand random texts of odd characters. The characters that the SQL of the repair finds are those that Kotlin trims, and the control characters. |
+| `RepairedTextTest` | `core/data` | A repaired text is cleaned, cut at whole characters and never empty where it is a name. |
 | `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that; a folder that cannot be listed, or whose names cannot be read, which never counts as empty and is never removed; and a **Start empty** that a start could not see, which never takes what the user added since. |
@@ -908,9 +940,11 @@ a wrong migration and a missing step fail.
 
 All of them run in `./gradlew check`, on the JVM with Robolectric. Their
 SQLite is Robolectric's, not a phone's. None of them runs on an emulator
-yet. `WipedWordsTest` of `feature/notes` does: it checks what a wipe
-leaves in the files with the SQLite of a real Android
-([emulator-tests.md](../development/emulator-tests.md#the-test-of-wiped-words)).
+yet. Two of `feature/notes` do, with the SQLite of a real Android:
+`WipedWordsTest` checks what a wipe leaves in the files
+([emulator-tests.md](../development/emulator-tests.md#the-test-of-wiped-words)),
+and `StoredTextOnAndroidTest` that a text is stored as the app gave it
+([emulator-tests.md](../development/emulator-tests.md#the-test-of-stored-texts)).
 
 ## With sync
 

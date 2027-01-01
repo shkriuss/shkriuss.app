@@ -309,12 +309,23 @@ class BackupWordsTest {
             ),
             Triple(BackupStep.NotWiped, "The backup could not be written", "Lists could not finish deleting some lists first."),
             Triple(
+                BackupStep.NotFinished,
+                "The backup was not finished",
+                "Lists may have been closed before the backup was done. Make it again. An unfinished file is never taken for a backup, and you can " +
+                    "delete it. If you saved over an older backup, check that file with Restore a backup first.",
+            ),
+            Triple(
                 BackupStep.NoKeys,
                 "No backup was made",
                 "Lists cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, " +
                     "and you can delete it. If you saved over an older backup, check that file with Restore a backup first.",
             ),
             Triple(BackupStep.Restored, "Backup restored", "For every record, the newest edit stays."),
+            Triple(
+                BackupStep.RestoreNotFinished,
+                "The restore was not finished",
+                "Lists may have been closed before the restore was done. Restore the same backup again. For every record, the newest edit stays.",
+            ),
             Triple(
                 BackupStep.Refused(BackupAnswer.NotABackup),
                 "Not a backup",

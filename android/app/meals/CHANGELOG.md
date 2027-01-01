@@ -7,9 +7,20 @@ Its specification is
 
 ## Unreleased
 
+- If Meals is closed before a backup or a restore is done, for example
+  because you swipe it away or Android stops it in the background, it
+  says so when you open it again. Before, nothing said so.
 - If you tapped **Save** or **Cancel** twice quickly in the form of a
   meal, Meals could stop answering your taps until you turned the phone
   or closed Meals. Nothing was lost. Now the form always closes.
+- If a name or a note that you pasted started with an invisible
+  character and a space, every backup said "This backup cannot be used"
+  until you found it and typed it again. Meals now keeps such a text as
+  you pasted it, mends the ones it stored before when it starts, and
+  restores the backups that hold one.
+- If another app cut an emoji in half, and you paste that text, Meals puts
+  a "?" in the place of the half. Before, the character after it could
+  change.
 
 ## 1.0.2 (2027-01-01)
 

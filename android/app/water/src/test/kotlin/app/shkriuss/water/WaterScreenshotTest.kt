@@ -1,5 +1,6 @@
 package app.shkriuss.water
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
@@ -64,6 +65,8 @@ import java.io.FileNotFoundException
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -656,6 +659,29 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         pick(BackupR.string.backup_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
         compose.waitForText(words(BackupR.string.backup_not_written_title))
         captureWindows("BackupNotWritten")
+    }
+
+    /** Android stopped Water in the middle of a backup, and this is its next start. */
+    @Test
+    fun theDialogAfterABackupThatWasNotFinished() {
+        startAfterAStopInTheMiddleOf("backup")
+        compose.waitForText(words(BackupR.string.backup_not_finished_title))
+        captureWindows("BackupNotFinished")
+    }
+
+    @Test
+    fun theDialogAfterARestoreThatWasNotFinished() {
+        startAfterAStopInTheMiddleOf("restore")
+        compose.waitForText(words(BackupR.string.backup_restore_not_finished_title))
+        captureWindows("RestoreNotFinished")
+    }
+
+    /** Starts Water with the file that a stop in the middle of [work] leaves (`BackupMark` in core/backup). */
+    private fun startAfterAStopInTheMiddleOf(work: String) {
+        seedAWeek()
+        File(ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir, "shk-backup-mark").writeText(work)
+        testApp.test.services.backups.start(CoroutineScope(Dispatchers.Unconfined))
+        start()
     }
 
     @Test

@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.tasks.TaskLimits
 
 /**
  * One list that the user made: a name (table `task_list` in
@@ -69,9 +70,15 @@ interface TaskListDao : RecordDao<TaskListEntity> {
 
     /**
      * The IDs of the lists, deleted ones included, with a time outside the
-     * times a record can hold, which an older version stored. The
-     * repository repairs them at start.
+     * times a record can hold, or a name outside its limits, which an
+     * older version stored. The repository repairs them at start.
      */
-    @Query("SELECT id FROM task_list WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    @Query(
+        "SELECT id FROM task_list WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
+            " OR name = '' OR trim(name, " + RecordSql.SPACES + ") != name" +
+            " OR name GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR instr(name, char(0)) > 0" +
+            " OR length(name) > ${TaskLimits.MOST_NAME_CODE_POINTS}",
+    )
     suspend fun idsOutsideLimits(): List<String>
 }

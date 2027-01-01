@@ -259,6 +259,15 @@ class TasksRepository(
     private val listWriter = RecordWriter(database, lists, clock, ids)
     private val taskWriter = RecordWriter(database, tasks, clock, ids)
 
+    /**
+     * The `id`s of the tasks and lists that an action ticked or deleted
+     * before [repairRecordsOutsideLimits] ended, and null from then on. The
+     * repair leaves them to the next start: an **Undo** may be open for
+     * them, and it acts only on the change number that the action wrote.
+     * Read and written only in a turn on [turns].
+     */
+    private var mayHaveAnUndo: MutableSet<String>? = mutableSetOf()
+
     /** The lists that are not deleted, in no order, and again after each write ([reads]). */
     fun lists(): Flow<Result<List<TaskList>>> = reads { lists.live().map(::taskListOf) }
 
@@ -461,6 +470,7 @@ class TasksRepository(
                 Triple(before, after, next)
             }
             if (triple != null) {
+                mayHaveAnUndo?.add(id)
                 if (triple.third != null) writeCounting(now, listOf(triple.second)) else removeEntries(listOf(id))
             }
             triple
@@ -514,7 +524,10 @@ class TasksRepository(
             database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
                 val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
                 list to tasks.liveIn(id).filter { it.record.id in askedFor }.mapNotNull { taskWriter.markDeleted(it.record.id) }
-            }?.also { (_, deleted) -> if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id }) }
+            }?.also { (_, deleted) ->
+                mayHaveAnUndo?.addAll(deleted.map { it.record.id } + id)
+                if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id })
+            }
         } ?: return@withContext null
         afterDelete(deleted)
         Undo(listOf(UndoStep.BringBackList(list.record.id, list.changeNumber)) + deleted.map { UndoStep.BringBackTask(it.record.id, it.changeNumber) })
@@ -657,29 +670,34 @@ class TasksRepository(
 
     /**
      * Repairs the lists and the tasks that an older version of Tasks
-     * stored while the phone's clock was before 1970 or past the year 9999
-     * (ADR 0049; docs/apps/tasks/spec.md, "Backup contents", point 6).
-     * A time before 1970 becomes 0, and a time past the year 9999 becomes
-     * now (`RecordWriter.repair`). Every backup and every other phone
-     * refuse such a record. Each repaired
+     * stored outside the limits (docs/apps/tasks/spec.md, "Backup
+     * contents", points 6 and 7): with a time of a clock before 1970 or
+     * past the year 9999 (ADR 0049), or with a name or title that has a
+     * space at an end or is empty (ADR 0061). A time before 1970 becomes
+     * 0, and a time past the year 9999 becomes now
+     * (`RecordWriter.repair`); a text becomes [TaskRules.repaired]. Every
+     * backup and every other phone refuse such a record. Each repaired
      * record gets a new change number, so sync sends it, and then
-     * [listsChanged] pokes the Sync app. No content changes, so no
-     * reminder moves. A start runs it, before [copyRecordsWithOtherIds],
-     * so that a copy takes the repaired times.
+     * [listsChanged] pokes the Sync app. No date and no repeat changes, so
+     * no reminder moves. A start runs it, before
+     * [copyRecordsWithOtherIds], so that a copy takes the repaired record.
+     * One that was ticked or deleted since this start, before the repair
+     * came to it, is left to the next start ([mayHaveAnUndo]).
      *
-     * Each record is repaired in its own write. Throws the database's
-     * `SQLException` if one is refused: the records repaired before it stay
-     * so, and the next start repairs the rest. Returns how many records it
-     * repaired.
+     * Each record is repaired in its own write and its own turn on
+     * [turns]. Throws the database's `SQLException` if one is refused: the
+     * records repaired before it stay so, and the next start repairs the
+     * rest. Returns how many records it repaired.
      */
     suspend fun repairRecordsOutsideLimits(): Int {
         var repaired = 0
         for (id in lists.idsOutsideLimits()) {
-            if (listWriter.repair(id) != null) repaired++
+            if (inTurn { if (id in mayHaveAnUndo.orEmpty()) null else listWriter.repair(id, repaired = TaskRules::repaired) } != null) repaired++
         }
         for (id in tasks.idsOutsideLimits()) {
-            if (taskWriter.repair(id) != null) repaired++
+            if (inTurn { if (id in mayHaveAnUndo.orEmpty()) null else taskWriter.repair(id, repaired = TaskRules::repaired) } != null) repaired++
         }
+        inTurn { mayHaveAnUndo = null }
         if (repaired > 0) listsChanged()
         return repaired
     }
@@ -814,6 +832,7 @@ class TasksRepository(
      */
     private suspend fun deleteInTurn(marking: suspend () -> List<TaskEntity>): List<TaskEntity> = inTurn {
         database.withWriteTransaction<List<TaskEntity>> { marking() }.also { deleted ->
+            mayHaveAnUndo?.addAll(deleted.map { it.record.id })
             if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id })
         }
     }

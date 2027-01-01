@@ -40,6 +40,9 @@
     <string name="backup_not_checked_text">The backup is written. %1$s could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question.</string>
     <string name="backup_not_written_title">The backup could not be written</string>
     <string name="backup_not_written_text">Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <!-- At the next start, when the app stopped before the backup was done, or before the user read why it failed. -->
+    <string name="backup_not_finished_title">The backup was not finished</string>
+    <string name="backup_not_finished_text">%1$s may have been closed before the backup was done. Make it again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
     <string name="backup_no_keys_title">No backup was made</string>
     <string name="backup_no_keys_text">%1$s cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
     <!-- The question before a restore. %1$s is when the backup was made (backup_made_at), and %2$s what it holds. -->
@@ -51,6 +54,9 @@
     <string name="backup_made_at">%1$s, %2$s</string>
     <string name="backup_restored_title">Backup restored</string>
     <string name="backup_restored_text">For every record, the newest edit stays.</string>
+    <!-- The same as backup_not_finished_title for a restore. -->
+    <string name="backup_restore_not_finished_title">The restore was not finished</string>
+    <string name="backup_restore_not_finished_text">%1$s may have been closed before the restore was done. Restore the same backup again. For every record, the newest edit stays.</string>
     <!-- When the app does not take a file: the answers of docs/user/backup.md. In each case nothing has changed. -->
     <string name="backup_refused_not_a_backup_title">Not a backup</string>
     <string name="backup_refused_not_a_backup_text">The file is something else, for example a photo. Pick the backup file. Nothing in %1$s has changed.</string>

@@ -449,7 +449,8 @@ phone's time zone and format.
    only the last shows.
 3. At every start, before a backup lists its records, and after a
    restore, Notes sweeps, in this order: it repairs each note and file
-   that Notes 1.0.0 stored with a time outside its limits; it wipes
+   that an older version stored with a time or a text outside its limits;
+   it wipes
    every deleted record that is not wiped yet; deletes and wipes, with
    its note's time, each file of a deleted and wiped note that is older
    than the note ([A file of a deleted note](#a-file-of-a-deleted-note));
@@ -471,6 +472,12 @@ phone's time zone and format.
      left for the next sweep, so that the **Undo** still brings it back.
      Until a note is repaired, its files do not take its time
      ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
+     Notes 1.1.3 and older could store a title, a text or a file name
+     that starts with an invisible character in another form, such as
+     with a space at its start. Such a backup and record were refused
+     too. The repair cleans the text as a typed one, and a file with no
+     name left is named "?". Only the text changes
+     ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 4. Notes opens `notes.db` with SQLite's `secure_delete` on, so the
    cleared bytes are written over in `notes.db`. After a wipe, SQLite also
    writes `notes.db` anew, so that no old copy of a cleared row stays in it
@@ -549,7 +556,9 @@ phone's time zone and format.
 Every column above has its limits in its table, and the wiped form joins
 them. Notes never writes a value outside them. A restore refuses a record
 with a value outside them and rolls back
-([Reading data version 1](#reading-data-version-1)).
+([Reading data version 1](#reading-data-version-1)). Only a title or a
+file name that an older version stored with a space at an end, or an
+empty file name, is cleaned instead.
 
 ### Stopped between two writes
 
@@ -706,7 +715,10 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
 6. From the writing on, the work goes on when Notes leaves the screen;
    the look through the files waits (point 2). If Android stops Notes,
    no backup was made: the unfinished file has no End and is never taken
-   for a backup. This is Notes' answer to question 3 of the format: no
+   for a backup. The next start says that the backup was not finished,
+   or, after a stop while it was checked, that it is not checked, as in
+   [Water](../water/spec.md#backup-and-restore-screens). This is Notes'
+   answer to question 3 of the format: no
    service, and no permission for one.
 7. A file whose note is not on this phone, which only sync can bring, is
    left out, its record and its stream ([Backups](#backups)).
@@ -716,7 +728,9 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
 Notes' `restore` takes the records in one transaction, through
 `RecordWriter.takeFromBackup`. It rolls back at: another type name; a
 length other than the one its fields give; a title, text or name that is
-not UTF-8 or breaks its limits; any value outside the limits of
+not UTF-8 or breaks its limits, but for a title or a name that only has
+to be cleaned ([Every stored value has limits](#every-stored-value-has-limits));
+any value outside the limits of
 [the tables](#data), with [the wiped form](#the-wiped-form): a file in
 the wiped form that is not deleted, or a deleted file that is partly
 wiped; a
@@ -1277,7 +1291,7 @@ Choices this page made without a decision by the owner on that point.
 2. **Backups made before a wipe** still hold the deleted text and files.
    The user guide says so.
 3. **A backup that Android stops** because Notes was left in the
-   background too long shows no result.
+   background too long must be made again. The next start says so.
 4. **How TalkBack reads the marks** in the text, such as "- [ ]". No
    check on a phone has noted it yet.
 5. **The keyboard that does not learn** ([assumption 5](#assumptions)),
