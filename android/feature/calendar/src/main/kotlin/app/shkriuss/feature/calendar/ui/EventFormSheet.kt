@@ -180,10 +180,11 @@ private fun FormFields(form: EventForm, screen: EventFormScreen, models: Calenda
 /** The end of the form: why the last Save wrote nothing, and the buttons. */
 @Composable
 private fun FormEnd(form: EventForm, model: EventFormViewModel, format: CalendarFormat) {
-    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
-    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was. The words come into sight together with the buttons: alone they would stop at
+    // the window's edge, under the navigation bar.
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.notice) { if (form.notice != null) place.bringIntoView() }
+    LaunchedEffect(form.notice, form.asksDiscard) { if (form.notice != null && !form.asksDiscard) place.bringIntoView() }
     Column(Modifier.bringIntoViewRequester(place)) {
         form.notice?.let {
             Spacer(Modifier.height(ShkSpacing.Small))
