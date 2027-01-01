@@ -891,7 +891,7 @@ backup and device-to-device transfer are turned off.
 
 Two permissions, from `core/security`, for the recovery key screens and
 the app lock. No network, no storage, no camera and no notifications:
-files are to come in and go out only through Android's file picker
+files come in and go out only through Android's file picker
 ([spec.md](../apps/drive/spec.md#permissions)).
 
 | Permission | From | Why |
@@ -939,8 +939,10 @@ Other components that libraries add, none of them a permission:
 - `DriveManifestTest` fails unless `DriveActivity`, the handover screen
   and the status provider are the only exported parts of Drive's merged
   manifest, and unless the two parts of `core/security` have no
-  permission. `DriveActivity` has no intent filter but the launcher's, and
-  takes nothing from the app that starts it, no file either.
+  permission. `DriveActivity` has no intent filter but the launcher's. It
+  reads nothing of the intent that starts it: what another app sends along
+  adds no file, opens no folder and no file, and does not close Drive.
+  `DriveActivityTest` checks it.
 
 Drive stores its data in its own database and its files in its no-backup
 files folder. Its backup is to be the backup file of the suite only

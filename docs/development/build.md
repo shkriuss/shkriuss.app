@@ -111,7 +111,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/feature/drive/`: the data and logic of Drive: its database,
   with the committed schemas in `schemas/`, the records of its files, its
   rules, the tree of its folders, its lists and search, the adding of
-  files and the trash. Its files are on `core/photos`. See
+  files and the trash, its ViewModels, and its screens, in the package
+  `ui`. Its files are on `core/photos`. See
   [apps/drive/spec.md](../apps/drive/spec.md).
 - `android/feature/photos/`: the data and logic of Photos: its database,
   with the committed schemas in `schemas/`, the records of its photos, its
@@ -2618,29 +2619,62 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has nine test classes with 103 tests: the schema,
+- `feature/drive` has 17 test classes with 189 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the numbers
-  of names that are taken and the wiped forms (`DriveRulesTest`); where each folder shows, also in a ring and when its
-  own folder is not there (`FoldersTest`); the order of the lists, the
-  search and the details of a folder (`ListsTest`); every action of the
-  repository, also what the database refuses, what went away meanwhile,
-  a folder that leaves a ring, and the limits of files, folders and levels
-  (`DriveRepositoryTest`);
+  of names that are taken and the wiped forms (`DriveRulesTest`); where
+  each folder shows, also in a ring and when its own folder is not there
+  (`FoldersTest`); the order of the lists, the search with the part of a
+  name that matches, and the details of a folder (`ListsTest`); every
+  action of the repository, also what the database refuses, what went away
+  meanwhile, a folder that leaves a ring, and the limits of files, folders
+  and levels (`DriveRepositoryTest`);
   what Drive answers `core/photos` about its files (`DriveFilesTest`) and
   about those that are added, with real keys (`DriveAddsTest`); what stays
-  on this phone only (`DriveOnPhoneTest`); and what every start does, and
+  on this phone only (`DriveOnPhoneTest`); what every start does, and
   how these parts work together, such as the adding, the trash and the
-  move of the file keys (`DriveServicesTest`). The tests use a database in memory,
+  move of the file keys (`DriveServicesTest`); **Save a copy** with its
+  **Stop**, also while a storage app holds it up, and the state of each
+  file (`DriveCopiesTest`); the ViewModels: the open folder, the search,
+  the choosing and the order (`FilesViewModelTest`), the open file
+  (`FileViewModelTest`), the dialog of a name, **Details** and **Move to
+  trash** (`ActionsViewModelTest`), the sheet of **Move**
+  (`MoveSheetTest`), the trash (`TrashViewModelTest`) and the lines of
+  Settings (`SettingsViewModelTest`), each also when the database cannot be
+  read, when a write is refused and when what shows goes away; and what the
+  screens write and TalkBack reads, also in other languages, zones and
+  clocks (`DriveFormatTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
-- `app/drive` has six test classes:
-  - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
-    lock screen while the app is locked.
+- `app/drive` has ten test classes:
+  - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
+    screen while the app is locked. It also locks the app over an open
+    folder and an open file, every menu, dialog and sheet, the line of
+    adding, the trash, the progress dialog of **Save a copy**, held open by
+    the test, and the questions about a damaged file.
+  - `DamagedFileTest`, as in Notes, with the stream of a file.
   - `DriveActivityTest`: the Undo of the snackbar ends when Drive leaves
     the screen, but a turn of the phone keeps it; the file keys may be
-    used only while Drive is on the screen; and the phone's language is
-    right when Drive comes back.
+    used only while Drive is on the screen; what another app sends along
+    when it starts Drive opens no folder and no file and does not close
+    Drive; and the phone's language is right when Drive comes back.
+  - `DriveScreensTest`: what the screens do and what TalkBack hears, on a
+    phone and on a tablet: folders and Back, lists that stay where they
+    were, the order, the search, an open file in place of the list or
+    beside it, the choosing of several, the dialogs of a name, **Details**,
+    the sheet of **Move**, the end of **Undo**, what a turn of the phone and
+    a stop by Android keep, and a phone held sideways.
+  - `DriveAddingTest`: **Add files** and **Save a copy** with a storage app
+    of the test: the dialog about originals, the folder that the files come
+    into, also after a stop, **Stop**, **Show** and **Close**, a full phone,
+    a damaged file, and a phone with no app for files.
+  - `DriveTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
+    days left, and the lines of Settings.
+  - `DriveScreenshotTest`: every screen, sheet, dialog and menu in the four
+    standard configurations, also with nothing yet, when the database cannot
+    be read, with files that cannot be opened, while files are added and
+    after some were not, with the snackbars, and with the questions about a
+    damaged, a lost and an empty file. Each screen is captured to its end.
   - `DriveManifestTest` names everything Drive's merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Drive's screen, with the launcher's intent filter and no
@@ -2653,8 +2687,6 @@ second build must write the same mapping file, or the release stops. See
     empty** the files go aside with the database.
   - `OriginalVideosTest`: Android reads from Drive's list that it takes
     every kind of video as it is, so none is converted for it.
-  - `DrivePlaceholderScreenshotTest`: the screenshots of the one line that
-    Drive shows until its screens come.
 - `feature/photos` has these test classes:
   - `PhotosDatabaseTest`: the schema, `secure_delete` on the connection
     that writes, the folder of the photos, that nothing of an erased
@@ -2685,7 +2717,7 @@ second build must write the same mapping file, or the release stops. See
   They use a database in memory, but for `PhotosDatabaseTest`.
   `RealStreams` gives them photos encrypted with real keys. How the line
   of adding goes on, and the trash by age, are tested in `core/photos`.
-- `app/photos` has the same six test classes as `app/drive`:
+- `app/photos` has six test classes:
   `EveryScreenIsBehindTheAppLockTest`, `PhotosActivityTest`,
   `PhotosManifestTest`, `PhotosAppTest`, `OriginalVideosTest` and
   `PhotosPlaceholderScreenshotTest`.
