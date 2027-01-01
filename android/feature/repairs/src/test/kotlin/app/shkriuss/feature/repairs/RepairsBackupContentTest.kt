@@ -268,6 +268,7 @@ class RepairsBackupContentTest {
             assertRefused("deleted at $time", encoded(car.copy(record = car.record.copy(deletedAt = time))))
         }
         assertRefused("a photo whose entry is not there", encoded(car, photo))
+        assertRefused("a wiped photo whose entry is not there", encoded(car, RepairsRules.wiped(photo.changed(deleted = true))))
         assertThrows(UnreadableBackupException::class.java) { content.checker(2) }
         assertThrows(UnreadableBackupException::class.java) { runBlocking { content.restore(ListedBackup(encoded(car), dataVersion = 2)) } }
     }

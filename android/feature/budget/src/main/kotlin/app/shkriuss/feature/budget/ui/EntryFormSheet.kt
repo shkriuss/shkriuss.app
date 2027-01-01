@@ -1,6 +1,7 @@
 package app.shkriuss.feature.budget.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkFilterChip
 import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
+import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkTextButton
@@ -45,6 +47,7 @@ import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.Days
 import app.shkriuss.feature.budget.EntryForm
 import app.shkriuss.feature.budget.EntryFormScreen
+import app.shkriuss.feature.budget.EntryFormViewModel
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.R
@@ -55,12 +58,13 @@ import app.shkriuss.feature.budget.TextProblem
  * width (docs/apps/budget/spec.md, "The entry form"): "New entry" or
  * "Edit entry". What is typed lives in the ViewModel, so it stays when the
  * phone is turned. A swipe down, a tap above it and Back close it, as
- * Cancel does.
+ * Cancel does, but a form with a change asks first.
  *
- * While the database cannot be read, the sheet says so, with Cancel.
+ * While the database cannot be read, the sheet says so, with Cancel. The
+ * [snackbar], if it is here, shows at the bottom of the sheet.
  */
 @Composable
-internal fun EntryFormSheet(models: BudgetModels) {
+internal fun EntryFormSheet(models: BudgetModels, snackbar: ShkSnackbarHostState?) {
     val model = models.form
     // When Android stops Budget, the form goes, but Android keeps which of its dialogs was open. So what it keeps belongs to
     // this ViewModel, which goes with the form: a dialog stays when the phone is turned, and never opens over a later form.
@@ -70,10 +74,13 @@ internal fun EntryFormSheet(models: BudgetModels) {
         var shown by remember { mutableStateOf(screen) }
         if (screen.form != null) shown = screen
         val form = shown.form
+        val visible = screen.form?.asksDiscard == false
         ShkBottomSheet(
-            visible = screen.form != null,
+            visible = visible,
             onDismissRequest = model::dismissSheet,
             title = form?.let { stringResource(if (it.isEdit) R.string.budget_edit_entry else R.string.budget_new_entry) },
+            snackbarHostState = snackbar,
+            roomForSnackbar = true,
         ) {
             if (form == null) return@ShkBottomSheet
             key(shown.opening) {
@@ -83,24 +90,41 @@ internal fun EntryFormSheet(models: BudgetModels) {
                         action = ShkStateAction(stringResource(R.string.budget_cancel), model::cancel),
                     )
                 } else {
-                    FormFields(form, shown, models, closing = screen.form == null)
+                    FormFields(form, shown, models, closing = !visible)
                 }
             }
         }
+        if (screen.form?.asksDiscard == true) DiscardDialog(model)
     }
+}
+
+/**
+ * "Discard your changes?", with **Discard** and **Keep editing**, when a
+ * form with a change is closed by Back, a swipe down or a tap outside. Back
+ * and a tap outside the dialog keep editing.
+ */
+@Composable
+private fun DiscardDialog(model: EntryFormViewModel) {
+    ShkDialog(
+        title = stringResource(R.string.budget_discard_question),
+        confirmAction = ShkDialogAction(text = stringResource(R.string.budget_discard), onClick = model::discard, destructive = true),
+        dismissAction = ShkDialogAction(text = stringResource(R.string.budget_keep_editing), onClick = model::keepEditing),
+        onDismissRequest = model::keepEditing,
+    )
 }
 
 /**
  * The fields of the form, from top to bottom: the kind, the amount, the
  * currency, the category, the date, the note, and the buttons. A wrong
  * field shows its words under it, and TalkBack announces them. A Save
- * refused for the amount scrolls to it. A new entry starts with the
- * keyboard on the amount. The keyboard is asked not to learn the amount or
- * the note.
+ * refused for the amount scrolls to it, and one that wrote nothing to the
+ * words that say why. A new entry starts with the keyboard on the amount,
+ * but not when it comes back with such words: the keyboard would cover
+ * them. The keyboard is asked not to learn the amount or the note.
  *
  * The category dialog and the date picker show over the form while it is
- * open. Once it is [closing], as when its entry is deleted elsewhere, they
- * go at once, not after the sheet has slid down.
+ * open. Once its sheet is [closing], as when its entry is deleted
+ * elsewhere, they go at once, not after the sheet has slid down.
  */
 @Composable
 private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetModels, closing: Boolean) {
@@ -108,7 +132,7 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
     val format = rememberBudgetFormat()
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
     val amountField = remember { FocusRequester() }
-    if (!form.isEdit) LaunchedEffect(Unit) { amountField.requestFocus() }
+    LaunchedEffect(Unit) { if (!form.isEdit && !form.saveRefused) amountField.requestFocus() }
     // On a phone held sideways the amount is out of sight at Save, and its words would be too.
     val amountPlace = remember { BringIntoViewRequester() }
     LaunchedEffect(form.amountRefusals) { if (form.amountProblem != null) amountPlace.bringIntoView() }
@@ -162,28 +186,7 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
         keyboardLearns = false,
     )
 
-    if (form.limitError) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        val most = BudgetLimits.MOST_ENTRIES
-        ShkErrorLine(pluralStringResource(R.plurals.budget_entries_limit, most, format.number(most)))
-    }
-    if (form.saveFailed) {
-        Spacer(Modifier.height(ShkSpacing.Small))
-        ShkErrorLine(stringResource(R.string.budget_entry_not_saved))
-    }
-
-    Spacer(Modifier.height(ShkSpacing.Large))
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-    ) {
-        if (form.isEdit) ShkTextButton(text = stringResource(R.string.budget_delete), onClick = model::delete)
-        if (screen.canAddAgain) ShkTextButton(text = stringResource(R.string.budget_add_again), onClick = model::addAgain)
-        ShkTextButton(text = stringResource(R.string.budget_cancel), onClick = model::cancel)
-        ShkFilledButton(text = stringResource(R.string.budget_save), onClick = model::save)
-    }
-    Spacer(Modifier.height(ShkSpacing.Large))
+    FormEnd(form, screen, model, format, closing)
 
     val close = { open = null }
     when (open.takeUnless { closing }) {
@@ -197,6 +200,44 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
             latestDate = Days.LAST,
         )
         null -> Unit
+    }
+}
+
+/**
+ * The end of the form: why the last Save wrote nothing, and the buttons.
+ * The words come into sight with the buttons.
+ */
+@Composable
+private fun FormEnd(form: EntryForm, screen: EntryFormScreen, model: EntryFormViewModel, format: BudgetFormat, closing: Boolean) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was, but a snackbar took its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.saveRefused, closing) {
+        if (form.saveRefused && !closing) place.bringIntoView()
+    }
+    Column(Modifier.bringIntoViewRequester(place)) {
+        if (form.limitError) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            val most = BudgetLimits.MOST_ENTRIES
+            ShkErrorLine(pluralStringResource(R.plurals.budget_entries_limit, most, format.number(most)))
+        }
+        if (form.saveFailed) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkErrorLine(stringResource(R.string.budget_entry_not_saved))
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small, alignment = Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        ) {
+            if (form.isEdit) ShkTextButton(text = stringResource(R.string.budget_delete), onClick = model::delete)
+            if (screen.canAddAgain) ShkTextButton(text = stringResource(R.string.budget_add_again), onClick = model::addAgain)
+            ShkTextButton(text = stringResource(R.string.budget_cancel), onClick = model::cancel)
+            ShkFilledButton(text = stringResource(R.string.budget_save), onClick = model::save)
+        }
+        Spacer(Modifier.height(ShkSpacing.Large))
     }
 }
 

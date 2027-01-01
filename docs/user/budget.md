@@ -157,6 +157,11 @@ Good to know:
 4. Or tap **Add again**, while you have changed nothing, to make a new
    entry like it, dated today. Nothing is saved until you tap **Save**
    in the new form.
+5. **Cancel** closes the form and changes nothing. **Back**, a swipe down
+   or a tap outside the form does the same, also for a new entry. From
+   its next version on, Budget then asks "Discard your changes?" first if
+   you changed something, or if the form says that it could not be saved.
+   Tap **Keep editing** to go back to the form, or **Discard**.
 
 ## Categories
 

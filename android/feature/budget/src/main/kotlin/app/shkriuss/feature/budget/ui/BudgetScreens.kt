@@ -6,8 +6,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -39,7 +41,9 @@ import app.shkriuss.feature.budget.offeredUndo
  * - Back from Entries or Settings goes to Month. A form, a dialog or a
  *   category open in place of Month closes first, and so does Licences,
  *   which Settings opens in its own place. Back from Month leaves the app.
- * - The one snackbar of Budget shows on the screen in front.
+ * - The one snackbar of Budget shows on the screen in front, and on the
+ *   sheet of the entry form while it is open: a sheet covers the bottom
+ *   of the screen under it, and the **Undo** there.
  * - The entry form and the dialogs of a category, a limit and a currency
  *   are drawn once, after the destinations, so each stays open over
  *   whatever shows, and a dialog that a form or a dialog opens comes over
@@ -71,6 +75,10 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
     BackHandler(enabled = destination != BudgetDestination.MONTH) { go(BudgetDestination.MONTH) }
     val snackbar = rememberShkSnackbarHostState()
     BudgetSnackbar(models.snackbars, snackbar)
+    val form = models.form.state.collectAsState()
+    // Not while "Discard your changes?" shows: the sheet has gone then. One place at a time, so TalkBack announces each once.
+    val onForm by remember(form) { derivedStateOf { form.value.form?.asksDiscard == false } }
+    val onScreen = snackbar.takeIf { !onForm }
     val saved = rememberSaveableStateHolder()
     val firstNeed = rememberRecoveryKeyFirstNeedState()
     ShkNavigationScaffold(
@@ -82,18 +90,18 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
         // Licences has a saved state of its own, so Settings keeps its scroll position under it.
         saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
             when (destination) {
-                BudgetDestination.MONTH -> MonthContent(models, snackbar)
-                BudgetDestination.ENTRIES -> EntriesContent(models, snackbar)
+                BudgetDestination.MONTH -> MonthContent(models, onScreen)
+                BudgetDestination.ENTRIES -> EntriesContent(models, onScreen)
                 BudgetDestination.SETTINGS -> if (licences) {
                     ShkLicencesScreen(stringResource(R.string.budget_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models, versionName, snackbar, firstNeed, onLicences = { licencesOpen = true })
+                    SettingsContent(models, versionName, onScreen, firstNeed, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     // In this order, so that a dialog opened from the form or the limit dialog comes over it.
-    EntryFormSheet(models)
+    EntryFormSheet(models, snackbar.takeIf { onForm })
     LimitDialogContent(models)
     CategoryDialogContent(models)
     CurrencyDialogContent(models.currencyDialog)

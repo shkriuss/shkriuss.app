@@ -14,6 +14,12 @@ month against the limits you plan. Its specification is
   entry, Budget could stop answering your taps until you turned the
   phone or closed Budget. Nothing was lost. Now the form always
   closes.
+- The same could happen, very rarely, if you swiped the form away while
+  Budget was saving, and the phone refused the save in that very moment,
+  as when its storage is full. Now the form comes back and says so.
+- It could also happen, very rarely, if the keyboard closed just as you
+  swiped the form away. Now the form comes back up, and you can swipe it
+  away again.
 - If the phone's storage fails and Budget cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on
@@ -35,6 +41,22 @@ month against the limits you plan. Its specification is
 - If another app cut an emoji in half, and you paste that text, Budget puts
   a "?" in the place of the half. Before, the character after it could
   change.
+- If you opened an entry on a phone right after you deleted something,
+  the form covered the message with **Undo** until it was gone. Now the
+  message shows under the form, and covers none of its buttons.
+- If you changed something in the form of an entry and then closed it with
+  **Back**, a swipe down or a tap outside it, the change was gone without
+  a question. That also happened, rarely, if the phone could not save it
+  in that moment. Now Budget asks "Discard your changes?", with
+  **Discard** and **Keep editing**. **Cancel** still closes the form at
+  once.
+- If you swiped the form away while it saved, and the save then failed,
+  the form came back at its top. On a small screen, or with large text,
+  the words "Could not save the entry. Try again." were out of sight. Now
+  the form scrolls to them.
+- If you tapped **Add an entry** right after you opened Budget, before the
+  month showed, nothing happened. Now the form opens as soon as the month
+  is read.
 
 ## 1.1.2 (2026-12-29)
 

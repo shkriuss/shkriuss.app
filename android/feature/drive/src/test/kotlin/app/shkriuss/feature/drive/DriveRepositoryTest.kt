@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.photos.files.NameText
 import app.shkriuss.core.testing.TestClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -447,7 +448,7 @@ class DriveRepositoryTest {
         runBlocking { repository.undo(undo) }
         val names = drive.names().orEmpty()
         assertEquals(4, names.size)
-        assertEquals("$names", 4, names.map(DriveNames::keyOf).toSet().size)
+        assertEquals("$names", 4, names.map(NameText::keyOf).toSet().size)
     }
 
     @Test

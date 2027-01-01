@@ -1744,7 +1744,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 16 test classes with 266 tests: the schema,
+- `feature/budget` has 16 test classes with 277 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1775,9 +1775,12 @@ second build must write the same mapping file, or the release stops. See
   waits for its turn, that Back closes a category
   after a failed read,
   that a save refused after its sheet was swiped away, by the database
-  or at 100,000 entries, opens the form again, that **Add an entry**
-  reads the clock at the press, and that the settings currency follows
-  a change of the region
+  or at 100,000 entries, opens the form again, that a form with any
+  change asks before it closes, also when its save is refused while the
+  sheet still slides down, and then takes no other press, and that one
+  without a change closes at once, that **Add an entry** reads the clock
+  at the press, and waits for a month that is still being read, and that
+  the settings currency follows a change of the region
   (`ViewModelsTest`); that Month, Entries, a category, the form with
   what is typed, and Settings show their data again after a read failed,
   or if the database could not be read when they started, with and
@@ -1839,13 +1842,13 @@ second build must write the same mapping file, or the release stops. See
     the last page, and a page never throws.
 - `app/budget` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
-    locks the app over the form, new and to edit, its category dialog
-    and its date picker, the currency dialog from the form, from the
-    limit dialog and from Settings, New category from the form and from
-    Month's menu, Month's menu, a category's menu, Rename, the question
-    of Delete category, the limit dialog, the dialogs of backup and
-    restore and the progress dialog, held open by the test, and the
-    Licences list and a notice.
+    locks the app over the form, new and to edit, its question to discard
+    changes, its category dialog and its date picker, the currency dialog
+    from the form, from the limit dialog and from Settings, New category
+    from the form and from Month's menu, Month's menu, a category's menu,
+    Rename, the question of Delete category, the limit dialog, the dialogs
+    of backup and restore and the progress dialog, held open by the test,
+    and the Licences list and a notice.
   - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
@@ -1875,7 +1878,13 @@ second build must write the same mapping file, or the release stops. See
     Delete category with **Undo**, a new category from the form, the
     currency dialog and its search, and the settings currency. It
     checks the words of an entry, a category, a limit, a delete and a
-    currency that the disk refuses. When an entry is deleted elsewhere,
+    currency that the disk refuses, which an entry's form scrolls to on a
+    phone held sideways, also when it comes back after a swipe and over
+    an **Undo** that shows. A form that opens while **Undo** shows has it
+    under its buttons, and "Entry added" never shows on the sheet. A
+    sheet with a change asks before its form closes, and **Keep editing**
+    brings it back. **Add an entry** tapped before the month is read
+    opens the form once it is. When an entry is deleted elsewhere,
     its form's date picker, currency dialog and New category go with
     the form; when a category is, the limit dialog's currency dialog
     goes with it. It also checks that the keyboard is asked not to
@@ -1883,13 +1892,13 @@ second build must write the same mapping file, or the release stops. See
     windows of the sheet and the dialogs, and the switch of sync, the
     pokes after the writes of the screens and **Open Sync**.
   - `BudgetScreenshotTest`: the screenshots of every screen, sheet,
-    dialog and menu, and of the snackbar of Delete category, with each
-    dialog of backup and restore, Settings with each state of the
-    recovery key and the app lock and with sync on, with and without
-    the Sync app, the first-need dialog for sync, and Licences with the
-    notice of a part. It also captures what goes wrong: Month, Entries,
-    an open category, the form and Settings when the database cannot
-    be read; the form, New category and the limit dialog when the
+    dialog and menu, and of the snackbar of Delete category and the one
+    on the sheet of the form, with each dialog of backup and restore,
+    Settings with each state of the recovery key and the app lock and
+    with sync on, with and without the Sync app, the first-need dialog
+    for sync, and Licences with the notice of a part. It also captures
+    what goes wrong: Month, Entries, an open category, the form and
+    Settings when the database cannot be read; the form, New category and the limit dialog when the
     database refuses a save; the form at 100,000 entries, New category
     at 100 categories and the limit dialog with an amount too large;
     and the snackbars of a refused Undo, of a limit saved after its
@@ -2426,7 +2435,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else. With a damaged or lost database
     it deletes no photo, and after **Start empty** the photos go aside
     with the database.
-- `feature/repairs` has 25 test classes with 598 tests: the schema,
+- `feature/repairs` has 25 test classes with 601 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped thing, entry or photo stays in any
   file of the database (`RepairsDatabaseTest`); the limits of every
@@ -2552,13 +2561,14 @@ second build must write the same mapping file, or the release stops. See
     which a refused Save scrolls, the question to discard changes, **Log
     it**, the next one with its two pickers, **Remove**, and Settings. It
     checks the words of a thing, an entry and a delete that the disk
-    refuses, a form swiped away while its Save still writes, an Undo that
-    stays in sight over a form that opens, a form and an open thing on a
-    phone that is turned and after Android stopped Repairs, also with a
-    date picker over the form, a form that was saved after a turn and does
-    not come back, and that two quick presses open one form. When an entry or a thing is deleted elsewhere,
-    its form or its question goes with it. It also checks that the
-    keyboard is asked not to learn any field.
+    refuses, a form swiped away while its Save still writes, that it shows
+    why when it comes back, an Undo that shows under the buttons of a form
+    that opens, a form and an open thing on a phone that is turned and
+    after Android stopped Repairs, also with a date picker over the form,
+    a form that was saved after a turn and does not come back, and that
+    two quick presses open one form. When an entry or a thing is deleted
+    elsewhere, its form or its question goes with it. It also checks that
+    the keyboard is asked not to learn any field.
   - `RepairsPhotosTest`: the photos of the form: the camera through the
     camera provider, also one that crashed after it wrote the photo and
     one that gave none, the picker with the free places, a full entry, a
@@ -2603,25 +2613,21 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has ten test classes with 142 tests: the schema,
+- `feature/drive` has nine test classes with 103 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
-  database (`DriveDatabaseTest`); the limits of every column, the names
-  that are typed, picked and taken, the types and the wiped forms
-  (`DriveRulesTest`); where each folder shows, also in a ring and when its
+  database (`DriveDatabaseTest`); the limits of every column, the numbers
+  of names that are taken and the wiped forms (`DriveRulesTest`); where each folder shows, also in a ring and when its
   own folder is not there (`FoldersTest`); the order of the lists, the
   search and the details of a folder (`ListsTest`); every action of the
   repository, also what the database refuses, what went away meanwhile,
   a folder that leaves a ring, and the limits of files, folders and levels
   (`DriveRepositoryTest`);
-  what Drive answers `core/photos` about its files (`DriveFilesTest`); the
-  picker, with documents of Drive's own that it does not take
-  (`FilePickerTest`); the adding of files, with real keys: their order,
-  each reason why one is not added, **Stop**, the flush, and a stop of
-  Drive in between (`DriveAddsTest`); the trash that empties itself, with
-  a clock that jumps, goes back and is put right, and what stays on this
-  phone only (`TrashTest`); and what every start does, and how these parts
-  work together (`DriveServicesTest`). The tests use a database in memory,
+  what Drive answers `core/photos` about its files (`DriveFilesTest`) and
+  about those that are added, with real keys (`DriveAddsTest`); what stays
+  on this phone only (`DriveOnPhoneTest`); and what every start does, and
+  how these parts work together, such as the adding, the trash and the
+  move of the file keys (`DriveServicesTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
 - `app/drive` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the

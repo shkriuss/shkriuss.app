@@ -31,7 +31,7 @@ import app.shkriuss.feature.budget.R
  * [snackbar] shows on it.
  */
 @Composable
-internal fun EntriesContent(models: BudgetModels, snackbar: ShkSnackbarHostState) {
+internal fun EntriesContent(models: BudgetModels, snackbar: ShkSnackbarHostState?) {
     val screen by models.entries.state.collectAsState()
     val entries = models.entries
     val format = rememberBudgetFormat()
@@ -46,7 +46,7 @@ internal fun EntriesContent(models: BudgetModels, snackbar: ShkSnackbarHostState
             )
         },
         floatingActionButton = {
-            AddEntryButton(onClick = { screen.newEntry?.let(models.form::openNew) }, onHeight = { buttonHeight = it })
+            AddEntryButton(onClick = { models.form.openNewOnceRead(entries::newEntry) }, onHeight = { buttonHeight = it })
         },
         snackbarHostState = snackbar,
     ) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
@@ -104,6 +105,15 @@ class EveryScreenIsBehindTheAppLockTest {
             compose.tap(rowMatcher("Food, Lunch"))
             compose.waitFor(field(words(R.string.budget_amount)))
         }
+    }
+
+    @Test
+    @Config(application = AppLockOnBudgetApp::class)
+    fun theQuestionToDiscardChangesGoesWhenTheAppLocks() = openThenLock {
+        compose.openNewEntry()
+        compose.onNode(field(words(R.string.budget_amount))).performTextInput("7")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.budget_discard_question))
     }
 
     @Test

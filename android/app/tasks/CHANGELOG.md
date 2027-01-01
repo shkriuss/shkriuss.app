@@ -14,6 +14,12 @@ specification is
 - If you tapped **Save** or **Cancel** twice quickly in the form of a
   task, Tasks could stop answering your taps until you turned the
   phone or closed Tasks. Nothing was lost. Now the form always closes.
+- The same could happen, very rarely, if you swiped the form away while
+  Tasks was saving, and the phone refused the save in that very moment,
+  as when its storage is full. Now the form comes back and says so.
+- It could also happen, very rarely, if the keyboard closed just as you
+  swiped the form away. Now the form comes back up, and you can swipe it
+  away again.
 - If the phone's storage fails and Tasks cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on
