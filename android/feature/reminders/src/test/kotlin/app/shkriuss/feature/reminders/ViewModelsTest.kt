@@ -387,7 +387,7 @@ class ViewModelsTest {
         model.openNew()
 
         val open = model.openForm()
-        assertEquals(ReminderForm(null, "", Repeat.ONCE, MONDAY, Weekdays.NONE, 10 * 60), open)
+        assertEquals(ReminderForm(null, "", Repeat.ONCE, MONDAY, Weekdays.NONE, 10 * 60, first = Schedule(Repeat.ONCE, MONDAY, 10 * 60)), open)
         assertFalse(open.isEdit)
         assertEquals(monday(10), model.state.value.next)
 
@@ -1039,6 +1039,181 @@ class ViewModelsTest {
 
         model.state.await { it.opening == 2 }
         stays { model.state.value.form == null }
+    }
+
+    // "Discard your changes?"
+
+    @Test
+    fun aFormWithoutAChangeClosesAtOnce() {
+        val gym = add("Gym", schedule(Repeat.WEEKLY, MONDAY, 18, 0, DayOfWeek.MONDAY))
+        val model = form()
+        val changes: List<Pair<String, (ReminderFormViewModel) -> Unit>> = listOf(
+            "nothing" to {},
+            "a space at the end" to { it.onTitleChange(it.openForm().title + " ") },
+            "typed and erased" to { it.openForm().title.let { title -> it.onTitleChange("Dentist"); it.onTitleChange(title) } },
+            "another repeat and back" to { it.openForm().repeat.let { repeat -> it.onRepeatChange(Repeat.MONTHLY); it.onRepeatChange(repeat) } },
+        )
+        for ((change, make) in changes) for (open in listOf<() -> Unit>(model::openNew, { model.openEdit(gym) })) {
+            open()
+            make(model)
+            model.dismissSheet()
+            assertNull(change, model.state.await { it.form?.asksDiscard != false }.form)
+        }
+        // A Save that a wrong title stopped is no change either.
+        model.openNew()
+        model.save()
+        model.openForm { it.titleError != null }
+        model.dismissSheet()
+        assertNull(model.state.await { it.form?.asksDiscard != false }.form)
+    }
+
+    @Test
+    fun aFormWithAChangeAsksBeforeItCloses() {
+        val gym = add("Gym", schedule(Repeat.WEEKLY, MONDAY, 18, 0, DayOfWeek.MONDAY))
+        val dentist = add("Dentist", CALL_THE_BANK)
+        val model = form()
+        val title: (ReminderFormViewModel) -> Unit = { it.onTitleChange("Vitamins") }
+        val repeat: (ReminderFormViewModel) -> Unit = { it.onRepeatChange(Repeat.YEARLY) }
+        val time: (ReminderFormViewModel) -> Unit = { it.onTimeChange(LocalTime.of(19, 0)) }
+        val date: (ReminderFormViewModel) -> Unit = { it.onDateChange(MONDAY.plusDays(3)) }
+        val day: (ReminderFormViewModel) -> Unit = { it.onDayChange(DayOfWeek.FRIDAY, true) }
+        val forms: List<Pair<() -> Unit, List<(ReminderFormViewModel) -> Unit>>> = listOf(
+            model::openNew to listOf(title, repeat, time, date),
+            { model.openEdit(dentist) } to listOf(title, repeat, time, date),
+            { model.openEdit(gym) } to listOf(title, repeat, time, day),
+        )
+        forms.forEachIndexed { form, (open, changes) ->
+            changes.forEachIndexed { change, make ->
+                open()
+                make(model)
+                val typed = model.openForm()
+                model.dismissSheet()
+                val asks = model.state.await { it.form?.asksDiscard != false }.form
+                assertEquals("Form $form, change $change", typed.copy(asksDiscard = true), asks)
+                model.keepEditing()
+                assertEquals(typed, model.openForm { !it.asksDiscard })
+                model.dismissSheet()
+                model.openForm { it.asksDiscard }
+                model.discard()
+                model.state.await { it.form == null }
+            }
+        }
+        assertEquals(listOf(gym, dentist), live().sortedBy { it.title == "Dentist" })
+    }
+
+    /** The sheet is on its way down then, and a second press or a late one can still come. */
+    @Test
+    fun underTheQuestionNothingElseOfTheFormCounts() {
+        val dentist = add("Dentist", CALL_THE_BANK)
+        val model = form()
+        model.openEdit(dentist)
+        model.onTitleChange("Vitamins")
+        model.discard()
+        model.dismissSheet()
+        model.dismissSheet()
+        val asked = model.openForm { it.asksDiscard }
+
+        model.onTitleChange("Dentist")
+        model.save()
+        model.delete()
+        model.cancel()
+        stays(A_MOMENT) { model.state.value.form == asked }
+        assertEquals(listOf(dentist), live())
+    }
+
+    /** The sheet slides for a moment after a swipe, and the save can be refused in it: the form is here still, and must not go without a word. */
+    @Test
+    fun aSaveRefusedWhileTheSheetStillSlidesDownAsksBeforeTheFormCloses() {
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openNew()
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.openForm { it.saveFailed }
+        model.dismissSheet()
+
+        model.openForm { it.asksDiscard }
+        model.keepEditing()
+        val open = model.state.await { it.form?.asksDiscard == false }
+        assertEquals(listOf("Call the bank", true, 1), listOf(open.form?.title, open.form?.saveFailed, open.opening))
+    }
+
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksAlsoWithItsFirstTitleAgain() {
+        val dentist = add("Dentist", CALL_THE_BANK)
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openEdit(dentist)
+        model.onTitleChange("Vitamins")
+        model.save()
+        model.openForm { it.saveFailed }
+        model.onTitleChange("Dentist")
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+    }
+
+    /** From 840dp the list stands beside the form, and a tap there opens another one in its place. */
+    @Test
+    fun aTapOnTheListBesideAFormWithAChangeAsksAndDiscardOpensTheOther() {
+        val dentist = add("Dentist", CALL_THE_BANK)
+        val pills = add("Pills", pills())
+        val model = form()
+        for ((tap, title) in listOf<Pair<() -> Unit, String>>({ model.openEdit(pills) } to "Pills", model::openNew to "")) {
+            model.openEdit(dentist)
+            model.onTitleChange("Vitamins")
+            tap()
+            assertEquals("Vitamins", model.openForm { it.asksDiscard }.title)
+            model.keepEditing()
+            model.openForm { !it.asksDiscard }
+            tap()
+            model.openForm { it.asksDiscard }
+            val before = model.state.value.opening
+            model.discard()
+            val open = model.state.await { it.form?.asksDiscard == false }
+            assertEquals(listOf(title, before + 1), listOf(open.form?.title, open.opening))
+            // With no change it makes way at once.
+            model.openEdit(dentist)
+            assertEquals("Dentist", model.openForm { it.reminderId == dentist.id }.title)
+            model.cancel()
+        }
+
+        // What was tapped once and not opened does not open later.
+        model.openEdit(dentist)
+        model.onTitleChange("Vitamins")
+        model.openEdit(pills)
+        model.keepEditing()
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+        model.discard()
+        model.state.await { it.form == null }
+        assertEquals(setOf(dentist, pills), live().toSet())
+    }
+
+    /** Two rows tapped at once, before the question is on the screen: the second tap is no answer to it. */
+    @Test
+    fun aSecondTapOnTheListBesideAFormWithAChangeStillAsks() {
+        val dentist = add("Dentist", CALL_THE_BANK)
+        val pills = add("Pills", pills())
+        val model = form()
+        model.openEdit(dentist)
+        model.onTitleChange("Vitamins")
+        model.openNew()
+        model.openEdit(pills)
+        assertEquals("Vitamins", model.openForm { it.asksDiscard }.title)
+        model.discard()
+        assertEquals("Pills", model.openForm { !it.asksDiscard }.title)
+    }
+
+    @Test
+    fun aReminderDeletedElsewhereClosesItsFormAlsoUnderTheQuestion() {
+        val dentist = add("Dentist", CALL_THE_BANK)
+        val model = form()
+        model.openEdit(dentist)
+        model.onTitleChange("Vitamins")
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+        runBlocking { repository.delete(listOf(dentist.id)) }
+        model.state.await { it.form == null }
     }
 
     /** Each form opened is counted, so the screen starts it afresh, also a new form opened over a new form. */

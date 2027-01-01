@@ -16,7 +16,17 @@ import org.junit.Test
  */
 class FormRulesTest {
     private fun form(date: LocalDate?, repeat: Repeat = Repeat.ONCE, weekdays: Int = Weekdays.NONE, remindMinute: Int? = null, stored: Task? = null) =
-        TaskForm(taskId = stored?.id, title = "Gym", listId = INBOX, date = date, repeat = repeat, weekdays = weekdays, remindMinute = remindMinute, stored = stored)
+        TaskForm(
+            taskId = stored?.id,
+            title = "Gym",
+            listId = INBOX,
+            date = date,
+            repeat = repeat,
+            weekdays = weekdays,
+            remindMinute = remindMinute,
+            stored = stored,
+            first = FirstFields(stored?.title.orEmpty(), stored?.listId ?: INBOX, stored?.due),
+        )
 
     @Test
     fun theReminderStartsAt0900() {

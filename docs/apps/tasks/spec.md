@@ -205,6 +205,17 @@ Rules:
    If it has passed there, Save writes nothing, and the form shows that
    due date: what changed in the form, the time included, with the
    other parts as they are now, and says "That time has passed."
+9. **Cancel** writes nothing. Back, a swipe down or a tap outside does
+   the same when nothing changed. With a change, or while the form says
+   that its save was refused, they ask "Discard your changes?", with
+   **Discard** and **Keep editing**, as in
+   [Meals](../meals/spec.md#the-meal-form). While Save writes, they close
+   the form at once, and the save goes on. If it is refused, the form
+   opens again with what was typed and says why, unless another form
+   opened meanwhile. Only a tap on a notification closes an open form
+   with no question, and what was typed is gone: it starts the screens
+   anew, as in every app
+   ([notifications.md](../../architecture/notifications.md#how-alarms-are-kept-right)).
 
 ## Data
 
@@ -793,6 +804,13 @@ For the app lock, one more:
     Tasks cannot read whether the app lock is on and the phone has a
     screen lock, as the app lock screen of `core/security` does
     ([Settings screen](../water/spec.md#settings-screen) of Water).
+
+For closing the form, one more:
+
+18. Back, a swipe down or a tap outside a form with a change, or one
+    whose save was refused, asks "Discard your changes?" first, as in
+    Meals. **Cancel** never asks
+    ([The task form](#the-task-form), rule 9).
 
 ## Assumptions
 

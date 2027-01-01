@@ -64,7 +64,8 @@ import java.time.LocalDate
  * width (docs/apps/tasks/spec.md, "The task form"): "New task" or "Edit
  * task". What is typed lives in the ViewModel, so it stays when the phone
  * is turned. A swipe down, a tap above it and Back close it, as Cancel
- * does. [today] is the first day the date picker offers.
+ * does, but a form with a change asks first. [today] is the first day the
+ * date picker offers.
  *
  * While the database cannot be read, the sheet says so, with Cancel.
  */
@@ -79,7 +80,7 @@ internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: T
         if (screen.form != null) shown = screen
         val form = shown.form
         ShkBottomSheet(
-            visible = screen.form != null,
+            visible = screen.form?.asksDiscard == false,
             onDismissRequest = model::dismissSheet,
             title = form?.let { stringResource(if (it.isEdit) R.string.tasks_edit_task else R.string.tasks_new_task) },
         ) {
@@ -95,7 +96,23 @@ internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: T
                 }
             }
         }
+        if (screen.form?.asksDiscard == true) DiscardDialog(model)
     }
+}
+
+/**
+ * "Discard your changes?", with **Discard** and **Keep editing**, when a
+ * form with a change is closed by Back, a swipe down or a tap outside. Back
+ * and a tap outside the dialog keep editing.
+ */
+@Composable
+private fun DiscardDialog(model: TaskFormViewModel) {
+    ShkDialog(
+        title = stringResource(R.string.tasks_discard_question),
+        confirmAction = ShkDialogAction(text = stringResource(R.string.tasks_discard), onClick = model::discard, destructive = true),
+        dismissAction = ShkDialogAction(text = stringResource(R.string.tasks_keep_editing), onClick = model::keepEditing),
+        onDismissRequest = model::keepEditing,
+    )
 }
 
 /**

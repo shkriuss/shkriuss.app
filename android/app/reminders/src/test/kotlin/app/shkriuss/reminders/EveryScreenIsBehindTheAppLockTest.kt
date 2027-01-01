@@ -7,6 +7,7 @@ import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
@@ -90,6 +91,15 @@ class EveryScreenIsBehindTheAppLockTest {
     @Test
     @Config(application = AppLockOnRemindersApp::class)
     fun theFormOfANewReminderGoesWhenTheAppLocks() = openThenLock { tap(R.string.reminders_add) }
+
+    @Test
+    @Config(application = AppLockOnRemindersApp::class)
+    fun theQuestionToDiscardChangesGoesWhenTheAppLocks() = openThenLock {
+        tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.reminders_discard_question))
+    }
 
     @Test
     @Config(application = AppLockOnRemindersApp::class)

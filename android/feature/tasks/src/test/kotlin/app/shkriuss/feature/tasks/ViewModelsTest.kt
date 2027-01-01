@@ -1074,6 +1074,148 @@ class ViewModelsTest {
         stays { model.state.value.form == null }
     }
 
+    // "Discard your changes?"
+
+    @Test
+    fun aFormWithoutAChangeClosesAtOnce() {
+        val gym = add("Gym", Due(day(1), repeat(Repeat.WEEKLY, day(1), DayOfWeek.TUESDAY), 18 * 60))
+        val model = form()
+        val changes: List<Pair<String, (TaskFormViewModel) -> Unit>> = listOf(
+            "nothing" to {},
+            "a space at the end" to { it.onTitleChange(it.openForm().title + " ") },
+            "typed and erased" to { it.openForm().title.let { title -> it.onTitleChange("Dentist"); it.onTitleChange(title) } },
+            "another repeat and back" to { it.openForm().repeat.let { repeat -> it.onRepeatChange(Repeat.MONTHLY); it.onRepeatChange(repeat) } },
+        )
+        val forms = listOf<() -> Unit>(model::openNewDueToday, { model.openNewIn(INBOX) }, { model.openEdit(gym) })
+        for ((change, make) in changes) for (open in forms) {
+            open()
+            make(model)
+            model.dismissSheet()
+            assertNull(change, model.state.await { it.form?.asksDiscard != false }.form)
+        }
+        // A Save that a wrong title stopped is no change either.
+        model.openNewIn(INBOX)
+        model.save()
+        model.openForm { it.titleError != null }
+        model.dismissSheet()
+        assertNull(model.state.await { it.form?.asksDiscard != false }.form)
+    }
+
+    @Test
+    fun aFormWithAChangeAsksBeforeItCloses() {
+        val home = addList("Home")
+        val gym = add("Gym", Due(day(1), repeat(Repeat.WEEKLY, day(1), DayOfWeek.TUESDAY), 18 * 60))
+        val milk = add("Milk")
+        val model = form()
+        val title: (TaskFormViewModel) -> Unit = { it.onTitleChange("Vitamins") }
+        val list: (TaskFormViewModel) -> Unit = { it.onListChange(home.id) }
+        val date: (TaskFormViewModel) -> Unit = { it.onDateChange(day(3)) }
+        val repeat: (TaskFormViewModel) -> Unit = { it.onRepeatChange(Repeat.YEARLY) }
+        val day: (TaskFormViewModel) -> Unit = { it.onDayChange(DayOfWeek.FRIDAY, true) }
+        val time: (TaskFormViewModel) -> Unit = { it.onTimeChange(LocalTime.of(19, 0)) }
+        val forms: List<Pair<() -> Unit, List<(TaskFormViewModel) -> Unit>>> = listOf(
+            { model.openNewIn(INBOX) } to listOf(title, list, date),
+            model::openNewDueToday to listOf(title, list, date, repeat, TaskFormViewModel::removeDate, { it.onRemindChange(true) }),
+            { model.openEdit(milk) } to listOf(title, list, date),
+            { model.openEdit(gym) } to listOf(title, list, date, repeat, day, time, TaskFormViewModel::removeDate, { it.onRemindChange(false) }),
+        )
+        forms.forEachIndexed { form, (open, changes) ->
+            changes.forEachIndexed { change, make ->
+                open()
+                make(model)
+                val typed = model.openForm()
+                model.dismissSheet()
+                val asks = model.state.await { it.form?.asksDiscard != false }.form
+                assertEquals("Form $form, change $change", typed.copy(asksDiscard = true), asks)
+                model.keepEditing()
+                assertEquals(typed, model.openForm { !it.asksDiscard })
+                model.dismissSheet()
+                model.openForm { it.asksDiscard }
+                model.discard()
+                model.state.await { it.form == null }
+            }
+        }
+        assertEquals(listOf(gym, milk), listOf(find(gym.id), find(milk.id)))
+        assertEquals(2, tasksBecome { true }.size)
+    }
+
+    /** The sheet is on its way down then, and a second press or a late one can still come. */
+    @Test
+    fun underTheQuestionNothingElseOfTheFormCounts() {
+        val milk = add("Milk")
+        val model = form()
+        model.openEdit(milk)
+        model.onTitleChange("Vitamins")
+        model.discard()
+        model.dismissSheet()
+        model.dismissSheet()
+        val asked = model.openForm { it.asksDiscard }
+
+        model.onTitleChange("Milk")
+        model.save()
+        model.delete()
+        model.cancel()
+        stays(300) { model.state.value.form == asked }
+        assertEquals(milk, find(milk.id))
+    }
+
+    /** The sheet slides for a moment after a swipe, and the save can be refused in it: the form is here still, and must not go without a word. */
+    @Test
+    fun aSaveRefusedWhileTheSheetStillSlidesDownAsksBeforeTheFormCloses() {
+        database.refuseWritesTo(TaskEntity.TABLE)
+        val model = form()
+        model.openNewIn(INBOX)
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.openForm { it.saveFailed }
+        model.dismissSheet()
+
+        model.openForm { it.asksDiscard }
+        model.keepEditing()
+        val open = model.state.await { it.form?.asksDiscard == false }
+        assertEquals(listOf("Call the bank", true, 1), listOf(open.form?.title, open.form?.saveFailed, open.opening))
+    }
+
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksAlsoWithItsFirstTitleAgain() {
+        val milk = add("Milk")
+        database.refuseWritesTo(TaskEntity.TABLE)
+        val model = form()
+        model.openEdit(milk)
+        model.onTitleChange("Vitamins")
+        model.save()
+        model.openForm { it.saveFailed }
+        model.onTitleChange("Milk")
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+    }
+
+    /** Sync took the due date away. The form shows what is stored now, and the reminder that the user chose is the change that would be lost. */
+    @Test
+    fun aFormThatASaveLeftWithNoDueDateAsksToo() {
+        val pills = add("Pills", Due(day(1), repeat(Repeat.DAILY, day(1)), 9 * 60))
+        val model = form()
+        model.openEdit(pills)
+        model.onTimeChange(LocalTime.of(10, 0))
+        syncBrings(pills.id) { it.copy(dueDay = null, repeat = Repeat.ONCE.code, weekdays = Weekdays.NONE, repeatFrom = null, remindMinute = null) }
+        model.save()
+        model.openForm { it.dueDateGone == DueDateNeededFor.REMINDER }
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+    }
+
+    @Test
+    fun aTaskDeletedElsewhereClosesItsFormAlsoUnderTheQuestion() {
+        val milk = add("Milk")
+        val model = form()
+        model.openEdit(milk)
+        model.onTitleChange("Vitamins")
+        model.dismissSheet()
+        model.openForm { it.asksDiscard }
+        runBlocking { repository.deleteTask(milk.id) }
+        model.state.await { it.form == null }
+    }
+
     @Test
     fun aNewTaskSavedAfterTheSheetWasSwipedAwayStillSaysTaskAdded() {
         val gate = Gate()

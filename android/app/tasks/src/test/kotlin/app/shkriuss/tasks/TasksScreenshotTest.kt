@@ -331,6 +331,19 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("FormErrors", config, FORM)
     }
 
+    /** Back, a swipe down or a tap outside a form with a change: the question, with the sheet gone. */
+    @Test
+    fun theQuestionToDiscardChanges() {
+        seedTasks()
+        start(ready = "Pills")
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.tasks_discard_question))
+        compose.waitForGone(hasText(words(R.string.tasks_new_task)))
+        captureWindows("DiscardChanges")
+    }
+
     /** A save that the database refused: the words above the buttons, and what was typed. */
     @Test
     fun theFormAfterASaveThatFailed() {

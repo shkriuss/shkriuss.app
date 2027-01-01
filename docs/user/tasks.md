@@ -170,6 +170,13 @@ Tap the tick box of a task when you have done it.
    list alone leaves its notification as it is.
 3. Or tap **Delete**. A message says "Task deleted". Tap **Undo** to
    bring it back.
+4. **Cancel** closes the form and changes nothing. **Back**, a swipe down
+   or a tap outside the form does the same. From its next version on,
+   Tasks then asks "Discard your changes?" first if you changed
+   something, or if the form says that it could not be saved. Tap **Keep
+   editing** to go back to the form, or **Discard**. A tap on a
+   notification of Tasks never asks: the open form closes, and what you
+   typed is gone.
 
 ## Settings
 
