@@ -165,7 +165,8 @@ class EntryFormViewModel(
         // On the main thread, where Android reads what is kept.
         viewModelScope.launch {
             kept?.form?.makes?.let { id -> if (isToComeBack(id)) showAgain(kept) }
-            combine(open, queue.state, ::Pair).collect { (form, queued) -> keep(form, queued.form) }
+            // What is open now, never what the change came with: after a Save, that can still be the form from before it.
+            combine(open, queue.state) { _, _ -> }.collect { keep(open.value, queue.state.value.form) }
         }
         viewModelScope.launch(work) {
             // Again after each change of the form too: one whose Save was refused may have lost its entry meanwhile.

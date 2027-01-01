@@ -19,7 +19,8 @@ Not released yet.
 - **Add an entry** opens the form: what was done, repair or service, the
   thing, the date, the cost and its currency, up to 8 photos, a note, and
   the next one, with its day and time. The form asks before it closes with
-  changes, and writes only what you changed.
+  changes, and writes only what you changed. If it cannot be saved, it
+  stays or opens again, and shows why.
 - **Log it**, on an entry with a next one, opens a new entry that takes
   over from the last one. When you save it, the last one no longer has a
   next one, both in one write.
@@ -70,10 +71,11 @@ Not released yet.
   an entry with a next one, Repairs explains what notifications are for,
   and then Android asks. While they are off, Things and Next say that your
   reminders are silent.
-- Deleting an entry or a thing offers **Undo**. A thing is deleted with
-  its entries and their photos. When the Undo ends, what was deleted is
-  wiped, and the files of the photos are removed. At every start Repairs
-  wipes what a stop left.
+- Deleting an entry or a thing offers **Undo**, also under the buttons of
+  a form that you open meanwhile. A thing is deleted with its entries and
+  their photos. When the Undo ends, what was deleted is wiped, and the
+  files of the photos are removed. At every start Repairs wipes what a
+  stop left.
 - Every screen, sheet, dialog and menu of Repairs is behind the app lock,
   and a test checks it for each. Repairs does not sync yet.
 - Permissions: three for the reminders and the two of the app lock's

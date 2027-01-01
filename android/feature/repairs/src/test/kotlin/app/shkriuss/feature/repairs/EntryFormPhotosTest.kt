@@ -1,5 +1,6 @@
 package app.shkriuss.feature.repairs
 
+import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.photos.CapturedPhoto
@@ -36,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The photos of the entry form: from the camera and the picker, with real
@@ -116,6 +118,8 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         if (count > 0) pick(count)
         waitForPhotos(count)
         save()
+        // It comes a moment after the form closed, and would take the place of a message of the test.
+        screens.snackbars.current.waitFor { it == RepairsMessage.EntryAdded }
         return runBlocking { repairs.repository.currentThing(OTHER) }.entries.first().id
     }
 
@@ -452,6 +456,34 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         maker.go()
         waitForPhotos(1)
         assertEquals(1, save().size)
+    }
+
+    /**
+     * The photo is done on another thread, and the main thread has not
+     * heard of that when the user types and saves. Android can stop Repairs
+     * after any of its next steps. If it kept the form of before the Save,
+     * the form would come back, and another Save would add the entry twice.
+     */
+    @Test
+    fun aSaveRightAfterAPhotoIsKeptAsASaveAtEachMoment() = whileOneIsMade { maker ->
+        maker.go()
+        // Not waitFor, which lets the main thread go on.
+        val end = System.nanoTime() + WAIT * 1_000_000
+        while (photos.isAdding) check(System.nanoTime() < end) { "The photo was not made" }
+        model.onTitleChange("Oil and filter")
+        screens.work.stop()
+        model.save()
+        val made = checkNotNull(model.form.value?.makes)
+        val main = shadowOf(Looper.getMainLooper())
+        var steps = 0
+        while (!main.isIdle) {
+            main.runOneTask()
+            assertEquals("After step ${++steps}", made, saved.keptForm?.form?.makes)
+        }
+        assertTrue(steps > 0)
+        screens.work.go()
+        waitUntilClosed()
+        assertEquals(listOf(made), runBlocking { repairs.repository.currentThing(OTHER) }.entries.map { it.id })
     }
 
     @Test
