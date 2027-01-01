@@ -112,7 +112,7 @@ internal fun EntryFormSheet(
             roomForSnackbar = true,
         ) {
             val titleField = remember { FocusRequester() }
-            FormFields(shown, models, actions, titleField, isClosing = form == null)
+            FormFields(shown, models, actions, titleField, visible, isClosing = form == null)
             if (startsTyping) {
                 LaunchedEffect(Unit) {
                     titleField.requestFocus()
@@ -129,15 +129,22 @@ internal fun EntryFormSheet(
  * next one, and the buttons. A wrong field shows its words under it, and
  * TalkBack announces them. After a refused Save the first of them is in
  * sight, and after one that wrote nothing the words that say why, with the
- * buttons. The keyboard is asked not to learn what was done, the cost or
- * the note.
+ * buttons, each time the sheet is [visible] again. The keyboard is asked
+ * not to learn what was done, the cost or the note.
  *
  * The pickers and the dialog "Thing" show over the form while it is open.
  * Once it [isClosing], as when its entry is deleted elsewhere, they go at
  * once, not after the sheet has slid down.
  */
 @Composable
-private fun FormFields(shown: ShownForm, models: RepairsModels, actions: PhotoActions, titleField: FocusRequester, isClosing: Boolean) {
+private fun FormFields(
+    shown: ShownForm,
+    models: RepairsModels,
+    actions: PhotoActions,
+    titleField: FocusRequester,
+    visible: Boolean,
+    isClosing: Boolean,
+) {
     val form = shown.form
     val fields = form.fields
     val around = shown.around
@@ -223,7 +230,7 @@ private fun FormFields(shown: ShownForm, models: RepairsModels, actions: PhotoAc
     Column(Modifier.placeOf(WrongField.NEXT, places)) {
         NextOneFields(form, around.canAddNext, model, format, onOpen = { open = it })
     }
-    FormEnd(form, around, model, format)
+    FormEnd(form, around, model, format, visible)
 
     open?.takeUnless { isClosing }?.let { FormDialog(it, shown, model, onClose = { open = null }) }
 }
@@ -257,11 +264,12 @@ private fun NextOneFields(form: EntryForm, canAdd: Boolean, model: EntryFormView
 
 /** The end of the form: why the last Save wrote nothing, and the buttons. **Save** is off while a photo is on the way. */
 @Composable
-private fun FormEnd(form: EntryForm, around: EntryFormScreen, model: EntryFormViewModel, format: RepairsFormat) {
-    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
-    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+private fun FormEnd(form: EntryForm, around: EntryFormScreen, model: EntryFormViewModel, format: RepairsFormat, visible: Boolean) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was, but the snackbar takes its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.saveProblem) { if (form.saveProblem != null) place.bringIntoView() }
+    LaunchedEffect(form.saveProblem, visible) { if (visible && form.saveProblem != null) place.bringIntoView() }
     Column(Modifier.bringIntoViewRequester(place)) {
         form.saveProblem?.let { problem ->
             Spacer(Modifier.height(ShkSpacing.Small))

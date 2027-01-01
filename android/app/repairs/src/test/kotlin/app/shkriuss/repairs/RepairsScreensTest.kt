@@ -601,6 +601,32 @@ class RepairsScreensTest {
         compose.waitFor(undo and hasAnyAncestor(isDialog()))
         assertShowsWhole(hasText(words(R.string.repairs_entry_not_saved)))
         assertIsUnder(undo, save)
+
+        // The same after Keep editing, at once too, when the sheet has not quite gone.
+        for (atOnce in listOf(false, true)) {
+            askAndKeepEditing(atOnce)
+            compose.waitFor(undo and hasAnyAncestor(isDialog()))
+            assertShowsWhole(hasText(words(R.string.repairs_entry_not_saved)))
+            assertIsUnder(undo, save)
+        }
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.repairs_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(WAIT_MILLIS) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.repairs_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
     }
 
     /**
