@@ -1526,15 +1526,16 @@ phone:
   the window scrolls to its last row. When a row sets it not visible, it
   is seen part of the way down before it goes; with a sheet that simply
   leaves, this check fails. Shown again on the way down, it comes back
-  up. Closed just after it opened, or while a finger holds it, it goes
-  all the same. With a snackbar state, a snackbar shows at the bottom of the part
-  of the sheet that shows, on the margins, over content taller than the
-  window, as a polite live region. With room for it, the snackbar shows
-  under the content and covers none of it, also in a sheet that fills the
-  window, above a navigation bar, and while a field is in use, which
-  stays in sight. The room comes in one step, stays while one snackbar
-  takes the place of another, and goes with the last, or once the sheet
-  no longer has the state: the sheet is then as before.
+  up. Closed just after it opened, with a double tap, or while a finger
+  holds it, it goes all the same. With a snackbar state, a snackbar shows
+  at the bottom of the part of the sheet that shows, on the margins, over
+  content taller than the window, as a polite live region. With room for
+  it, the snackbar shows under the content and covers none of it, also in
+  a sheet that fills the window, above a navigation bar, and while a
+  field is in use, which stays in sight. The room comes in one step,
+  stays while one snackbar takes the place of another, and goes with the
+  last, or once the sheet no longer has the state: the sheet is then as
+  before.
 - `ShkSnackbarTest`: a snackbar is a polite live region, goes away by
   itself and says it was dismissed. A tap on its action says it was
   performed. The action sits beside a short message and under a long

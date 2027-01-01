@@ -11,6 +11,9 @@ specification is
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Tasks closed each time you opened it, and a reminder came without the
   title of its task. Now both work.
+- If you tapped **Save** or **Cancel** twice quickly in the form of a
+  task, Tasks could stop answering your taps until you turned the
+  phone or closed Tasks. Nothing was lost. Now the form always closes.
 - If the phone's storage fails and Tasks cannot read its keys,
   **Settings** still shows **Backup**, **Sync** and **Security**. The
   row **Recovery key** then says "Could not be read now", and a tap on

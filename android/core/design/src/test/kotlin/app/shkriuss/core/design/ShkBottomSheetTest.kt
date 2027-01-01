@@ -31,6 +31,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -65,8 +66,8 @@ import org.robolectric.shadows.ShadowDialog
  *   reached at font scale 2.0.
  * - When a row sets it not visible, it slides down before it goes, as for
  *   a swipe (owner decision). Shown again on the way
- *   down, it comes back up. Closed just after it opened, or while a
- *   finger holds it, it goes all the same.
+ *   down, it comes back up. Closed just after it opened, with a double
+ *   tap, or while a finger holds it, it goes all the same.
  * - With a snackbar state, a snackbar shows at the bottom of the part of
  *   the sheet that shows, inside the margins, over content taller than the
  *   window, and TalkBack announces it.
@@ -380,6 +381,37 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         handle.assertDoesNotExist()
     }
 
+    @Test
+    fun aDoubleTapOnTheButtonThatClosesTheSheetLeavesNoSheetBehind() {
+        var visible by mutableStateOf(false)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) {
+                ShkFilledButton(text = SAVE, onClick = { visible = false })
+            }
+        }
+
+        for (frames in FRAMES_BETWEEN_TWO_TAPS) {
+            compose.runOnIdle { visible = true }
+            compose.waitForIdle()
+            val save = bounds(hasText(SAVE)).center
+            compose.mainClock.autoAdvance = false
+            tapTheSheetAt(save)
+            passFrames(frames)
+            // The sheet slides down under the finger, so this tap stops it on its way.
+            tapTheSheetAt(save)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("The sheet tapped again after $frames frames should be gone", 0, compose.onAllNodes(hasContentDescription(HANDLE)).fetchSemanticsNodes().size)
+        }
+    }
+
+    private fun tapTheSheetAt(place: Offset) {
+        val window = compose.onNode(isRoot() and hasAnyDescendant(hasContentDescription(HANDLE)))
+        window.performTouchInput { down(place) }
+        passFrames(FRAMES_OF_A_TAP)
+        window.performTouchInput { up() }
+    }
+
     /** Draws [count] frames one by one, as a phone does. One long step of the clock would draw only the last. */
     private fun passFrames(count: Int) = repeat(count) {
         compose.mainClock.advanceTimeByFrame()
@@ -518,6 +550,12 @@ class ShkBottomSheetTest(private val fontScale: Float) {
 
         /** So many small moves of a finger that it drags the sheet, and not so many that this closes it. */
         private const val DRAG_STEPS = 3
+
+        /** How long a finger stays down for a tap. */
+        private const val FRAMES_OF_A_TAP = 3
+
+        /** From the first tap's end to the second tap of a quick double tap: 48 to 176 milliseconds. */
+        private val FRAMES_BETWEEN_TWO_TAPS = 3..11
 
         /** About half a second of frames, longer than Material 3's slide. */
         private const val SLIDE_FRAMES = 30
