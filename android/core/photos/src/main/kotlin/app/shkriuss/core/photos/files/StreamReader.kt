@@ -5,6 +5,7 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileKey
 import app.shkriuss.core.crypto.ShkCrypto
+import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -142,7 +143,9 @@ class StreamReader(
      * [BlobException] or [IOException] if it cannot be opened. Close it
      * after use.
      */
-    suspend fun open(id: String): OpenFile = withContext(work) {
+    suspend fun open(id: String): OpenFile = given { openFile(id) }
+
+    private suspend fun openFile(id: String): OpenFile {
         val key = keyOf(id) ?: throw FileNotFoundException("The file is deleted")
         // Before the file is opened: a stream that moves in from now on is not the one that is read.
         val stream = damaged.streamOf(id)
@@ -155,7 +158,18 @@ class StreamReader(
             if (failed is BlobException) damaged.found(id, stream)
             throw failed
         }
-        OpenFile(decrypting) { damaged.found(id, stream) }
+        return OpenFile(decrypting) { damaged.found(id, stream) }
+    }
+
+    /** What [open] opens, in [work]. If the caller goes meanwhile, it never gets it, and nobody else can close it. */
+    private suspend fun <T : Closeable> given(open: suspend () -> T): T {
+        var opened: T? = null
+        try {
+            return withContext(work) { open().also { opened = it } }
+        } catch (cancelled: CancellationException) {
+            opened?.close()
+            throw cancelled
+        }
     }
 
     /**
@@ -174,20 +188,11 @@ class StreamReader(
         id: String,
         size: Long,
         openChannel: (File) -> SeekableByteChannel = { FileChannel.open(it.toPath(), StandardOpenOption.READ) },
-    ): OpenPlaces {
-        var opened: OpenPlaces? = null
-        try {
-            return withContext(work) { openPlaces(id, size, openChannel).also { opened = it } }
-        } catch (cancelled: CancellationException) {
-            // The caller went while the file opened, and never gets it: nobody else can close it.
-            opened?.close()
-            throw cancelled
-        }
-    }
+    ): OpenPlaces = given { openPlaces(id, size, openChannel) }
 
     private suspend fun openPlaces(id: String, size: Long, openChannel: (File) -> SeekableByteChannel): OpenPlaces {
         val key = keyOf(id) ?: throw FileNotFoundException("The file is deleted")
-        // Before the file is opened, as in [open].
+        // Before the file is opened, as in [openFile].
         val stream = damaged.streamOf(id)
         val input = openChannel(records.store.stream(id))
         val decrypting = try {

@@ -761,6 +761,9 @@ When the app gets its recovery-key-derived keys:
    `RecordWriter.sealFileKeyAgain`
    ([data.md](../architecture/data.md#writes-that-are-not-edits)). Notes,
    the first app that stores files, uses it for its table `attachment`.
+7. The keys of [thumbnails](../architecture/large-files.md#thumbnails)
+   are not sealed again. The app deletes every thumbnail before
+   `file-key-old` goes, and makes them again from their files.
 
 #### The keys of a damaged database
 
@@ -814,6 +817,7 @@ keyset at once. So
 | `record`, `backup`, `file-key`, `file-key-old`, `file-key-kept`, `recovery` | One file each in `shk-keys/` inside the app's no-backup files folder | Keyset wrapped by a hardware key (kind 5) |
 | File keys | The file's database row | Wrapped file key (kind 4) |
 | Files | The app's private storage | File stream (kind 2) |
+| Thumbnails, each with a key of its own | One file each in `thumbnails/`, next to the folder of the files | The wrapped key (kind 4), then the picture (kind 2), both bound to [the thumbnail's ID](#associated-data) |
 | The recovery key in the clear | Nowhere. On paper, with the user. | 24 words |
 | A keyset file that was damaged, a `record` or `backup` that a start over replaced, or a `recovery` that was of no use | One file each in `shk-keys-set-aside/`, next to `shk-keys/`, named `<name>-<n>` | The bytes, as they were |
 | The note of the recovery key | The file `shk-keys-recovery-key-id`, next to `shk-keys/` | The key ID of the app's recovery key: 4 bytes, big-endian, not encrypted |
@@ -1227,6 +1231,12 @@ associated data = the blob's own bytes before the ciphertext part
 5. What this stops: a blob moved to another record or file, a blob read
    as another kind, a changed version or kind byte, and a keyset file
    renamed to another keyset.
+6. **The thumbnail's ID.** For the two blobs of a thumbnail, the file ID
+   in this table is the ID of its file with the version digit 8 in place
+   of 4, the 13th hex digit. Every record has a version 4 ID, so no record
+   and no file has such an ID. A thumbnail put in the place of a file, or
+   of another thumbnail, does not open
+   ([The bytes of a thumbnail](../architecture/large-files.md#the-bytes-of-a-thumbnail)).
 
 ### Kind 1: sealed record
 
@@ -2704,6 +2714,32 @@ cf774dbb16b8010c32089de847b1133a229e418a73800db4463912ca3b3c1f09
 25245026b44ae130026fe0affce40112527007f95c
 ```
 
+### Kinds 4 and 2 in a thumbnail
+
+The thumbnail of the file of kind 2, as
+[large-files.md](../architecture/large-files.md#the-bytes-of-a-thumbnail)
+lays it out: the length of the wrapped key, 181, in two bytes, then the
+wrapped key, then the stream. The file key, the salt, the nonces and the
+`file-key` key are those of kinds 2 and 4. Plaintext
+`7468756d626e61696c2074657374`, the ASCII text "thumbnail test".
+
+```text
+thumbnail's ID   0f1e2d3c-4b5a-8978-8695-a4b3c2d1e0ff
+associated data  53484b01040f1e2d3c4b5a89788695a4b3c2d1e0ff
+                 53484b01020f1e2d3c4b5a89788695a4b3c2d1e0ff
+
+thumbnail, 258 bytes
+00b553484b010401b19d376f808182838485868788898a8b8c8d8e8f90919293
+94959697cbcbd5a521af018ed74a13ea64fbbe296353cabfef7eb6763a10d101
+c998fd871dee2a714739c22cc81c1910f4e485dd0bde9248d796be04fd4f7386
+a016cf774dbb16b8010c32089de847b1133a229e418a73800db4463912ca3b3c
+1f09602277ee917ce22f2fadd8c5b02f4fc7d65c6f2cadd30c68fe9afa9e0051
+9fe825245026b48e1438d82e3e538db4fa1be7345f6d7c53484b010228606162
+636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f101112
+13141516b365c425a8dc81b1dd5180abc4b8e74ca54419b6a7897c495b0abd20
+cfb2
+```
+
 ### Kind 5: keyset wrapped by a hardware key
 
 A hardware key cannot have a known value. This vector uses an ordinary
@@ -2805,7 +2841,8 @@ Unit tests run on the JVM with Robolectric, where no Keystore exists. So
 `core/crypto` takes its hardware keys through an interface passed in by
 constructor, and the tests pass a software one with the same byte layout.
 
-1. Every vector on this page, and the published ones. The RFC's HKDF
+1. Every vector on this page, and the published ones. That of a
+   thumbnail is in `ThumbnailStoreTest` of `core/photos`. The RFC's HKDF
    cases use a key shorter than 32 bytes, which Tink's `HkdfPrfKey` does
    not take. They are tested with Tink's `subtle.Hkdf`, the same code
    that the streams use.

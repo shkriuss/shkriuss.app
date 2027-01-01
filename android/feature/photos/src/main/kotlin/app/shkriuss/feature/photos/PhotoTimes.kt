@@ -5,7 +5,9 @@ import android.media.MediaMetadataRetriever
 import android.os.CancellationSignal
 import androidx.exifinterface.media.ExifInterface
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.photos.files.FileBytes
 import app.shkriuss.core.photos.files.OpenPlaces
+import app.shkriuss.core.photos.files.ReaderThread
 import app.shkriuss.feature.photos.data.isVideo
 import java.io.IOException
 import java.time.DateTimeException
@@ -53,7 +55,7 @@ class PhotoTimes(
         val isVideo = isVideo(mimeType)
         if (!isVideo && content.size > PhotosLimits.MOST_BYTES_OF_A_PICTURE_READ) return null
         val givenUp = CancellationSignal()
-        val bytes = PhotoBytes(content, givenUp)
+        val bytes = FileBytes(content, givenUp)
         val found = reader.ask(stop, givenUp) {
             try {
                 if (isVideo) ofVideo(dateOfVideo(bytes.asMedia())) else ofPicture(ExifInterface(bytes.asStream())::getAttribute)

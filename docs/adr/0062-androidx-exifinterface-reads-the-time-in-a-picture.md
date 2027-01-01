@@ -45,8 +45,11 @@
    of its own, and Photos waits for it at most 10 seconds, and no longer
    than until **Stop**. A thread that is left behind gets no more bytes of
    the picture. It works on, behind everything else, until it is done or
-   Photos ends. Android's reader of videos gets the same thread and the
-   same wait.
+   Photos ends. It also keeps what it copied out of the picture, and a
+   small one can be made so that this fills the memory of Photos. Then
+   Android may end Photos. Nothing that is stored is lost by it, and the
+   next start says that some photos may be missing. Android's reader of
+   videos gets the same thread and the same wait.
 5. **Details** may use it too. It must not call `getLatLong()`: it takes
    the raw values and reads the place itself, since nothing of a photo
    may be in the log.

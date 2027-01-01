@@ -1,19 +1,18 @@
-package app.shkriuss.feature.photos
+package app.shkriuss.core.photos.files
 
 import android.media.MediaDataSource
 import android.os.CancellationSignal
-import app.shkriuss.core.photos.files.OpenPlaces
 import java.io.IOException
 import java.io.InputStream
 
 /**
- * The bytes of one photo, decrypted in memory, for the readers of Android
- * and of Google's library, which want them in two other forms. Both take a
- * read that fails for the end of the photo, and say nothing. So this keeps
- * what failed ([throwWhatFailed]). Once [stop] is cancelled, it gives no
- * more bytes, so that they end soon.
+ * The bytes of one open file, decrypted in memory, for the readers of
+ * Android and of Google's library, which want them in two other forms. Both
+ * take a read that fails for the end of the file, and say nothing. So this
+ * keeps what failed ([throwWhatFailed]). Once [stop] is cancelled, it gives
+ * no more bytes, so that they end soon.
  */
-internal class PhotoBytes(private val places: OpenPlaces, private val stop: CancellationSignal) {
+class FileBytes(private val places: OpenPlaces, private val stop: CancellationSignal) {
     /** The first read of the storage that failed. The readers ask on threads of their own. */
     @Volatile
     private var failed: IOException? = null
@@ -51,7 +50,7 @@ internal class PhotoBytes(private val places: OpenPlaces, private val stop: Canc
     /** The bytes from any place, for the media service of Android. */
     fun asMedia(): MediaDataSource = object : MediaDataSource() {
         override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int = try {
-            this@PhotoBytes.readAt(position, buffer, offset, size)
+            this@FileBytes.readAt(position, buffer, offset, size)
         } catch (_: IOException) {
             // The service hears only of an end: what failed is kept above.
             -1
@@ -59,7 +58,7 @@ internal class PhotoBytes(private val places: OpenPlaces, private val stop: Canc
 
         override fun getSize(): Long = places.size
 
-        /** Whoever opened the photo closes it. */
+        /** Whoever opened the file closes it. */
         override fun close() = Unit
     }
 }

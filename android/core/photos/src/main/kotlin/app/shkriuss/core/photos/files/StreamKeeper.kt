@@ -106,17 +106,20 @@ class StreamKeeper(
     }
 
     /**
-     * Removes every stream whose file is wiped or has no record, and every
-     * part of a file that is not being made. The folder is listed first,
-     * then the reserved `id`s are read, then the records: a stream that
-     * appears after the list is not touched, and a new file whose record is
-     * written between the two reads has it by the second. False if a stream
-     * could not be removed, or the folder is there and cannot be listed.
+     * Removes every stream and every thumbnail whose file is wiped or has no
+     * record, and every part of a file that is not being made. The folders
+     * are listed first, then the reserved `id`s are read, then the records: a
+     * stream that appears after the list is not touched, and a new file whose
+     * record is written between the two reads has it by the second. False if
+     * one could not be removed, or a folder is there and cannot be listed.
      * Throws what the read of the records throws.
      */
     suspend fun removeUnneeded(): Boolean = removals.withLock {
         val listed = store.list() ?: return@withLock false
+        val thumbnails = store.thumbnails.list()
         val reserved = writer.reservedIds()
-        store.removeAllBut(listed, keep = reserved + notWiped())
+        val keep = reserved + notWiped()
+        val areStreamsGone = store.removeAllBut(listed, keep)
+        thumbnails != null && store.thumbnails.removeAllBut(thumbnails, keep) && areStreamsGone
     }
 }

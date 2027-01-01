@@ -72,6 +72,9 @@ class PhotosAddsTest {
         }
     }
 
+    /** Each photo that got a thumbnail: its `id` and its name. */
+    private val heardOf = CopyOnWriteArrayList<Pair<String, String>>()
+
     private val adds: FileAdds<String?, PickedPhoto> = FileAdds(
         PhotosAdds(
             repository,
@@ -79,6 +82,7 @@ class PhotosAddsTest {
             PhotoTimes(photos.clock, zone = { ZoneOffset.UTC }, dateOfVideo = { null }),
             noName = { "Photo" },
             typeOfEnding = { ending -> "image/png".takeIf { ending == "png" } },
+            makeThumbnail = { file, photo -> heardOf += file.id to photo.name },
         ),
         PickedFileWriter(repository.files, streams.keys.crypto.files, streams.isUsable, Mutex(), Dispatchers.IO, mostBytes = 10_000_000, keepFree = 0),
         FilesOnPhone(context.getSharedPreferences("test", 0)),
@@ -192,6 +196,8 @@ class PhotosAddsTest {
         addAll(Picked("a.jpg", content), Picked("b.jpg", byteArrayOf(1)), Picked("c.jpg", byteArrayOf(1)), album = trips, added = 1, hereAlready = 2)
         assertEquals(2, photos.inAlbum(trips)?.size)
         assertEquals(2, photos.timeline().size)
+        assertEquals("Only what was added gets a thumbnail", photos.timeline().map { it to photos.row(it).name }.toSet(), heardOf.toSet())
+        assertEquals(2, heardOf.size)
     }
 
     @Test
