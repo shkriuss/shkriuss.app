@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
@@ -51,6 +52,7 @@ import app.shkriuss.feature.shelf.data.PlaceEntity
 import app.shkriuss.feature.shelf.data.ShelfDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Rule
@@ -63,7 +65,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Shelf in the four
- * standard configurations (docs/apps/shelf/spec.md, "Screens").
+ * standard configurations (docs/apps/shelf/spec.md, "Screens"), but for the
+ * dialogs of a backup and a restore ([BackupScreenshotTest]).
  */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -517,6 +520,61 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
 
+    /** Before the recovery key is set up. */
+    @Test
+    @Config(application = NewShelfApp::class)
+    fun settingsWithNoRecoveryKey() {
+        start()
+        openSettings(shows = words(R.string.shelf_no_photos))
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = StoppedSetupShelfApp::class)
+    fun settingsAfterASetupThatStopped() {
+        start()
+        openSettings(shows = words(R.string.shelf_no_photos))
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /** While Android cannot read the key file that says whether Shelf has its keys. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        start()
+        openSettings(shows = words(R.string.shelf_no_photos))
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, SETTINGS)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on. The first bytes of
+     * the file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Shelf would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        start()
+        openSettings(shows = words(R.string.shelf_no_photos))
+        val fileKey = File(app.filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[KeysViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    /** With the owner's sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewShelfApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForTheAppLock() {
+        start()
+        openSettings(shows = words(R.string.shelf_no_photos))
+        compose.tap(SecurityR.string.sec_settings_app_lock)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedAppLock")
+    }
+
     @Test
     fun licences() {
         start()
@@ -697,7 +755,7 @@ class ShelfScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     private fun openSettings(shows: String) {
-        compose.destination(R.string.shelf_settings)
+        compose.openSettings()
         compose.waitForText(shows, substring = true)
         compose.waitForText(words(R.string.shelf_version))
     }

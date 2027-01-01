@@ -120,6 +120,14 @@ interface PhotoDao : RecordDao<PhotoEntity> {
     @Query("SELECT * FROM photo WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
 
+    /**
+     * As [changedSince], without the photos whose item is not stored. A
+     * backup holds these: a restore refuses a photo without its item
+     * (docs/apps/shelf/spec.md, "Backup contents").
+     */
+    @Query("SELECT * FROM photo WHERE itemId IN (SELECT id FROM item) AND " + RecordSql.CHANGED_SINCE)
+    suspend fun changedSinceOfStoredItems(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
+
     /** Every photo that is not deleted, in no order, also those whose item is deleted or not here. */
     @Query("SELECT id, itemId, position, size, createdAt FROM photo WHERE deletedAt IS NULL")
     suspend fun liveHeads(): List<PhotoHead>

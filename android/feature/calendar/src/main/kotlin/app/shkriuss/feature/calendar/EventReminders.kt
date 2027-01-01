@@ -44,9 +44,24 @@ interface ReminderFollower {
      */
     suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item> = { emptyList() }, write: suspend () -> T): T
 
+    /**
+     * Runs [restore], a restore and the sweep after it, as [following] runs
+     * a write, and follows it. It gives the timing key ([Item.timingKey]) of
+     * each item with a reminder that it took, by `id`. Each of them counts
+     * from the moment [restore] is done, also one that was here before with
+     * the same timing: its snooze ends, its notification goes, and a
+     * reminder that passed before then does not show (spec, "Backup
+     * contents", point 3).
+     */
+    suspend fun followingARestore(restore: suspend () -> Map<String, String>)
+
     /** A phone without reminders, as in tests of the records alone. */
     object None : ReminderFollower {
         override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T = write()
+
+        override suspend fun followingARestore(restore: suspend () -> Map<String, String>) {
+            restore()
+        }
     }
 }
 
@@ -130,6 +145,15 @@ class EventReminders internal constructor(
         } finally {
             if (follows) notify().sync()
         }
+    }
+
+    override suspend fun followingARestore(restore: suspend () -> Map<String, String>) =
+        following(wrote = { _: Unit -> true }) { countAnew(restore()) }
+
+    /** Each of the items [taken] counts from now, also one that this phone does not remember. [follow] drops the values that are not needed. */
+    private fun countAnew(taken: Map<String, String>) {
+        val clock = now()
+        settle(memory.all(), taken.mapValues { (_, timingKey) -> Remembered(timingKey, mark = clock.millis) })
     }
 
     /**

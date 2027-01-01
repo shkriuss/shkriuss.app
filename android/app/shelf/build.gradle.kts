@@ -38,4 +38,8 @@ dependencies {
     // for the Keystore (ADR 0029). Test fixtures are never part of an app.
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:crypto")))
+    // The words of the backup dialogs, which the tests tap and look for,
+    // and backups as another phone, another app or a newer version of Shelf
+    // would write them. A module of this project, not a library.
+    testImplementation(project(":core:backup"))
 }

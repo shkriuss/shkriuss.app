@@ -13,6 +13,8 @@ import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -23,8 +25,6 @@ import app.shkriuss.feature.calendar.EventReminders
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
@@ -49,8 +49,8 @@ class TestCalendar(
     val database: CalendarDatabase = memoryDatabase(app, databaseWork),
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
     databaseFile: DatabaseFile = CalendarDatabase.file(app),
-    /** Where the services do their work: as in the app, unless the test holds it with a [DatabaseGate]. */
-    work: CoroutineContext = Dispatchers.IO,
+    /** Where the services do their work: as in the app, on a gate that a test can close. */
+    val work: DatabaseGate = DatabaseGate(),
 ) {
     /** The phone's time zone. */
     var zone: ZoneId = ZoneId.of("Asia/Tbilisi")
@@ -67,6 +67,7 @@ class TestCalendar(
         ids = TestIdSource(),
         open = Intent(app, CalendarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         notify = { notify },
+        crypto = (app as SecurityHost).crypto,
         work = work,
         zone = { zone },
     )
@@ -97,7 +98,7 @@ class TestCalendar(
  * move to another month, and takes the next one for a database that has its
  * tables already. A file has them. A new database in memory does not.
  */
-private fun memoryDatabase(app: Application, work: DatabaseGate): CalendarDatabase =
+internal fun memoryDatabase(app: Application, work: DatabaseGate): CalendarDatabase =
     inMemoryTestDatabaseBuilder<CalendarDatabase>(app).setQueryCoroutineContext(work).addCallback(SecureDelete).build()
         .also { runBlocking { it.events().changedSince(0, 1) } }
 
@@ -125,6 +126,16 @@ class AppLockOnCalendarApp : AppLockOnForTests(CALENDAR), CalendarTestApp {
 
 /** Calendar's app class with the app lock off, for the screenshots and the tests of the activity. */
 class UnlockedCalendarApp : UnlockedAppForTests(CALENDAR), CalendarTestApp {
+    override val test: TestCalendar by lazy { TestCalendar(this) }
+}
+
+/** Calendar with no recovery key yet, as right after it was installed. */
+class NewCalendarApp : NewAppForTests(CALENDAR), CalendarTestApp {
+    override val test: TestCalendar by lazy { TestCalendar(this) }
+}
+
+/** Calendar after a setup of the recovery key that stopped half way. */
+class StoppedSetupCalendarApp : StoppedSetupAppForTests(CALENDAR), CalendarTestApp {
     override val test: TestCalendar by lazy { TestCalendar(this) }
 }
 

@@ -16,14 +16,19 @@ dependencies {
     // AppName, the name of the app in keys and backups
     // (CalendarServices.APP_NAME). The app class makes its ShkCrypto with it.
     implementation(project(":core:crypto"))
+    // Backup and restore: the shared steps, dialogs and words, which
+    // Calendar gives its records and its wipe (CalendarBackupContent,
+    // CalendarBackup).
+    implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The screens: the Shk* components. It comes before core/sync-client,
     // as in the build files of the other features: with core/sync-client
     // first, Gradle reads the metadata of an old Compose UI before the
     // Compose BOM settles the version.
     implementation(project(":core:design"))
-    // The question about a damaged file, in Settings. It comes after
-    // core/design, as in the build files of the apps.
+    // The sections "Security" and "Damaged file" of Settings, and the words
+    // of the damaged file for the question in place of the screens. It
+    // comes after core/design, as in the build files of the apps.
     implementation(project(":core:security"))
     // The seven sync_ tables of calendar.db, there from the first version
     // (ADR 0044).
@@ -36,4 +41,7 @@ dependencies {
 
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:notify")))
+    // Real keys, where no Android Keystore exists (ADR 0029). Test fixtures
+    // are never part of an app.
+    testImplementation(testFixtures(project(":core:crypto")))
 }

@@ -20,8 +20,8 @@ Decisions:
 Code:
 
 - `android/feature/calendar`: the data and logic, with the holidays and
-  the reminders, and the screens. Backup and restore, sync, and the rows
-  of the recovery key and the app lock in Settings are not built yet.
+  the reminders, the screens, and backup and restore. Sync is not built
+  yet.
 - `android/app/calendar`: the app.
 - What changed:
   [CHANGELOG.md](../../../android/app/calendar/CHANGELOG.md).

@@ -2,6 +2,7 @@ package app.shkriuss.feature.shelf
 
 import android.app.Activity
 import android.content.Context
+import app.shkriuss.core.backup.BackupRunner
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
@@ -12,13 +13,17 @@ import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
+import app.shkriuss.core.security.SettingsKeys
+import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.feature.shelf.data.ShelfDatabase
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +39,10 @@ import kotlinx.coroutines.sync.Mutex
 /**
  * What of Shelf lives as long as the app: its database with the folder of
  * the photos, the repository on them, the one snackbar, the camera, the
- * making and the reading of photos, and the move of the file keys. The app
- * class builds one, calls [start] when the app starts, and hands it to the
- * screens through [ShelfHost].
+ * making and the reading of photos, the move of the file keys, backup and
+ * restore, and what Settings shows about the keys. The app class builds one,
+ * calls [start] when the app starts, and hands it to the screens through
+ * [ShelfHost].
  */
 class ShelfServices(
     context: Context,
@@ -46,12 +52,13 @@ class ShelfServices(
     val database: ShelfDatabase,
     clock: Clock,
     ids: IdSource,
-    /** The app's one `ShkCrypto`, made with [APP_NAME]. Its file keys seal the key of each photo. */
+    /** The app's one `ShkCrypto`, made with [APP_NAME]. Its file keys seal the key of each photo, and its backup keys lock a backup. */
     private val crypto: ShkCrypto,
     /** True while the gate of the app lock is open. */
     gateOpen: Flow<Boolean>,
     /** Where the reads and writes run, off the main thread. Tests pass their own. */
     val work: CoroutineContext = Dispatchers.IO,
+    zone: () -> ZoneId = ZoneId::systemDefault,
     /** Opens the stream of a photo. Tests pass one that fails. */
     openStream: (File) -> InputStream = ::FileInputStream,
 ) {
@@ -94,6 +101,30 @@ class ShelfServices(
     /** Whether a photo can be opened, its content, and **Save a copy**. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
 
+    /** The look through every photo before a backup, and what a restore asks about a photo that is here. */
+    private val look: FilesLook = FilesLook(repository.files, reader, fileKeysUsable, work)
+
+    /** Backup and restore. After a restore comes the sweep of every start. */
+    val backups: BackupRunner = BackupRunner(
+        context,
+        crypto,
+        APP_NAME,
+        ShelfBackup(repository, snackbars, camera, keyMove, look),
+        databaseFile,
+        ShelfBackupContent(database, repository.files, clock, ids, look, afterRestore = ::sweep),
+        clock,
+        zone,
+        work,
+    )
+
+    /**
+     * What Settings shows about the recovery key and the app lock. Shelf
+     * stores photos, so only [keyMove] ends a pending move of the file keys.
+     * While it is pending, the app lock cannot be turned on and no backup is
+     * made.
+     */
+    val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { keyMove.run() })
+
     /** The images of the photos, decoded in memory. */
     val images: PhotoImages = PhotoImages(reader, work)
 
@@ -102,21 +133,28 @@ class ShelfServices(
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread it
-     * removes the capture files that an earlier run left, then wipes what a
-     * stop left deleted and not wiped, and removes every stream that no
-     * photo needs (docs/apps/shelf/spec.md, "Deleting and the wipe", point
-     * 4). What the database refuses is tried again at the next start
-     * ([UndoSnackbars.sweep]). Then the old keys of a damaged database go
-     * that is there no more, and the move of the file keys goes on.
+     * empties what a stopped restore left behind. It removes the capture
+     * files that an earlier run left, and sweeps. Then the old keys of a
+     * damaged database go that is there no more, and the move of the file
+     * keys goes on.
      */
     fun start() {
+        backups.start(scope)
         scope.launch {
             camera.removeLeftCaptures()
-            snackbars.sweep(repository::sweep)
+            sweep()
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
         }
     }
+
+    /**
+     * Wipes what is deleted and not wiped, and removes every stream that no
+     * photo needs (docs/apps/shelf/spec.md, "Deleting and the wipe", point
+     * 4). What the database refuses is tried again at the next start
+     * ([UndoSnackbars.sweep]).
+     */
+    private suspend fun sweep() = snackbars.sweep(repository::sweep)
 
     /** Call from the `onStart` of each activity with true, and from its `onStop` with false. */
     fun onScreen(isShown: Boolean) {

@@ -129,8 +129,26 @@
     <string name="shelf_no_photos">No photos</string>
     <string name="shelf_section_about">About</string>
     <string name="shelf_version">Version</string>
-    <!-- The app's name on the Licences screen of core/design. -->
+    <!-- The app's name, on the Licences screen of core/design and in the dialogs of core/backup. -->
     <string name="shelf_app_name">Shelf</string>
+
+    <!--
+        Backup and restore. The dialogs and their other words are in core/backup. A backup holds "240 items and 310 photos",
+        counted with shelf_item_count and shelf_photo_count.
+    -->
+    <!-- Before a backup is written, with a progress bar and the percent under it, or a circle while the total is not known. -->
+    <string name="shelf_backup_checking_photos">Checking your photos</string>
+    <!-- After the text of a backup that was written, when photos were left out. -->
+    <plurals name="shelf_backup_left_out">
+        <item quantity="one">%s photo is missing or damaged on this phone, or cannot be read, and is not in this backup. Keep your older backups: they may still hold it.</item>
+        <item quantity="other">%s photos are missing or damaged on this phone, or cannot be read, and are not in this backup. Keep your older backups: they may still hold them.</item>
+    </plurals>
+    <!-- "Could not write the backup", when the wipe that comes first could not be done. -->
+    <string name="shelf_backup_not_wiped_text">Shelf could not finish deleting some items first. Try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <!-- Under the title that no backup was made. -->
+    <string name="shelf_backup_photos_moving_text">Shelf cannot move some photos to your recovery key yet. Remove the photos that are damaged or can no longer be opened, or open Recovery key in Settings.</string>
+    <!-- After the text of a restore that ended. -->
+    <string name="shelf_restored_photos_left_text">Some photos could not be moved in. Restore the same backup again to bring them.</string>
 
     <!-- Sizes, in steps of 1,000, as Android shows them. -->
     <string name="shelf_size_b">%1$s B</string>
@@ -187,27 +205,27 @@
 
     <!--
         The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in
-        core/security. Once Shelf has a backup and sync, "Then restore your latest backup, or turn on sync, in Settings."
-        follows the first sentence of each "start empty", as in Meals.
+        core/security. Once Shelf syncs, each "start empty" says "Then restore your latest backup, or turn on sync, in
+        Settings.", as in Meals.
     -->
     <string name="shelf_damaged_title">The file with your items is damaged</string>
     <string name="shelf_damaged_body">Shelf cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Shelf.</string>
-    <string name="shelf_damaged_start_empty">Shelf starts with no items, no places and no photos.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
+    <string name="shelf_damaged_start_empty">Shelf starts with no items, no places and no photos. Then restore your latest backup in Settings.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="shelf_damaged_delete">It holds the items and the photos you had until %1$s, and Shelf cannot open it. Delete it once you have your items back. You cannot undo this.</string>
 
     <!-- The same four, when the file with your items is empty or gone while your photos are still there. -->
     <string name="shelf_lost_title">The file with your items is empty or gone</string>
     <string name="shelf_lost_body">Your photos are still on this phone. Shelf deleted nothing.\n\nUntil you choose, you cannot use Shelf.</string>
-    <string name="shelf_lost_start_empty">Shelf starts with no items, no places and no photos.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <string name="shelf_lost_start_empty">Shelf starts with no items, no places and no photos. Then restore your latest backup in Settings.\n\nYour photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
     <string name="shelf_lost_delete">It holds the photos you had until %1$s, and can also hold your latest items. Shelf cannot open them. Delete it once you have your items back. You cannot undo this.</string>
     <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
     <string name="shelf_lost_changes_body">Only a file with your latest changes is still on this phone, and Shelf cannot open it alone. Shelf deleted nothing.\n\nUntil you choose, you cannot use Shelf.</string>
-    <string name="shelf_lost_changes_start_empty">Shelf starts with no items, no places and no photos.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="shelf_lost_changes_start_empty">Shelf starts with no items, no places and no photos. Then restore your latest backup in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is a date, such as 22 December 2026. -->
     <string name="shelf_lost_changes_delete">It holds the latest changes to your items until %1$s, and Shelf cannot open it alone. Delete it once you have your items back. You cannot undo this.</string>
     <!-- The same if nothing is left. Nothing goes aside then. -->
     <string name="shelf_lost_nothing_body">Nothing of it is left on this phone. Shelf did not delete it.\n\nUntil you choose, you cannot use Shelf.</string>
-    <string name="shelf_lost_nothing_start_empty">Shelf starts with no items, no places and no photos.</string>
+    <string name="shelf_lost_nothing_start_empty">Shelf starts with no items, no places and no photos. Then restore your latest backup in Settings.</string>
 </resources>

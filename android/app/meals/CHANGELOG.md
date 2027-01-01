@@ -7,6 +7,25 @@ Its specification is
 
 ## Unreleased
 
+## 1.0.2 (2027-01-01)
+
+Released as `meals-v1.0.2`.
+
+Update Meals on all your phones. The order does not matter: phones with
+this version and with older ones go on syncing with each other, and this
+version opens the backups of all older ones. If you use sync, a phone
+that still has version 1.0.0 needs the update soon: version 1.0.1, below,
+says why. Save a meal that you are typing before you update: the update
+stops Meals, and photos that you have not saved yet are lost.
+
+- If the phone's storage gave Meals wrong data for one of its key files
+  just as Meals started, Meals could, very rarely, delete the phone's own
+  key for that file. Without a recovery key, your photos then never
+  opened again. Now Meals deletes no key for such a reason.
+- If the phone cannot read the recovery key that it keeps, Meals now takes
+  your 24 words when they are right, also if another key file of Meals is
+  missing or cannot be read. You can also turn on the app lock then.
+  Before, Meals could refuse both.
 - If you go back while Meals is still adding a photo that you have just
   taken or chosen, it now asks "Discard your changes?" first. Before, a
   form in which you had changed nothing else closed at once, and that
