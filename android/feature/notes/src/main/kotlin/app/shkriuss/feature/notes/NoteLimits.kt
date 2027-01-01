@@ -224,6 +224,20 @@ object NoteRules {
     fun repaired(row: AttachmentEntity): AttachmentEntity =
         if (row.record.deletedAt != null) row else row.copy(name = FileText.name(row.name, RepairedText.FOR_AN_EMPTY_NAME))
 
+    /** The note [row] as a restore takes it from a backup of an older version: its title without the spaces at the ends (ADR 0061). */
+    fun ofBackup(row: NoteEntity): NoteEntity = row.copy(title = row.title.trim())
+
+    /**
+     * The file [row] as a restore takes it from a backup of an older
+     * version: its name without the spaces at the ends, and not empty (ADR
+     * 0061). A deleted one with an empty name stays as it is: it may be in
+     * the wiped form.
+     */
+    fun ofBackup(row: AttachmentEntity): AttachmentEntity {
+        val name = row.name.trim()
+        return row.copy(name = if (name.isEmpty() && row.record.deletedAt == null) RepairedText.FOR_AN_EMPTY_NAME else name)
+    }
+
     /** True if the title [title] is as stored: 0 to 200 code points, one line, no control character, no space at either end. */
     fun isTitle(title: String): Boolean =
         NoteText.length(title) <= NoteLimits.MOST_TITLE && title == NoteText.savedTitle(title)

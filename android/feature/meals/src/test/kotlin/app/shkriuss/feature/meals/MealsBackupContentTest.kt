@@ -378,6 +378,18 @@ class MealsBackupContentTest {
         assertEquals(mealsOf(first), mealsOf(second))
     }
 
+    @Test
+    fun aMealOfABackupThatAnOlderVersionMadeWithSuchTextsIsTakenWithTheTextsCleaned() {
+        val meal = MealEntity(fieldsOf(LUNCH), 0, kind = 1, name = " Soup", day = 20_803, minuteOfDay = 785, note = "\nWith bread\u00A0", photoChanges = 2)
+        val record = MealsBackupCodec.encode(meal)
+
+        assertEquals(meal.copy(name = "Soup", note = "With bread"), MealsBackupChecks(MealsBackupContent.DATA_VERSION).take(record))
+
+        assertThrows("sync refuses it", UnreadableBackupException::class.java) { MealsBackupCodec.decodeMeal(record) }
+        val broken = MealsBackupCodec.encode(meal.copy(name = " So\nup"))
+        assertThrows("nothing else is cleaned", UnreadableBackupException::class.java) { MealsBackupChecks(MealsBackupContent.DATA_VERSION).take(broken) }
+    }
+
     private fun olderTexts(phone: MealsPhone, id: String, name: String, note: String) = runBlocking {
         phone.database.useWriterConnection {
             it.executeSQL("UPDATE meal SET name = ${OlderTexts.sql(name)}, note = ${OlderTexts.sql(note)} WHERE id = '$id'")

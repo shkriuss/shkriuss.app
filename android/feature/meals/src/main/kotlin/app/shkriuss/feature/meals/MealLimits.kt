@@ -234,6 +234,13 @@ object MealRules {
         note = if (isNote(row.note)) row.note else RepairedText.of(row.note, MealLimits.MOST_NOTE, MealText::savedNote),
     )
 
+    /**
+     * The meal [row] as a restore takes it from a backup of an older
+     * version: its name and its note without the spaces and line breaks at
+     * the ends (ADR 0061).
+     */
+    fun ofBackup(row: MealEntity): MealEntity = row.copy(name = row.name.trim(), note = row.note.trim())
+
     /** True if the name [name] is as stored: 0 to 100 code points, one line, no control character, no space at either end. */
     fun isName(name: String): Boolean = MealText.length(name) <= MealLimits.MOST_NAME && name == MealText.savedName(name)
 

@@ -257,7 +257,7 @@ class RemindersBackupContentTest {
 
     @Test
     fun aTitleOutsideItsLimitsStopsTheRestore() {
-        listOf("", " Pills", "Pills ", "Two\nlines", "x".repeat(201))
+        listOf("Two\nlines", " Two\nlines", "x".repeat(201))
             .forEach { assertRefused(listOf(RemindersBackupCodec.encode(row(title = it)))) }
     }
 
@@ -372,6 +372,21 @@ class RemindersBackupContentTest {
 
         assertEquals(titles, database.reminders().all().map { it.title })
         check(content, listed())
+    }
+
+    @Test
+    fun aBackupThatAnOlderVersionMadeWithSuchATitleIsRestoredWithTheTitleCleaned() = runBlocking {
+        val titles = mapOf(1L to " Gym", 2L to "", 3L to "\u3000Bank\u00A0", 4L to "Tea")
+        val records = titles.map { (number, title) -> RemindersBackupCodec.encode(row(title = title, fields = fields(number))) }
+        check(content, records)
+
+        restore(content, records)
+
+        assertEquals(listOf("Gym", "?", "Bank", "Tea"), database.reminders().all().sortedBy { it.record.updatedAt }.map { it.title })
+        assertEquals("the edit times stay", titles.keys.map { fields(it) }, database.reminders().all().map { it.record }.sortedBy { it.updatedAt })
+        records.take(3).forEach { record ->
+            assertThrows("sync takes it as it is, or not at all", UnreadableBackupException::class.java) { RemindersBackupCodec.decode(record) }
+        }
     }
 
     private suspend fun olderTitle(id: String, title: String) =

@@ -73,6 +73,9 @@ object TitleRules {
     fun repaired(stored: String): String =
         if (isStored(stored)) stored else RepairedText.ofName(stored, ReminderLimits.MOST_TITLE_CODE_POINTS) { clean(oneLine(it)) }
 
+    /** [title] as a restore takes it from a backup of an older version: without the spaces at its ends, and not empty (ADR 0061). */
+    fun ofBackup(title: String): String = clean(title).ifEmpty { RepairedText.FOR_AN_EMPTY_NAME }
+
     /** The characters that end a line. */
     private val LINE_BREAKS = setOf('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')
 }

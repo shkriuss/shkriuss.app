@@ -491,6 +491,24 @@ class TasksBackupContentTest {
         check(content, listed())
     }
 
+    @Test
+    fun aBackupThatAnOlderVersionMadeWithSuchTextsIsRestoredWithTheTextsCleaned() = runBlocking {
+        val lists = listOf(" Home", "").mapIndexed { index, name -> TasksBackupCodec.encode(listRow(name = name, fields = fields(50L + index))) }
+        val tasks = listOf(" Milk", "", "\u3000Bread\u00A0").mapIndexed { index, title ->
+            TasksBackupCodec.encode(taskRow(title = title, listId = fields(50).id, fields = fields(1L + index)))
+        }
+        check(content, lists + tasks)
+
+        restore(content, lists + tasks)
+
+        assertEquals(listOf("Home", "?"), database.lists().all().sortedBy { it.record.updatedAt }.map { it.name })
+        val stored = database.tasks().all().sortedBy { it.record.updatedAt }
+        assertEquals(listOf("Milk", "?", "Bread"), stored.map { it.title })
+        assertEquals("nothing else changes", taskRow(title = "Milk", listId = fields(50).id, fields = fields(1)), stored[0].copy(changeNumber = 0))
+        lists.forEach { assertThrows("sync refuses it", UnreadableBackupException::class.java) { TasksBackupCodec.decodeList(it) } }
+        tasks.forEach { assertThrows("sync refuses it", UnreadableBackupException::class.java) { TasksBackupCodec.decodeTask(it) } }
+    }
+
     private suspend fun store(lists: List<TaskListEntity> = emptyList(), tasks: List<TaskEntity> = emptyList()) {
         val listWriter = RecordWriter(database, database.lists(), clock, TestIdSource())
         val taskWriter = RecordWriter(database, database.tasks(), clock, TestIdSource())
@@ -506,9 +524,9 @@ class TasksBackupContentTest {
 
     @Test
     fun aNameOrATitleOutsideItsLimitsStopsTheRestore() {
-        listOf("", " Pills", "Pills ", "Two\nlines", "x".repeat(201))
+        listOf("Two\nlines", " Two\nlines", "x".repeat(201))
             .forEach { assertRefused(listOf(TasksBackupCodec.encode(taskRow(title = it)))) }
-        listOf("", " Home", "Home ", "Two\nlines", "x".repeat(61))
+        listOf("Two\nlines", " Two\nlines", "x".repeat(61))
             .forEach { assertRefused(listOf(TasksBackupCodec.encode(listRow(name = it)))) }
     }
 

@@ -84,6 +84,9 @@ class TextRules(private val mostCodePoints: Int) {
     /** [stored], which an older version may have stored outside the limits, within them (ADR 0061). */
     fun repaired(stored: String): String = if (isStored(stored)) stored else RepairedText.ofName(stored, mostCodePoints, ::clean)
 
+    /** [text] as a restore takes it from a backup of an older version: without the spaces at its ends, and not empty (ADR 0061). */
+    fun ofBackup(text: String): String = text.trim().ifEmpty { RepairedText.FOR_AN_EMPTY_NAME }
+
     /** The rules of a title and of a list name. */
     companion object {
         /** A task's title: 1 to 200 code points. */

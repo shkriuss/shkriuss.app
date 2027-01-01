@@ -382,6 +382,25 @@ class NotesBackupContentTest {
         assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
     }
 
+    @Test
+    fun theRecordsOfABackupThatAnOlderVersionMadeWithSuchTextsAreTakenWithTheTextsCleaned() {
+        val checks = NotesBackupChecks(NotesBackupContent.DATA_VERSION)
+        val note = NoteEntity(fieldsOf(TRIP), 0, title = " Trip", body = " Passport\n", pinned = true, fileChanges = 2)
+        val file = AttachmentEntity(fieldsOf(TICKET), 0, TRIP, "\u3000ticket.jpg", "image/jpeg", 2_400, KEY)
+        val unnamed = AttachmentEntity(fieldsOf(UUID.randomUUID().toString()), 0, TRIP, "", "image/jpeg", 2_400, KEY)
+        val wiped = NoteRules.wiped(AttachmentEntity(fieldsOf(UUID.randomUUID().toString(), deletedAt = THE_TIME), 0, TRIP, "a", "image/jpeg", 2_400, KEY))
+
+        assertEquals("the text of a note may start with a space", note.copy(title = "Trip"), checks.take(NotesBackupCodec.encode(note)))
+        assertEquals(listOf("ticket.jpg", "?", ""), listOf(file, unnamed, wiped).map { (checks.take(NotesBackupCodec.encode(it)) as AttachmentEntity).name })
+
+        assertThrows("sync refuses it", UnreadableBackupException::class.java) { NotesBackupCodec.decodeNote(NotesBackupCodec.encode(note)) }
+        listOf(file, unnamed).forEach {
+            assertThrows("sync refuses it", UnreadableBackupException::class.java) { NotesBackupCodec.decodeFile(NotesBackupCodec.encode(it)) }
+        }
+        val broken = NotesBackupCodec.encode(note.copy(title = " Tr\nip"))
+        assertThrows("nothing else is cleaned", UnreadableBackupException::class.java) { NotesBackupChecks(NotesBackupContent.DATA_VERSION).take(broken) }
+    }
+
     private fun olderText(phone: NotesPhone, table: String, column: String, id: String, text: String) = runBlocking {
         phone.database.useWriterConnection { it.executeSQL("UPDATE $table SET $column = ${OlderTexts.sql(text)} WHERE id = '$id'") }
     }

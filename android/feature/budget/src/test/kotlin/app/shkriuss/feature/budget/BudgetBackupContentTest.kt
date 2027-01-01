@@ -396,6 +396,24 @@ class BudgetBackupContentTest {
         check(content, listed())
     }
 
+    @Test
+    fun aBackupThatAnOlderVersionMadeWithSuchTextsIsRestoredWithTheTextsCleaned() = runBlocking {
+        val categories = listOf(" Food", "").mapIndexed { index, name -> encoded(categoryRow(name = name, fields = fields(50L + index))) }
+        val entries = listOf(" Bread", "", "\u3000Milk\u00A0").mapIndexed { index, note -> encoded(entryRow(note = note, fields = fields(1L + index))) }
+        val wiped = encoded(BudgetRules.wiped(categoryRow(fields = fields(60, deletedAt = 1_060))))
+        check(content, categories + entries + wiped)
+
+        restore(content, categories + entries + wiped)
+
+        assertEquals(listOf("Food", "?", ""), database.categories().every().sortedBy { it.record.updatedAt }.map { it.name })
+        val stillWiped = checkNotNull(database.categories().find(fields(60).id))
+        assertEquals("a wiped one stays wiped", BudgetRules.wiped(stillWiped), stillWiped)
+        assertEquals(listOf("Bread", "", "Milk"), database.entries().every().sortedBy { it.record.updatedAt }.map { it.note })
+        (categories + entries[0] + entries[2]).forEach { record ->
+            assertThrows("sync refuses it", UnreadableBackupException::class.java) { BudgetBackupCodec.decode(record) }
+        }
+    }
+
     private fun entriesOf(vararg fields: RecordFields) = fields.map { entryRow(categoryId = FOOD, fields = it) }
 
     private fun encoded(row: Record<*>): BackupRecord =
@@ -471,8 +489,7 @@ class BudgetBackupContentTest {
         val notV4 = "0f8fad5b-d9cb-169f-a165-70867728950e"
         listOf(
             categoryRow(kind = 2),
-            categoryRow(name = ""),
-            categoryRow(name = " Food"),
+            categoryRow(name = "", fields = RecordFields(FOOD, 1_000, 1_001, 1_001), kind = Kind.INCOME.code),
             categoryRow(name = "x".repeat(41)),
             categoryRow(name = "Two\nlines"),
             entryRow(kind = 2),
@@ -486,7 +503,7 @@ class BudgetBackupContentTest {
             entryRow(day = -1),
             entryRow(day = Days.RANGE.last + 1),
             entryRow(note = "x".repeat(101)),
-            entryRow(note = "Lunch "),
+            entryRow(note = " Two\nlines"),
             entryRow(categoryId = notV4),
             limitRow(fromMonth = -1),
             limitRow(fromMonth = Months.RANGE.last + 1),
@@ -516,8 +533,8 @@ class BudgetBackupContentTest {
 
     @Test
     fun aRecordThatIsNotDeletedInTheWipedFormStopsTheRestore() {
-        listOf(BudgetRules.wiped(categoryRow()), BudgetRules.wiped(entryRow()), BudgetRules.wiped(limitRow()))
-            .forEach { assertRefused(listOf(BudgetBackupCodec.encode(it))) }
+        // A category in that form may be one of spending that an older version stored with an empty name: it gets one.
+        listOf(BudgetRules.wiped(entryRow()), BudgetRules.wiped(limitRow())).forEach { assertRefused(listOf(BudgetBackupCodec.encode(it))) }
     }
 
     @Test

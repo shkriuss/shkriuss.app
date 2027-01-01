@@ -125,6 +125,20 @@ object BudgetRules {
     fun repaired(row: EntryEntity): EntryEntity = row.copy(note = TextRules.NOTE.repaired(row.note))
 
     /**
+     * The category [row] as a restore takes it from a backup of an older
+     * version: its name without the spaces at the ends, and not empty (ADR
+     * 0061). A deleted one with an empty name stays as it is: it may be in
+     * the wiped form.
+     */
+    fun ofBackup(row: CategoryEntity): CategoryEntity {
+        val name = row.name.trim()
+        return row.copy(name = if (name.isEmpty() && !row.record.isDeleted) RepairedText.FOR_AN_EMPTY_NAME else name)
+    }
+
+    /** The entry [row] as a restore takes it from a backup of an older version: its note without the spaces at the ends (ADR 0061). */
+    fun ofBackup(row: EntryEntity): EntryEntity = row.copy(note = row.note.trim())
+
+    /**
      * True if a restore may take the category [row]: its content is within
      * the limits, deleted or not, or it is deleted and exactly in its wiped
      * form. A deleted category that is partly wiped is refused (spec, "The
