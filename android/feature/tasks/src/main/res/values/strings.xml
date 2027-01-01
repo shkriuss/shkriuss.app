@@ -109,6 +109,10 @@
     <!-- The task form, a bottom sheet. -->
     <string name="tasks_new_task">New task</string>
     <string name="tasks_edit_task">Edit task</string>
+    <!-- Back, a swipe down or a tap outside a form with a change. -->
+    <string name="tasks_discard_question">Discard your changes?</string>
+    <string name="tasks_discard">Discard</string>
+    <string name="tasks_keep_editing">Keep editing</string>
     <string name="tasks_title">Title</string>
     <!-- The list of the task, and the dialog that chooses it. -->
     <string name="tasks_list">List</string>

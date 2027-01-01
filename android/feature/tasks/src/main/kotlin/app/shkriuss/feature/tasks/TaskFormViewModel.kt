@@ -70,12 +70,24 @@ data class TaskForm(
     val titleRefusals: Int = 0,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
+    /** True while the question "Discard your changes?" shows. */
+    val asksDiscard: Boolean = false,
     /** The task as stored when the form opened, for Edit. A Save with no change writes nothing. */
     val stored: Task? = null,
+    /** What the form opened with. */
+    val first: FirstFields,
 ) {
     /** True for "Edit task", which also offers Delete. */
     val isEdit: Boolean
         get() = taskId != null
+
+    /** True if Back, a swipe down or a tap outside asks before it closes the form: it has a change, or its last Save was refused. */
+    val asksBeforeClosing: Boolean
+        get() = saveFailed || limitError || FormRules.isChanged(this)
+
+    /** True while the buttons and the fields of the form count. */
+    internal val takesPresses: Boolean
+        get() = !saving && !asksDiscard
 
     /** True while **Remind me** is on. */
     val remind: Boolean
@@ -89,6 +101,20 @@ data class TaskForm(
         const val MINUTES_PER_HOUR = 60
     }
 }
+
+/**
+ * What a task form opened with. A Save that was refused because sync
+ * changed the due date changes [TaskForm.stored], but never this: what the
+ * user chose still counts as a change.
+ */
+data class FirstFields(
+    /** The title, empty for a new task. */
+    val title: String,
+    /** The list, or [INBOX]. */
+    val listId: String,
+    /** The due date with its repeat and its reminder, or null for none. */
+    val due: Due?,
+)
 
 /** What a due date was asked for, after a Save found that the task has no due date now ([TaskForm.dueDateGone]). */
 enum class DueDateNeededFor {
@@ -201,6 +227,17 @@ object FormRules {
         return stored.due?.remindMinute != form.remindMinute
     }
 
+    /** True if the form holds something else than it opened with, as the user sees it and Save would write it. */
+    fun isChanged(form: TaskForm): Boolean {
+        val first = form.first
+        return TextRules.TITLE.clean(form.title) != first.title ||
+            form.listId != first.listId ||
+            form.date != first.due?.day ||
+            form.repeat != (first.due?.repeatKind ?: Repeat.ONCE) ||
+            (form.repeat == Repeat.WEEKLY && form.weekdays != first.due?.repeat?.weekdays) ||
+            form.remindMinute != first.due?.remindMinute
+    }
+
     /** The first three dates of a repeat the form gives, for the line "Dates: ...". None without a repeat. */
     fun datesOf(form: TaskForm): List<LocalDate> {
         val due = dueOf(form) ?: return emptyList()
@@ -288,7 +325,8 @@ class TaskFormViewModel(
     fun openNewIn(listId: String) = openNew(listId, null)
 
     private fun openNew(listId: String, date: LocalDate?) {
-        form.value = TaskForm(taskId = null, title = "", listId = listId, date = date)
+        val first = FirstFields(title = "", listId = listId, due = date?.let { Due(it, null, null) })
+        form.value = TaskForm(taskId = null, title = first.title, listId = listId, date = date, first = first)
         opened.update { it + 1 }
     }
 
@@ -304,6 +342,7 @@ class TaskFormViewModel(
             weekdays = due?.repeat?.weekdays ?: Weekdays.NONE,
             remindMinute = due?.remindMinute,
             stored = task,
+            first = FirstFields(task.title, task.listId, due),
         )
         opened.update { it + 1 }
     }
@@ -382,8 +421,7 @@ class TaskFormViewModel(
      * ([dismissSheet]).
      */
     fun save() {
-        val open = form.value ?: return
-        if (open.saving) return
+        val open = form.value?.takeIf { it.takesPresses } ?: return
         val now = time.reading()
         val title = TextRules.TITLE.clean(open.title)
         val stored = open.stored
@@ -507,22 +545,26 @@ class TaskFormViewModel(
     }
 
     /** Cancel: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */
-    fun cancel() {
-        if (form.value?.saving == true) return
-        form.value = null
-    }
+    fun cancel() = form.update { open -> open?.takeUnless { it.takesPresses } }
 
     /**
      * The sheet of the form was swiped away, or closed with Back or by a
-     * tap above it. The sheet is gone from the screen, so the form closes
-     * at once, also while Save writes: that save goes on, and a new task
-     * it adds still shows "Task added". If the save is refused, the form
-     * opens again with what was typed and its words, unless another form
-     * opened meanwhile.
+     * tap above it. A form that [TaskForm.asksBeforeClosing] stays, without
+     * its sheet, and "Discard your changes?" asks. Any other form closes.
+     *
+     * While Save writes, the form closes at once: that save goes on, and a
+     * new task it adds still shows "Task added". If the save is refused,
+     * the form opens again with what was typed and its words, unless
+     * another form opened meanwhile. A save that is refused while the sheet
+     * still slides down finds the form here with its words, so it asks.
      */
-    fun dismissSheet() {
-        form.value = null
-    }
+    fun dismissSheet() = form.update { open -> open?.takeIf { !it.saving && it.asksBeforeClosing }?.copy(asksDiscard = true) }
+
+    /** **Discard** in "Discard your changes?": the form closes and nothing is written. */
+    fun discard() = form.update { open -> open?.takeUnless { it.asksDiscard } }
+
+    /** **Keep editing** in "Discard your changes?", or Back from it: the sheet comes back with all that was typed. */
+    fun keepEditing() = form.update { it?.copy(asksDiscard = false) }
 
     /**
      * Delete in "Edit task": the form closes at once, so a second press
@@ -530,8 +572,7 @@ class TaskFormViewModel(
      * deleted" offers Undo. While Save writes it does nothing.
      */
     fun delete() {
-        val open = form.value ?: return
-        if (open.saving) return
+        val open = form.value?.takeIf { it.takesPresses } ?: return
         val id = open.taskId ?: return
         form.value = null
         viewModelScope.launch(work) {
@@ -553,7 +594,7 @@ class TaskFormViewModel(
 
     /** Changes the open form by [edit]. While Save writes, the form takes no change. */
     private fun change(edit: (TaskForm) -> TaskForm) {
-        form.value = form.value?.let { open -> if (open.saving) open else edit(open) }
+        form.value = form.value?.let { open -> if (open.takesPresses) edit(open) else open }
     }
 
     private fun minuteOf(time: LocalTime): Int = time.hour * MINUTES_PER_HOUR + time.minute

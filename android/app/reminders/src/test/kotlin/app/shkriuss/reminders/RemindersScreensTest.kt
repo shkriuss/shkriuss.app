@@ -294,11 +294,7 @@ class RemindersScreensTest {
         start()
         compose.tap(R.string.reminders_add)
         compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
-        runBlocking {
-            testApp.test.database.useWriterConnection {
-                it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
-            }
-        }
+        refuseNewReminders()
         compose.tap(R.string.reminders_save)
 
         errorLine(words(R.string.reminders_reminder_not_saved)).assertIsDisplayed()
@@ -411,6 +407,123 @@ class RemindersScreensTest {
         compose.onNode(hasText(words(DesignR.string.shk_ok)) and hasClickAction()).assertIsNotEnabled()
         compose.tap(hasText(words(DesignR.string.shk_cancel)) and hasAnyAncestor(isDialog()))
         compose.onNode(hasText(words(R.string.reminders_date)) and hasText(stored)).assertExists()
+    }
+
+    // Closing a form.
+
+    @Test
+    fun closingAFormWithAChangeAsksFirstAndKeepEditingBringsItBack() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.reminders_discard_question))
+        // The question stands alone: the sheet under it has gone.
+        compose.waitForGone(hasText(words(R.string.reminders_new_reminder)))
+
+        compose.tap(R.string.reminders_keep_editing)
+        compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
+        compose.onNode(hasText(words(R.string.reminders_discard_question))).assertDoesNotExist()
+        compose.swipeTheSheetDown()
+        compose.tap(R.string.reminders_discard)
+
+        compose.waitForGone(hasText(words(R.string.reminders_discard_question)))
+        compose.onNode(hasText(words(R.string.reminders_new_reminder))).assertDoesNotExist()
+        assertTrue(storedReminders().isEmpty())
+        // What was under the sheet can be used, and the next form starts empty.
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).assert(!hasText("Call the bank"))
+    }
+
+    @Test
+    fun closingAFormWithNoChangeClosesItAtOnceAndItOpensAgain() {
+        start()
+        repeat(2) {
+            compose.tap(R.string.reminders_add)
+            compose.field(words(R.string.reminders_title))
+            compose.swipeTheSheetDown()
+            compose.waitForGone(hasText(words(R.string.reminders_new_reminder)))
+            compose.onNode(hasText(words(R.string.reminders_discard_question))).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aFormWhoseSaveWasRefusedAsksBeforeItClosesAndStillSaysSo() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        refuseNewReminders()
+        compose.tap(R.string.reminders_save)
+        errorLine(words(R.string.reminders_reminder_not_saved))
+        compose.swipeTheSheetDown()
+
+        compose.tap(R.string.reminders_keep_editing)
+        errorLine(words(R.string.reminders_reminder_not_saved)).assertIsDisplayed()
+        compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
+    }
+
+    /** The sheet has gone while the question shows, so an Undo that showed on it goes back to the list. */
+    @Test
+    fun theUndoOnAFormThatAsksMovesBackToTheList() {
+        seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Vitamins")
+        compose.waitFor(hasText(words(R.string.reminders_deleted)) and ON_THE_SHEET)
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.reminders_discard_question))
+
+        compose.waitFor(hasText(words(R.string.reminders_deleted)) and !ON_THE_SHEET)
+        compose.tap(R.string.reminders_discard)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitForText("Pills")
+    }
+
+    /** A phone that unfolds, or a window that grows, while the question shows: it stays, and the form then stands beside the list. */
+    @Test
+    fun theQuestionStaysWhenTheWindowGrows() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.reminders_discard_question))
+        RuntimeEnvironment.setQualifiers(TABLET)
+        scenario.recreate()
+
+        compose.tap(R.string.reminders_keep_editing)
+        compose.onNode(hasText(words(R.string.reminders_discard_question))).assertDoesNotExist()
+        compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
+        compose.onNode(hasContentDescription(words(DesignR.string.shk_drag_handle))).assertDoesNotExist()
+    }
+
+    /** Nothing covers the list there. Back would leave the screen, and a row open its own form, and take what was typed with them. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun besideTheListBackAndARowAskBeforeAFormWithAChangeCloses() {
+        seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
+        start(ready = "Pills")
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title))
+        scenario.onActivity { assertFalse("With no change Back leaves", it.onBackPressedDispatcher.hasEnabledCallbacks()) }
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.waitForIdle()
+
+        pressBack()
+        compose.waitForText(words(R.string.reminders_discard_question))
+        compose.tap(R.string.reminders_keep_editing)
+        compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
+        row("Pills").performClick()
+        compose.tap(R.string.reminders_discard)
+        compose.waitForText(words(R.string.reminders_edit_reminder))
+        compose.field(words(R.string.reminders_title)).assert(hasText("Pills")).performTextReplacement("Vitamins")
+        compose.waitForIdle()
+        pressBack()
+        compose.tap(R.string.reminders_discard)
+        compose.waitForText(words(R.string.reminders_choose_a_reminder))
+        assertEquals(listOf("Pills"), storedReminders().map { it.title })
     }
 
     @Test
@@ -643,9 +756,10 @@ class RemindersScreensTest {
     }
 
     /**
-     * **Add a reminder** stays beside a new form. Tapped again, it starts
-     * a new form: empty, at its top, with the keyboard on the title, though
-     * the form before was scrolled down. At font scale 2.0 the form scrolls.
+     * **Add a reminder** stays beside a new form. Tapped again, it asks
+     * about what was typed, then starts a new form: empty, at its top, with
+     * the keyboard on the title, though the form before was scrolled down.
+     * At font scale 2.0 the form scrolls.
      */
     @Test
     @Config(qualifiers = TABLET)
@@ -659,6 +773,7 @@ class RemindersScreensTest {
         assertTrue("the form is scrolled down", scrolled(form) > 0f)
 
         compose.tap(R.string.reminders_add)
+        compose.tap(R.string.reminders_discard)
         compose.waitForGone(hasText("Call the bank"))
         assertEquals(0f, scrolled(form))
         compose.field(words(R.string.reminders_title)).assertIsFocused()
@@ -759,6 +874,13 @@ class RemindersScreensTest {
     )
 
     /** The line [text] that refuses a field or the Save. It waits for it, and checks that TalkBack announces it by itself. */
+    /** The database takes no new reminder from now on, as on a full disk. */
+    private fun refuseNewReminders() = runBlocking {
+        testApp.test.database.useWriterConnection {
+            it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        }
+    }
+
     private fun errorLine(text: String): SemanticsNodeInteraction {
         compose.waitForText(text)
         return compose.onNode(hasText(text)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))

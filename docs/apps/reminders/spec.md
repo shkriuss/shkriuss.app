@@ -164,7 +164,21 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
    nothing. The form stays open with what was typed, and says above its
    buttons: "Could not save the reminder. Try again." A snackbar would
    go away by itself. The words stay until the next Save.
-7. Delete closes the form, with the snackbar "Reminder deleted" and
+7. **Cancel** writes nothing. Back, a swipe down or a tap outside does
+   the same when nothing changed. With a change, or while the form says
+   that its save was refused (points 4 and 6), they ask "Discard your
+   changes?", with **Discard** and **Keep editing**, as in
+   [Meals](../meals/spec.md#the-meal-form). While Save writes, they close
+   the form at once, and the save goes on. If it is refused, the form
+   opens again with what was typed and says why, unless another form
+   opened meanwhile. From 840dp, where the form stands beside the list,
+   Back asks in the same way, and so does a tap on another reminder or
+   on **Add a reminder**: after **Discard** its form opens. A form with
+   no change makes way at once, and Back then leaves the screen. Only a
+   tap on a notification closes an open form with no question, and what
+   was typed is gone: it starts the screens anew, as in every app
+   ([notifications.md](../../architecture/notifications.md#how-alarms-are-kept-right)).
+8. Delete closes the form, with the snackbar "Reminder deleted" and
    **Undo**. A delete or an **Undo** that the database refuses changes
    nothing: the snackbar says "Could not change your reminders. Try
    again.", with no **Undo**. If another form opens as a sheet while a
@@ -745,6 +759,13 @@ For the app lock, one more:
     Reminders cannot read whether the app lock is on and the phone has a
     screen lock, as the app lock screen of `core/security` does
     ([Settings screen](../water/spec.md#settings-screen) of Water).
+
+For closing the form, one more:
+
+17. Back, a swipe down or a tap outside a form with a change, or one
+    whose save was refused, asks "Discard your changes?" first, as in
+    Meals. **Cancel** never asks
+    ([The reminder form](#the-reminder-form), point 7).
 
 ## Assumptions
 

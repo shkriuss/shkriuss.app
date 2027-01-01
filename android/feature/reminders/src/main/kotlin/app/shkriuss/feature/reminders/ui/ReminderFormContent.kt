@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.shkriuss.core.design.ShkBottomSheet
 import app.shkriuss.core.design.ShkDatePicker
+import app.shkriuss.core.design.ShkDialog
+import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkEmptyState
 import app.shkriuss.core.design.ShkErrorLine
 import app.shkriuss.core.design.ShkFilledButton
@@ -96,7 +99,9 @@ internal fun ListAndForm(
     FormSnackbars(screen, form, snackbars, format, today)
     val twoPanes = windowWidth == ShkWindowWidth.Expanded
     // One place at a time, so TalkBack announces each snackbar once.
-    val onSheet = !twoPanes && screen.form != null
+    val onSheet = !twoPanes && screen.showsSheet
+    // From 840dp nothing covers the list, and Back leaves the screen. A change in the form would go with it.
+    BackHandler(enabled = twoPanes && screen.form?.run { takesPresses && asksBeforeClosing } == true, onBack = form::dismissSheet)
     ShkListDetailScaffold(
         // In one pane the list always shows: the form is a sheet over it.
         detailOpen = twoPanes && screen.form != null,
@@ -106,6 +111,28 @@ internal fun ListAndForm(
         windowWidth = windowWidth,
     )
     if (!twoPanes) key(form.id) { FormSheet(screen, form, format, today, snackbars.takeIf { onSheet }) }
+    // At every width: the window can grow while the sheet of the form asks.
+    if (screen.form?.asksDiscard == true) DiscardDialog(form)
+}
+
+/** True while the form has its sheet, under 840dp. While "Discard your changes?" shows, the sheet has gone. */
+private val FormScreen.showsSheet: Boolean
+    get() = form?.asksDiscard == false
+
+/**
+ * "Discard your changes?", with **Discard** and **Keep editing**, when a
+ * form with a change is closed by Back, a swipe down or a tap outside, or
+ * by a tap on the list beside it. Back and a tap outside the dialog keep
+ * editing.
+ */
+@Composable
+private fun DiscardDialog(model: ReminderFormViewModel) {
+    ShkDialog(
+        title = stringResource(R.string.reminders_discard_question),
+        confirmAction = ShkDialogAction(text = stringResource(R.string.reminders_discard), onClick = model::discard, destructive = true),
+        dismissAction = ShkDialogAction(text = stringResource(R.string.reminders_keep_editing), onClick = model::keepEditing),
+        onDismissRequest = model::keepEditing,
+    )
 }
 
 /** The form beside the list, from 840dp, or "Choose a reminder." Each form opens at its top, also a new one opened beside a new one. */
@@ -142,7 +169,7 @@ private fun FormSheet(
     if (open != null) shown = screen
     val form = shown.form
     ShkBottomSheet(
-        visible = open != null,
+        visible = screen.showsSheet,
         onDismissRequest = model::dismissSheet,
         title = form?.let { formTitle(it) },
         snackbarHostState = snackbars,

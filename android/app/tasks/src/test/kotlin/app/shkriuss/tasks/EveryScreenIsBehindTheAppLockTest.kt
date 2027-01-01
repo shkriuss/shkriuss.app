@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
@@ -112,6 +113,15 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theListDialogOfTheFormGoesWhenTheAppLocks() = openThenLock {
         tap(R.string.tasks_add)
         compose.tap(hasContentDescription("${words(R.string.tasks_list)}, ${words(R.string.tasks_inbox)}"))
+    }
+
+    @Test
+    @Config(application = AppLockOnTasksApp::class)
+    fun theQuestionToDiscardChangesGoesWhenTheAppLocks() = openThenLock {
+        tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.tasks_discard_question))
     }
 
     @Test

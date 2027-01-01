@@ -300,6 +300,30 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FormSnackbar")
     }
 
+    /**
+     * Back, a swipe down or a tap outside a form with a change: the
+     * question, with the sheet gone. On a tablet the form stands beside the
+     * list and nothing there asks. The question can show there only after
+     * the window grew, as when a phone unfolds.
+     */
+    @Test
+    fun theQuestionToDiscardChanges() {
+        seedUpcoming()
+        RuntimeEnvironment.setQualifiers(config.copy(device = ScreenshotConfig.Device.Phone).qualifiers)
+        start(ready = "Pills")
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.reminders_discard_question))
+        compose.waitForGone(hasText(words(R.string.reminders_new_reminder)))
+        if (config.device == ScreenshotConfig.Device.Tablet) {
+            RuntimeEnvironment.setQualifiers(config.qualifiers)
+            checkNotNull(scenario).recreate()
+            compose.waitForText(words(R.string.reminders_new_reminder))
+        }
+        captureWindows("DiscardChanges")
+    }
+
     /** A save that the database refused: the words above the buttons, and what was typed. */
     @Test
     fun theFormAfterASaveThatFailed() {

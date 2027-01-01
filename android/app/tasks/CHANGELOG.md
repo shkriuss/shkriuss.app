@@ -30,6 +30,12 @@ specification is
   the next task you added or opened. The time picker still showed the
   time you had typed before. Now it goes with its form. Nothing was
   saved without your **Save**.
+- If you changed something in the form of a task and then closed it
+  with **Back**, a swipe down or a tap outside it, the change was gone
+  without a question. That also happened, rarely, if the phone could not
+  save it in that moment. Now Tasks asks "Discard your changes?", with
+  **Discard** and **Keep editing**. **Cancel** still closes the form at
+  once.
 - If you tapped a reminder while Tasks wrote a backup, the backup could
   stop half way, and nothing said so. An older backup that you saved
   over was then lost. Now Tasks finishes the backup, shows how it ended,

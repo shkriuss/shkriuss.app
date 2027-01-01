@@ -51,21 +51,35 @@ data class ReminderForm(
     val limitError: Boolean = false,
     /**
      * After a Save that the database refused, as on a full disk: "Could not
-     * save the reminder. Try again.", in the form, above its buttons. The
-     * form is a sheet over the bottom of the screen, where a snackbar would
-     * be hidden. Nothing was written. It stays until the next Save.
+     * save the reminder. Try again.", in the form, above its buttons. A
+     * snackbar would go away by itself. Nothing was written. It stays until
+     * the next Save.
      */
     val saveFailed: Boolean = false,
     /** Counts the Saves refused for a wrong title. At each one the screen scrolls to the title, which may be out of sight. */
     val titleRefusals: Int = 0,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
+    /** True while the question "Discard your changes?" shows. */
+    val asksDiscard: Boolean = false,
+    /** While [asksDiscard]: the form that was asked for beside this one, which **Discard** opens in its place. Null to close alone. */
+    internal val opensInstead: ReminderForm? = null,
     /** The reminder as stored when the form opened, for Edit. A Save with no change writes nothing. */
     val stored: Reminder? = null,
+    /** The date, the time and the repeat that the form opened with. */
+    val first: Schedule,
 ) {
     /** True for "Edit reminder", which also offers Delete. */
     val isEdit: Boolean
         get() = reminderId != null
+
+    /** True if Back, a swipe down or a tap outside asks before it closes the form: it has a change, or its last Save was refused. */
+    val asksBeforeClosing: Boolean
+        get() = saveFailed || limitError || FormRules.isChanged(this)
+
+    /** True while the buttons and the fields of the form count. */
+    internal val takesPresses: Boolean
+        get() = !saving && !asksDiscard
 
     /** The time row as a [LocalTime]. */
     val time: LocalTime
@@ -120,13 +134,15 @@ object FormRules {
      */
     fun newForm(now: ClockReading): ReminderForm {
         val start = now.local.truncatedTo(ChronoUnit.HOURS).plusHours(1)
+        val first = Schedule(Repeat.ONCE, start.toLocalDate().heldToReminderDays(), start.hour * MINUTES_PER_HOUR)
         return ReminderForm(
             reminderId = null,
             title = "",
-            repeat = Repeat.ONCE,
-            date = start.toLocalDate().heldToReminderDays(),
-            weekdays = Weekdays.NONE,
-            minuteOfDay = start.hour * MINUTES_PER_HOUR,
+            repeat = first.repeat,
+            date = first.date,
+            weekdays = first.weekdays,
+            minuteOfDay = first.minuteOfDay,
+            first = first,
         )
     }
 
@@ -146,6 +162,7 @@ object FormRules {
             weekdays = schedule.weekdays,
             minuteOfDay = schedule.minuteOfDay,
             stored = reminder,
+            first = schedule,
         )
     }
 
@@ -170,6 +187,9 @@ object FormRules {
             stored.minuteOfDay != form.minuteOfDay ||
             (form.repeat in DATED && stored.date != form.date) ||
             (form.repeat == Repeat.WEEKLY && stored.weekdays != form.weekdays)
+
+    /** True if the form holds another title, date, time or repeat than it opened with, as the user sees them and Save would write them. */
+    fun isChanged(form: ReminderForm): Boolean = TitleRules.clean(form.title) != form.stored?.title.orEmpty() || newTime(form.first, form)
 
     /**
      * True if a one-time reminder at [date] and [minuteOfDay] is not later
@@ -269,15 +289,20 @@ class ReminderFormViewModel(
         false
     }
 
-    /** **Add a reminder**: an empty form, Once, today, at the next full hour. */
-    fun openNew() {
-        form.value = FormRules.newForm(time.reading())
-        opened.update { it + 1 }
+    /** **Add a reminder**: an empty form, Once, today, at the next full hour. An open form beside the list that would lose a change asks first. */
+    fun openNew() = askThenOpen(FormRules.newForm(time.reading()))
+
+    /** A tap on a row: the form of [reminder]. An open form beside the list that would lose a change asks first. */
+    fun openEdit(reminder: Reminder) = askThenOpen(FormRules.editForm(reminder, time.reading().today))
+
+    /** Also while the question is set but not on the screen yet, as with two rows tapped at once: the later tap takes the place of the first. */
+    private fun askThenOpen(next: ReminderForm) {
+        val open = form.value
+        if (open != null && !open.saving && open.asksBeforeClosing) form.value = open.copy(asksDiscard = true, opensInstead = next) else open(next)
     }
 
-    /** A tap on a row: the form of [reminder]. */
-    fun openEdit(reminder: Reminder) {
-        form.value = FormRules.editForm(reminder, time.reading().today)
+    private fun open(next: ReminderForm) {
+        form.value = next
         opened.update { it + 1 }
     }
 
@@ -331,8 +356,7 @@ class ReminderFormViewModel(
      * ([dismissSheet]).
      */
     fun save() {
-        val open = form.value ?: return
-        if (open.saving) return
+        val open = form.value?.takeIf { it.takesPresses } ?: return
         val now = time.reading()
         val title = TitleRules.clean(open.title)
         val stored = open.stored
@@ -404,10 +428,7 @@ class ReminderFormViewModel(
      * Cancel: the form closes and nothing is written. While Save writes it
      * does nothing: the write has begun, and the form closes when it ends.
      */
-    fun cancel() {
-        if (form.value?.saving == true) return
-        form.value = null
-    }
+    fun cancel() = form.update { open -> open?.takeUnless { it.takesPresses } }
 
     /**
      * The reminder [id] is deleted. A form open on it closes and writes
@@ -421,16 +442,28 @@ class ReminderFormViewModel(
 
     /**
      * The sheet of the form was swiped away, or closed with Back or by a
-     * tap above it. The sheet is gone from the screen, so the form closes
-     * at once, also while Save writes: that save goes on, and its snackbar
-     * says when the reminder shows. So a form opened next opens a sheet
-     * of its own. If the save is refused, by the database or because 500
-     * reminders are kept, the form opens again with what was typed and
-     * says so, unless another form opened meanwhile.
+     * tap above it. A form that [ReminderForm.asksBeforeClosing] stays,
+     * without its sheet, and "Discard your changes?" asks. Any other form
+     * closes. Back from such a form beside the list asks the same way.
+     *
+     * While Save writes, the form closes at once: that save goes on, and
+     * its snackbar says when the reminder shows. So a form opened next
+     * opens a sheet of its own. If the save is refused, by the database or
+     * because 500 reminders are kept, the form opens again with what was
+     * typed and says so, unless another form opened meanwhile. A save that
+     * is refused while the sheet still slides down finds the form here
+     * with its words, so it asks.
      */
-    fun dismissSheet() {
-        form.value = null
+    fun dismissSheet() = form.update { open -> open?.takeIf { !it.saving && it.asksBeforeClosing }?.copy(asksDiscard = true) }
+
+    /** **Discard** in "Discard your changes?": the form closes and nothing is written. The one tapped in the list opens. */
+    fun discard() {
+        val asked = form.value?.takeIf { it.asksDiscard } ?: return
+        if (asked.opensInstead != null) open(asked.opensInstead) else form.value = null
     }
+
+    /** **Keep editing** in "Discard your changes?", or Back from it: the form stays with all that was typed. */
+    fun keepEditing() = form.update { it?.copy(asksDiscard = false, opensInstead = null) }
 
     /**
      * Delete in "Edit reminder": the form closes, the reminder is marked as
@@ -440,8 +473,7 @@ class ReminderFormViewModel(
      * nothing, and the snackbar says so ([FormSnackbar.CouldNotChange]).
      */
     fun delete() {
-        val open = form.value ?: return
-        if (open.saving) return
+        val open = form.value?.takeIf { it.takesPresses } ?: return
         val id = open.reminderId ?: return
         form.value = null
         viewModelScope.launch(work) {
@@ -489,7 +521,7 @@ class ReminderFormViewModel(
      * lost.
      */
     private fun change(edit: (ReminderForm) -> ReminderForm) {
-        form.value = form.value?.let { open -> if (open.saving) open else edit(open) }
+        form.value = form.value?.let { open -> if (open.takesPresses) edit(open) else open }
     }
 
     private companion object {

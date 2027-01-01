@@ -9,14 +9,17 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.waitFor
@@ -105,6 +108,14 @@ fun ComposeTestRule.tick(title: String, @StringRes action: Int) {
     val actions = node.config[SemanticsActions.CustomActions]
     check(actions.any { it.label == label }) { "$title offers ${actions.map { it.label }}, not $label" }
     runOnUiThread { actions.single { it.label == label }.action() }
+    waitForIdle()
+}
+
+/** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
+fun ComposeTestRule.swipeTheSheetDown() {
+    val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
+    waitFor(handle)
+    onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
     waitForIdle()
 }
 
