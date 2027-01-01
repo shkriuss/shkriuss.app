@@ -20,8 +20,9 @@ is a change to this page first, agreed with the owner.
 
 - Package `app.shkriuss.photos`. App name in keys and backups: `photos`.
   Modules `android/feature/photos` and `android/app/photos`.
-- One decision record comes from this page:
-  [0057](../../adr/0057-what-photos-keeps-of-a-photo.md).
+- Two decision records come from this page:
+  [0057](../../adr/0057-what-photos-keeps-of-a-photo.md) and
+  [0062](../../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md).
 - The page ends with what the owner [decided](#decided-by-the-owner),
   every [assumption](#assumptions) and what is still [open](#open).
 
@@ -500,7 +501,7 @@ As [Drive's Save a copy](../drive/spec.md#saving-a-copy).
    copies. Some may be missing, and one may be cut short. Save them again
    before you erase anything here.", with **Close**.
 10. A time that you set, or that came from the file, is not in the copy
-   ([Open](#open), point 3).
+   ([Open](#open), point 2).
 
 ## Photos that cannot be opened
 
@@ -594,7 +595,7 @@ in it, and a deleted one always is.
 |---|---|
 | The streams, named by the photo's `id`, and `<id>.part` while one is written | The folder `files/` in Photos' no-backup files folder |
 | The thumbnails, named the same way | The folder `thumbnails/` beside it |
-| The capture file. **Not encrypted by Photos.** | `camera/capture.jpg` in the same no-backup files folder |
+| The capture file. **Not encrypted by Photos.** | One at a time, in the folder `camera/` of the same no-backup files folder, with a new random name for each start of the camera. So a camera that was started before cannot write into the file of a later one. |
 | When Photos last looked at the trash (`trashSeen`), from when it may erase by age (`trashFrom`), whether the dialog about originals was shown (`originals`), and how many photos it was asked to add (`adding`), all as in [Drive](../drive/spec.md#on-this-phone-only); how many copies it was asked to save (`saving`, 0 to 1,000,000); and where a photo from the camera stands (`camera`: 0 none, 1 it waits for the camera, 2 the photo is added or discarded, and the capture file can go) | One preferences file, `app.shkriuss.photos`, in Photos' private storage. No name of a file or an album. A value that cannot be read or is outside its limits counts as missing: as in Drive, and no line speaks of copies. A missing `camera` counts as 0, but a capture file that holds something is still added. |
 
 The files of `core/security`, `core/crypto` and `core/backup` are as in
@@ -945,24 +946,21 @@ Choices this page made without a decision by the owner on that point.
 
 ## Open
 
-1. **Reading Exif.** Android's own `ExifInterface` reads the time and the
-   place. Android Lint may ask for the AndroidX one instead, which would be
-   a new dependency with its own decision record. The build finds out.
-2. **Read in Android's source, and to be shown on the emulator:** that the
+1. **Read in Android's source, and to be shown on the emulator:** that the
    access to a folder ends with `SaveCopiesActivity`, and that the file
    picker leaves the place in a photo. If the access does not end, the
    question goes back to the owner. A storage app that takes the place out
    by itself cannot be noticed.
-3. **A time that only Photos knows**, set by hand or taken from the file,
+2. **A time that only Photos knows**, set by hand or taken from the file,
    is lost in a saved copy. It is in every backup. To put it into the copy,
    Photos would have to change the file.
-4. **Large RAW photos** past 100 MB show only their thumbnail's sign, and
+3. **Large RAW photos** past 100 MB show only their thumbnail's sign, and
    are saved as they are.
-5. **Speed at the limits.** A timeline of 100,000 photos, and their
+4. **Speed at the limits.** A timeline of 100,000 photos, and their
    thumbnails after a restore, are not measured.
-6. **Memory.** A picture of 100 MB is read whole to show it. On a phone
+5. **Memory.** A picture of 100 MB is read whole to show it. On a phone
    with little memory it may not show. Not measured.
-7. **Drive's open points** 4 to 8
+6. **Drive's open points** 4 to 8
    ([Open](../drive/spec.md#open)): the room a damaged database takes,
    damage that nobody has seen, backups made before an erase, one ID in two
    record types, and a new recovery key.

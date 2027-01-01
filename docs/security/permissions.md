@@ -20,9 +20,9 @@ permission updates this page and has its own decision record
   [PROMPTS.md](../development/PROMPTS.md#2-build). Today Water,
   Reminders, Tasks, Calendar and Repairs are allowed the same five: the
   three of `core/notify` and the two of `core/security`. Notes, Budget, Meals,
-  Trades, Shelf and Drive are allowed the two of `core/security` only. Sync
-  is allowed the network and the two that JobScheduler needs. An app that is not on the list may request
-  none, and no app may
+  Trades, Shelf, Drive and Photos are allowed the two of `core/security`
+  only. Sync is allowed the network and the two that JobScheduler needs.
+  An app that is not on the list may request none, and no app may
   declare a permission of its own. The check is described in
   [build.md](../development/build.md#apk-rules-check).
 - No app has a shared user ID (`android:sharedUserId`). Apps of the suite
@@ -947,6 +947,70 @@ files folder. Its backup is to be the backup file of the suite only
 ([spec.md](../apps/drive/spec.md#backup-contents)), so Android backup and
 device-to-device transfer are turned off.
 
+### Photos (`app.shkriuss.photos`)
+
+Two permissions, from `core/security`, for the recovery key screens and
+the app lock. No network, no storage, no photos and videos, no location,
+no camera and no notifications: photos are to come in through Android's
+file picker or from the phone's camera app, and to go out only through
+Android's file picker ([spec.md](../apps/photos/spec.md#permissions)).
+
+| Permission | From | Why |
+|---|---|---|
+| `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
+| `android.permission.HIDE_OVERLAY_WINDOWS` | `core/security` | To hide other apps' windows while a screen of the recovery key or the lock screen shows ([ADR 0033](../adr/0033-hide-overlay-windows-for-the-security-screens.md)). Granted at install. |
+
+- They are Photos' allow list in the APK rules check. The owner asked for
+  both. A build of Photos with any other permission fails.
+- What they allow and do not allow is under
+  [Apps that use core/security](#apps-that-use-coresecurity).
+- Photos asks the user for neither of the two. Android grants both at
+  install.
+
+Photos' manifest removes one permission that a library asks for:
+
+| Permission | Added by | What happens to it |
+|---|---|---|
+| `app.shkriuss.photos.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed in Photos' manifest, for good, as in Water. `androidx.core` uses it only on Android 12 and older. |
+
+Other components that libraries add, none of them a permission:
+
+- The eight screens of `core/security` ([Screens](#screens)). No screen
+  of Photos opens them yet. The handover screen is exported with no
+  permission, as in Water. A screen of the module needs both permissions,
+  and the APK rules check fails a build of Photos without them.
+  `PhotosManifestTest` checks that Photos' screens are its own and these
+  eight, and that none but its own and the handover screen has an intent
+  filter.
+- The status provider of `core/security`, authority
+  `app.shkriuss.photos.keeper`, exported with no permission, as in Water.
+- No courier provider: Photos does not sync
+  ([spec.md](../apps/photos/spec.md#sync)).
+- `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
+  exported. Photos does not use multi-instance invalidation.
+- `androidx.exifinterface`
+  ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md))
+  adds no permission and no component.
+- `androidx.startup.InitializationProvider`: not exported. The emoji font
+  loader is removed from it, as in Water.
+- `androidx.profileinstaller.ProfileInstallReceiver`: removed in Photos'
+  manifest, as in Water. `PhotosManifestTest` checks that Photos has no
+  receiver.
+- The app lock's screen-off receiver, registered while the app runs, not
+  exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
+  Photos starts its `AppLockWatcher`.
+- `<queries>` for the action `app.shkriuss.action.HANDOVER`, as in Water.
+- `PhotosManifestTest` fails unless `PhotosActivity`, the handover screen
+  and the status provider are the only exported parts of Photos' merged
+  manifest, and unless the two parts of `core/security` have no
+  permission. `PhotosActivity` has no intent filter but the launcher's, and
+  takes nothing from the app that starts it, no photo either.
+
+Photos stores its data in its own database and the photos in its
+no-backup files folder. Its backup is to be the backup file of the suite only
+([spec.md](../apps/photos/spec.md#backup-contents)), so Android backup and
+device-to-device transfer are turned off.
+
 ### Sync (`app.shkriuss.sync`)
 
 The only app with the network. Three permissions: `INTERNET`, and two
@@ -1113,8 +1177,8 @@ the app lock ([security-screens.md](../architecture/security-screens.md)).
 Its manifest declares two permissions, eight screens, one status
 provider and one `<queries>` entry. It defines no permission. Every app
 that uses the module gets them when the app is built. Water,
-Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf, Repairs
-and Drive have them
+Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf, Repairs,
+Drive and Photos have them
 ([Water](#water-appshkriusswater),
 [Reminders](#reminders-appshkriussreminders),
 [Tasks](#tasks-appshkriusstasks), [Notes](#notes-appshkriussnotes),
@@ -1123,7 +1187,8 @@ and Drive have them
 [Trades](#trades-appshkriusstrades),
 [Shelf](#shelf-appshkriussshelf),
 [Repairs](#repairs-appshkriussrepairs),
-[Drive](#drive-appshkriussdrive)).
+[Drive](#drive-appshkriussdrive),
+[Photos](#photos-appshkriussphotos)).
 Catalog removes them for good.
 
 An app does not get the permissions unnoticed. The APK rules check fails

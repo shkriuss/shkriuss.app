@@ -4,7 +4,7 @@ What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
 - Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget,
-  Meals, Calendar, Trades, Shelf, Repairs and Drive. It is
+  Meals, Calendar, Trades, Shelf, Repairs, Drive and Photos. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -34,7 +34,8 @@ what leaves the phone and how.
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes, Budget, Meals, Calendar, Trades, Shelf, Repairs and Drive do.
+   Notes, Budget, Meals, Calendar, Trades, Shelf, Repairs, Drive and Photos
+   do.
 7. **A damaged database is kept.** If SQLite finds an app's database
    damaged, the app never deletes it. A database that is empty or gone
    counts as damaged too, if the app had one. The empty file
@@ -46,8 +47,8 @@ what leaves the phone and how.
    goes at the next start that can read that folder.
    **Start empty** moves what there is into `shk-damaged/` in the
    app's no-backup folder: the database, its write-ahead file, and in
-   Notes, Meals, Shelf, Repairs and Drive the folder of the encrypted
-   files.
+   Notes, Meals, Shelf, Repairs, Drive and Photos the folder of the
+   encrypted files.
    It holds what was left of the database, not encrypted by the app, and
    is in no backup and never leaves the phone. It stays until the user
    deletes it in Settings or clears the app's storage. The empty file
@@ -56,8 +57,8 @@ what leaves the phone and how.
 
 ### The database file after a wipe
 
-This is for the eight apps that wipe: Notes, Budget, Meals, Calendar,
-Trades, Shelf, Repairs and Drive.
+This is for the nine apps that wipe: Notes, Budget, Meals, Calendar,
+Trades, Shelf, Repairs, Drive and Photos.
 
 1. When rows grow and move, SQLite can leave an old copy of a row in the
    unused part of a page, also of a row that is wiped later. So after a
@@ -1868,3 +1869,84 @@ between apps gives nothing, since Drive keeps no recovery key
   tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Drive does the same.
 - The originals of the files that you added stay where they were.
+
+## Photos (`app.shkriuss.photos`)
+
+Photos is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and no photo can
+be added and no album made yet. It makes no backup, does not sync and
+shows no notification. When it starts, it sweeps: it removes the streams
+that no photo needs. Then it erases what was in the trash for 30 days.
+
+### On the phone
+
+Everything is in Photos' private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `photos.db` | Photos' database folder | Three record tables ([spec.md](../apps/photos/spec.md#data)). `photo`, one row per photo or video: **its file name**, its type, its size, **the clock time when it was taken** and where that time comes from, when it was moved to the trash, and its file key, wrapped by the `file-key` keyset. `album`, one row per album: **its name**. `album_photo`, one row for each photo in an album: the two random IDs. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. **The file names, the times and the names of the albums are not encrypted by the app**, only by Android (owner's decision). **The place, the camera and the other details of a photo are in no column** ([ADR 0057](../adr/0057-what-photos-keeps-of-a-photo.md)). | Not yet |
+| The streams of the photos, `files/` | Photos' no-backup folder | One file per photo or video, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). It holds the original byte for byte, with the place and the camera if they were in it. Its length says how large the photo is. While a photo is added, `<id>.part`, deleted at every start. The folder is made with the first photo. | Not yet |
+| The preferences file `app.shkriuss.photos` | Photos' preferences folder | When Photos last looked at the trash and from when it may erase by age, whether the dialog about originals was shown, and how many photos it was asked to add and has not told the end of ([spec.md](../apps/photos/spec.md#on-this-phone-only)). Numbers and times only. Never a name. | No |
+| The preferences file `app.shkriuss.core.security` | Photos' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Photos has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Photos' no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Photos has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The note of the recovery key, the file `shk-keys-recovery-key-id` | Photos' no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Photos' no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that could not be read, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- **What you delete goes to the trash first.** It stays there for 30 days
+  with its name, its time and its content, then Photos erases it. You can
+  erase it before that ([spec.md](../apps/photos/spec.md#the-trash)).
+  An album is deleted at once. Its photos stay.
+- **Erased photos and deleted albums are wiped.** In one step the names,
+  the type, the size, the times and the wrapped keys are cleared in the
+  database, and the entries that say which photo was in which album. Then
+  the streams are removed. What is left is the deletion marker: the random
+  ID and the record's times
+  ([spec.md](../apps/photos/spec.md#the-wiped-form)). A stream that a stop
+  left is removed at the next start.
+- `photos.db` is opened with SQLite's `secure_delete` on, so the bytes a
+  write clears are written over. After each wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead files `photos.db-wal` and `photos.db-shm` next to the
+  database. They can hold rows and names too, until SQLite writes them
+  into `photos.db`. After an erase, after an album was deleted, after
+  photos were taken out of an album and the **Undo** of that ended, after
+  photos were added, and at every start, Photos moves them into
+  `photos.db` and cuts the write-ahead file to zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps, of
+  the streams, of `photos.db` and of its write-ahead file, under Android's
+  file-based encryption.
+- While a photo is added, Photos holds a small piece of it in memory, and
+  the names of the photos that wait. To find the time in a picture, it can
+  hold up to 100 MB of it, which then are dropped. Only a picture that is
+  made to keep its reader busy for hours can stay in memory until Photos
+  ends
+  ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md),
+  point 4). Nothing of it is written anywhere but into the stream,
+  encrypted.
+- To find the time in a video, or in a HEIC or AVIF picture, Android's own
+  media process asks Photos for pieces of it and gets them decrypted
+  ([large-files.md](../architecture/large-files.md#showing-a-file-without-writing-it-out)).
+- To find an exact copy, Photos opens the photos of the same size that it
+  has and compares the bytes in memory. It keeps no hash of a photo.
+- Nothing about a photo is written to the phone's log: no name, no time,
+  no place.
+
+Android also keeps a picture of Photos' screen in the recent apps, as for
+Water.
+
+### What leaves the phone, and how
+
+Nothing. Photos makes no backup and does not sync, and no screen of it
+saves a copy of a photo yet. It has no courier provider, and the handover
+between apps gives nothing, since Photos keeps no recovery key
+([permissions.md](permissions.md#photos-appshkriussphotos)).
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Photos**, **Storage**, and
+  tap **Clear storage**. Everything above goes, the keys too.
+  Uninstalling Photos does the same.
+- The originals of the photos that you added stay where they were.

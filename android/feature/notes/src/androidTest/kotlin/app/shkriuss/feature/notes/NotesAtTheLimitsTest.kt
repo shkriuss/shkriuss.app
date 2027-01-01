@@ -54,9 +54,8 @@ import org.junit.Test
  *
  * Code that holds every text, or every file record, in memory at once
  * runs out of memory here, and the run fails. The unit tests cannot show
- * that: they run on the heap of the build's own machine. One database
- * with both, and wiping every note at once, would need more room than
- * the emulator has.
+ * that: they run on the heap of the build's own machine. Each test has a
+ * database of its own, so a failure says which of the two did not fit.
  *
  * The list and each search also have a limit of time, several times
  * what they take on the emulator: a test fails when Notes gets slow
@@ -380,7 +379,7 @@ class NotesAtTheLimitsTest {
         /**
          * The length of a file name beside the longest key. With the
          * longest name too, only two records would fit a page of the
-         * database, and the test would need more room than the emulator has.
+         * database, which would be much larger.
          */
         const val SHORT_NAME = 20
 

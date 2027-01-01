@@ -267,6 +267,7 @@ The Jetpack libraries of the Android Open Source Project.
   | `androidx.core` | 1.18.0, `core-viewtree` 1.0.0 |
   | `androidx.customview` (`customview-poolingcontainer`) | 1.0.0 |
   | `androidx.emoji2` | 1.4.0 |
+  | `androidx.exifinterface`, in Photos only | 1.4.2 |
   | `androidx.graphics` (`graphics-path`) | 1.0.1 |
   | `androidx.interpolator` | 1.0.0 |
   | `androidx.lifecycle` | 2.11.0 |

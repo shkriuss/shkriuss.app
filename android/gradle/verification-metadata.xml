@@ -45,6 +45,7 @@
             <trusting group="androidx.collection"/>
             <trusting group="androidx.compose.material3"/>
             <trusting group="androidx.core"/>
+            <trusting group="androidx.exifinterface" name="exifinterface" version="1.4.2"/>
             <trusting group="androidx.lifecycle"/>
             <trusting group="androidx.navigationevent"/>
             <trusting group="androidx.savedstate"/>
@@ -551,6 +552,11 @@
       <component group="androidx.emoji2" name="emoji2" version="1.4.0">
          <artifact name="emoji2-1.4.0.module">
             <sha256 value="92be16cccb757f807bddd92f1fca95a038a810ccca051c4149c11682478954b8" origin="Google's Maven repository, signed by trusted key 8461EFA0E74ABAE010DE66994EB27DB2A3B88B8B" reason="CI runners get no signature file for it now and then"/>
+         </artifact>
+      </component>
+      <component group="androidx.exifinterface" name="exifinterface" version="1.4.2">
+         <artifact name="exifinterface-1.4.2.module">
+            <sha256 value="6365165eb5aacc700a34b1650a2910ea01ebd819821b89af7689fa41274fb00b" origin="Google's Maven repository, signed by trusted key 0F06FF86BEEAF4E71866EE5232EE5355A6BC6E42" reason="CI runners get no signature file for it now and then"/>
          </artifact>
       </component>
       <component group="androidx.graphics" name="graphics-path" version="1.0.1">
