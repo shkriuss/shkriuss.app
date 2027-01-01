@@ -456,15 +456,20 @@ and show nothing. Then it makes the stored photo. Android must find
 no gain map in it, and its bytes must not name one. One photo keeps its
 size, and the other is made smaller.
 
-## The test of the picture decoder
+## The tests of the picture decoder
 
-`core/photos` has one test on the emulator, in
-`PictureDecoderOnAndroidTest`. It makes an "Ultra HDR" photo, as
-[the tests of the stored photo](#the-tests-of-the-stored-photo) do, and
-checks that Android reads its gain map. Decoded with `decodePicture`, as
-every app does, the photo must have none. A gain map can be huge in a
-small photo, and Android does not say how large it is
-([large-files.md](../architecture/large-files.md#a-picture-that-fills-the-memory)).
+`core/photos` has two tests on the emulator, in
+`PictureDecoderOnAndroidTest`, for what `decodePicture` gives, through
+which every app decodes its pictures.
+
+1. An "Ultra HDR" photo, as in
+   [the tests of the stored photo](#the-tests-of-the-stored-photo), has no
+   gain map. That can be huge in a small photo, and Android does not say
+   how large it is
+   ([large-files.md](../architecture/large-files.md#a-picture-that-fills-the-memory)).
+   The test first checks that Android finds one in the photo.
+2. A HEIC picture is decoded. Robolectric cannot do that: Android's media
+   service does it.
 
 ## The tests of the thumbnails
 
