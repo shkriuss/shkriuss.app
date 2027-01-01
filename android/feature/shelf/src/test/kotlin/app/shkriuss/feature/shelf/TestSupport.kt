@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -17,6 +18,7 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.photos.Made
 import app.shkriuss.core.photos.PhotoAdds
@@ -59,12 +61,13 @@ internal fun content(name: String = "Folding chair", placeId: String = NO_PLACE,
 internal val WRAPPED_KEY: ByteArray = byteArrayOf(0x53, 0x48, 0x4B, 0x01, 0x04) + ByteArray(60) { it.toByte() }
 
 /**
- * A database of Shelf in memory. It is open when this returns: if the first
- * user of a new database is cancelled while Room opens it, the next
- * connection finds no tables.
+ * A database of Shelf in memory, on the system SQLite driver or [driver].
+ * It is open when this returns: if the first user of a new database is
+ * cancelled while Room opens it, the next connection finds no tables.
  */
-internal fun memoryDatabase(): ShelfDatabase = inMemoryTestDatabaseBuilder<ShelfDatabase>(context).addCallback(SecureDelete).build()
-    .also { runBlocking { it.places().tryTables() } }
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): ShelfDatabase =
+    inMemoryTestDatabaseBuilder<ShelfDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
+        .also { runBlocking { it.places().tryTables() } }
 
 /** Every record of the table, deleted ones too. */
 internal fun <T : Record<T>> RecordDao<T>.all(): List<T> = runBlocking { changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE) }

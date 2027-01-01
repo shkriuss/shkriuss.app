@@ -22,10 +22,11 @@ import app.shkriuss.feature.shelf.ui.ShelfScreens
  * its place. `EveryScreenIsBehindTheAppLockTest` checks it.
  *
  * It says when Shelf is on the screen: only then are the keys of the photos
- * used. Each time it comes to the front, the form reads the states of its
- * photos again. When it leaves the screen, the Undo of the snackbar ends
- * (docs/apps/shelf/spec.md, "Deleting and the wipe", point 3), but not when
- * it is only made again for a turn of the phone.
+ * used. Each time it comes to the front, Settings reads again what it shows
+ * about the keys, and the form the states of its photos. When it leaves the
+ * screen, the Undo of the snackbar ends (docs/apps/shelf/spec.md, "Deleting
+ * and the wipe", point 3), but not when it is only made again for a turn of
+ * the phone.
  *
  * Any app can start it, and it reads nothing of the intent that did.
  */

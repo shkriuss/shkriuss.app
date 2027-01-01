@@ -7,6 +7,26 @@ again with search. Its specification is
 
 ## Unreleased
 
+## 1.1.3 (2027-01-01)
+
+Released as `notes-v1.1.3`.
+
+Update Notes on all your phones. The order does not matter: phones with
+this version and with 1.1.2 go on syncing with each other. This version
+opens the backups of all older ones. If one of your phones still has a
+version older than 1.1.2, update it soon: with sync, it can still put a
+damaged copy of an attached file in the place of a good one.
+
+- If the phone's storage gave Notes wrong data for one of its key files
+  just as Notes started, Notes could, very rarely, delete a key that it
+  still needed. Without a recovery key, the files in your notes then
+  never opened again. Now Notes deletes no key for that. We know of no
+  such case.
+- If the phone cannot read the recovery key that it keeps, and another key
+  file of Notes is missing or cannot be read either, Notes now takes your
+  24 words when they are right. You can also turn on the app lock while
+  the phone cannot read that recovery key. Before, Notes could refuse
+  both.
 - If a tool gave the phone a language or a calendar that Android's
   settings do not offer, such as Toki Pona or the Chinese calendar,
   Notes closed each time you opened it. Now it stays open.

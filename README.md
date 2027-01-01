@@ -10,7 +10,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   their time.
 - Tasks 1.1.1 keeps the things you have to do in lists, with a due date,
   a repeat and a reminder if you want them.
-- Notes 1.1.2 keeps notes with simple formatting and the files you
+- Notes 1.1.3 keeps notes with simple formatting and the files you
   attach, encrypts every file, and finds them again with search.
 - Sync 1.1.1 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app
@@ -19,7 +19,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
 - Budget 1.1.2 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
   limits you plan.
-- Meals 1.0.1 keeps a log of what you eat, meal by meal, with photos if
+- Meals 1.0.2 keeps a log of what you eat, meal by meal, with photos if
   you want them, and encrypts every photo.
 - Catalog 0.3.0 is a gallery of the design components and shared screens
   for development.

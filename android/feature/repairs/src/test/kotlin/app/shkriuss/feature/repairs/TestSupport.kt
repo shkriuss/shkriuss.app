@@ -9,15 +9,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.money.Money
 import app.shkriuss.core.photos.Made
@@ -95,16 +98,18 @@ internal fun gel(minor: Long) = Money(minor, "GEL")
  */
 internal class TestRepairs(
     val database: RepairsDatabase = memoryDatabase(),
-    private val ids: TestIdSource = TestIdSource(),
+    private val ids: IdSource = TestIdSource(),
     val clock: TestClock = TestClock(NOON),
     reminders: NextOneWrites? = null,
+    /** The phone on which the streams are: each [PhoneContext] has its own. */
+    phone: Context = context,
 ) {
     /** The next ones that each write moved, unless real reminders follow the writes. */
     val moves = LinkedBlockingQueue<Map<String, NextOne?>>()
 
     /** From when the reminders of each of [moves] count. */
     val movesBegan = LinkedBlockingQueue<Long>()
-    val store = StreamStore(RepairsDatabase.file(context))
+    val store = StreamStore(RepairsDatabase.file(phone))
 
     /** What was done around the records, in order: `changed` and `cut`. */
     val done = LinkedBlockingQueue<String>()
@@ -198,8 +203,9 @@ internal class TestRepairs(
         private val WRITES = listOf("INSERT", "UPDATE")
 
         /** It is open before anything uses it: a first user that is cancelled would leave the next one without tables. */
-        fun memoryDatabase(): RepairsDatabase = inMemoryTestDatabaseBuilder<RepairsDatabase>(context).addCallback(SecureDelete).build()
-            .also { runBlocking { it.entries().tryTables() } }
+        fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): RepairsDatabase =
+            inMemoryTestDatabaseBuilder<RepairsDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
+                .also { runBlocking { it.entries().tryTables() } }
     }
 }
 
@@ -413,4 +419,4 @@ internal fun staysSo(holds: () -> Boolean) {
 internal val <T> Loaded<T>.shown: T get() = (this as Loaded.Ready<T>).value
 
 /** Only a fault takes this long. One flush of a file can take seconds while other programs write to the disk, and a photo takes several. */
-private const val WAIT = 30_000L
+internal const val WAIT = 30_000L
