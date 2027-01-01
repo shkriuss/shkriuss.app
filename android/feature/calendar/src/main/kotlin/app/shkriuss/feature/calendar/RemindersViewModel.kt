@@ -43,16 +43,18 @@ data class RemindersScreen(
  * (docs/apps/calendar/spec.md, "The notification", point 3).
  *
  * A tap starts Calendar anew. It moves [chosenDay], and the sheet of the
- * occurrence opens ([unlocked]).
+ * occurrence opens, as [repository] has it then ([unlocked]).
  */
 class RemindersViewModel(
     private val reminders: EventReminders,
+    private val repository: CalendarRepository,
     private val chosenDay: ChosenDay,
+    private val now: CalendarNow,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val question = reminders.question()
 
-    /** The item of the tapped notification, until the app lock is open. On the main thread only. */
+    /** The item of the tapped notification, until [unlocked]. On the main thread only. */
     private var tapped: String? = null
 
     /** What the screens show. */
@@ -79,7 +81,7 @@ class RemindersViewModel(
     /** What **Open settings** on the line starts, for the reason that [RemindersScreen.silent] says. */
     fun settingsIntent(): Intent = question.settingsIntent()
 
-    /** Calendar was started by a tap on the notification of the item [id]. Nothing is read before the app lock is open ([unlocked]). */
+    /** Calendar was started by a tap on the notification of the item [id]. Nothing is read before the screens show ([unlocked]). */
     fun tapped(id: String) {
         tapped = id
     }
@@ -89,17 +91,26 @@ class RemindersViewModel(
      * occurrence is chosen in Month and [openSheet] gets it,
      * [EventSheetViewModel.open]. If it is gone, or cannot be read, or if no
      * item has that `id`, Month is on today.
+     *
+     * Both wait [untilNoDialogShows] of a backup or a restore: the sheet
+     * would lie over that dialog, and its **Delete** would change what the
+     * backup reads. Which occurrence is meant is looked up before the wait,
+     * because a restore forgets what the notification was about. What is
+     * stored for it is read after the wait, because a restore can change it.
      */
-    fun unlocked(openSheet: (Occurrence) -> Unit) {
+    fun unlocked(untilNoDialogShows: suspend () -> Unit, openSheet: (Occurrence) -> Unit) {
         val id = tapped ?: return
         tapped = null
         chosenDay.today()
         viewModelScope.launch(work) {
-            val occurrence = try {
-                reminders.occurrenceOf(id)
+            val opened = try {
+                val ref = reminders.occurrenceOf(id)?.ref ?: return@launch
+                untilNoDialogShows()
+                repository.findOpened(ref)
             } catch (_: SQLException) {
                 null
             } ?: return@launch
+            val occurrence = Occurrences.of(opened.item, opened.originalDay, opened.calendar, now.reading.value.zone)
             chosenDay.choose(ShownDays.held(occurrence.firstDay))
             openSheet(occurrence)
         }

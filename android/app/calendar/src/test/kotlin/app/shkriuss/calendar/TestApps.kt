@@ -25,6 +25,8 @@ import app.shkriuss.feature.calendar.EventReminders
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
@@ -90,6 +92,11 @@ class TestCalendar(
         review = services.reminders,
         later = { _, step -> step() },
     ).also { it.start() }
+
+    init {
+        // As the start of the app does. What a tapped reminder opens waits for it.
+        services.backups.start(CoroutineScope(Dispatchers.Unconfined))
+    }
 }
 
 /**

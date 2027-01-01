@@ -2077,7 +2077,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 29 test classes with 450 tests: the schema,
+- `feature/calendar` has 29 test classes with 452 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -2165,7 +2165,9 @@ second build must write the same mapping file, or the release stops. See
     lock.
   - `CalendarBackupScreensTest`: the section "Backup", which shows only
     once the keys were read, a backup and a restore through the file
-    picker, with the words that count the events, the events on their day
+    picker, with the words that count the events, a tap on a reminder
+    while a backup is written or before a restore, whose sheet opens only
+    after the dialog and never on another date, the events on their day
     and their alarms after a restore, and the dialog for the moment the
     recovery key is first needed, which goes on to the file picker.
   - `BackupScreenshotTest`: the screenshots of every dialog of a backup

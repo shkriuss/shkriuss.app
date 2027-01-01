@@ -81,7 +81,8 @@ interface ReminderFollower {
  *
  * `core/notify` calls [alarms], [onAlarm], [onButton] and [review] on its
  * one worker thread, and the repository calls [following] on any other. All
- * of them take turns, so none sees half of what another writes.
+ * of them take turns, so none sees half of what another writes. A tap does
+ * not wait for them ([occurrenceOf]).
  */
 class EventReminders internal constructor(
     private val context: Context,
@@ -334,13 +335,17 @@ class EventReminders internal constructor(
      * notification", point 3). It is the one this phone remembers, or else
      * the one of the latest reminder that passed: also for the notice of
      * `core/notify`, which stands in for a reminder that could not show.
+     *
+     * It waits for no turn: what the notification is about was written
+     * before it showed, and a restore that has the turn forgets it
+     * ([countAnew]).
      */
-    internal suspend fun occurrenceOf(id: String): Occurrence? = turns.withLock {
+    internal suspend fun occurrenceOf(id: String): Occurrence? {
         val clock = now()
-        val item = reads.find(id) ?: return null
         val about = memory.of(id)?.about
+        val item = reads.find(id) ?: return null
         val day = if (about == null) item.latest(RemindingItem.BEFORE_EVERY_REMINDER, clock.millis, clock.zone)?.day else about.takeIf(item::takesPlaceOn)
-        day?.let { Occurrences.of(item.item, it, calendar = null, clock.zone) }
+        return day?.let { Occurrences.of(item.item, it, calendar = null, clock.zone) }
     }
 
     /** The question for notifications, and what Android allows now, for the screens. */

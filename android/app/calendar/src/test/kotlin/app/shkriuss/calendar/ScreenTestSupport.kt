@@ -11,6 +11,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.rowMatcher
@@ -86,6 +87,15 @@ suspend fun CalendarRepository.newEvent(
 /** Adds an event that does not repeat. */
 suspend fun CalendarRepository.newEvent(title: String, span: Span, calendar: OwnCalendar? = null, place: String = ""): String =
     newEvent(title, Timing(span, repeat = null), calendar, place)
+
+/** Adds "Standup" and lets [device] show the reminder of Thursday's, which comes on Wednesday at 14:00. Gives its `id`. */
+fun standupOnScreen(device: NotifyTestDevice): String {
+    val id = seed { newEvent("Standup", STANDUP, reminders = listOf(1_440)) }
+    testApp.test.setClock(THE_TIME.withHour(14).withMinute(0).plusDays(2))
+    device.fireTheAlarm()
+    checkNotNull(device.shown(id)) { "No reminder shows" }
+    return id
+}
 
 private suspend fun eventIds(): Set<String> = testApp.test.database.events().changedSince(0, Int.MAX_VALUE).mapTo(HashSet()) { it.record.id }
 

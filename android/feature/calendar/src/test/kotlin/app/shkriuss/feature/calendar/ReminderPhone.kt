@@ -18,6 +18,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /** The app class of the tests of the reminders, through which the receivers of `core/notify` find the [Notify] of the last [ReminderPhone.start]. */
 internal class RemindersTestApp : Application(), NotifyHost {
@@ -167,8 +168,13 @@ internal class ReminderPhone {
 
     fun undo(undo: Undo, with: CalendarRepository = repository) = runBlocking { check(with.undo(undo)) }
 
+    /** A restore that takes the events whose `id`s [write] gives, once it has written them. */
+    fun restore(write: () -> List<String>) = runBlocking {
+        reminders.followingARestore { write().associateWith { checkNotNull(repository.findEvent(it)).timingKey } }
+    }
+
     /** The day that a tap on the notification of [id] opens, or null if it is gone. */
-    fun tapOpens(id: String): LocalDate? = runBlocking { reminders.occurrenceOf(id) }?.originalDay
+    fun tapOpens(id: String): LocalDate? = runBlocking { withTimeout(LONGEST_MILLIS) { reminders.occurrenceOf(id) } }?.originalDay
 
     fun close() = database.close()
 
