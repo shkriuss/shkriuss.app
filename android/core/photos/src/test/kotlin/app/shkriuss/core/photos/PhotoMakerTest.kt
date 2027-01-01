@@ -10,12 +10,12 @@ import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestSource
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.png
+import app.shkriuss.core.testing.pngHeader
 import app.shkriuss.core.testing.sizeOf
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.zip.CRC32
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -212,29 +212,5 @@ class PhotoMakerTest {
         val length = data.size + 2
         val segment = byteArrayOf(0xFF.toByte(), marker.toByte(), (length shr 8).toByte(), length.toByte()) + data
         return jpeg.copyOfRange(0, 2) + segment + jpeg.copyOfRange(2, jpeg.size)
-    }
-
-    /**
-     * The start of a PNG of [width] by [height] pixels: its header, and a
-     * first pixel chunk that holds no pixels, so that Android reads the
-     * header and fails only when it decodes the pixels.
-     */
-    private fun pngHeader(width: Int, height: Int): ByteArray {
-        val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-        val header = ByteBuffer.allocate(13).order(ByteOrder.BIG_ENDIAN)
-            .putInt(width).putInt(height)
-            .put(8).put(2).put(0).put(0).put(0)
-            .array()
-        val noPixels = byteArrayOf(0x78, 0x9C.toByte(), 0x03, 0x00, 0x00, 0x00, 0x00, 0x01)
-        return signature + chunk("IHDR", header) + chunk("IDAT", noPixels) + chunk("IEND", ByteArray(0))
-    }
-
-    /** One chunk of a PNG: its length, its type, [data] and its check sum. */
-    private fun chunk(type: String, data: ByteArray): ByteArray {
-        val typed = type.toByteArray(Charsets.US_ASCII) + data
-        val crc = CRC32().apply { update(typed) }.value
-        return ByteBuffer.allocate(4 + typed.size + 4).order(ByteOrder.BIG_ENDIAN)
-            .putInt(data.size).put(typed).putInt(crc.toInt())
-            .array()
     }
 }

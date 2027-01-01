@@ -71,9 +71,8 @@ class PhotoImages(private val reader: StreamReader, private val work: CoroutineC
             return PhotoImage.NotNow
         } ?: return notRead(id, size)
         return try {
-            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                ImageFit(info.size.width, info.size.height, placeWidth, placeHeight, cover).applyTo(decoder)
+            val bitmap = decodePicture(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, width, height ->
+                ImageFit(width, height, placeWidth, placeHeight, cover).applyTo(decoder)
             }
             PhotoImage.Shown(bitmap)
         } catch (_: IOException) {

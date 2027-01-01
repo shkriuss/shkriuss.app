@@ -165,6 +165,36 @@ bytes from the middle of a stream.
 3. A file that Android cannot show is not an error of the file. The app
    says so and offers **Save a copy**.
 
+### A picture that fills the memory
+
+A small picture can be made so that it takes gigabytes of memory to
+decode. Android then ends the app. Nothing stored is lost by that.
+
+1. Every picture is decoded in one place, `decodePicture` of
+   `core/photos`. It refuses a picture that Android says has more than 200
+   million pixels. It does not decode the gain map of an "Ultra HDR"
+   photo, a second picture inside it: that can be huge in a small photo,
+   and Android does not say how large it is.
+2. That does not find every such picture. A raw picture (DNG) and an icon
+   file (ICO) can hold much more than the size that Android says, and no
+   check of the app finds all of it.
+3. A row or a view that decodes such a picture by itself would end the
+   app each time it shows. So an app that shows the files it was given
+   keeps on the phone, from before a picture is decoded until that has
+   really ended, its file ID and how often its decoding began and did not
+   end (`PictureTries`). It is a number in the app's own preferences file,
+   `picture-` and the file ID.
+4. Once that is two times, only the user can ask for the picture. Its row
+   shows the icon, and its view says that the app closed while it opened
+   this picture, with **Save a copy** and **Open anyway**. Two times and
+   not one, because a swipe that closes the app or an empty battery ends a
+   decoding too.
+5. Once the picture was decoded, or Android refused it, the number goes.
+   The number of a file that was erased goes at the next start.
+6. An app that makes its own small photo from a picked one, as Meals
+   does, needs no number: it decodes the picked picture once, when it is
+   picked, and after that only what it made itself.
+
 ### The PDF process
 
 A PDF can hold almost anything, and a program that reads it can have a
@@ -231,9 +261,8 @@ drawn in the app's own process.
      Stored thumbnails show meanwhile, and a video is decoded outside the
      app.
    - The limit counts the size that Android says. A raw picture (DNG) and
-     an icon file (ICO) can hold much more than that, and no check of the
-     app finds all of it. So one that is made for it can still fill the
-     memory, and Android then ends the app. Nothing stored is lost.
+     an icon file (ICO) can hold much more than that. So one that is made
+     for it can still [fill the memory](#a-picture-that-fills-the-memory).
 4. It is never in a backup, and will not sync. Another phone makes its
    own from the file. So a change of its size or its format is never a
    change of a format of the suite.

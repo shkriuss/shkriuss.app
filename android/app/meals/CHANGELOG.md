@@ -37,6 +37,9 @@ Its specification is
 - If the **Next** key of the keyboard took you to a field with text in
   it, such as the note of a meal or the minute of its time, the cursor
   stood before the text. Now it stands after it.
+- A small photo can hide a huge second picture, which filled the phone's
+  memory when you added the photo, and Android closed Meals. Meals no
+  longer opens that second picture. We know of no such case.
 
 ## 1.0.2 (2027-01-01)
 

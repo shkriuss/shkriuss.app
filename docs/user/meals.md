@@ -680,6 +680,10 @@ Other:
     meal's form, the form can come back with **Save**, **Take a photo**
     and **Choose photos** switched off. Tap **Cancel**, and type the meal
     or your changes again. What you had saved before is safe.
+28. A small picture can be made on purpose so that it fills the phone's
+    memory when you add it. Android then closes Meals. What you had
+    saved is safe, but the new photos of the form are lost. Add them
+    again without that picture.
 
 Not in version 1.0.2:
 

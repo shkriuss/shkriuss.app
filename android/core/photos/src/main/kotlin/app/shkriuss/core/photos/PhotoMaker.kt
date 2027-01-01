@@ -134,11 +134,7 @@ object PhotoMaker {
 
     /** Decodes [source] at the size of the stored photo, upright, in sRGB, in memory the app can read. */
     private fun decode(source: PhotoSource): Bitmap =
-        ImageDecoder.decodeBitmap(source.decoderSource()) { decoder, info, _ ->
-            val width = info.size.width
-            val height = info.size.height
-            if (width.toLong() * height > StoredPhoto.MOST_PIXELS) throw TooManyPixels()
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decodePicture(source.decoderSource()) { decoder, width, height ->
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             val longer = max(width, height)
             if (longer > StoredPhoto.LONGER_SIDE) {
@@ -153,8 +149,8 @@ object PhotoMaker {
     /** The JPEG of [image], on white where it is transparent, or null if Android wrote none. */
     private fun jpegOf(image: Bitmap): ByteArray? {
         val opaque = if (image.hasAlpha()) onWhite(image) else image
-        // An "Ultra HDR" photo holds a gain map: a second, smaller image of the same scene. Android reads it with the
-        // photo and would write it into the JPEG, with its own metadata. It can still show what an editor covered.
+        // An "Ultra HDR" photo holds a gain map: a second, smaller image of the same scene, which can still show what an
+        // editor covered. Android would write it into the JPEG, with its own metadata. None was decoded, and none may be.
         opaque.gainmap = null
         try {
             val output = ByteArrayOutputStream()
@@ -173,7 +169,4 @@ object PhotoMaker {
         }
         return opaque
     }
-
-    /** An image with more than 200 million pixels, found from its header before it is decoded. */
-    private class TooManyPixels : RuntimeException()
 }
