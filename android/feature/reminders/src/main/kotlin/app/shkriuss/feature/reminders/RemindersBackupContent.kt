@@ -126,7 +126,7 @@ internal class RemindersBackupChecks(dataVersion: Int) : BackupChecker {
     fun take(record: BackupRecord): ReminderEntity {
         // Reminders writes each reminder once. Of two with one ID only one would stay, though the question counted both.
         if (!seen.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
-        return RemindersBackupCodec.decode(record)
+        return RemindersBackupCodec.decode(record, cleansTexts = true)
     }
 
     override fun record(record: BackupRecord) {
@@ -180,8 +180,12 @@ object RemindersBackupCodec {
      * version 4 UUID, another length, a title or a value outside its
      * limits, days for a repeat other than every week, or a `createdAt`,
      * `updatedAt` or `deletedAt` that no record can hold.
+     *
+     * With [cleansTexts], a title comes back without the spaces that an
+     * older version may have stored at its ends (ADR 0061): a restore
+     * takes it so, and sync does not.
      */
-    fun decode(record: BackupRecord): ReminderEntity {
+    fun decode(record: BackupRecord, cleansTexts: Boolean = false): ReminderEntity {
         if (record.type != ReminderEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         val content = ByteBuffer.wrap(record.content)
@@ -192,13 +196,13 @@ object RemindersBackupCodec {
         val minute = content.int
         val titleLength = content.short.toInt() and SHORT_MASK
         if (record.content.size != FIXED_LENGTH + titleLength) throw lengthProblem(record.content.size)
-        val title = utf8(record.content.copyOfRange(FIXED_LENGTH, record.content.size))
+        val title = utf8(record.content.copyOfRange(FIXED_LENGTH, record.content.size))?.let { if (cleansTexts) TitleRules.ofBackup(it) else it }
         val knownRepeat = Repeat.ofCode(repeat)
         within(knownRepeat != null, "repeat")
         within(day in ReminderLimits.DAYS, "day")
         within(minute in 0..ReminderLimits.LAST_MINUTE, "minuteOfDay")
         within(knownRepeat != null && ScheduleRules.weekdaysAllowed(knownRepeat, weekdays), "weekdays")
-        within(titleLength in 1..ReminderLimits.MOST_TITLE_BYTES && title != null && TitleRules.isStored(title), "title")
+        within(titleLength <= ReminderLimits.MOST_TITLE_BYTES && title != null && TitleRules.isStored(title), "title")
         within(record.fields.timesAreWithinLimits, "createdAt, updatedAt or deletedAt")
         return ReminderEntity(
             record.fields,

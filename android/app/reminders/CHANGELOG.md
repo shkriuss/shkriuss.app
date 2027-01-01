@@ -33,6 +33,15 @@ year. Its specification is
   how it ended, and the same for a restore.
 - If Reminders is closed before a backup or a restore is done, for
   example because you swipe it away, it says so when you open it again.
+- If a title that you pasted started with an invisible character and a
+  space, every backup said "This backup cannot be used" until you found
+  it and typed it again. Reminders now keeps such a text as you pasted
+  it, mends the ones it stored before when it starts, and restores the
+  backups that hold one. One that was left empty and needs a name is
+  then called "?".
+- If another app cut an emoji in half, and you paste that text,
+  Reminders puts a "?" in the place of the half. Before, the character
+  after it could change.
 
 ## 1.1.1 (2026-12-30)
 

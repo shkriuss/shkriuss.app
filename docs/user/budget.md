@@ -618,7 +618,8 @@ Other:
 19. If you paste a text in which another app cut an emoji in half, the
     character after the half can change when Budget saves the text. If
     more emoji follow the half directly, they all change, and so does the
-    character after them.
+    character after them. From its next version on, Budget puts a "?" in
+    the place of the half, and everything else stays.
 
 Not in version 1.1.2:
 

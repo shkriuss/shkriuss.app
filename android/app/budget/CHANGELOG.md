@@ -26,6 +26,15 @@ month against the limits you plan. Its specification is
 - If Budget is closed before a backup or a restore is done, for example
   because you swipe it away, it says so when you open it again. Before,
   nothing said so.
+- If a note or a category name that you pasted started with an invisible
+  character and a space, every backup said "This backup cannot be used"
+  until you found it and typed it again. Budget now keeps such a text as
+  you pasted it, mends the ones it stored before when it starts, and
+  restores the backups that hold one. One that was left empty and needs
+  a name is then called "?".
+- If another app cut an emoji in half, and you paste that text, Budget puts
+  a "?" in the place of the half. Before, the character after it could
+  change.
 
 ## 1.1.2 (2026-12-29)
 

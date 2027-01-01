@@ -664,7 +664,8 @@ Other:
 22. If you paste a text in which another app cut an emoji in half, the
     character after the half can change when Notes saves the text. If
     more emoji follow the half directly, they all change, and so does the
-    character after them.
+    character after them. From its next version on, Notes puts a "?" in
+    the place of the half, and everything else stays.
 23. If a damaged copy of a file reached your server before a good one,
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Files](#files) says how to get the

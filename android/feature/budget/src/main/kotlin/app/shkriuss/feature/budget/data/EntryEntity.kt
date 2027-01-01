@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.budget.BudgetLimits
 
 /**
  * One amount spent or received (table `entry` in
@@ -80,4 +81,16 @@ interface EntryDao : RecordDao<EntryEntity> {
             "categoryId != '' OR day != 0 OR note != '')",
     )
     suspend fun deletedNotWipedIds(): List<String>
+
+    /**
+     * The `id`s of the entries, not deleted, with a note outside its
+     * limits, which an older version stored. The sweep repairs them.
+     */
+    @Query(
+        "SELECT id FROM entry WHERE deletedAt IS NULL AND (trim(note, " + RecordSql.SPACES + ") != note" +
+            " OR note GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR instr(note, char(0)) > 0" +
+            " OR length(note) > ${BudgetLimits.MOST_NOTE_CODE_POINTS})",
+    )
+    suspend fun idsOutsideLimits(): List<String>
 }

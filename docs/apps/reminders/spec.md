@@ -513,7 +513,7 @@ and Fri at 18:30 from 2026-11-16:
    `RecordWriter.takeFromBackup`.
 2. The restore rolls back, as Water's does, at another type name, a
    length other than 12 + n, a title that is not UTF-8 or breaks the
-   limits of [the table](#table-reminder), a `day` outside 0 to
+   limits of [the table](#table-reminder), but for point 6, a `day` outside 0 to
    2932896, any other value outside its limits, days for a repeat other
    than every week, a record ID that is not a version 4 UUID, which
    `takeFromBackup` does not check, an ID that is there twice, or a File
@@ -535,6 +535,15 @@ and Fri at 18:30 from 2026-11-16:
    notification moves. If a repair is refused, for example because the
    phone's storage is full, the next start repairs the rest
    ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
+6. Reminders 1.1.1 and older could store a title that starts with an
+   invisible character in another form: with a space at its start, or
+   empty. A backup that holds one failed its check, and other phones skip
+   it in sync. So at every start, with the repair of point 5, Reminders
+   cleans such a title as a typed one, and one that is left empty becomes
+   "?". The reminder keeps its `updatedAt` and gets a new change number,
+   so sync sends it. A restore takes such a title from a backup, without
+   the spaces at its ends, or as "?" if it is empty
+   ([ADR 0061](../../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
 
 ## Sync
 

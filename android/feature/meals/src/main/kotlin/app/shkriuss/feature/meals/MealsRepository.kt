@@ -549,7 +549,10 @@ class MealsRepository(
     /**
      * What Meals does at every start, before a backup lists its records,
      * and after a restore, in this order (spec, "Deleting and the wipe",
-     * point 4): it wipes every deleted record that is not wiped yet;
+     * point 4): it repairs each meal that an older version stored with a
+     * name or a note outside its limits ([MealRules.repaired], ADR 0061),
+     * which every backup and every other phone refuse; it
+     * wipes every deleted record that is not wiped yet;
      * deletes and wipes, with its meal's time, each photo of a deleted and
      * wiped meal that is older than the meal (ADR 0046); removes every
      * stream that no unwiped photo names, and every part, but those of the
@@ -568,11 +571,12 @@ class MealsRepository(
         val wrote = try {
             turns.inTurn { openUndo ->
                 database.withWriteTransaction<Boolean> {
+                    val repaired = meals.idsOutsideLimits().filter { it !in openUndo }.count { mealWriter.repair(it, repaired = MealRules::repaired) != null }
                     val mealsWiped = meals.deletedNotWipedIds().filter { it !in openUndo }.count { mealWriter.wipe(it, MealRules::wiped) != null }
                     val photosWiped = photos.deletedNotWipedIds().filter { it !in openUndo }.count { photoWriter.wipe(it, MealRules::wiped) != null }
                     // A deleted meal that looks wiped while its Undo is open: its photos wait for the end of the Undo.
                     val withTheirMeal = deleteWithTheirMeal(photos.olderThanTheirWipedMeal().filter { it.mealId !in openUndo })
-                    mealsWiped + photosWiped + withTheirMeal.size > 0
+                    repaired + mealsWiped + photosWiped + withTheirMeal.size > 0
                 }
             }
         } catch (refused: SQLException) {
