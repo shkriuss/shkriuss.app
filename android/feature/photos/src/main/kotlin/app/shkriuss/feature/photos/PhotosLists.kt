@@ -20,6 +20,9 @@ class PhotoDay(
  * first.
  */
 class PhotoDays(photos: List<PhotoSquare>) {
+    /** How many photos they are. */
+    val count: Int = photos.size
+
     /** The days that have photos, the latest first. */
     val days: List<PhotoDay> = buildList {
         var start = 0

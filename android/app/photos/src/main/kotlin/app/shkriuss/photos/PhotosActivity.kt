@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.photos.photosServices
@@ -12,8 +15,8 @@ import app.shkriuss.feature.photos.ui.PhotosModels
 import app.shkriuss.feature.photos.ui.PhotosScreens
 
 /**
- * The one activity of Photos. All of its content, with every dialog and menu
- * and the system screens it starts, is inside [DataAppGate], inside
+ * The one activity of Photos. All of its content, with every sheet, dialog
+ * and menu and the system screens it starts, is inside [DataAppGate], inside
  * [ShkTheme]: while the app is locked, nothing of it is drawn, and while the
  * database file is damaged, one question stands in its place.
  * `EveryScreenIsBehindTheAppLockTest` checks it.
@@ -29,6 +32,15 @@ import app.shkriuss.feature.photos.ui.PhotosScreens
  */
 class PhotosActivity : ComponentActivity() {
     private lateinit var models: PhotosModels
+
+    /**
+     * What a ViewModel gets when it is made, without the extras of the
+     * intent. AndroidX puts them where a `SavedStateHandle` starts from, so
+     * another app could open an album, or close Photos with a value of the
+     * wrong kind.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).also { it[DEFAULT_ARGS_KEY] = Bundle() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

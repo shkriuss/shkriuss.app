@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.CancellationSignal
 import android.os.Looper
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
@@ -34,6 +35,7 @@ import java.io.File
 import java.io.InputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -184,6 +186,12 @@ internal class TestPhotos(val database: PhotosDatabase = memoryDatabase()) {
     /** The `id`s of what the album [id] shows, in order. Null if it is not there. */
     fun inAlbum(id: String): List<String>? = repository.album(id).now()?.photos?.map { it.id }
 
+    /** The names of the albums, in no order. */
+    fun albumNames(): List<String> = repository.albums().now().map { it.name }
+
+    /** Puts [ids] into the album [album]. */
+    fun putInto(album: String, vararg ids: String): AddedToAlbum = runBlocking { checkNotNull(repository.addToAlbum(album, ids.toList())) }
+
     /** Stores [row] as a restore brings it, with its own times. */
     fun take(row: PhotoEntity) = take(database.photos(), row)
 
@@ -222,6 +230,10 @@ internal class TestModels(val photos: TestPhotos = TestPhotos()) {
 
     fun timeline(): TimelineViewModel = TimelineViewModel(photos.repository, Dispatchers.IO).also(made::add)
 
+    /** The albums, of which Android keeps in [saved] what is open. */
+    fun albums(saved: SavedStateHandle = SavedStateHandle(), languages: Flow<Locale> = flowOf(Locale.UK)): AlbumsViewModel =
+        AlbumsViewModel(photos.repository, languages, saved, Dispatchers.IO).also(made::add)
+
     fun actions(): ActionsViewModel = ActionsViewModel(photos.repository, snackbars, writes, Dispatchers.IO).also(made::add)
 
     fun trash(times: Flow<PhoneTime> = flowOf(timeAt(photos.clock.nowMillis))): TrashViewModel =
@@ -258,7 +270,7 @@ internal class TestModels(val photos: TestPhotos = TestPhotos()) {
 }
 
 /** What the phone says at [now]. The date counts only for "Today". */
-internal fun timeAt(now: Long, today: LocalDate = LocalDate.EPOCH): PhoneTime = PhoneTime(now, today, is24Hour = true)
+internal fun timeAt(now: Long, today: LocalDate = LocalDate.EPOCH): PhoneTime = PhoneTime(now, today, is24Hour = true, Locale.UK)
 
 /** What the record of a photo says. */
 internal fun picked(takenAt: Long = 0, album: String? = null, type: String = "image/jpeg", name: String = "a.jpg") =

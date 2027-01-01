@@ -14,13 +14,16 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.graphics.createBitmap
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -36,8 +39,10 @@ import app.shkriuss.core.testing.pickedAnswer
 import app.shkriuss.core.testing.row
 import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.photos.AlbumSaved
 import app.shkriuss.feature.photos.PhotosRepository
 import app.shkriuss.feature.photos.PickedPhoto
 import app.shkriuss.feature.photos.R
@@ -110,6 +115,16 @@ fun video(taken: String): String = photo(taken, ByteArray(5_000) { 1 }, "video/m
 
 /** The `id`s of what [aFewPhotos] made. */
 class FewPhotos(val today: String, val video: String, val christmas: List<String>, val old: String)
+
+/** Makes the album [name] with the photos [ids], and returns its `id`. */
+fun newAlbum(name: String, vararg ids: String): String = seed {
+    (addAlbum(name) as AlbumSaved.Done).albumId.also { addToAlbum(it, ids.toList()) }
+}
+
+/** The names of the albums in the database, each with the `id`s of its photos, the latest first. */
+fun storedAlbums(): Map<String, List<String>> = seed {
+    albums().first().getOrThrow().associate { square -> square.name to checkNotNull(album(square.id).first().getOrThrow()).photos.map { it.id } }
+}
 
 /** Photos of today, of 24 December with a video, and of two years before. */
 fun aFewPhotos(): FewPhotos = FewPhotos(
@@ -190,6 +205,25 @@ private fun everyThumbnailIsThere() = runBlocking {
 val DIALOG: SemanticsMatcher
     get() = isDialog()
 
+/** A bottom sheet. */
+val SHEET: SemanticsMatcher
+    get() = isDialog() and hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+
+/** What matches [matcher] in the sheet in front. */
+fun inTheSheet(matcher: SemanticsMatcher): SemanticsMatcher = matcher and hasAnyAncestor(SHEET)
+
+/** The field **Name** of the open dialog. */
+val NAME: SemanticsMatcher
+    get() = hasSetTextAction() and hasText(words(R.string.photos_name), substring = true) and hasAnyAncestor(DIALOG)
+
+/** Puts [name] in the field **Name**, and presses **Save**. */
+fun ComposeTestRule.saveAs(name: String) {
+    waitFor(NAME)
+    onNode(NAME).performTextReplacement(name)
+    waitForIdle()
+    tap(inTheDialog(R.string.photos_save))
+}
+
 /** The title of a screen, in its top bar. */
 fun title(text: String): SemanticsMatcher = hasText(text) and isHeading()
 
@@ -234,10 +268,14 @@ fun ComposeTestRule.pressAdd() {
     tap(R.string.photos_add_photos)
 }
 
-/** Presses **Add photos and videos**, and answers Android's picker with [picked]. The dialog about the originals was shown before. */
-fun ComposeTestRule.addPhotos(scenario: ActivityScenario<PhotosActivity>, vararg picked: Uri) {
+/**
+ * Presses **Add photos and videos**, with [press] by default in the
+ * timeline, and answers Android's picker with [picked]. The dialog about
+ * the originals was shown before.
+ */
+fun ComposeTestRule.addPhotos(scenario: ActivityScenario<PhotosActivity>, vararg picked: Uri, press: () -> Unit = { pressAdd() }) {
     testApp.test.services.phone.keepOriginalsShown()
-    pressAdd()
+    press()
     waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
     theOpenedScreenCloses(scenario, pickedAnswer(*picked))
 }
@@ -245,16 +283,19 @@ fun ComposeTestRule.addPhotos(scenario: ActivityScenario<PhotosActivity>, vararg
 /**
  * Android stops Photos in the background while [before] left it as it is,
  * and brings it back later with its saved state alone. [after] runs while
- * it shows again.
+ * it shows again. Returns what Android kept.
  */
-fun ComposeTestRule.stoppedByAndroid(before: (PhotosActivity) -> Unit, after: (PhotosActivity) -> Unit) {
+fun ComposeTestRule.stoppedByAndroid(before: (PhotosActivity) -> Unit, after: (PhotosActivity) -> Unit): Bundle {
     val state = Bundle()
     Robolectric.buildActivity(PhotosActivity::class.java).setup().use { first ->
         before(first.get())
         waitForTheWork()
         first.saveInstanceState(state)
     }
+    // What is read from the state leaves it.
+    val kept = state.deepCopy()
     Robolectric.buildActivity(PhotosActivity::class.java).setup(state).use { after(it.get()) }
+    return kept
 }
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */

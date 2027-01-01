@@ -12,6 +12,7 @@
 
     <!-- The destinations. -->
     <string name="photos_photos">Photos</string>
+    <string name="photos_albums">Albums</string>
     <string name="photos_trash">Trash</string>
     <string name="photos_settings">Settings</string>
 
@@ -36,11 +37,52 @@
     </plurals>
     <string name="photos_choose_all">Choose all</string>
     <string name="photos_move_to_trash">Move to trash</string>
+    <string name="photos_add_to_album">Add to album</string>
+    <string name="photos_remove_from_album">Remove from album</string>
+
+    <!-- The albums. -->
+    <string name="photos_no_albums_yet">No albums yet</string>
+    <string name="photos_no_albums_yet_body">Make one, then choose photos and add them to it.</string>
+    <!-- Under the name of an album without photos. -->
+    <string name="photos_no_photos_in_album">Empty</string>
+    <string name="photos_album_is_empty">This album is empty.</string>
+    <string name="photos_new_album">New album</string>
+    <string name="photos_rename">Rename</string>
+    <string name="photos_delete_album">Delete album</string>
+    <!-- The dialog of a name. -->
+    <string name="photos_name">Name</string>
+    <string name="photos_save">Save</string>
+    <string name="photos_name_missing">Enter a name.</string>
+    <plurals name="photos_name_too_long">
+        <item quantity="one">Use at most %s character.</item>
+        <item quantity="other">Use at most %s characters.</item>
+    </plurals>
+    <string name="photos_name_taken">There is already an album with this name.</string>
+    <plurals name="photos_too_many_albums">
+        <item quantity="one">Photos keeps %s album.</item>
+        <item quantity="other">Photos keeps %s albums.</item>
+    </plurals>
+    <string name="photos_name_not_saved">Could not save the name. Try again.</string>
+    <!-- The question before an album is deleted. %1$s is its name. -->
+    <string name="photos_delete_question">Delete the album “%1$s”?</string>
+    <plurals name="photos_delete_photos_stay">
+        <item quantity="one">Its %s photo stays in Photos.</item>
+        <item quantity="other">Its %s photos stay in Photos.</item>
+    </plurals>
+    <string name="photos_delete_text">You cannot undo this, and restoring a backup here does not bring the album back.</string>
+    <string name="photos_delete">Delete</string>
+    <!-- The title of the sheet with the albums. -->
+    <plurals name="photos_add_to_an_album">
+        <item quantity="one">Add %s to an album</item>
+        <item quantity="other">Add %s to an album</item>
+    </plurals>
 
     <!-- TalkBack: a photo, "Photo, 24 December 2026, 14:05", and what follows, such as "12 days left". -->
     <string name="photos_spoken_photo">Photo</string>
     <string name="photos_spoken_video">Video</string>
     <string name="photos_spoken_parts">%1$s, %2$s</string>
+    <!-- TalkBack: an album. %1$s is its name and %2$s such as "214 photos": "Trips, album, 214 photos". -->
+    <string name="photos_spoken_album">%1$s, album, %2$s</string>
     <!-- TalkBack: the check of a day. %1$s is its date: "All of 24 December". -->
     <string name="photos_all_of_a_day">All of %1$s</string>
 

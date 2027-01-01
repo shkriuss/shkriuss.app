@@ -3,6 +3,7 @@ package app.shkriuss.photos
 import android.app.Application
 import android.graphics.Color
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -10,6 +11,7 @@ import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.loseEverything
@@ -19,6 +21,7 @@ import app.shkriuss.core.testing.putLostAside
 import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
@@ -231,6 +234,126 @@ class PhotosScreenshotTest(private val config: ScreenshotConfig) {
             testApp.test.services.snackbars.tell(PhotosMessage.NotChanged)
             compose.waitForText(words(R.string.photos_could_not_change))
             captureScreen("SnackbarNotChanged")
+        }
+    }
+
+    // The albums.
+
+    /** Trips with a photo as its newest, Home with a video, a long name, and an empty one. */
+    private fun someAlbums(): FewPhotos = aFewPhotos().also {
+        newAlbum("Trips", *it.christmas.toTypedArray(), it.old)
+        newAlbum("Home", it.video)
+        newAlbum("The garden through the year, from the first snow to the last apples", it.today)
+        newAlbum("Later")
+    }
+
+    private fun inTrips(test: () -> Unit) = photos {
+        compose.destination(R.string.photos_albums)
+        compose.tap(rowMatcher("Trips, album"))
+        compose.waitFor(title("Trips"))
+        compose.waitForTheWork()
+        test()
+    }
+
+    @Test
+    fun albumsEmpty() = photos {
+        compose.destination(R.string.photos_albums)
+        captureScreen("AlbumsEmpty")
+    }
+
+    @Test
+    fun albums() {
+        someAlbums()
+        photos {
+            compose.destination(R.string.photos_albums)
+            captureScreen("Albums")
+        }
+    }
+
+    @Test
+    fun albumsWhenTheDatabaseCannotBeRead() {
+        someAlbums()
+        photos {
+            compose.destination(R.string.photos_albums)
+            refuseReads()
+            captureScreen("AlbumsCouldNotOpen")
+        }
+    }
+
+    @Test
+    fun album() {
+        someAlbums()
+        inTrips { captureScreen("Album") }
+    }
+
+    @Test
+    fun albumWithoutPhotos() {
+        newAlbum("Trips")
+        inTrips { captureScreen("AlbumEmpty") }
+    }
+
+    @Test
+    fun menuOfAnAlbum() {
+        someAlbums()
+        inTrips {
+            compose.openMenu()
+            captureWindows("AlbumMenu")
+        }
+    }
+
+    @Test
+    fun menuWhilePhotosOfAnAlbumAreChosen() {
+        someAlbums()
+        inTrips {
+            compose.longPress("Photo, December 24, 2026, 14:05")
+            compose.openMenu()
+            captureWindows("AlbumChoosingMenu")
+        }
+    }
+
+    @Test
+    fun newAlbumWithATakenName() {
+        newAlbum("Trips")
+        photos {
+            compose.destination(R.string.photos_albums)
+            compose.tap(R.string.photos_new_album)
+            compose.saveAs("trips")
+            compose.waitFor(hasError(words(R.string.photos_name_taken)))
+            captureWindows("NewAlbumTaken")
+        }
+    }
+
+    /** The whole name is selected. */
+    @Test
+    fun renameAnAlbum() {
+        someAlbums()
+        inTrips {
+            compose.openMenu()
+            compose.tap(R.string.photos_rename)
+            captureWindows("RenameAlbum")
+        }
+    }
+
+    @Test
+    fun deleteAnAlbum() {
+        someAlbums()
+        inTrips {
+            compose.openMenu()
+            compose.tap(R.string.photos_delete_album)
+            compose.waitForText("Delete the album “Trips”?")
+            captureWindows("DeleteAlbum")
+        }
+    }
+
+    @Test
+    fun addToAlbum() {
+        someAlbums()
+        photos {
+            compose.longPress("Photo, July 2")
+            compose.openMenu()
+            compose.tap(R.string.photos_add_to_album)
+            compose.waitFor(inTheSheet(hasText("Trips")))
+            captureWindows("AddToAlbum")
         }
     }
 

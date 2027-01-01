@@ -1,11 +1,22 @@
 package app.shkriuss.photos
 
+import android.content.Intent
+import android.os.Bundle
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.feature.photos.AlbumsViewModel
 import app.shkriuss.feature.photos.PhotosMessage
+import java.util.Locale
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,5 +80,40 @@ class PhotosActivityTest {
             assertTrue(mayUseFileKeys())
         }
         assertFalse(mayUseFileKeys())
+    }
+
+    /** Photos, started by another app that sends [extras] along. */
+    private fun startedWith(extras: Bundle): ActivityScenario<PhotosActivity> = ActivityScenario.launch(
+        Intent(ApplicationProvider.getApplicationContext(), PhotosActivity::class.java).putExtras(extras),
+    )
+
+    @Test
+    fun whatAnotherAppSendsAlongDoesNotClosePhotos() {
+        startedWith(Bundle().apply { putInt("openAlbum", 1) }).use { scenario -> assertEquals(Lifecycle.State.RESUMED, scenario.state) }
+    }
+
+    @Test
+    fun whatAnotherAppSendsAlongOpensNoAlbum() {
+        val trips = newAlbum("Trips")
+        startedWith(Bundle().apply { putString("openAlbum", trips) }).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(null, ViewModelProvider(activity)[AlbumsViewModel::class.java].state.value.open)
+                assertTrue("No ViewModel gets any of it", activity.defaultViewModelCreationExtras[DEFAULT_ARGS_KEY]?.isEmpty != false)
+            }
+        }
+        // Without this, the name above could be one that Photos no longer reads.
+        val albums = AlbumsViewModel(test.services.repository, flowOf(Locale.US), SavedStateHandle(mapOf("openAlbum" to trips)), test.services.work)
+        assertEquals(trips, albums.state.value.open?.id)
+        albums.viewModelScope.cancel()
+    }
+
+    @Test
+    fun whenItComesBackItKnowsTheLanguageOfThePhone() {
+        ActivityScenario.launch(PhotosActivity::class.java).use { scenario ->
+            scenario.moveToState(Lifecycle.State.CREATED)
+            Locale.setDefault(Locale.FRANCE)
+            scenario.moveToState(Lifecycle.State.STARTED)
+            runBlocking { withTimeout(WAIT_MILLIS) { test.services.phoneClock.time.first { it.language == Locale.FRANCE } } }
+        }
     }
 }

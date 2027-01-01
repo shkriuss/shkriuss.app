@@ -30,17 +30,17 @@ class TimelineViewModelTest {
     @After
     fun close() = models.close()
 
-    private val TimelineScreen.ids: List<List<String>> get() = photos.days.map { day -> day.photos.map { it.id } }
+    private val PhotosShown.ids: List<List<String>> get() = photos.days.map { day -> day.photos.map { it.id } }
 
     private fun shown(): TimelineViewModel = models.timeline().also { it.shows(listOf(late, early), listOf(older)) }
 
-    private fun TimelineViewModel.shows(vararg days: List<String>): TimelineScreen = state.await { it.loading == Loading.DONE && it.ids == days.toList() }
+    private fun TimelineViewModel.shows(vararg days: List<String>): PhotosShown = state.await { it.loading == Loading.DONE && it.ids == days.toList() }
 
     private val TimelineViewModel.chosen: Set<String> get() = state.value.chosen
 
     @Test
     fun thePhotosShowUnderTheirDaysAndFollowWhatIsStored() {
-        assertEquals(Loading.WAITS, TimelineScreen().loading)
+        assertEquals(Loading.WAITS, PhotosShown().loading)
         val timeline = shown()
         assertEquals(listOf(christmas, dayBefore), timeline.state.value.photos.days.map { it.date })
         photos.trash(older)
