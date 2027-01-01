@@ -86,6 +86,9 @@ class FoldersTest {
         assertEquals(2, tree.levelsOf("a"))
         assertEquals(1, tree.levelsOf("b"))
         assertEquals(3, tree.levelsOf("top"))
+        assertEquals(2, tree.levelsOf("top", without = setOf("b")))
+        assertEquals("What is in it does not count either", 1, tree.levelsOf("top", without = setOf("a")))
+        assertEquals("It counts itself", 1, tree.levelsOf("a", without = setOf("a", "b")))
     }
 
     /** A backup of another phone can hold any number of levels. */

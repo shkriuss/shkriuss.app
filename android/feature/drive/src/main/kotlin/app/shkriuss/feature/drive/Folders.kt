@@ -72,8 +72,15 @@ class Folders(
         return found
     }
 
-    /** How many levels the shown folder [id] and the shown folders in it take: 1 with none in it. */
-    fun levelsOf(id: String): Int = withAllIn(id).filter { it.id in shown }.maxOf { levelOf(it.id) } - levelOf(id) + 1
+    /**
+     * How many levels the shown folder [id] and the shown folders in it
+     * take: 1 with none in it. The folders [without], and what is in them,
+     * don't count: they move too, and not with this one.
+     */
+    fun levelsOf(id: String, without: Collection<String> = emptyList()): Int =
+        generateSequence(listOf(id)) { level ->
+            level.flatMap { shownInside(it) }.map { it.id }.filter { it !in without }.ifEmpty { null }
+        }.count()
 
     private companion object {
         /** Each folder is in the one it names, or on the first level: if that one is not there, and for the smallest `id` of a ring. */

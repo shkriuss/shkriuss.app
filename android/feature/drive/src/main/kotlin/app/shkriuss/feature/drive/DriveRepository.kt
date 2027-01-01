@@ -229,10 +229,10 @@ class DriveRepository(
     suspend fun move(ids: Collection<String>, target: String): Moved = writing {
         val tree = foldersNow()
         val items = ids.mapNotNull { shownItem(it, tree) }.filter { it.place != target }
-        val moving = items.filter { it.isFolder }.map { it.id }
+        val moving = items.filter { it.isFolder }.map { it.id }.toSet()
         when {
             !tree.isShown(target) || tree.pathOf(target).any { it.id in moving } -> Moved.PlaceIsGone
-            moving.any { tree.levelOf(target) + tree.levelsOf(it) > DriveLimits.MOST_LEVELS } -> Moved.TooDeep
+            moving.any { tree.levelOf(target) + tree.levelsOf(it, without = moving) > DriveLimits.MOST_LEVELS } -> Moved.TooDeep
             else -> {
                 val taken = takenNames(tree, target).toMutableSet()
                 items.forEach { change(it, place = target, name = freeName(it, taken)) }

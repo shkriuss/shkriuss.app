@@ -291,6 +291,23 @@ class DriveRepositoryTest {
         assertEquals(Moved.Done(2), move(deep, file, two))
     }
 
+    /** They come to the new place side by side, so none is deeper there for the other. */
+    @Test
+    fun aFolderAndOneInItThatMoveTogetherCountEachForItself() {
+        val deep = (1..18).fold(FIRST_LEVEL) { place, level -> drive.folder("$level", place) }
+        val outer = drive.folder("Outer")
+        val inner = drive.folder("Inner", outer)
+        val last = drive.folder("Last", inner)
+        assertEquals(Moved.TooDeep, move(deep, outer))
+        val more = drive.folder("More", last)
+        assertEquals("More would be on level 21", Moved.TooDeep, move(deep, outer, inner))
+        move(FIRST_LEVEL, more)
+        assertEquals(Moved.Done(2), move(deep, outer, inner))
+        assertEquals(listOf("Inner", "Outer"), drive.names(deep))
+        assertEquals(emptyList<String>(), drive.names(outer))
+        assertEquals(listOf("Last"), drive.names(inner))
+    }
+
     /** A restore can leave a file that names a folder which is erased here. It is on the first level, and a move there writes its new place. */
     @Test
     fun anItemThatNamesAFolderThatIsNotHereMovesFromTheFirstLevel() {
