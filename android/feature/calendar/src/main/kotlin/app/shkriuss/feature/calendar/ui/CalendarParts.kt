@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,7 +32,6 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyState
 import app.shkriuss.feature.calendar.CalendarColour
-import app.shkriuss.feature.calendar.CalendarSnackbars
 import app.shkriuss.feature.calendar.DayRows
 import app.shkriuss.feature.calendar.EventRow
 import app.shkriuss.feature.calendar.Feast
@@ -165,15 +163,4 @@ internal fun LazyListScope.roomForButton(height: Dp) {
 @Composable
 internal fun QuietLine(text: String) {
     ShkText(text = text, modifier = Modifier.padding(vertical = ShkSpacing.Small), color = ShkTheme.colors.textSecondary)
-}
-
-/**
- * Room at the end of a sheet while the snackbar of [snackbars] shows on it,
- * as high as one with a line of words. Without it **Undo** would lie over
- * the last button of the sheet.
- */
-@Composable
-internal fun SnackbarRoom(snackbars: CalendarSnackbars) {
-    val showing by snackbars.showing.collectAsState()
-    if (showing != null) Spacer(Modifier.height(ShkSpacing.MinTouchTarget * LocalDensity.current.fontScale.coerceAtLeast(1f)))
 }

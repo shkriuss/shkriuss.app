@@ -98,16 +98,26 @@ class PickedFileWriter(
      * One file is written at a time. A second call waits for the first, and
      * so does its [stop], which is heard once its turn comes.
      *
+     * [look] may read all of the file before it is kept ([NewFileWriter.write]).
+     * What it throws is thrown on, and nothing of the file is kept. But an
+     * [IOException] is [PickedFileProblem.NOT_STORED]. It must listen to
+     * [stop] itself: a file that was stopped meanwhile is not kept either.
+     *
      * Call it in a scope that lives as long as the app, as [NewFileWriter]
      * needs it too: a caller that is cancelled never hears of the file that
      * was finished, and cannot drop it before the next start.
      */
-    suspend fun write(picked: PickedFile, saidSize: Long?, stop: CancellationSignal, written: (bytes: Long) -> Unit = {}): PickedFileWritten =
-        withContext(work) {
-            var end: PickedFileWritten? = null
-            while (end == null) end = tryOnce(picked, saidSize, stop, written)
-            end
-        }
+    suspend fun write(
+        picked: PickedFile,
+        saidSize: Long?,
+        stop: CancellationSignal,
+        look: suspend (NewContent) -> Unit = {},
+        written: (bytes: Long) -> Unit = {},
+    ): PickedFileWritten = withContext(work) {
+        var end: PickedFileWritten? = null
+        while (end == null) end = tryOnce(picked, saidSize, stop, look, written)
+        end
+    }
 
     /** What the provider of [picked] says of it. Nothing once [stop] is cancelled: it is not waited for then. */
     suspend fun facts(picked: PickedFile, stop: CancellationSignal): PickedFacts = withContext(work) {
@@ -119,13 +129,25 @@ class PickedFileWriter(
     }
 
     /** One try of [write]: null if the app locked just before the key, and the file is to be tried again once it may use the keys. */
-    private suspend fun tryOnce(picked: PickedFile, saidSize: Long?, stop: CancellationSignal, written: (Long) -> Unit): PickedFileWritten? {
+    private suspend fun tryOnce(
+        picked: PickedFile,
+        saidSize: Long?,
+        stop: CancellationSignal,
+        look: suspend (NewContent) -> Unit,
+        written: (Long) -> Unit,
+    ): PickedFileWritten? {
         awaitKeysOrStop(stop)
         if (stop.isCanceled) return PickedFileWritten.Stopped
         if (saidSize != null && saidSize > mostBytes) return PickedFileWritten.Refused(PickedFileProblem.TOO_LARGE)
         if (!hasRoomFor(saidSize)) return PickedFileWritten.Refused(PickedFileProblem.NO_ROOM)
         val end = try {
-            writer.write { output -> copy(picked, saidSize, output, stop, written) }
+            writer.write(
+                look = { content ->
+                    look(content)
+                    endIfStopped(stop)
+                },
+                content = { output -> copy(picked, saidSize, output, stop, written) },
+            )
         } catch (refused: NotCopied) {
             return if (refused.problem == null) PickedFileWritten.Stopped else PickedFileWritten.Refused(refused.problem)
         }
@@ -154,7 +176,8 @@ class PickedFileWriter(
      * is one of [output]. Whatever else ends it early is a [NotCopied].
      */
     private fun copy(picked: PickedFile, saidSize: Long?, output: OutputStream, stop: CancellationSignal, written: (Long) -> Unit) {
-        // Again, now that its turn has come: the file before it took some of the room.
+        // Both again, now that its turn has come: the file before it took some of the room, and the user may not want this one any more.
+        endIfStopped(stop)
         if (!hasRoomFor(saidSize)) throw NotCopied(PickedFileProblem.NO_ROOM)
         ProviderThread(stop).use { provider ->
             val input = reading(stop) { provider.open(picked) }
@@ -194,6 +217,10 @@ class PickedFileWriter(
         throw notRead(stop)
     } catch (_: RuntimeException) {
         throw notRead(stop)
+    }
+
+    private fun endIfStopped(stop: CancellationSignal) {
+        if (stop.isCanceled) throw NotCopied(null)
     }
 
     /** Why the provider gave nothing: after a stop its answer does not matter. */

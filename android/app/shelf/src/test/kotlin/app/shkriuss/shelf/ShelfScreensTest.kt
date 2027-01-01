@@ -268,6 +268,9 @@ class ShelfScreensTest {
         val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
         compose.waitFor(hasText(words(R.string.shelf_item_deleted)) and hasAnyAncestor(sheet))
         compose.onAllNodes(hasText(words(R.string.shelf_item_deleted))).assertCountEquals(1)
+        // Under the form's buttons, not over them.
+        scrollToSave()
+        assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
         compose.tap(hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet))
 
         compose.waitUntil(30_000) { storedItems().size == 2 }
@@ -510,7 +513,7 @@ class ShelfScreensTest {
         start()
         compose.openNewItem()
         repeat(2) {
-            compose.onNode(hasText(words(R.string.shelf_save)) and hasClickAction()).performScrollTo()
+            scrollToSave()
             compose.tap(R.string.shelf_save)
             compose.waitFor(hasError("Enter a name."))
             compose.onNode(hasError("Enter a name.")).assertIsDisplayed()
@@ -598,6 +601,44 @@ class ShelfScreensTest {
         testApp.test.databaseWork.open()
         compose.waitForText(words(R.string.shelf_item_not_saved))
         compose.onNode(field(words(R.string.shelf_name)) and hasText("Drill")).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        start()
+        compose.openNewItem()
+        compose.type(R.string.shelf_name, "Drill")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    @Test
+    fun underALongNoteAFormThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newChair() }
+        start(ready = "Folding chair")
+        compose.openItem("Folding chair, ")
+        compose.type(R.string.shelf_note, "Oil it.\n".repeat(40) + "Fold it.")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form comes back, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
+    private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
+        refuseWritesTo(ItemEntity.TABLE)
+        testApp.test.databaseWork.close()
+        scrollToSave()
+        compose.tap(R.string.shelf_save)
+        compose.swipeTheSheetDown()
+        compose.waitForGone(field(words(R.string.shelf_name)))
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.shelf_item_not_saved))
+        assertShowsWhole(hasText(words(R.string.shelf_item_not_saved)))
+        assertShowsWhole(save)
     }
 
     /** The refusal comes before the screen has drawn once without the sheet: the sheet must open again, and not stay in its window unseen. */
@@ -943,6 +984,28 @@ class ShelfScreensTest {
         compose.tap(inTheDialog(R.string.shelf_new_place))
         compose.waitFor(PLACE_NAME)
         assertTheKeyboardDoesNotLearn(PLACE_NAME)
+    }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.shelf_save)) and hasClickAction() }
+
+    /** Scrolls the open form to its end, where Save is. */
+    private fun scrollToSave() {
+        compose.onNode(save).performScrollTo()
+    }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
     }
 
     private fun askToDeleteThePlace() {

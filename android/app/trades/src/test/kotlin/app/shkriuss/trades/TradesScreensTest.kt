@@ -284,6 +284,9 @@ class TradesScreensTest {
         val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
         compose.waitFor(hasText(words(R.string.trades_buy_deleted)) and hasAnyAncestor(sheet))
         compose.onAllNodes(hasText(words(R.string.trades_buy_deleted))).assertCountEquals(1)
+        // Under the form's buttons, not over them.
+        scrollToSave()
+        assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
         compose.tap(hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet))
 
         compose.waitUntil(5_000) { storedTrades().single().fills == btc.fills }
@@ -381,7 +384,7 @@ class TradesScreensTest {
         type(R.string.trades_asset, "AAPL")
         type(R.string.trades_price, "100")
         repeat(2) {
-            compose.onNode(hasText(words(R.string.trades_save)) and hasClickAction()).performScrollTo()
+            scrollToSave()
             compose.tap(R.string.trades_save)
             compose.waitFor(hasError("Enter a quantity."))
             compose.onNode(hasError("Enter a quantity.")).assertIsDisplayed()
@@ -508,6 +511,68 @@ class TradesScreensTest {
         testApp.test.databaseWork.open()
         compose.waitForText(words(R.string.trades_trade_not_saved))
         compose.onNode(field(words(R.string.trades_asset)) and hasText("AAPL", substring = true)).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        start()
+        compose.openNewTrade()
+        fillInABuy()
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    @Test
+    fun underALongLessonAFormThatComesBackShowsThatItsSaveWasRefused() {
+        seed { newAapl() }
+        start(ready = "AAPL")
+        compose.openTrade("AAPL")
+        compose.openTradeForm()
+        type(R.string.trades_lesson, "Wait.\n".repeat(40) + "Sell.")
+        aSaveRefusedAfterTheSwipeSaysSoInSight()
+    }
+
+    /**
+     * Swipes the form away while its Save waits for the database, which then
+     * refuses it: the form comes back, and its words are in sight with Save
+     * under them. Words at the edge of the window would be under a phone's
+     * navigation bar, which Robolectric does not have.
+     */
+    private fun aSaveRefusedAfterTheSwipeSaysSoInSight() {
+        refuseWritesTo("trade")
+        testApp.test.databaseWork.close()
+        scrollToSave()
+        compose.tap(R.string.trades_save)
+        compose.swipeTheSheetDown()
+        compose.waitForGone(field(words(R.string.trades_asset)))
+        testApp.test.databaseWork.open()
+
+        compose.waitForText(words(R.string.trades_trade_not_saved))
+        assertShowsWhole(hasText(words(R.string.trades_trade_not_saved)))
+        assertShowsWhole(save)
+    }
+
+    /** After the refusal the sheet makes room for the snackbar again. That room hides neither the words nor Save. */
+    @Test
+    fun whileUndoShowsAFormSaysInSightThatItsSaveWasRefused() {
+        seed { newAapl() }
+        start(ready = "AAPL")
+        compose.openTrade("AAPL")
+        askToDelete("AAPL")
+        compose.tap(R.string.trades_delete)
+        compose.waitForText(words(R.string.trades_trade_deleted))
+        compose.openNewTrade()
+        fillInABuy()
+        refuseWritesTo("trade")
+        scrollToSave()
+        compose.tap(R.string.trades_save)
+
+        compose.waitForText(words(R.string.trades_trade_not_saved))
+        val sheet = hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle)))
+        val undo = hasText(words(DesignR.string.shk_undo)) and hasAnyAncestor(sheet)
+        compose.waitFor(undo)
+        assertShowsWhole(hasText(words(R.string.trades_trade_not_saved)))
+        assertIsUnder(undo, save)
     }
 
     @Test
@@ -820,6 +885,28 @@ class TradesScreensTest {
         type(R.string.trades_asset, "AAPL")
         type(R.string.trades_quantity, "10")
         type(R.string.trades_price, "100")
+    }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.trades_save)) and hasClickAction() }
+
+    /** Scrolls the open form to its end, where Save is. */
+    private fun scrollToSave() {
+        compose.onNode(save).performScrollTo()
+    }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
     }
 
     /** Puts [text] in the field with the words of string [label]. */

@@ -90,7 +90,8 @@ class CalendarSnackbarsTest {
         val message = delete(first) { deleteEvent(first) }
         parts.database.refuseWritesTo("event")
         snackbars.gone(message)
-        runBlocking { snackbars.inTurn {} }
+        // Over once the refusal is noted. The wipe takes no turn, so a turn does not wait for it.
+        eventually { snackbars.openUndoIds.isEmpty() }
         assertEquals("Standup", titleOf(first))
         parts.database.acceptWritesTo("event")
         snackbars.gone(delete(second) { deleteEvent(second) })
