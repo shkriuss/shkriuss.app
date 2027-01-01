@@ -53,7 +53,8 @@ import app.shkriuss.feature.repairs.RepairsSnackbars
  * - The one snackbar of Repairs shows on the sheet of the form while that
  *   is open, and else on the screen in front.
  * - A tap on a notification opens its thing and its entry once these
- *   screens show, so never before the app lock is open.
+ *   screens show, so never before the app lock is open, and once no dialog
+ *   of a backup or a restore shows.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and everything else is in the
@@ -72,7 +73,11 @@ fun RepairsScreens(models: RepairsModels, versionName: String) {
         }
     }
     LaunchedEffect(models) { models.closeCurrencyDialogWithForm() }
-    LaunchedEffect(models) { models.reminders.unlocked() }
+    LaunchedEffect(models) {
+        // The dialog of a backup that the tap found running comes first, and the form never lies over it.
+        models.backup.untilNoDialogShows()
+        models.reminders.unlocked()
+    }
     // Back from Next or Settings goes to Things. An open thing, Licences and the photo view each have a Back of their own.
     BackHandler(enabled = destination != RepairsDestination.THINGS) { go(RepairsDestination.THINGS) }
     val snackbar = rememberShkSnackbarHostState()

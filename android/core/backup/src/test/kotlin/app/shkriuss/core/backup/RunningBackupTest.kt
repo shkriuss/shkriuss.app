@@ -22,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -256,6 +257,30 @@ class RunningBackupTest {
         assertFalse(PickerDocuments.file("other.shkbackup").exists())
         second.model.close()
         assertNull("one dialog, closed on each screen", first.step)
+    }
+
+    /** What the user tapped in a notification opens after the dialog, never over it. */
+    @Test
+    fun whatWaitsForTheDialogGoesOnOnceTheUserHasClosedIt() {
+        val looked = CompletableDeferred<Unit>()
+        runner = runner(StoresFiles(look = { looked.await() }))
+        val screen = Screen()
+        val wentOn = mutableListOf<BackupStep?>()
+        fun waits() = CoroutineScope(Dispatchers.Unconfined).launch {
+            screen.model.untilNoDialogShows()
+            wentOn += screen.step
+        }
+        waits()
+        assertEquals("with no dialog, at once", listOf<BackupStep?>(null), wentOn)
+
+        screen.model.write(document)
+        waits()
+        looked.complete(Unit)
+        assertEquals(BackupStep.Written(count = 0), screen.step)
+        assertEquals("not while it works, and not before OK", 1, wentOn.size)
+        screen.model.close()
+
+        assertEquals(listOf<BackupStep?>(null, null), wentOn)
     }
 
     /** What a screen opens is its own: two file pickers for one tap would be one too many. */

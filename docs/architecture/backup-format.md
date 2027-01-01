@@ -627,6 +627,13 @@ nobody would be told.
    shows that dialog. While it shows, nothing else begins, also not from
    another screen. A new screen goes on with the same dialog, behind its
    own app lock.
+
+   Nothing that the user tapped in a notification may open over that
+   dialog: in its form the user could delete a record while the backup
+   reads it. So an app looks the record up, and opens it, only once no
+   dialog shows (`BackupViewModel.untilNoDialogShows`). Repairs does.
+   Reminders and Tasks do not yet
+   ([Open questions](#open-questions), point 10).
 2. **The document.** Android gives the access to the document to the
    screen that opened the picker, and takes it back when that screen
    ends. The work opens the document more than once. So when it begins,
@@ -773,7 +780,7 @@ For sync:
 | `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
 | `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and empties it at app start off the main thread, which a restore waits for. It owns the one backup or restore of the app ([Work that goes on](#work-that-goes-on)). It ends a pending move of the file keys in an app that stores no files, and lets an app that wipes do so before each backup. In an app that stores files, the app's own move of the file keys and its look at every file come before each backup, and each step tells its percent. Every app that makes backups uses it ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
-| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, one for each screen, on `BackupRunner`: which step of the app's one backup or restore shows, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first lets a pending move of the file keys end or go on. |
+| `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, one for each screen, on `BackupRunner`: which step of the app's one backup or restore shows, when none does, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first lets a pending move of the file keys end or go on. |
 | `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its two rows and, while the app has no recovery key or its setup stopped half way, a note (`RecoveryKeyLine` of `core/security`); and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. In an app that stores files, the screen stays on while a backup or a restore works. The way on to sync is a function that the app gives, with no default. |
 | `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". An app that wipes also gives the text that says that it could not finish deleting. An app that stores files gives its words about them (`BackupFileWords`), such as "12 files" and "Checking your files". Every other word is in `core/backup`. |
 | `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. An app that stores files (`BackupFiles.Stored`) gives its own move of the file keys and its look at every file. `BackupRunner` compares the answer with the app's `DatabaseFile`, and refuses to start if only one of the two knows of files. An app that wipes (`BackupWipe.BeforeEach`) gives the wipe, which runs before each backup and says whether the backup may go on. Budget goes on when only its write-ahead file could not be cut. |
@@ -1009,7 +1016,8 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
 15. Every word of the section and the dialogs, and the way from a tap
     through a backup and a restore.
 16. Work that goes on: a backup and a restore end after their screen is
-    gone, the next screen shows how, and nothing else begins meanwhile.
+    gone, the next screen shows how, nothing else begins meanwhile, and
+    what the user tapped in a notification waits for the end.
     The next start says what the user was not told, for a stop at every
     step, and says nothing once the dialog was closed. The access to the
     document is kept until the end, and then given back.
@@ -1164,3 +1172,10 @@ What is left, with the work that decides it.
    How it takes the older words belongs to the screens of a new
    recovery key, which are open
    ([crypto-design.md](../security/crypto-design.md#a-new-recovery-key)).
+10. **A tap on a notification while a backup runs, in Reminders and
+    Tasks.** The form of the tapped item still opens over the dialog of
+    the backup ([Work that goes on](#work-that-goes-on), point 1). A
+    **Delete** in it can't be undone until the backup has ended, because
+    the **Undo** lies under the dialog. Both are to wait for the dialog,
+    as Repairs does, before their next release. Calendar too, once it has
+    a backup.

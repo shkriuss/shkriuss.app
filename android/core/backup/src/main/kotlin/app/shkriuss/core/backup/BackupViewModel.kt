@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A screen of Android or of `core/security` that the screen must open once, after the recovery key is there. */
@@ -142,6 +143,27 @@ class BackupViewModel(
 
     /** **OK** in a dialog that ended, or **Cancel** at the question: the dialog closes. Nothing else changes. */
     fun close() = running.close()
+
+    /**
+     * Returns once no dialog of a backup or a restore shows, at once if
+     * none does. An app waits for it before it looks up and opens what the
+     * user tapped in a notification:
+     *
+     * ```kotlin
+     * LaunchedEffect(Unit) {
+     *     models.backup.untilNoDialogShows()
+     *     models.notifications.showing()
+     * }
+     * ```
+     *
+     * That tap ends the screen of a running backup, and the next one shows
+     * its dialog. A form that opened then would lie over the dialog, and
+     * the user could delete what the backup is reading, with the **Undo**
+     * out of reach under the dialog.
+     */
+    suspend fun untilNoDialogShows() {
+        running.step.first { it == null }
+    }
 }
 
 /**

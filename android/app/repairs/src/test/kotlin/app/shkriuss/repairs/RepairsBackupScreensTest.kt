@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -205,7 +206,10 @@ class RepairsBackupScreensTest {
         compose.waitForText("The backup is written and checked. It holds 1 entry and 1 photo.")
     }
 
-    /** A tap closes every screen of Repairs and starts it anew (`RepairsApp`). A new backup is written over an older one meanwhile. */
+    /**
+     * A tap closes every screen of Repairs and starts it anew (`RepairsApp`). A new backup is written over an older one
+     * meanwhile. The entry of the tap waits for **OK**: over the dialog, its **Delete** would end the backup half way.
+     */
     @Test
     fun aTapOnAReminderWhileABackupIsWrittenCutsNothingAndTheNewScreenSaysHowItEnded() {
         val id = seed { newEntry(newThing("Car"), next = NextOne(TODAY.plusDays(1), 9 * 60), photos = listOf(newPhoto())) }
@@ -229,8 +233,11 @@ class RepairsBackupScreensTest {
             answers.countDown()
         }
         compose.waitForText("The backup is written and checked. It holds 1 entry and 1 photo.")
+        compose.waitForTheWork()
+        val form = hasText(words(R.string.repairs_edit_entry)) and isHeading()
+        compose.onAllNodes(form).assertCountEquals(0)
         compose.tap(BackupR.string.backup_ok)
-        compose.waitForText(words(R.string.repairs_edit_entry))
+        compose.waitFor(form)
         val file = TestDocuments.uri(BACKUP_NAME)
         assertTrue("a whole backup", runBlocking { testApp.repairs.backups.look(file) {} } is BackupStep.Question)
     }

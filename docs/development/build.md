@@ -570,7 +570,8 @@ second build must write the same mapping file, or the release stops. See
   - `RunningBackupTest` checks work that outlives its screen, with
     ViewModels that are cleared in the middle: a backup, a look and a
     restore end, the next screen shows how, and nothing else begins
-    meanwhile, also from another screen. It stops the app at each step
+    meanwhile, also from another screen, and what waits for the dialog to
+    close goes on only then. It stops the app at each step
     of a backup and a restore, starts it again on the same folders, and
     checks what it says then, and that it says nothing once the dialog
     was closed. The test notes what the app grants itself and gives
@@ -2461,7 +2462,8 @@ second build must write the same mapping file, or the release stops. See
     picker, with the words that count the entries and the photos, the
     check of the photos before anything is written, photos left out, a
     photo whose key cannot move yet, a tap on a reminder while a backup is
-    written, which cuts nothing, the list, the entry, its photo and
+    written, which cuts nothing and opens the entry only after the
+    dialog, the list, the entry, its photo and
     its reminder after a restore, an open thing that the restore deletes,
     a photo that comes with the same backup later, and the dialog for the
     moment the recovery key is first needed, which goes on to the file
