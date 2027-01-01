@@ -9,6 +9,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -191,15 +193,42 @@ class PickedFileWriterTest {
         }
     }
 
-    /** Whether all of it came was known by then. */
+    /** Whether all of it came was known by then. On the provider's thread, a failure that nobody catches would end the app. */
     @Test
     fun aFileWhoseProviderFailsAsItIsClosedIsAdded() {
-        val picked = Picked {
-            object : ByteArrayInputStream(CONTENT) {
-                override fun close() = throw IllegalStateException("The provider has a fault")
+        val uncaught = ConcurrentLinkedQueue<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, failure -> uncaught += failure }
+        try {
+            listOf(IllegalStateException("The provider has a fault"), IOException("The file is gone")).forEach { failure ->
+                val closing = CompletableFuture<Thread>()
+                val picked = Picked(closing = { closing.complete(Thread.currentThread()).also { throw failure } }) { ByteArrayInputStream(CONTENT) }
+                assertArrayEquals(CONTENT, read((write(picked) as PickedFileWritten.Kept).file))
+                val thread = closing.get(30, TimeUnit.SECONDS).apply { join(30_000) }
+                assertFalse("The thread of the provider ends", thread.isAlive)
             }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
         }
-        assertArrayEquals(CONTENT, read((write(picked) as PickedFileWritten.Kept).file))
+        assertEquals(emptyList<Throwable>(), uncaught.toList())
+    }
+
+    /** A storage app can also keep the one waiting that closes its file, for ever. */
+    @Test
+    fun nothingWaitsForAFileThatNeverEndsItsClosing() {
+        val never = CountDownLatch(1)
+        fun withinTheLimit(work: () -> Unit) = CompletableFuture.runAsync(work).get(30, TimeUnit.SECONDS)
+
+        val held = Held(CONTENT, closingEndsARead = false)
+        val stopped = Picked(closing = never::await) { held }
+        withinTheLimit { assertStopped(stopped, CancellationSignal()) { held.awaitRead() } }
+        stopped.awaitClosed()
+
+        val whole = Picked(closing = never::await) { ByteArrayInputStream(CONTENT) }
+        withinTheLimit { assertArrayEquals(CONTENT, read((write(whole) as PickedFileWritten.Kept).file)) }
+        whole.awaitClosed()
+        held.goOn()
+        never.countDown()
     }
 
     @Test
@@ -397,9 +426,9 @@ class PickedFileWriterTest {
         assertTrue(write(Picked(CONTENT), writer = keeping(free / 2)) is PickedFileWritten.Kept)
     }
 
-    /** A file that [give] opens, and what became of it. */
-    private class Picked(private val give: (CancellationSignal) -> InputStream) : PickedFile {
-        constructor(content: ByteArray) : this({ ByteArrayInputStream(content) })
+    /** A file that [give] opens, and what became of it. [closing] is what its provider does as it is closed. */
+    private class Picked(private val closing: () -> Unit = {}, private val give: (CancellationSignal) -> InputStream) : PickedFile {
+        constructor(content: ByteArray) : this(give = { ByteArrayInputStream(content) })
 
         @Volatile
         var opened = false
@@ -423,6 +452,7 @@ class PickedFileWriterTest {
                 override fun close() {
                     closed.countDown()
                     input.close()
+                    closing()
                 }
             }
         }
