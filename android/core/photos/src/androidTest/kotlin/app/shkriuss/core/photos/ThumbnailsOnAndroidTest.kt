@@ -11,15 +11,18 @@ import android.media.MediaMuxer
 import app.shkriuss.core.testing.TestDevice
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The thumbnail of a video, which only the media service of a real Android
- * can give ("Thumbnails" in docs/architecture/large-files.md). The unit
- * tests have no such service. Each video is made here, by the encoder of
- * this Android: its left half is white and its right half black.
+ * What the thumbnails need of a real Android ("Thumbnails" in
+ * docs/architecture/large-files.md): its media service, which gives the
+ * first image of a video, and its gain maps. The unit tests have neither.
+ * Each video is made here, by the encoder of this Android: its left half is
+ * white and its right half black.
  */
 class ThumbnailsOnAndroidTest {
     private val whole = ThumbnailLook(pixels = 320, isSquare = false, mostBytesOfAPicture = 0)
@@ -65,6 +68,21 @@ class ThumbnailsOnAndroidTest {
         assertNull(thumbnail(ByteArray(5_000) { it.toByte() }, whole))
         assertNull(thumbnail(ByteArray(0), whole))
         assertNull("It is cut", thumbnail(video(176, 144).copyOf(200), whole))
+    }
+
+    /**
+     * A small photo can hold a huge gain map, and Android does not say how
+     * large it is. So no limit could count it, and Android must leave it out.
+     */
+    @Test
+    fun theGainMapOfAnUltraHdrPhotoIsNotDecoded() {
+        for ((width, height) in listOf(200 to 160, 1_600 to 1_200)) {
+            val photo = UltraHdrPhotos.jpeg(width, height)
+            assertTrue("Android reads the gain map of the photo", UltraHdrPhotos.decoded(photo).hasGainmap())
+
+            assertFalse("It is not read for the thumbnail", ThumbnailMaker.decoded(photo, whole).hasGainmap())
+            assertNotNull("The photo has a thumbnail", ThumbnailMaker.ofPicture(photo, whole))
+        }
     }
 
     /** The bytes of a file, as the app gives them to the service. */

@@ -46,7 +46,9 @@ class ReaderThread(private val mostMillis: Long) {
         givenUp.cancel()
         // It works on with what the rest of the phone leaves it, until it is done or the app ends.
         reader.priority = Thread.MIN_PRIORITY
-        leftBehind = reader
+        // What it still answers is kept nowhere: it can be a decrypted picture, and the app can be locked by now.
+        // If that comes too late, the reader has just ended, and none is left behind.
+        if (answer.cancel(false)) leftBehind = reader
         return null
     }
 

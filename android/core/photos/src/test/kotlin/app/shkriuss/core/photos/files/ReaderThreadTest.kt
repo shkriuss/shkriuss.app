@@ -2,6 +2,7 @@ package app.shkriuss.core.photos.files
 
 import android.os.CancellationSignal
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -22,7 +23,7 @@ class ReaderThreadTest {
     private val goesOn = CountDownLatch(1)
 
     /** A reader that hangs, and what becomes of its thread. */
-    private val hanging = CompletableFuture<Thread>()
+    private var hanging = CompletableFuture<Thread>()
     private val hang: () -> String? = {
         hanging.complete(Thread.currentThread())
         goesOn.await()
@@ -67,5 +68,46 @@ class ReaderThreadTest {
         stop.cancel()
         assertTrue(answer.get(30, TimeUnit.SECONDS))
         assertLeftBehind(readers)
+    }
+
+    /** What a reader answers can be a decrypted picture, and it is given up when the app locks. */
+    private val answered = CompletableFuture<WeakReference<ByteArray>>()
+    private val answerLate: () -> ByteArray? = {
+        hanging.complete(Thread.currentThread())
+        goesOn.await()
+        ByteArray(1_000).also { answered.complete(WeakReference(it)) }
+    }
+
+    private fun assertTheAnswerIsForgotten() {
+        val answer = answered.get(30, TimeUnit.SECONDS)
+        val end = System.nanoTime() + 30_000_000_000
+        while (answer.get() != null && System.nanoTime() < end) {
+            System.gc()
+            Thread.sleep(10)
+        }
+        assertNull("It is still in memory", answer.get())
+    }
+
+    @Test
+    fun anAnswerThatComesTooLateIsForgotten() {
+        val readers = ReaderThread(mostMillis = 100)
+        assertNull(readers.ask(stop, givenUp, answerLate))
+        assertLeftBehind(readers)
+        assertTheAnswerIsForgotten()
+    }
+
+    /** The last moment: it is given up already, and answers before it is told. */
+    @Test
+    fun anAnswerThatComesWhileItIsGivenUpIsForgottenToo() {
+        val readers = ReaderThread(mostMillis = 100)
+        givenUp.setOnCancelListener {
+            goesOn.countDown()
+            hanging.get(30, TimeUnit.SECONDS).join(30_000)
+            // The thread has the answer, so the test must not keep it.
+            hanging = CompletableFuture()
+        }
+        assertNull(readers.ask(stop, givenUp, answerLate))
+        assertFalse(readers.isOneLeftBehind)
+        assertTheAnswerIsForgotten()
     }
 }

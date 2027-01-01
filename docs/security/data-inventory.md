@@ -1919,8 +1919,8 @@ Android Keystore holds.
   photos were added, and at every start, Photos moves them into
   `photos.db` and cuts the write-ahead file to zero.
 - What a wipe cannot reach: old blocks that the flash storage keeps, of
-  the streams, of `photos.db` and of its write-ahead file, under Android's
-  file-based encryption.
+  the streams, of the thumbnails, of `photos.db` and of its write-ahead
+  file, under Android's file-based encryption.
 - While a photo is added, Photos holds a small piece of it in memory, and
   the names of the photos that wait. To find the time in a picture, and to
   make its thumbnail, it can hold up to 100 MB of it, which then are

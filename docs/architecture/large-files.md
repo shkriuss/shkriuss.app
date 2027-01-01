@@ -216,7 +216,9 @@ drawn in the app's own process.
    storage, because a lost one is made again.
    - A picture is read into memory for it, up to the limit in the app's
      specification. One of more than 200 million pixels gives none, and
-     neither does a file that Android cannot decode.
+     neither does a file that Android cannot decode. The gain map of an
+     "Ultra HDR" photo, a second picture inside it, is not decoded: it can
+     be huge in a small photo, and Android does not say how large it is.
    - Android's own media processes look for the first image of a video,
      and decode a HEIC or AVIF picture, as
      [for their time](#showing-a-file-without-writing-it-out).
