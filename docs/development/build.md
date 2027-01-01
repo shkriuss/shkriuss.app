@@ -908,7 +908,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 17 test classes with 306 tests: the units, the
+- `feature/water` has 17 test classes with 307 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the

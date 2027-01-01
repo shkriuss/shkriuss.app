@@ -213,6 +213,8 @@ Rules:
    the words, and they stay until the next Save. If another sheet or
    another day opens before you see it, that one stays, and the snackbar
    says "Could not change your drinks. Try again."
+6. **Undo** of a new drink also closes the sheet that is open on that
+   drink. What was typed there is gone with the drink.
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
 than the design system's sheet allows.

@@ -260,6 +260,19 @@ class WaterScreensTest {
         assertEquals(listOf(330), drinksOf(THE_DAY))
     }
 
+    @Test
+    fun undoOfANewDrinkInItsOwnSheetClosesTheSheet() {
+        start()
+        compose.onNode(hasContentDescription("Add 250 millilitres") and hasClickAction()).tapAsTalkBack()
+        compose.tap("14:05 · 250 ml")
+        compose.waitFor(hasText("Added 250 ml") and ON_THE_SHEET)
+        compose.tap(DesignR.string.shk_undo)
+
+        compose.waitForGone(hasText(words(R.string.water_edit_drink)))
+        compose.waitForText(words(R.string.water_no_drinks_today))
+        assertTrue(drinksOf(THE_DAY).isEmpty())
+    }
+
     /** A day of History has a snackbar of its own. It goes back to the screen with the sheet. */
     @Test
     fun theUndoOfADayMovesToASheetThatOpensAndBackToTheDay() {
