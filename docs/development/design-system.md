@@ -683,7 +683,8 @@ sheet stay in the screen, and are shown by their state: `expanded` and
    then slides down before it goes, as it does for a swipe, a tap above
    it, Back and TalkBack's "Dismiss" (owner decision). A finger that
    holds the sheet only delays that.
-   Set `visible` to true again while it slides, and it slides back up.
+   Set `visible` to true again while it slides, or leave it true in
+   `onDismissRequest`, and it slides back up.
 3. The dialog and the pickers keep 16 dp from the edges of the window.
    When they are taller than the window, as at font scale 2.0 on a phone
    held sideways, everything above their buttons scrolls, and the buttons
@@ -1527,15 +1528,22 @@ phone:
   is seen part of the way down before it goes; with a sheet that simply
   leaves, this check fails. Shown again on the way down, it comes back
   up. Closed just after it opened, with a double tap, or while a finger
-  holds it, it goes all the same. With a snackbar state, a snackbar shows
-  at the bottom of the part of the sheet that shows, on the margins, over
-  content taller than the window, as a polite live region. With room for
-  it, the snackbar shows under the content and covers none of it, also in
-  a sheet that fills the window, above a navigation bar, and while a
-  field is in use, which stays in sight. The room comes in one step,
-  stays while one snackbar takes the place of another, and goes with the
-  last, or once the sheet no longer has the state: the sheet is then as
-  before.
+  holds it, it goes all the same. After a swipe, a tap above it, Back or
+  "Dismiss", it comes back up and takes taps if its screen keeps it
+  visible or shows it again, in whichever frame that is. Each of them
+  calls the newest `onDismissRequest`. A screen that answers a frame
+  late does not see it come up in between, and a swipe that catches it
+  on its way up closes it. It stays open when its content changes its
+  height in the very frame in which it stops, and comes back up when the
+  keyboard goes in the last frame of a swipe. With a snackbar state, a
+  snackbar shows at the bottom of the part of the sheet that shows, on
+  the margins, over content taller than the window, as a polite live
+  region. With room for it, the snackbar shows under the content and
+  covers none of it, also in a sheet that fills the window, above a
+  navigation bar, and while a field is in use, which stays in sight. The
+  room comes in one step, stays while one snackbar takes the place of
+  another, and goes with the last, or once the sheet no longer has the
+  state: the sheet is then as before.
 - `ShkSnackbarTest`: a snackbar is a polite live region, goes away by
   itself and says it was dismissed. A tap on its action says it was
   performed. The action sits beside a short message and under a long

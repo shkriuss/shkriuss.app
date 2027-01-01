@@ -13,6 +13,12 @@ Its specification is
 - If you tapped **Save** or **Cancel** twice quickly in the form of a
   meal, Meals could stop answering your taps until you turned the phone
   or closed Meals. Nothing was lost. Now the form always closes.
+- The same could happen, very rarely, if you swiped the form away while
+  Meals was saving, and the phone refused the save in that very moment,
+  as when its storage is full. Now the form comes back and says so.
+- It could also happen, very rarely, if the keyboard closed just as you
+  swiped the form away. Now the form comes back up, and you can swipe it
+  away again.
 - If a name or a note that you pasted started with an invisible
   character and a space, every backup said "This backup cannot be used"
   until you found it and typed it again. Meals now keeps such a text as

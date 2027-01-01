@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,7 +31,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -72,7 +76,8 @@ import kotlinx.coroutines.launch
  * dimmed screen above it, Back, or something else the screen's state
  * says (owner decision). A finger that holds the sheet only delays that.
  * A swipe, a tap above it and Back call [onDismissRequest]; set [visible]
- * to false there.
+ * to false there. If [visible] stays true, or is true again at once, as
+ * when the database refuses a Save just then, the sheet slides back up.
  *
  * [title] is optional. TalkBack reads it as a heading. [content] goes
  * under it, one item under the other. Put [ShkListItem]s with `onClick`
@@ -142,9 +147,16 @@ fun ShkBottomSheet(
             inWindow = false
         }
     }
+    // Apart from the effect above, which ends when a finger stops its slide.
+    LaunchedEffect(visible) {
+        if (visible) state.keepInSight()
+    }
+    // Material 3 keeps the first function it gets for a swipe that starts
+    // on the content, so that one calls the newest [onDismissRequest].
+    val askToClose by rememberUpdatedState(onDismissRequest)
     if (!visible && !inWindow) return
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = { askToClose() },
         modifier = modifier,
         sheetState = state,
         shape = SheetShape,
@@ -162,7 +174,7 @@ fun ShkBottomSheet(
             title = title,
             inWindow = true,
             onHandleDismiss = {
-                scope.launch { state.hide() }.invokeOnCompletion { onDismissRequest() }
+                scope.launch { state.hide() }.invokeOnCompletion { askToClose() }
             },
             snackbarHostState = snackbarHostState,
             roomForSnackbar = roomForSnackbar,
@@ -187,6 +199,32 @@ private suspend fun SheetState.hideAllTheWay() {
             currentCoroutineContext().ensureActive()
             // While a finger holds the sheet, every try fails at once. So there is one for each frame.
             withFrameNanos {}
+        }
+    }
+}
+
+/**
+ * Slides the sheet up again when it has stopped and is not open, for as
+ * long as its screen shows it. Otherwise it would stay unseen, and its
+ * window would take every tap. Material 3 itself slides a sheet up only
+ * once in each window. And it gets a sheet wrong whose content or window
+ * changes its height in the very frame in which a slide ends: it takes an
+ * open sheet for a closed one, which it then puts below the window, or
+ * does not say that a swipe has closed it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private suspend fun SheetState.keepInSight() {
+    while (true) {
+        snapshotFlow { isAnimationRunning || (hasExpandedState && !isVisible) }.first { it }
+        snapshotFlow { isAnimationRunning }.first { !it }
+        // A frame later, a sheet that a gesture closed is no longer shown, and one that opens has begun to slide.
+        withFrameNanos {}
+        if (isAnimationRunning || (isVisible && targetValue != SheetValue.Hidden)) continue
+        try {
+            show()
+        } catch (_: CancellationException) {
+            // Ends here if the sheet is closed. Otherwise a finger or another slide took over, and is waited for.
+            currentCoroutineContext().ensureActive()
         }
     }
 }

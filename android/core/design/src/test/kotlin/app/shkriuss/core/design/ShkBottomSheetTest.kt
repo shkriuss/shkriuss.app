@@ -5,13 +5,16 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.findRootCoordinates
@@ -68,6 +71,14 @@ import org.robolectric.shadows.ShadowDialog
  *   a swipe (owner decision). Shown again on the way
  *   down, it comes back up. Closed just after it opened, with a double
  *   tap, or while a finger holds it, it goes all the same.
+ * - After a swipe, a tap above it, Back or TalkBack's "Dismiss", it comes
+ *   back up if its screen keeps it visible, or shows it again in the
+ *   frame in which it has slid away, but not before a screen that answers
+ *   a frame late. Each of them calls the newest function that the screen
+ *   gave it. A swipe that catches it on its way up closes it.
+ * - It stays open when its content changes its height in the very frame
+ *   in which it stops, and comes back up when the keyboard goes in the
+ *   last frame of a swipe.
  * - With a snackbar state, a snackbar shows at the bottom of the part of
  *   the sheet that shows, inside the margins, over content taller than the
  *   window, and TalkBack announces it.
@@ -405,6 +416,262 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         }
     }
 
+    @Test
+    fun aSheetThatItsScreenKeepsVisibleComesBackUp() {
+        var dismissals = 0
+        show {
+            ShkBottomSheet(visible = true, title = TITLE, onDismissRequest = { dismissals++ }) {
+                ShkListItem(headline = DUPLICATE, onClick = {})
+                SaveButton()
+            }
+        }
+        val open = handleTop()
+
+        Gesture.entries.forEachIndexed { index, gesture ->
+            close(gesture)
+            compose.waitForIdle()
+            assertEquals("$gesture should ask the screen", index + 1, dismissals)
+            assertOpenAndTakesTaps("$gesture", open)
+        }
+    }
+
+    @Test
+    fun aSheetShownAgainInAnyFrameComesBackUp() {
+        var visible by mutableStateOf(true)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) { SaveButton() }
+        }
+        val open = handleTop()
+
+        // While it slides down, in the frame or two in which it is all the way down and still in its window, and after that.
+        for (closedByItsScreen in listOf(true, false)) {
+            repeat(SLIDE_FRAMES) { frames ->
+                compose.mainClock.autoAdvance = false
+                if (closedByItsScreen) compose.runOnIdle { visible = false } else close(Gesture.BACK)
+                passFrames(frames)
+                compose.runOnIdle { visible = true }
+                compose.mainClock.autoAdvance = true
+                compose.waitForIdle()
+                // Shown again before Back had closed it, it is closed by it all the same.
+                compose.runOnIdle { visible = true }
+                assertOpenAndTakesTaps("$frames frames, closed by its screen: $closedByItsScreen", open)
+            }
+        }
+    }
+
+    @Test
+    fun aSwipeThatCatchesTheSheetOnItsWayUpClosesIt() {
+        var visible by mutableStateOf(true)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) {
+                repeat(MORE_ROWS) { ShkListItem(headline = "$ROW $it", onClick = {}) }
+            }
+        }
+
+        repeat(SLIDE_FRAMES) { frames ->
+            compose.runOnIdle { visible = true }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            dragAndLetGo()
+            passFrames(frames)
+            // The finger stops the slide first, and swipes before the next frame.
+            val handle = compose.onNode(hasContentDescription(HANDLE))
+            handle.performTouchInput { down(center) }
+            handle.performTouchInput {
+                repeat(SWIPE_STEPS) { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop), delayMillis = 1) }
+                up()
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals("A swipe after $frames frames should close the sheet", false, visible) }
+            compose.onNode(hasContentDescription(HANDLE)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aSheetWhoseScreenAnswersAFrameLateDoesNotComeBackUpFirst() {
+        var visible by mutableStateOf(true)
+        var asked by mutableStateOf(false)
+        show {
+            val scope = rememberCoroutineScope()
+            val dismiss: () -> Unit = {
+                asked = true
+                scope.launch {
+                    withFrameNanos {}
+                    visible = false
+                }
+            }
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = dismiss) { ShkListItem(headline = DUPLICATE, onClick = {}) }
+        }
+        val edge = windowBottom()
+
+        for (gesture in Gesture.entries) {
+            compose.runOnIdle {
+                asked = false
+                visible = true
+            }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            close(gesture)
+            val tops = mutableListOf<Float>()
+            repeat(SLIDE_FRAMES) {
+                passFrames(1)
+                if (asked) tops += compose.onAllNodes(hasContentDescription(HANDLE)).fetchSemanticsNodes().map { it.positionInRoot.y }
+            }
+            assertTrue("$gesture should close the sheet within $SLIDE_FRAMES frames", tops.isNotEmpty())
+            assertTrue("The sheet should stay out of sight after $gesture: $tops", tops.all { it > edge - 1f })
+            compose.mainClock.autoAdvance = true
+            compose.onNode(hasContentDescription(HANDLE)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aGestureCallsTheNewestFunctionOfTheScreen() {
+        var visible by mutableStateOf(false)
+        var function by mutableStateOf("")
+        val called = mutableListOf<String>()
+        show {
+            val name = function
+            val dismiss = {
+                called += name
+                visible = false
+            }
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = dismiss) { ShkListItem(headline = DUPLICATE, onClick = {}) }
+        }
+
+        for (gesture in Gesture.entries) {
+            compose.runOnIdle {
+                function = "The one it opened with"
+                visible = true
+            }
+            compose.runOnIdle { function = "The newest for $gesture" }
+            compose.waitForIdle()
+            close(gesture)
+            compose.runOnIdle { assertEquals("The newest for $gesture", called.last()) }
+        }
+        assertEquals("Each gesture should call one function: $called", Gesture.entries.size, called.size)
+    }
+
+    @Test
+    fun aSheetWhoseContentChangesAsItStopsStaysOpen() {
+        var visible by mutableStateOf(true)
+        var rows by mutableIntStateOf(0)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) {
+                SaveButton()
+                repeat(rows) { ShkListItem(headline = "$ROW $it", onClick = {}) }
+            }
+        }
+        val open = listOf(FEWER_ROWS, MORE_ROWS).associateWith {
+            compose.runOnIdle { rows = it }
+            handleTop()
+        }
+
+        // Changes the height [frames] after a slide up began, and back when the sheet has come to rest.
+        fun changeTheHeightAfter(frames: Int, slide: String) {
+            val before = rows
+            val after = open.keys.first { it != before }
+            passFrames(frames)
+            compose.runOnIdle { rows = after }
+            compose.mainClock.autoAdvance = true
+            assertOpenAndTakesTaps("$frames frames after $slide, from $before rows to $after", open.getValue(after))
+            compose.runOnIdle { rows = before }
+            assertOpenAndTakesTaps("$frames frames after $slide, from $before rows to $after and back", open.getValue(before))
+        }
+        for (before in open.keys) {
+            for (frames in FRAMES_NEAR_THE_END) {
+                compose.runOnIdle {
+                    visible = false
+                    rows = before
+                }
+                compose.waitForIdle()
+                compose.mainClock.autoAdvance = false
+                compose.runOnIdle { visible = true }
+                changeTheHeightAfter(frames, "it was shown")
+
+                compose.mainClock.autoAdvance = false
+                dragAndLetGo()
+                changeTheHeightAfter(frames, "a finger let go of it")
+            }
+        }
+    }
+
+    @Test
+    fun aSheetSwipedAwayAsTheKeyboardGoesIsClosedOrOpen() {
+        var visible by mutableStateOf(true)
+        show {
+            ShkBottomSheet(visible = visible, title = TITLE, onDismissRequest = { visible = false }) {
+                SaveButton()
+                repeat(MORE_ROWS) { ShkListItem(headline = "$ROW $it", onClick = {}) }
+            }
+        }
+        val open = handleTop()
+
+        // The last step of a keyboard that slides down. Material 3 may miss that the swipe closed the sheet.
+        var missed = 0
+        for (frames in FRAMES_NEAR_THE_END) {
+            compose.runOnIdle { visible = true }
+            showInsets(WindowInsets.Type.ime(), LAST_OF_THE_KEYBOARD)
+            compose.mainClock.autoAdvance = false
+            close(Gesture.SWIPE_ON_THE_HANDLE)
+            passFrames(frames)
+            if (ShadowDialog.getLatestDialog().isShowing) {
+                showInsets(WindowInsets.Type.ime(), 0.dp)
+                // The sheet moves and the window changes in one frame, as on a phone.
+                compose.mainClock.advanceTimeByFrame()
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            if (visible) {
+                missed++
+                assertOpenAndTakesTaps("$frames frames of a swipe", open)
+            } else {
+                compose.onNode(hasContentDescription(HANDLE)).assertDoesNotExist()
+            }
+        }
+        assertTrue("The keyboard should go in the last frame of the swipe once", missed > 0)
+    }
+
+    /** The sheet has its handle at [open] again, and a tap on it reaches its button. */
+    private fun assertOpenAndTakesTaps(after: String, open: Float) {
+        assertEquals("The sheet should be open again after $after", open, handleTop(), 1f)
+        val before = saves
+        compose.onNode(hasText(SAVE)).performClick()
+        compose.runOnIdle { assertEquals("The sheet should take taps after $after", before + 1, saves) }
+    }
+
+    /** What closes a sheet from outside its screen. */
+    private enum class Gesture { SWIPE_ON_THE_HANDLE, SWIPE_ON_THE_CONTENT, TAP_ABOVE, BACK, TALKBACK }
+
+    private fun close(gesture: Gesture) {
+        when (gesture) {
+            Gesture.SWIPE_ON_THE_HANDLE -> swipeDownFrom(hasContentDescription(HANDLE))
+            Gesture.SWIPE_ON_THE_CONTENT -> swipeDownFrom(hasText(DUPLICATE))
+            Gesture.TAP_ABOVE -> tapTheSheetAt(Offset(windowWidth() / 2, handleTop() / 2))
+            Gesture.BACK -> compose.runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+            Gesture.TALKBACK -> compose.onNode(hasContentDescription(HANDLE)).performSemanticsAction(SemanticsActions.Dismiss)
+        }
+    }
+
+    /** Drags the sheet down a little. It then slides back up by itself. */
+    private fun dragAndLetGo() {
+        val handle = compose.onNode(hasContentDescription(HANDLE))
+        handle.performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, viewConfiguration.touchSlop)) }
+        }
+        passFrames(FRAMES_THE_FINGER_HOLDS)
+        handle.performTouchInput { up() }
+    }
+
+    private fun swipeDownFrom(matcher: SemanticsMatcher) {
+        compose.onNode(matcher).performTouchInput {
+            down(center)
+            repeat(SWIPE_STEPS) { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop)) }
+            up()
+        }
+    }
+
     private fun tapTheSheetAt(place: Offset) {
         val window = compose.onNode(isRoot() and hasAnyDescendant(hasContentDescription(HANDLE)))
         window.performTouchInput { down(place) }
@@ -466,13 +733,18 @@ class ShkBottomSheetTest(private val fontScale: Float) {
 
     /** Gives the window of the sheet a navigation bar, which Robolectric has none of. */
     private fun showNavigationBar() {
-        compose.runOnIdle {
-            val bar = Insets.of(0, 0, 0, px(NAVIGATION_BAR).toInt())
-            val type = WindowInsets.Type.navigationBars()
-            val insets = WindowInsets.Builder().setInsets(type, bar).setInsetsIgnoringVisibility(type, bar).setVisible(type, true).build()
-            composeViewIn(checkNotNull(ShadowDialog.getLatestDialog().window).decorView)!!.dispatchApplyWindowInsets(insets)
-        }
+        showInsets(WindowInsets.Type.navigationBars(), NAVIGATION_BAR)
         compose.waitForIdle()
+    }
+
+    /** Gives the bottom of the window of the sheet a navigation bar or a keyboard of this height, as [type] says. */
+    private fun showInsets(type: Int, height: Dp) {
+        compose.runOnIdle {
+            val bottom = Insets.of(0, 0, 0, px(height).toInt())
+            val insets = WindowInsets.Builder().setInsets(type, bottom).setVisible(type, height > 0.dp)
+            if (type != WindowInsets.Type.ime()) insets.setInsetsIgnoringVisibility(type, bottom)
+            composeViewIn(checkNotNull(ShadowDialog.getLatestDialog().window).decorView)!!.dispatchApplyWindowInsets(insets.build())
+        }
     }
 
     private fun composeViewIn(view: View): View? = when (view) {
@@ -539,6 +811,16 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         /** More rows than fit in the window at any font scale. */
         private const val ROWS = 30
 
+        /** Rows that fit in the window, and so few less that Material 3 no longer takes the sheet for open. */
+        private const val MORE_ROWS = 4
+        private const val FEWER_ROWS = 2
+
+        /** How much of a keyboard shows before the last frame in which it slides down. */
+        private val LAST_OF_THE_KEYBOARD = 6.dp
+
+        /** In one of these frames a slide ends, up or down, counted from when it was shown or the finger let go. */
+        private val FRAMES_NEAR_THE_END = 18..38
+
         /** Long enough for the sheet to start sliding, shorter than the whole slide. */
         private const val PART_OF_THE_SLIDE_MILLIS = 100L
 
@@ -550,6 +832,9 @@ class ShkBottomSheetTest(private val fontScale: Float) {
 
         /** So many small moves of a finger that it drags the sheet, and not so many that this closes it. */
         private const val DRAG_STEPS = 3
+
+        /** So many moves of a finger that they close the sheet. */
+        private const val SWIPE_STEPS = 8
 
         /** How long a finger stays down for a tap. */
         private const val FRAMES_OF_A_TAP = 3
