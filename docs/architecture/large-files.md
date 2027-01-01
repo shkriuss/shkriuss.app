@@ -292,8 +292,9 @@ many minutes.
      ([backup-format.md](backup-format.md#changing-the-app)).
 4. Every such work can be stopped by the user, but for the last step of
    a restore, once it writes. While a file is added, **Stop** does not
-   wait for the storage app that gives it: the app asks it on a thread of
-   its own, and leaves that thread to close the file once an answer comes.
+   wait until the app is unlocked, nor for the storage app that gives the
+   file. The app asks that one on a thread of its own, and leaves the
+   thread to close the file once an answer comes.
 5. A backup or a restore starts only when no file is being added or saved
    as a copy, and none of these starts while it runs.
 

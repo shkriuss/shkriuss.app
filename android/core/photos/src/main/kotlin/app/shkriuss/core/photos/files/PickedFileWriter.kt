@@ -9,7 +9,9 @@ import java.io.IOException
 import java.io.OutputStream
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
@@ -87,11 +89,11 @@ class PickedFileWriter(
      * ([PickedFacts.size]), or null. [written] gets the bytes written so
      * far, on the thread that writes: it must be quick.
      *
-     * It waits until the app may use its file keys. Once the key of the file
-     * is made, the file is finished also if the app locks or leaves the
-     * screen, or if the caller is cancelled. Only [stop] ends it: then its
-     * provider is no longer waited for, and nothing of the file stays. Each
-     * call needs a [stop] of its own.
+     * It waits until the app may use its file keys, or until [stop]. Once
+     * the key of the file is made, the file is finished also if the app
+     * locks or leaves the screen, or if the caller is cancelled. Only [stop]
+     * ends it: then its provider is no longer waited for, and nothing of the
+     * file stays. Each call needs a [stop] of its own.
      *
      * Call it in a scope that lives as long as the app, as [NewFileWriter]
      * needs it too: a caller that is cancelled never hears of the file that
@@ -115,7 +117,7 @@ class PickedFileWriter(
 
     /** One try of [write]: null if the app locked just before the key, and the file is to be tried again once it may use the keys. */
     private suspend fun tryOnce(picked: PickedFile, saidSize: Long?, stop: CancellationSignal, written: (Long) -> Unit): PickedFileWritten? {
-        fileKeysUsable.first { it }
+        awaitKeysOrStop(stop)
         if (stop.isCanceled) return PickedFileWritten.Stopped
         if (saidSize != null && saidSize > mostBytes) return PickedFileWritten.Refused(PickedFileProblem.TOO_LARGE)
         if (freeRoom() - StreamLength.of(saidSize ?: 0) < keepFree) return PickedFileWritten.Refused(PickedFileProblem.NO_ROOM)
@@ -129,6 +131,18 @@ class PickedFileWriter(
             FileWritten.Locked -> null
             FileWritten.KeysNotUsable -> PickedFileWritten.Refused(PickedFileProblem.KEYS_NOT_USABLE)
             FileWritten.NotStored -> PickedFileWritten.Refused(PickedFileProblem.NOT_STORED)
+        }
+    }
+
+    /** Waits until the app may use its file keys, or until [stop] is cancelled: nobody has to unlock the app to stop a file. */
+    private suspend fun awaitKeysOrStop(stop: CancellationSignal) {
+        val isStopped = MutableStateFlow(false)
+        // It is called at once if the signal is cancelled already.
+        stop.setOnCancelListener { isStopped.value = true }
+        try {
+            merge(fileKeysUsable, isStopped).first { it }
+        } finally {
+            stop.setOnCancelListener(null)
         }
     }
 

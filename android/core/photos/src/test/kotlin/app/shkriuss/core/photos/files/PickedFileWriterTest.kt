@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -249,6 +250,24 @@ class PickedFileWriterTest {
         stop.cancel()
         val picked = Picked(CONTENT)
         assertSame(PickedFileWritten.Stopped, write(picked))
+        assertFalse(picked.opened)
+        assertNothingIsLeft()
+    }
+
+    /** Nobody has to unlock the app to stop a file that waits for it, at first or again ([aFileWhoseAppLocksBeforeItsTurnWaitsForTheKeysAgain]). */
+    @Test
+    fun aStopEndsTheWaitForTheKeys() = runBlocking {
+        usable.value = false
+        val picked = Picked(CONTENT)
+        val writing = async(Dispatchers.IO) { writer.write(picked, null, stop) }
+        delay(100)
+        assertFalse(writing.isCompleted)
+
+        stop.cancel()
+
+        assertSame(PickedFileWritten.Stopped, withTimeout(30_000) { writing.await() })
+        val later = async(Dispatchers.IO) { writer.write(picked, null, stop) }
+        assertSame("Stopped before it began", PickedFileWritten.Stopped, withTimeout(30_000) { later.await() })
         assertFalse(picked.opened)
         assertNothingIsLeft()
     }
