@@ -995,6 +995,8 @@ class BackupViewModelTest {
         assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
         model.close()
 
+        // A new start: what was deleted in the one before has no Undo any more.
+        setup.startTheApp()
         runBlocking { setup.services.start().join() }
         write(document)
 

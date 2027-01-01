@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders
 
+import app.shkriuss.core.data.RepairedText
 import java.time.LocalDate
 
 /** The limits of docs/apps/reminders/spec.md: of a title, a schedule and the number of reminders. */
@@ -67,6 +68,13 @@ object TitleRules {
     /** True if [title] is a title as it is stored: within its limits, on one line, without spaces at either end. */
     fun isStored(title: String): Boolean =
         title == clean(title) && title.none { it in LINE_BREAKS } && problemOf(title) == null
+
+    /** [stored], which an older version may have stored outside the limits, within them (ADR 0061). */
+    fun repaired(stored: String): String =
+        if (isStored(stored)) stored else RepairedText.ofName(stored, ReminderLimits.MOST_TITLE_CODE_POINTS) { clean(oneLine(it)) }
+
+    /** [title] as a restore takes it from a backup of an older version: without the spaces at its ends, and not empty (ADR 0061). */
+    fun ofBackup(title: String): String = clean(title).ifEmpty { RepairedText.FOR_AN_EMPTY_NAME }
 
     /** The characters that end a line. */
     private val LINE_BREAKS = setOf('\n', '\r', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029')

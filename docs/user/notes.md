@@ -630,7 +630,8 @@ Limits of backups:
     its files.
 14. If Android stops Notes while it writes a large backup in the
     background, no backup was made, and Notes shows nothing about it.
-    Make it again, with Notes on the screen.
+    Make it again, with Notes on the screen. From its next version on,
+    Notes says so when you open it again.
 15. A restore replaces a damaged file only if Notes has found the damage
     since it was opened: when its row says "This file is damaged"
     ([Files](#files)). Removing the file and restoring again does not
@@ -663,7 +664,8 @@ Other:
 22. If you paste a text in which another app cut an emoji in half, the
     character after the half can change when Notes saves the text. If
     more emoji follow the half directly, they all change, and so does the
-    character after them.
+    character after them. From its next version on, Notes puts a "?" in
+    the place of the half, and everything else stays.
 23. If a damaged copy of a file reached your server before a good one,
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Files](#files) says how to get the

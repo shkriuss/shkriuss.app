@@ -512,7 +512,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 18 test classes with 195 tests. They are the items of
+- `core/backup` has 20 test classes with 228 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -555,10 +555,10 @@ second build must write the same mapping file, or the release stops. See
   - `BackupRunnerTest` checks the step that each backup, look and
     restore ends with, for every result and every failure of `Backups`.
     It also checks that every document is opened on the thread that the
-    app names, that a restore is not cut when its screen goes away, that
-    an app without files never takes a backup that holds one, and that a
-    pending move of the file keys ends only once the app has its keys
-    from a recovery key. In an app that wipes, the wipe comes before the
+    app names, that a restore is not cut when the work that began it is
+    cancelled, that an app without files never takes a backup that holds
+    one, and that a pending move of the file keys ends only once the app
+    has its keys from a recovery key. In an app that wipes, the wipe comes before the
     first record is read. No backup is made if the app says that it may
     not go on, if the database refuses the wipe, or if a read of the
     records finds a deleted one that is not wiped, also one that was
@@ -578,6 +578,18 @@ second build must write the same mapping file, or the release stops. See
     takes only the file that was picked last and not after **Cancel**,
     and what opens once the recovery key is there: only after the keys
     were read, and one screen at a time.
+  - `RunningBackupTest` checks work that outlives its screen, with
+    ViewModels that are cleared in the middle: a backup, a look and a
+    restore end, the next screen shows how, and nothing else begins
+    meanwhile, also from another screen, and what waits for the dialog to
+    close goes on only then. It stops the app at each step
+    of a backup and a restore, starts it again on the same folders, and
+    checks what it says then, and that it says nothing once the dialog
+    was closed. The test notes what the app grants itself and gives
+    back.
+  - `BackupMarkTest` checks the file behind that: every line it writes
+    and reads, that it says nothing for a line it does not know, and
+    that storage that takes no file stops nothing.
   - `BackupWordsTest` shows each dialog of a backup and a restore in a
     made-up app, "Lists", without files and with them, and compares every
     word, what each button does, and the numbers, dates and times in the
@@ -998,7 +1010,8 @@ second build must write the same mapping file, or the release stops. See
     touch targets. It reads the intent of the file picker from
     Robolectric and hands the result back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
-    dialog.
+    dialog. The two dialogs after a stop in the middle of a backup or a
+    restore are here for every app.
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
@@ -2478,7 +2491,8 @@ second build must write the same mapping file, or the release stops. See
     held open by the test, the question for notifications, Licences with
     the notice of a part, and the two questions about a damaged file. A
     tap on a reminder while Repairs is locked opens the form after the
-    prompt, and nothing before it.
+    prompt, and nothing before it. A backup that outlives its screen shows
+    its dialog on the next one only after the prompt.
   - `DamagedFileTest`, as in Meals, with the stream of a photo.
   - `RepairsActivityTest`: the Undo of the snackbar ends when Repairs
     leaves the screen, and the deleted entry is wiped, but a turn of the
@@ -2549,7 +2563,9 @@ second build must write the same mapping file, or the release stops. See
     once the keys were read, a backup and a restore through the file
     picker, with the words that count the entries and the photos, the
     check of the photos before anything is written, photos left out, a
-    photo whose key cannot move yet, the list, the entry, its photo and
+    photo whose key cannot move yet, a tap on a reminder while a backup is
+    written, which cuts nothing and opens the entry only after the
+    dialog, the list, the entry, its photo and
     its reminder after a restore, an open thing that the restore deletes,
     a photo that comes with the same backup later, and the dialog for the
     moment the recovery key is first needed, which goes on to the file

@@ -329,11 +329,11 @@ internal class NotesBackupChecks(dataVersion: Int) : BackupChecker {
         return when (record.type) {
             NoteEntity.TABLE -> {
                 if (!noteIds.add(record.fields.id)) throw UnreadableBackupException("a note ID is there twice")
-                NotesBackupCodec.decodeNote(record)
+                NotesBackupCodec.decodeNote(record, cleansTexts = true)
             }
             AttachmentEntity.TABLE -> {
                 if (record.fields.id in backupFiles) throw UnreadableBackupException("a file ID is there twice")
-                val row = NotesBackupCodec.decodeFile(record)
+                val row = NotesBackupCodec.decodeFile(record, cleansTexts = true)
                 backupFiles[record.fields.id] = BackupFile(row.size, NoteRules.isWiped(row))
                 notesOfFiles += row.noteId
                 row
@@ -460,8 +460,12 @@ object NotesBackupCodec {
      * [UnreadableBackupException] for another type, another length, a
      * title or text that is not UTF-8 or breaks its limits, a value outside
      * its limits, or a record time that no record can hold.
+     *
+     * With [cleansTexts], a title comes back without the spaces that an
+     * older version may have stored at its ends (ADR 0061): a restore
+     * takes it so, and sync does not.
      */
-    fun decodeNote(record: BackupRecord): NoteEntity {
+    fun decodeNote(record: BackupRecord, cleansTexts: Boolean = false): NoteEntity {
         if (record.type != NoteEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         val bytes = record.content
         val content = Reading(bytes, NoteEntity.TABLE)
@@ -475,6 +479,7 @@ object NotesBackupCodec {
         val body = content.text(content.int(), MOST_BODY_BYTES, Charsets.UTF_8, "text")
         content.end()
         val row = NoteEntity(record.fields, NO_CHANGE_NUMBER, title = title, body = body, pinned = pinned, fileChanges = fileChanges)
+            .let { if (cleansTexts) NoteRules.ofBackup(it) else it }
         if (!NoteRules.isStored(row)) throw outside(NoteEntity.TABLE, "title, text or fileChanges")
         if (!record.fields.timesAreWithinLimits) throw outside(NoteEntity.TABLE, "createdAt, updatedAt or deletedAt")
         return row
@@ -486,9 +491,9 @@ object NotesBackupCodec {
      * [UnreadableBackupException] for another type, another length, a
      * name or type that breaks its limits, a value outside its limits, the
      * wiped form included (`NoteRules.isStored`), or a record time that no
-     * record can hold.
+     * record can hold. [cleansTexts] is as in [decodeNote], for the name.
      */
-    fun decodeFile(record: BackupRecord): AttachmentEntity {
+    fun decodeFile(record: BackupRecord, cleansTexts: Boolean = false): AttachmentEntity {
         if (record.type != AttachmentEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
         val content = Reading(record.content, AttachmentEntity.TABLE)
         val note = ByteBuffer.wrap(content.bytes(ID_BYTES))
@@ -501,6 +506,7 @@ object NotesBackupCodec {
         val wrappedKey = content.bytes(keyLength)
         content.end()
         val row = AttachmentEntity(record.fields, NO_CHANGE_NUMBER, noteId, name, type, size, wrappedKey)
+            .let { if (cleansTexts) NoteRules.ofBackup(it) else it }
         if (!NoteRules.isStored(row)) throw outside(AttachmentEntity.TABLE, "noteId, name, mimeType, size or wrappedKey")
         if (!record.fields.timesAreWithinLimits) throw outside(AttachmentEntity.TABLE, "createdAt, updatedAt or deletedAt")
         return row

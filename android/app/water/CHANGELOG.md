@@ -24,6 +24,12 @@ get reminders during the hours you choose. Its specification is
   opened by itself over the next **Add a drink** or **Edit drink**. It
   still showed the time you had typed before. Now it goes with its
   sheet. Nothing was saved without your **Save**.
+- If you tapped a reminder while Water wrote a backup, the backup could
+  stop half way, and nothing said so. An older backup that you saved
+  over was then lost. Now Water finishes the backup and shows how it
+  ended, and the same for a restore.
+- If Water is closed before a backup or a restore is done, for example
+  because you swipe it away, it says so when you open it again.
 
 ## 1.1.1 (2026-12-30)
 

@@ -451,7 +451,11 @@ class BudgetRepository(
     }
 
     /**
-     * Wipes every deleted record that is not wiped yet, but those of an
+     * Repairs each category and entry that an older version of Budget
+     * stored with a name or a note outside its limits
+     * ([BudgetRules.repaired], ADR 0061): every backup and every other
+     * phone refuse such a record. Then it
+     * wipes every deleted record that is not wiped yet, but those of an
      * Undo that is still open, [openUndo]. Then it deletes and wipes, with
      * the category's time (`RecordWriter.deleteAndWipeAt`, ADR 0046), each
      * limit that is older than its deleted and wiped category (spec, "A
@@ -465,9 +469,11 @@ class BudgetRepository(
      * refuses the wipe, it still checkpoints, then throws the refusal.
      */
     suspend fun sweep(openUndo: Set<String> = emptySet()): Boolean = withContext(NonCancellable) {
-        val wiped = try {
+        val written = try {
             database.withWriteTransaction<Int> {
-                categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
+                categories.idsOutsideLimits().filter { it !in openUndo }.count { categoryWriter.repair(it, repaired = BudgetRules::repaired) != null } +
+                    entries.idsOutsideLimits().filter { it !in openUndo }.count { entryWriter.repair(it, repaired = BudgetRules::repaired) != null } +
+                    categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
                     entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
                     limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null } +
                     limits.olderThanTheirWipedCategory().count { limitWriter.deleteAndWipeAt(it.id, it.categoryUpdatedAt, BudgetRules::wiped) != null }
@@ -477,7 +483,7 @@ class BudgetRepository(
             writeAhead.checkpointOrRetry()
             throw refused
         }
-        if (wiped > 0) changed()
+        if (written > 0) changed()
         writeAhead.checkpointOrRetry()
     }
 

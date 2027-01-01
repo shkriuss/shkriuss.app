@@ -31,7 +31,7 @@ class RemindersViewModel(
 ) : ViewModel() {
     private val permission = reminders.question()
 
-    /** The entry whose notification was tapped, while the app lock is not open yet. */
+    /** The entry whose notification was tapped, while the app lock is not open yet, or the dialog of a backup shows. */
     private var tapped: String? = null
 
     /**

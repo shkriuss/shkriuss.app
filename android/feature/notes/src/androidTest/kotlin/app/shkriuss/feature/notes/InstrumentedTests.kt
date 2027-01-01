@@ -12,6 +12,7 @@ import org.junit.runners.Suite
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
     NotesAtTheLimitsTest::class,
+    StoredTextOnAndroidTest::class,
     WipedWordsTest::class,
 )
 class InstrumentedTests

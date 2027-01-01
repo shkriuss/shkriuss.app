@@ -339,11 +339,13 @@ class RemindersRepository(
 
     /**
      * Repairs the reminders that an older version of Reminders stored
-     * while the phone's clock was before 1970 or past the year 9999 (ADR
-     * 0049; docs/apps/reminders/spec.md, "Backup contents", point 5).
-     * A time before 1970 becomes 0, and a time past the year 9999 becomes
-     * now (`RecordWriter.repair`). Every backup and every other phone
-     * refuse such a record. Each repaired
+     * outside the limits (docs/apps/reminders/spec.md, "Backup contents",
+     * points 5 and 6): with a time of a clock before 1970 or past the year
+     * 9999 (ADR 0049), or with a title that has a space at an end or is
+     * empty (ADR 0061). A time before 1970 becomes 0, and a time past the
+     * year 9999 becomes now (`RecordWriter.repair`); a title becomes
+     * [TitleRules.repaired]. Every backup and every other phone refuse
+     * such a record. Each repaired
      * record gets a new change number, so sync sends it. No date, time or
      * repeat changes, so no entry and no notification moves. A start runs
      * it, and pokes the Sync app if it repaired any.
@@ -356,7 +358,7 @@ class RemindersRepository(
     suspend fun repairRecordsOutsideLimits(): Int {
         var repaired = 0
         for (id in reminders.idsOutsideLimits()) {
-            if (writer.repair(id) != null) repaired++
+            if (writer.repair(id) { it.copy(title = TitleRules.repaired(it.title)) } != null) repaired++
         }
         return repaired
     }

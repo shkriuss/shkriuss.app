@@ -3,6 +3,7 @@ package app.shkriuss.feature.tasks
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.RepairedText
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
@@ -80,6 +81,12 @@ class TextRules(private val mostCodePoints: Int) {
     /** True if [text] is as it is stored: within its limits, on one line, without spaces at either end. */
     fun isStored(text: String): Boolean = text == clean(text) && text.none { it in LINE_BREAKS } && problemOf(text) == null
 
+    /** [stored], which an older version may have stored outside the limits, within them (ADR 0061). */
+    fun repaired(stored: String): String = if (isStored(stored)) stored else RepairedText.ofName(stored, mostCodePoints, ::clean)
+
+    /** [text] as a restore takes it from a backup of an older version: without the spaces at its ends, and not empty (ADR 0061). */
+    fun ofBackup(text: String): String = text.trim().ifEmpty { RepairedText.FOR_AN_EMPTY_NAME }
+
     /** The rules of a title and of a list name. */
     companion object {
         /** A task's title: 1 to 200 code points. */
@@ -109,6 +116,12 @@ object TaskRules {
             TextRules.TITLE.isStored(row.title) &&
             whenIsStored(row) &&
             (row.doneAt == null || RecordTimes.allows(row.doneAt))
+
+    /** The list [row] with its name within the limits, as a start repairs it (ADR 0061). */
+    fun repaired(row: TaskListEntity): TaskListEntity = row.copy(name = TextRules.NAME.repaired(row.name))
+
+    /** The task [row] with its title within the limits, as a start repairs it (ADR 0061). */
+    fun repaired(row: TaskEntity): TaskEntity = row.copy(title = TextRules.TITLE.repaired(row.title))
 
     /** True if [listId] is [INBOX] or can be the ID of a list ([RecordIds]). */
     fun isListId(listId: String): Boolean = listId == INBOX || RecordIds.allows(listId)

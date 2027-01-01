@@ -119,9 +119,9 @@ class TasksSyncContent(
             ?: database.lists().find(id)?.takeUnless { TaskRules.isLeftOut(it.record) }?.let(::syncRecordOf)
 
     /**
-     * A record that came, read as a restore reads it: the same types, the
-     * same lengths and the same limits. Tasks has one data version, so a
-     * record of another one is not valid.
+     * A record that came, read as a restore reads it, but with no text
+     * cleaned: the same types, the same lengths and the same limits. Tasks
+     * has one data version, so a record of another one is not valid.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
         if (dataVersion != TasksBackupContent.DATA_VERSION) return null

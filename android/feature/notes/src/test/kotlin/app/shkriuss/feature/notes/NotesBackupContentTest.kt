@@ -20,6 +20,7 @@ import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.testing.BeforeATransaction
+import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -319,6 +320,102 @@ class NotesBackupContentTest {
         assertEquals(now, first.files().single().record.updatedAt)
         assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
         assertEquals(first.files().map { it.copy(changeNumber = 0) }.toSet(), second.files().map { it.copy(changeNumber = 0) }.toSet())
+    }
+
+    @Test
+    fun textsThatAnOlderVersionStoredOutsideTheLimitsAreRepairedBeforeABackupSoItCanBeUsed() {
+        val (first, second) = twoPhones()
+        val trip = first.note("Trip", " Passport\n")
+        val list = first.note("List", "\tMilk")
+        val (ticket, unnamed) = first.add(trip, picked("ticket.jpg", 2_400), picked("map.pdf", 500)).map { it.record.id }
+        // What SQLite made of "U+FEFF Trip", "U+FEFF ticket.jpg" and a lone U+FEFF.
+        olderText(first, "note", "title", trip, " Trip")
+        olderText(first, "attachment", "name", ticket, "\u3000ticket.jpg")
+        olderText(first, "attachment", "name", unnamed, "")
+        val before = first.notes().associateBy { it.record.id }
+        val filesBefore = first.files().associateBy { it.record.id }
+
+        assertEquals(BackupStep.Written(count = 2, files = 2, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Restored, restore(second))
+
+        val after = first.notes().associateBy { it.record.id }
+        val files = first.files().associateBy { it.record.id }
+        assertEquals("the edit time and the text stay", before.getValue(trip).copy(title = "Trip"),
+            after.getValue(trip).copy(changeNumber = before.getValue(trip).changeNumber))
+        assertTrue("a new change number, so sync sends it", after.getValue(trip).changeNumber > filesBefore.values.maxOf { it.changeNumber })
+        assertEquals("a note within the limits is left alone", before.getValue(list), after.getValue(list))
+        assertEquals(listOf("ticket.jpg", "?"), listOf(ticket, unnamed).map { files.getValue(it).name })
+        assertEquals(filesBefore.mapValues { it.value.record }, files.mapValues { it.value.record })
+        assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
+        assertEquals(first.files().map { it.copy(changeNumber = 0) }.toSet(), second.files().map { it.copy(changeNumber = 0) }.toSet())
+    }
+
+    @Test
+    fun everyTextThatAnOlderVersionCouldStoreIsWithinTheLimitsAfterTheSweep() {
+        val phone = phone()
+        val typed = OlderTexts.typed(200)
+        val titles = typed.map(NoteText::savedTitle).filter(NoteRules::isTitle)
+        val bodies = typed.map(NoteText::body).filter(NoteRules::isBody)
+        val names = typed.map { FileText.name(it, "File") }
+        OlderTexts.stored(titles).forEach { olderText(phone, "note", "title", phone.note("Trip"), it) }
+        OlderTexts.stored(bodies).forEach { olderText(phone, "note", "body", phone.note("Trip"), it) }
+        OlderTexts.stored(names).forEach { addFileRow(phone, it) }
+        val broken = phone.notes().count { !NoteRules.isStored(it) } to phone.files().count { !NoteRules.isStored(it) }
+        assertTrue("$broken are outside the limits", broken.first > titles.size / 4 && broken.second > names.size / 4)
+        var pokes = 0
+        val poking = NotesRepository(phone.database, phone.clock, IdSource.RandomUuid, phone.store, changed = { pokes++ })
+
+        runBlocking { poking.sweep(NoUndo) }
+
+        assertEquals("the Sync app is poked once, so the repaired texts go out", 1, pokes)
+        assertEquals(emptyList<String>(), phone.notes().filterNot(NoteRules::isStored).map { it.title + it.body })
+        assertEquals(emptyList<String>(), phone.files().filterNot(NoteRules::isStored).map { it.name })
+        runBlocking { poking.sweep(NoUndo) }
+        assertEquals("nothing is left to repair", 1, pokes)
+    }
+
+    @Test
+    fun textsThatStartWithAnInvisibleCharacterAreStoredAsTypedAndTheirBackupCanBeUsed() {
+        val (first, second) = twoPhones()
+        val texts = listOf("\uFEFF Trip", "\uFEFF", "\uFFFE Trip")
+        texts.forEach { text -> first.add(first.note(text, text), picked(text, 700)) }
+
+        assertEquals(texts.map { it to it }.toSet(), first.notes().map { it.title to it.body }.toSet())
+        assertEquals(texts.toSet(), first.files().map { it.name }.toSet())
+        assertEquals(BackupStep.Written(count = 3, files = 3, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Restored, restore(second))
+        assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
+    }
+
+    @Test
+    fun theRecordsOfABackupThatAnOlderVersionMadeWithSuchTextsAreTakenWithTheTextsCleaned() {
+        val checks = NotesBackupChecks(NotesBackupContent.DATA_VERSION)
+        val note = NoteEntity(fieldsOf(TRIP), 0, title = " Trip", body = " Passport\n", pinned = true, fileChanges = 2)
+        val file = AttachmentEntity(fieldsOf(TICKET), 0, TRIP, "\u3000ticket.jpg", "image/jpeg", 2_400, KEY)
+        val unnamed = AttachmentEntity(fieldsOf(UUID.randomUUID().toString()), 0, TRIP, "", "image/jpeg", 2_400, KEY)
+        val wiped = NoteRules.wiped(AttachmentEntity(fieldsOf(UUID.randomUUID().toString(), deletedAt = THE_TIME), 0, TRIP, "a", "image/jpeg", 2_400, KEY))
+
+        assertEquals("the text of a note may start with a space", note.copy(title = "Trip"), checks.take(NotesBackupCodec.encode(note)))
+        assertEquals(listOf("ticket.jpg", "?", ""), listOf(file, unnamed, wiped).map { (checks.take(NotesBackupCodec.encode(it)) as AttachmentEntity).name })
+
+        assertThrows("sync refuses it", UnreadableBackupException::class.java) { NotesBackupCodec.decodeNote(NotesBackupCodec.encode(note)) }
+        listOf(file, unnamed).forEach {
+            assertThrows("sync refuses it", UnreadableBackupException::class.java) { NotesBackupCodec.decodeFile(NotesBackupCodec.encode(it)) }
+        }
+        val broken = NotesBackupCodec.encode(note.copy(title = " Tr\nip"))
+        assertThrows("nothing else is cleaned", UnreadableBackupException::class.java) { NotesBackupChecks(NotesBackupContent.DATA_VERSION).take(broken) }
+    }
+
+    private fun olderText(phone: NotesPhone, table: String, column: String, id: String, text: String) = runBlocking {
+        phone.database.useWriterConnection { it.executeSQL("UPDATE $table SET $column = ${OlderTexts.sql(text)} WHERE id = '$id'") }
+    }
+
+    /** The record of a file with [name], as an older version stored it. Its stream is not on the phone. */
+    private fun addFileRow(phone: NotesPhone, name: String) = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val writer = RecordWriter(phone.database, phone.database.attachments(), clock, IdSource.RandomUuid)
+        writer.takeFromBackup(AttachmentEntity(fieldsOf(id), 0, TRIP, "ticket.jpg", "image/jpeg", 2_400, KEY))
+        olderText(phone, "attachment", "name", id, name)
     }
 
     @Test

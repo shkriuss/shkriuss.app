@@ -10,6 +10,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.notes.NoteLimits
 
 /**
  * One file attached to a note (table `attachment` in
@@ -199,10 +200,15 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
 
     /**
      * The `id`s of the files, deleted ones included, with a time outside
-     * the times a record can hold, which an older version stored. The
-     * sweep repairs them.
+     * the times a record can hold, and of the others with a name outside
+     * its limits. An older version stored them. The sweep repairs them.
      */
-    @Query("SELECT id FROM attachment WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    @Query(
+        "SELECT id FROM attachment WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
+            " OR (deletedAt IS NULL AND (name = '' OR trim(name, " + RecordSql.SPACES + ") != name" +
+            " OR name GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(name) > ${NoteLimits.MOST_NAME}))",
+    )
     suspend fun idsOutsideLimits(): List<String>
 
     /** The `id` of every file that is not wiped: each one names a stream the phone keeps. */

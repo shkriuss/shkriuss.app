@@ -5,8 +5,9 @@ are called instrumented tests. Seven modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
 `core/photos`, for the stored photo, `feature/notes`, for Notes at its
-limits on a real Android heap and for the words of a wiped note, and the
-apps Sync and Water, for the courier interface between two apps.
+limits on a real Android heap, for the words of a wiped note and for
+stored texts, and the apps Sync and Water, for the courier interface
+between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -426,6 +427,18 @@ run on Robolectric's.
    files that the app has open: a temporary file would be among them.
 
 It covers every app that wipes, because the code is in `core/data`.
+
+## The test of stored texts
+
+`StoredTextOnAndroidTest` in `feature/notes` stores texts that SQLite on
+its own changes, such as one that starts with U+FEFF, and reads them
+back: each is as the app gave it
+([ADR 0061](../adr/0061-texts-that-sqlite-stored-in-another-form.md)).
+The run's output says how many of them this Android's SQLite changes when
+nobody takes care of it. It covers every app, because the code is in
+`core/data`. A second test checks that the repair of older texts looks for
+every character that this Android counts as a space: Android 15 and 16
+count U+180E, and Android 17 does not.
 
 ## The tests of the stored photo
 

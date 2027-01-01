@@ -91,12 +91,12 @@ class MealsSyncContent(
         database.meals().find(id)?.let(::storedRecordOf) ?: database.photos().find(id)?.let(::syncRecordOf)
 
     /**
-     * A record that came, read as a restore reads it: the same types, the
-     * same lengths and the same limits, the wiped form included, and an ID
-     * that is a version 4 UUID, because a photo's ID names its stream on
-     * the phone. Meals has one data version, so a record of another one is
-     * not valid. A photo may come before its meal: only a backup must hold
-     * the meal of each photo.
+     * A record that came, read as a restore reads it, but with no text
+     * cleaned: the same types, the same lengths and the same limits, the
+     * wiped form included, and an ID that is a version 4 UUID, because a
+     * photo's ID names its stream on the phone. Meals has one data version,
+     * so a record of another one is not valid. A photo may come before its
+     * meal: only a backup must hold the meal of each photo.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
         if (dataVersion != MealsBackupContent.DATA_VERSION || !RecordIds.allows(entry.fields.id)) return null

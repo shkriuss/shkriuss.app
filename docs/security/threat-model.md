@@ -1429,6 +1429,8 @@ Status: **Partly met.**
     ([backup-format.md](../architecture/backup-format.md#staging)), for
     the IDs and times of reminders that `core/notify` keeps
     ([notifications.md](../architecture/notifications.md#what-goes-where)),
+    for the mark of the last backup or restore, which holds counts only
+    ([backup-format.md](../architecture/backup-format.md#work-that-goes-on)),
     and for the app lock settings, which hold no user content
     ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)).
   - Files and attachments are encrypted, each with its own key

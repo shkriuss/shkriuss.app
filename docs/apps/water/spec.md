@@ -507,6 +507,14 @@ every other word is the same in each app. `WaterScreens` draws the
 dialogs once, after the destinations, so they do not depend on the
 destination that shows.
 
+A backup or a restore belongs to Water, not to one screen. It goes on when
+Android ends the screen, as when you tap a reminder meanwhile, and the
+next screen shows the same dialog. While a dialog shows, no other backup
+or restore begins. A dialog that says how it ended stays until **OK**,
+also over a stop of Water: the next start shows it, over the screen that
+opens, and with the app lock on only after you unlocked Water
+([backup-format.md](../../architecture/backup-format.md#work-that-goes-on)).
+
 Make a backup:
 
 1. With no recovery key: the
@@ -528,6 +536,7 @@ Make a backup:
    | Written, but the file does not pass the check | This backup cannot be used | "Water wrote the file, but could not read it back as a whole backup. Make the backup again, in another place." Water does not delete the file. |
    | Written, but the file could not be read again, the keys could not be used for the check, as when the phone was locked meanwhile, or what was read is not the backup just written (when it was made and its counts differ), such as an older copy a storage app hands back | Backup written, not checked | "The backup is written. Water could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question." |
    | Writing failed | The backup could not be written | "Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
+   | Water was stopped before the backup had ended, or before you closed the dialog of one that failed. The next start says so. | The backup was not finished | "Water may have been closed before the backup was done. Make it again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
    | "Not ready", or the keys cannot be used now | No backup was made | "Water cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
 
 Restore a backup:
@@ -561,6 +570,12 @@ Restore a backup:
    [backup-format.md](../../architecture/backup-format.md#the-answers), in
    the words of [backup.md](../../user/backup.md). The last three are its
    three failures.
+
+7. If Water was stopped before the restore had ended, or before you
+   closed the dialog of one that failed, the next start says "The restore
+   was not finished", "Water may have been closed before the restore was
+   done. Restore the same backup again. For every record, the newest edit
+   stays." A stop before **Restore** says nothing: nothing has changed.
 
 "How many drinks" is the number of `intake` records in the file that are
 not deleted. Goals and settings are not drinks. `core/backup` counts the
@@ -737,6 +752,7 @@ record, not in a backup and not synced
 | Keys | `core/crypto` ([crypto-design.md](../../security/crypto-design.md#where-keys-are-stored)) |
 | Copies of keyset files that could not be read, kept before the file is written again | `core/crypto`'s folder `shk-keys-set-aside/` ([data-inventory.md](../../security/data-inventory.md#on-the-phone)) |
 | The records of a backup while a restore runs, not encrypted. Deleted when the restore ends, and at every start | `core/backup`'s folder `shk-restore/` ([data-inventory.md](../../security/data-inventory.md#on-the-phone)) |
+| What the next start says of the last backup or restore, until you close its dialog: which of the two began, how far it came, and the counts of the dialog. No name of the file | `core/backup`'s file `shk-backup-mark` ([data-inventory.md](../../security/data-inventory.md#on-the-phone)) |
 | Whether sync is on, and where it stands: the cursor, what is to be sent, the counts of skipped records | The seven `sync_` tables in `water.db` ([Sync](#sync)) |
 
 Everything Water stores, file by file, is in the
@@ -1336,8 +1352,9 @@ that this backup holds something this version of Water cannot read.
 
 ### Not in a backup
 
-- The phone-only file of reminder bookkeeping, `core/notify`'s file and
-  the app lock's file ([On this phone only](#on-this-phone-only)).
+- The phone-only file of reminder bookkeeping, `core/notify`'s file, the
+  app lock's file and the mark of the last backup
+  ([On this phone only](#on-this-phone-only)).
 - Keys and the recovery key
   ([backup-format.md](../../architecture/backup-format.md#what-an-app-puts-in)).
 - Change numbers.
@@ -1354,7 +1371,7 @@ that this backup holds something this version of Water cannot read.
    - A restored drink was not logged now. So it does not answer a
      reminder by itself.
    - The restore and this step are one: `WaterBackupContent` runs it
-     inside the restore, which does not stop when the screen goes away
+     inside the restore, which does not stop when its screen is gone
      (`WaterReminders.afterRestore`).
    - If the database refuses a read in this step, the restore still
      stands, since its records are written. A reminder that is showing
@@ -1704,6 +1721,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Reminders | **A handler that fails**: `core/notify` shows a notice in place of the reminder, for every app: the channel's name and "A reminder could not be shown. Open the app to see it.", no buttons, no content of the app, and a tap opens the app. The next reminder still comes and replaces it ([How Water uses core/notify](#how-water-uses-corenotify), point 5; [Open](#open), item 2). **An alarm that is due while Water moves it**: a grace of one minute. A reminder Water set an alarm for stays the next one until one minute after its time, unless its handler ran or something answered it; the handler shows it only while the rule still gives its time ([rule 7](#when-the-next-reminder-comes); [Open](#open), item 3). Without it most reminders would be lost: when Android starts Water for an alarm, the start of the app moves the alarm first. **The reminder line**: Settings shows the same line as Today, also "Next reminder at 14:30" while notifications are allowed; Today says "No more reminders today." when no reminder fits between "From" and "Until" on any day. **The dialog before Android's question** has the title "Allow notifications". |
 | Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
+| A backup or a restore that was not finished | It belongs to the app and goes on when its screen is gone. If Android stopped Water before the end, the next start says "The backup was not finished" or "The restore was not finished", in every app with a backup. For this, a small file on the phone notes what was running and the counts of its dialog, until **OK** ([Backup and restore screens](#backup-and-restore-screens)). |
 | The app lock that cannot be read | Settings says "Needs repair" in the row "App lock", as the app lock screen does, and not "Off" ([Settings screen](#settings-screen)). Reminders, Tasks and Notes show the same row. |
 | A recovery key that cannot be read | Settings says "Could not be read now" in the row "Recovery key", and leaves nothing out ([Settings screen](#settings-screen)). Reminders, Tasks, Notes, Budget and Meals show the same row. |
 | A change that cannot be saved | Nothing changes, and Water says so. A Save of a drink opens the sheet again with what was typed: "Could not save the drink. Try again." A quick amount, a delete or an Undo: "Could not change your drinks. Try again." A setting: "Could not save the setting. Try again." ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink), [Settings screen](#settings-screen)). |
