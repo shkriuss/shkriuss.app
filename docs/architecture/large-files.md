@@ -7,7 +7,7 @@ thumbnails are kept.
 - Status: agreed for Drive and Photos. Drive builds it, and Photos then
   uses the same code. Built so far, in the shared modules: reading from
   the middle, writing a picked file, and the progress of **Save a copy**.
-  No app uses them yet.
+  Drive's data and logic are built on the second. No screen uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
