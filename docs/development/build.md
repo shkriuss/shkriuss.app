@@ -113,6 +113,11 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   rules, the tree of its folders, its lists and search, the adding of
   files and the trash. Its files are on `core/photos`. See
   [apps/drive/spec.md](../apps/drive/spec.md).
+- `android/feature/photos/`: the data and logic of Photos: its database,
+  with the committed schemas in `schemas/`, the records of its photos, its
+  rules, its albums, the time of a photo, the search for an exact copy and
+  the trash. Its photos are on `core/photos`. See
+  [apps/photos/spec.md](../apps/photos/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -126,6 +131,7 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/app/shelf/`: the Shelf app, `app.shkriuss.shelf`.
 - `android/app/repairs/`: the Repairs app, `app.shkriuss.repairs`.
 - `android/app/drive/`: the Drive app, `app.shkriuss.drive`.
+- `android/app/photos/`: the Photos app, `app.shkriuss.photos`.
 
 How the modules depend on each other is in
 [architecture/modules.md](../architecture/modules.md).
@@ -2638,6 +2644,39 @@ second build must write the same mapping file, or the release stops. See
     every kind of video as it is, so none is converted for it.
   - `DrivePlaceholderScreenshotTest`: the screenshots of the one line that
     Drive shows until its screens come.
+- `feature/photos` has these test classes:
+  - `PhotosDatabaseTest`: the schema, `secure_delete` on the connection
+    that writes, the folder of the photos, that nothing of an erased
+    photo or a deleted album stays in any file of the database, and that
+    an open album does not read through every photo.
+  - `PhotosRulesTest` and `ClockTimeTest`: the limits of every column, the
+    names of albums, the wiped forms, and the clock times at their limits
+    and in other time zones.
+  - `PhotosListsTest`: the days of the timeline and the order of the
+    albums.
+  - `PhotosRepositoryTest` and `AlbumsTest`: every action of the
+    repository, also what the database refuses, what went away meanwhile,
+    what a restore can bring, and the limits of photos and albums.
+  - `PhotoFilesTest`: what Photos answers `core/photos` about its photos.
+  - `PhotoTimesTest`: the time in a picture, in each of its three places,
+    with parts of a second, in a JPEG, a PNG and a raw picture; texts that
+    are no time; pictures made to break their reader; the time of a video,
+    with a stand-in for Android's media service; a stored photo that
+    cannot be read back; and that nothing of a photo is in the log.
+  - `PhotosAddsTest`: the adding, with real keys: each photo byte for byte
+    with its time, each reason why one is not added, and the search for an
+    exact copy, also while the photo that it is compared with goes to the
+    trash, is damaged or cannot be read, and while Photos locks.
+  - `PhotosServicesTest`: what every start does, and how these parts work
+    together.
+
+  They use a database in memory, but for `PhotosDatabaseTest`.
+  `RealStreams` gives them photos encrypted with real keys. How the line
+  of adding goes on, and the trash by age, are tested in `core/photos`.
+- `app/photos` has the same six test classes as `app/drive`:
+  `EveryScreenIsBehindTheAppLockTest`, `PhotosActivityTest`,
+  `PhotosManifestTest`, `PhotosAppTest`, `OriginalVideosTest` and
+  `PhotosPlaceholderScreenshotTest`.
 
 ### Instrumented tests
 
@@ -2645,9 +2684,9 @@ Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
 the tests of the alarms in `core/notify`, the tests of the courier
 interface in `core/sync-client`, the test of Notes at its limits in
-`feature/notes`, the tests of the stored photo in `core/photos`, and
-the tests of the courier interface between two apps in `app/sync` and
-`app/water`. They cannot run in a cloud session, which has no emulator.
+`feature/notes`, the tests of the stored photo in `core/photos`, the
+tests of the time of a photo in `feature/photos`, and the tests of the
+courier interface between two apps in `app/sync` and `app/water`. They cannot run in a cloud session, which has no emulator.
 What they are, how they run and what they found is in
 [emulator-tests.md](emulator-tests.md).
 
@@ -2663,8 +2702,9 @@ Test helpers that the tests of other modules may use
    `app/tasks`, `feature/notes`, `app/notes`, `feature/budget`,
    `app/budget`, `feature/meals`, `app/meals`, `feature/calendar`,
    `app/calendar`, `feature/trades`, `app/trades`, `feature/shelf`,
-   `app/shelf`, `feature/repairs`, `app/repairs`, `feature/drive` and
-   `app/drive` use those of `core/crypto` in their tests, and
+   `app/shelf`, `feature/repairs`, `app/repairs`, `feature/drive`,
+   `app/drive`, `feature/photos` and `app/photos` use those of
+   `core/crypto` in their tests, and
    `core/testing` compiles against them
    ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
@@ -2801,8 +2841,8 @@ The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
 them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget,
-Meals, Calendar, Trades, Shelf, Repairs, Drive and Sync runs every test
-once for each variant.
+Meals, Calendar, Trades, Shelf, Repairs, Drive, Photos and Sync runs
+every test once for each variant.
 A manifest test reads
 `MergedManifest.byVariant()`, never the debug manifest alone, and the
 name of the debug manifest's property is private to `MergedManifest`.
@@ -2844,7 +2884,7 @@ Why the helper lives in `core/testing`:
 Every app has one test that calls the check: Water's
 `EveryScreenIsBehindTheAppLockTest`, which every later app copies, with
 its own locked app class. Reminders, Tasks, Notes, Budget, Meals,
-Calendar, Trades, Shelf, Repairs and Drive have theirs.
+Calendar, Trades, Shelf, Repairs, Drive and Photos have theirs.
 
 `TestDocuments` stands for the documents of the system file picker in
 unit tests. It is a content provider that keeps each
@@ -3238,7 +3278,7 @@ does not. The owner asked for them.
 | `BackupRulesTest` | Catalog's settings pass. Each way to turn backup or transfer on fails and is named: `allowBackup` true, missing or from a resource, a backup agent, no rules, a rules file that is missing, an `<include>`, each of the nine domains missing in each section, `<cross-platform-transfer>`, a missing or doubled section, a wrong root, and a wrong second copy. |
 | `WebViewAndCodeLoadingRulesTest` | Each WebView class and each class loader fails as a class and as text. Each of the four calls fails. What today's APKs hold passes: `MimeTypeMap`, `URLUtil`, `loadLibrary`, D8's stub. Every dex file of an APK is read. An APK without a dex file, or with one the reader cannot read, fails. In a compiled XML file, an element named `WebView` or after each WebView class fails, so does a `class` attribute with such a name, and an `android:name` with one. A layout without them passes. Every compiled XML file of an APK is found by its content, also under a short name, and one the reader cannot read fails. Each WebView class as a value in `resources.arsc` fails, and so does a `<fragment>` that names `android.webkit.WebViewFragment` through a string resource. Values without one pass. A resource table the reader cannot read fails. |
 | `DaoRulesSqlTest` | The DAO rules check reads comments and quoted text in one pass. A marked purge whose `OR` hides behind `--` or `/*` inside `'...'`, `"..."`, `` `...` `` or `[...]` fails, and so does one behind a quote inside a comment, or behind an escaped quote. A `DELETE` behind `'--'` in a read fails. A purge of deleted rows passes, with quoted names, comments and text. |
-| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks, of Calendar and of Repairs pass, the two of Notes, of Budget, of Meals, of Trades, of Shelf and of Drive, and the three of Sync. `INTERNET` fails in all eleven data apps, the three of `core/notify` fail in Notes, Budget, Meals, Trades, Shelf and Drive, `CAMERA` fails in Meals, Shelf, Repairs and Drive, the permissions for all files and for videos fail in Drive, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. Also rule 12 (owner's request): a shared user ID fails in an app whose permissions are all allowed, with an empty value, with a last Android version, under another prefix and in aapt2's private namespace. Other attributes of `<manifest>` pass. |
+| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks, of Calendar and of Repairs pass, the two of Notes, of Budget, of Meals, of Trades, of Shelf, of Drive and of Photos, and the three of Sync. `INTERNET` fails in all twelve data apps, the three of `core/notify` fail in Notes, Budget, Meals, Trades, Shelf and Drive, `CAMERA` fails in Meals, Shelf, Repairs, Drive and Photos, the permissions for all files and for videos fail in Drive and Photos, those for pictures, for the place in them and for notifications fail in Photos, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. Also rule 12 (owner's request): a shared user ID fails in an app whose permissions are all allowed, with an empty value, with a last Android version, under another prefix and in aapt2's private namespace. Other attributes of `<manifest>` pass. |
 | `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one with `android:maxSdkVersion` (at 35, 36 or 37), `minSdkVersion`, `requiredFeature` or `requiredNotFeature`, or with a `<required-feature>` or `<required-not-feature>` inside, unless a full request is there too. A screen or a permission with a namespace prefix counts as Android counts it. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
 | `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
 | `InstrumentedTestSuiteCheckTest` | The instrumented test suite check. A suite that lists every test class, in `src/androidTest` and `src/sharedTest`, passes. A module with no tests and no suite fails, and so does one whose suite lists nothing; a `@Test` in a comment does not count. A suite in `src/sharedTest`, tests without a suite, a test class the suite does not list, and a listed class without tests each fail. The source folders are an input with their full paths. |
@@ -3575,8 +3615,8 @@ and fails the build if:
    Tasks, Calendar and Repairs hold the same five: the three permissions of
    `core/notify`, and the two of `core/security`, `USE_BIOMETRIC` and
    `HIDE_OVERLAY_WINDOWS`. The lists of Notes, Budget, Meals, Trades,
-   Shelf and Drive hold the two of `core/security` only. Every other app's
-   list is empty.
+   Shelf, Drive and Photos hold the two of `core/security` only. Every
+   other app's list is empty.
    Only the owner changes it ([permissions.md](../security/permissions.md)).
    The report of a build that passes names the allowed permissions,
 3. its manifest still starts the emoji font loader (hard rule 3, see below),

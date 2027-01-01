@@ -82,6 +82,9 @@ class PermissionAllowListTest {
         "android.permission.HIDE_OVERLAY_WINDOWS",
     )
 
+    /** Photos' allow list: the same two as Drive's (docs/apps/photos/spec.md, "Permissions"). */
+    private val photos = drive
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -117,7 +120,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfRepairsDriveAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesShelfRepairsDrivePhotosAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -131,6 +134,7 @@ class PermissionAllowListTest {
                 "shelf" to shelf.toSet(),
                 "repairs" to repairs.toSet(),
                 "drive" to drive.toSet(),
+                "photos" to photos.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -315,6 +319,30 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of drive)",
                 CheckApkRulesTask.permissionProblems(requests(*(drive + name).toTypedArray()), "drive"),
+            )
+        }
+    }
+
+    @Test
+    fun photosTwoPermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*photos.toTypedArray()), "photos"))
+    }
+
+    @Test
+    fun theGalleryThePlaceTheCameraTheStorageAndTheNetworkFailInPhotos() {
+        listOf(
+            "android.permission.READ_MEDIA_IMAGES",
+            "android.permission.READ_MEDIA_VIDEO",
+            "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+            "android.permission.ACCESS_MEDIA_LOCATION",
+            "android.permission.CAMERA",
+            "android.permission.MANAGE_EXTERNAL_STORAGE",
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.INTERNET",
+        ).forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of photos)",
+                CheckApkRulesTask.permissionProblems(requests(*(photos + name).toTypedArray()), "photos"),
             )
         }
     }

@@ -6,10 +6,10 @@ thumbnails are kept.
 
 - Status: agreed for Drive and Photos. Drive builds it, and Photos then
   uses the same code. Built so far, in the shared modules: reading from
-  the middle, writing a picked file, the adding of several one after the
-  other, the trash that empties itself, and the progress of **Save a
-  copy**. Drive's data and logic are built on the second, and have their
-  own copy of the next two. No screen uses them yet.
+  the middle, the adding of picked files one after the other, the trash
+  that empties itself, and the progress of **Save a copy**. Photos' data
+  and logic are built on the first three, and Drive's on the writing of a
+  picked file. No screen uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
@@ -53,8 +53,9 @@ thumbnails are kept.
 2. A file is encrypted once. Its stream, its key and its length never
    change after its record is written.
 3. No function takes or gives a whole file in memory. A length is a
-   64-bit number. The two exceptions are a picture and a text that are
-   shown, and each has a limit in the app's specification.
+   64-bit number. The two exceptions are a text that is shown, and a
+   picture that is shown or whose time is read. Each has a limit in the
+   app's specification.
 4. Plain bytes are never written to the phone's storage, also not to a
    cache or a temporary file. **Save a copy** writes them only to the
    place the user picked. The one exception is a photo that the camera app
@@ -154,7 +155,7 @@ bytes from the middle of a stream.
 | Picture | The whole file in memory, then `ImageDecoder`, at the size it shows at | In the app |
 | Video and sound | `MediaPlayer` on a `MediaDataSource` that reads [from the middle](#reading-from-the-middle) | In Android's own media processes, outside the app |
 | Text | The whole file in memory, as UTF-8 | In the app |
-| The time, the place and the camera of a photo | A picture: the whole file in memory, then `ExifInterface`. A video: `MediaMetadataRetriever`, [from the middle](#reading-from-the-middle). | In the app, and for a video in Android's own media processes |
+| The time, the place and the camera of a photo | A picture: the AndroidX `ExifInterface` ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md)), which reads as much as it needs, at most the whole file. A video: `MediaMetadataRetriever`. Both [from the middle](#reading-from-the-middle). | In the app, and for a video, HEIC and AVIF in Android's own media processes |
 | PDF | [The PDF process](#the-pdf-process) | In that process |
 
 1. Android's media processes ask the app for the bytes they need. They

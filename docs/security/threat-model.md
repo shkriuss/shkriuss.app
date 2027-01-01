@@ -12,13 +12,15 @@ does not. It ends with the OWASP MASVS controls and every open question.
   nothing is decided, it says **Open**. Every open point is listed at
   the [end](#open-questions).
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
-  Meals, Calendar, Trades, Shelf, Repairs, Drive, and the core modules
+  Meals, Calendar, Trades, Shelf, Repairs, Drive, Photos, and the core
+  modules
   ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
-  seventh, Trades the eighth, Shelf the ninth, Repairs the tenth and
-  Drive the eleventh. Drive is not released yet. It has its data and its
-  logic, and no screens. It does not sync in its first version.
+  seventh, Trades the eighth, Shelf the ninth, Repairs the tenth, Drive
+  the eleventh and Photos the twelfth. Drive and Photos are not released
+  yet. They have their data and their logic, and no screens. Neither syncs
+  in its first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
   Repairs also their reminders. None of the four syncs yet.
@@ -207,7 +209,7 @@ What stops it:
 6. Android's own backup and device transfer are off. crypto-design.md
    asks this of every app ("Where keys are stored", point 1). Catalog,
    Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf,
-   Repairs and Drive turn both off.
+   Repairs, Drive and Photos turn both off.
 
 What does not:
 
@@ -281,7 +283,9 @@ What does not:
    stays as it was for 30 days, or until the user erases it. Erasing wipes
    in the same way, in the step that deletes: the names, the folders, the
    types, sizes and times and the wrapped keys are cleared, and the streams
-   are removed ([its spec](../apps/drive/spec.md#the-trash)).
+   are removed ([its spec](../apps/drive/spec.md#the-trash)). Photos does
+   the same with photos and videos. A deleted album is wiped at once, and
+   its photos stay ([its spec](../apps/photos/spec.md#the-trash)).
    After a wipe, SQLite writes the database file anew, so that no old copy
    of a wiped row stays in it. In rare cases it cannot, such as for a file
    larger than 100 MB, and then the old copy can stay
@@ -351,7 +355,7 @@ What stops it:
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
      shell hold. Water, Reminders, Tasks, Notes, Budget, Meals, Calendar,
-     Trades, Shelf, Repairs, Drive and Sync remove it
+     Trades, Shelf, Repairs, Drive, Photos and Sync remove it
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
@@ -1904,6 +1908,13 @@ Status: **Met for what is built.**
     Android's image decoder, and refused before it is decoded if it has more than
     200 million pixels
     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
+  - Photos keeps a picked photo as it is. When it adds one, it only looks
+    for its time: in a picture through AndroidX ExifInterface, which is
+    Java only and runs inside Photos, and in a video through Android's own
+    media process. For a HEIC or AVIF picture the library asks that
+    process too. A picture or a video that is made to break the reader,
+    or to use up its memory, has no time and is added all the same
+    ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md)).
   - The receivers ignore every action they do not expect.
   - No input is read as serialized Java objects.
 - MASWE-0029, deep links: there are none. MASWE-0034 and 0035: there is

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name that a photo or a video gets when its storage app gives none. -->
+    <string name="photo_without_name">Photo</string>
+</resources>

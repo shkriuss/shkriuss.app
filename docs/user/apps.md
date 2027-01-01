@@ -19,7 +19,7 @@ example `app.shkriuss.catalog`.
 | Trades | Keep a journal of your trades: what you bought and sold at the prices and fees you type, why, the result, and what you learned. It looks up no prices. | In development |
 | Calendar | Keep your events, once or repeating, beside the Georgian public holidays and the main Orthodox feasts, computed on the phone. | In development |
 | Drive | An encrypted vault for files on the phone, with optional sync. | In development |
-| Photos | An encrypted vault for photos on the phone, with optional sync. | Planned |
+| Photos | An encrypted vault for photos and videos on the phone. | In development |
 | Grammar | Grammar checking on the phone, with the Harper engine. | Planned |
 
 What the status means:

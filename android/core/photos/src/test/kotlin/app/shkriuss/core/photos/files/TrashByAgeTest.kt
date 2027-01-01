@@ -72,35 +72,36 @@ class TrashByAgeTest {
 
     @Test
     fun aClockThatJumpsAheadAndIsPutRightErasesNothing() {
-        lookAfter(0)
-        lookAfter(DAY)
-        trashAnItem()
-        lookAfter(365 * DAY)
-        lookAfter(DAY - 1)
-        assertEquals(false, isErased)
-        lookAfter(1 - 366 * DAY)
-        assertEquals("Once it is right again, the thirty days count", 30, daysUntilErased())
+        listOf(DAY + 1, 6 * DAY, 365 * DAY).forEach { jump ->
+            lookAfter(0)
+            trashAnItem()
+            repeat(28) { lookAfter(DAY) }
+            lookAfter(jump)
+            lookAfter(DAY - 1)
+            assertEquals(false, isErased)
+            lookAfter(1 - DAY - jump)
+            assertEquals("Once it is right again, the thirty days count", 2, daysUntilErased())
+        }
     }
 
     @Test
-    fun aWeekWithoutALookIsNotTooLongAndMoreIs() {
+    fun aDayWithoutALookIsNotTooLongAndMoreIs() {
         lookAfter(0)
-        lookAfter(DAY)
         trashAnItem()
-        repeat(3) { lookAfter(7 * DAY) }
-        lookAfter(2 * DAY)
-        lookAfter(7 * DAY)
+        repeat(29) { lookAfter(DAY) }
+        assertEquals(false, isErased)
+        lookAfter(DAY)
         assertTrue("After exactly 30 days", isErased)
 
         trashAnItem()
-        repeat(4) { lookAfter(7 * DAY) }
-        lookAfter(7 * DAY + 1)
+        repeat(29) { lookAfter(DAY) }
+        lookAfter(DAY + 1)
         assertEquals(false, isErased)
         lookAfter(DAY)
         assertTrue(isErased)
     }
 
-    /** Each pause is longer than a week, and each time the app is open for an hour only: so no day of waiting ever ends while it is open. */
+    /** Each pause is longer than a day, and each time the app is open for an hour only: so no day of waiting ever ends while it is open. */
     @Test
     fun theTrashOfAnAppThatIsOpenedRarelyEmptiesItself() {
         fun dayItGoes(pause: Int): Int {
@@ -113,7 +114,9 @@ class TrashByAgeTest {
                 isErased
             }
         }
-        assertEquals("Old enough on day 32, and the next look erases it", 40, dayItGoes(pause = 8))
+        assertEquals("Old enough on day 30, and the next look erases it", 32, dayItGoes(pause = 2))
+        assertEquals(35, dayItGoes(pause = 5))
+        assertEquals(42, dayItGoes(pause = 7))
         assertEquals(56, dayItGoes(pause = 14))
         assertEquals(60, dayItGoes(pause = 30))
         assertEquals(120, dayItGoes(pause = 60))
@@ -154,7 +157,7 @@ class TrashByAgeTest {
         lookAfter(0)
         assertTrue(runBlocking { trash.waitADay() })
         items += 0
-        lookAfter(8 * DAY)
+        lookAfter(DAY + 1)
         assertTrue(isErased)
     }
 
@@ -174,10 +177,9 @@ class TrashByAgeTest {
     @Test
     fun nothingIsErasedWhileThePhoneCannotKeepTheTimeOfALook() {
         lookAfter(0)
-        lookAfter(DAY)
         trashAnItem()
-        repeat(4) { lookAfter(7 * DAY) }
-        clock.advanceBy(3 * DAY)
+        repeat(29) { lookAfter(DAY) }
+        clock.advanceBy(DAY)
         val refusing = FilesOnPhone(object : SharedPreferences by preferences {
             override fun edit(): SharedPreferences.Editor {
                 val editor = preferences.edit()
@@ -223,7 +225,7 @@ class TrashByAgeTest {
         lookAfter(0)
         items += 0
         isBusy = true
-        lookAfter(2 * DAY)
+        lookAfter(DAY)
         assertEquals(false, isErased)
         isBusy = false
         lookAfter(0)
