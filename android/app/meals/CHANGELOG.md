@@ -7,6 +7,9 @@ Its specification is
 
 ## Unreleased
 
+- If Meals is closed before a backup or a restore is done, for example
+  because you swipe it away or Android stops it in the background, it
+  says so when you open it again. Before, nothing said so.
 - If you tapped **Save** or **Cancel** twice quickly in the form of a
   meal, Meals could stop answering your taps until you turned the phone
   or closed Meals. Nothing was lost. Now the form always closes.

@@ -32,6 +32,8 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import org.robolectric.Shadows.shadowOf
 
@@ -93,6 +95,11 @@ class RepairsForTests<T>(
             review = reminders,
             later = { _, step -> step() },
         )
+    }
+
+    init {
+        // As the start of the app does. What a tapped reminder opens waits for it.
+        services.backups.start(CoroutineScope(Dispatchers.Unconfined))
     }
 }
 

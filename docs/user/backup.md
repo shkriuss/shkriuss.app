@@ -118,9 +118,18 @@ it. You do not have to ask for the check.
 | This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. If an app says so every time, see [Known problems](#known-problems). |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. Or the phone was locked before the check ended. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
+| The backup was not finished | The app was closed before the backup was done, for example because you swiped it away or Android stopped it. It says so when you open it again. | Make the backup again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
 | No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | First try to get back the ones that are damaged, with the steps in the guide of [Notes](notes.md#files) or [Meals](meals.md#photos). Then remove those that are still damaged or can no longer be opened, or open **Recovery key** in the app's settings. |
 | The backup could not be written, "could not finish deleting some notes first", "some entries or categories first" or "some meals first" | Notes, Budget or Meals could not first delete for good what you deleted, so that no backup holds it. | Try again. |
+
+The apps say "The backup was not finished" from their next version on.
+Until you tap **OK**, an app then also says at each start how the last
+backup or restore ended. If one failed and you did not tap **OK**, it says
+that it was not finished. An older version says nothing after it was
+closed: if you did not see **Backup written**, make the backup again. In
+an older version of Water, Reminders or Tasks, do not tap a reminder of
+that app while it writes a backup: that can end the backup too.
 
 If you saved over an older backup and no new one was made, the older one
 may still be whole: when an app cannot read its own data, it stops
@@ -238,6 +247,11 @@ you exactly what the backup holds.
 | Damaged or changed | The file is cut short or was changed. | Use another copy of the backup. |
 
 In every one of these cases, nothing in the app has changed.
+
+If the app was closed after you tapped **Restore** and before the restore
+was done, it says **The restore was not finished** when you open it
+again, from its next version on. Restore the same backup again: for every
+record, the newest edit stays.
 
 Three more, when something goes wrong on the phone. Nothing in the app
 has changed after these either:

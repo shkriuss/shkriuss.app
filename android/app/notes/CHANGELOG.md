@@ -7,6 +7,9 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If Notes is closed before a backup or a restore is done, for example
+  because you swipe it away or Android stops it in the background, it
+  says so when you open it again. Before, nothing said so.
 - If a title that you pasted started with an invisible character and a
   space, every backup said "This backup cannot be used" until you found
   it and typed it again. Notes now keeps such a text as you pasted it,

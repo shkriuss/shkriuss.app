@@ -61,6 +61,12 @@ sealed interface BackupStep {
     data object NotWritten : BackupStep
 
     /**
+     * The app stopped before a backup was done, or before the user had read
+     * why it failed. The next start of the app says so ([BackupMark]).
+     */
+    data object NotFinished : BackupStep
+
+    /**
      * No backup was made: the app could not finish wiping what was deleted
      * first ([BackupWipe.BeforeEach]). An app that wipes nothing never gets
      * here.
@@ -97,6 +103,14 @@ sealed interface BackupStep {
      * never gets here.
      */
     data object RestoredFilesLeft : BackupStep
+
+    /**
+     * The app stopped before a restore was done, or before the user had read
+     * why it failed. The next start of the app says so ([BackupMark]). The
+     * records are all restored or none is, and in an app that stores files
+     * some files may be missing. Restoring the same backup again ends it.
+     */
+    data object RestoreNotFinished : BackupStep
 
     /** The file is not taken, for the reason that [answer] gives. Nothing in the app changed. */
     data class Refused(val answer: BackupAnswer) : BackupStep

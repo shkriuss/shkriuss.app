@@ -48,6 +48,11 @@ import app.shkriuss.core.security.SecurityScreens
  * the app is locked: the work then goes on and shows nothing until the
  * system prompt. Only the look at the files of an app that stores some may
  * wait for it ([BackupFiles.Stored.lookAtFiles]).
+ *
+ * The dialog belongs to the app, not to this screen. If Android ends the
+ * screen, as when the user taps a reminder, the work goes on and the next
+ * screen shows its dialog. If Android stops the app, the next start says
+ * that the work was not finished.
  */
 @Composable
 fun BackupFlow(model: BackupViewModel, firstNeed: RecoveryKeyFirstNeedState, words: BackupWords, goOnWithSync: () -> Unit) {
@@ -158,6 +163,7 @@ private fun wordsOf(step: BackupStep, words: BackupWords): Pair<String, String> 
         is BackupStep.WrittenNotChecked -> stringResource(R.string.backup_not_checked_title) to
             format.withLeftOut(stringResource(R.string.backup_not_checked_text, app), words, step.leftOut)
         BackupStep.NotWritten -> titleAndText(R.string.backup_not_written_title, R.string.backup_not_written_text, app)
+        BackupStep.NotFinished -> titleAndText(R.string.backup_not_finished_title, R.string.backup_not_finished_text, app)
         // The title of a backup that was not written, with the app's words for why.
         BackupStep.NotWiped -> titleAndText(R.string.backup_not_written_title, words.notWiped ?: R.string.backup_not_written_text, app)
         BackupStep.NoKeys -> titleAndText(R.string.backup_no_keys_title, R.string.backup_no_keys_text, app)
@@ -165,6 +171,7 @@ private fun wordsOf(step: BackupStep, words: BackupWords): Pair<String, String> 
         BackupStep.FilesStillMoving -> titleAndText(R.string.backup_no_keys_title, words.files?.stillMoving ?: R.string.backup_no_keys_text, app)
         BackupStep.Restored -> titleAndText(R.string.backup_restored_title, R.string.backup_restored_text, app)
         BackupStep.RestoredFilesLeft -> stringResource(R.string.backup_restored_title) to restoredFilesLeft(words)
+        BackupStep.RestoreNotFinished -> titleAndText(R.string.backup_restore_not_finished_title, R.string.backup_restore_not_finished_text, app)
         is BackupStep.Refused -> wordsOf(step.answer, app)
         BackupStep.NotRead -> titleAndText(R.string.backup_not_read_title, R.string.backup_not_read_text, app)
         BackupStep.NoRoom -> titleAndText(R.string.backup_no_room_title, R.string.backup_no_room_text, app)

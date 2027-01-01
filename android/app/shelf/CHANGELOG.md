@@ -32,7 +32,8 @@ Not released yet.
   photo to the place you pick, and reads it again to check it. Shelf first
   checks every photo, and says how many are missing or damaged and so not
   in the backup. What you deleted before is wiped first, so the new backup
-  does not hold it.
+  does not hold it. If Shelf is closed before the backup or a restore is
+  done, it says so when you open it again.
 - **Restore a backup** checks the whole file, says when it was made and
   how many items and photos it holds, and asks. Of each record the newer
   edit stays, so nothing is lost and nothing is there twice, also when you

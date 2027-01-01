@@ -62,6 +62,13 @@ class BackupRunner(
     private val backups =
         Backups(context.contentResolver, crypto.backups, appName, content, File(context.noBackupFilesDir, STAGING_FOLDER), clock, work)
 
+    /**
+     * The one backup or restore that runs for the app, and the dialog that
+     * shows for it, on every screen of the app. [BackupViewModel] starts
+     * each through it.
+     */
+    internal val running = RunningBackup(this, BackupMark(File(context.noBackupFilesDir, MARK)), PickedAccess(context), work)
+
     /** The deletion of what a stopped restore left in the staging folder, once [start] began it. A restore waits for it. */
     @Volatile
     private var clearing: Job? = null
@@ -77,14 +84,20 @@ class BackupRunner(
 
     /**
      * Call once when the app starts. In [scope], off the main thread, it
-     * runs [Backups.start]: it deletes what a restore left in the staging
+     * first finds out whether a backup or a restore was running when the
+     * app stopped, or had ended without the user having read how: then its
+     * dialog shows ([BackupStep.NotFinished]). Then it runs
+     * [Backups.start]: it deletes what a restore left in the staging
      * folder when the app stopped in the middle of it. That can be
      * thousands of files, so the first screen does not wait for it. A
      * restore waits until it is done, so it never deletes what a new
      * restore puts aside.
      */
     fun start(scope: CoroutineScope) {
-        clearing = scope.launch(work) { backups.start() }
+        clearing = scope.launch(work) {
+            running.start()
+            backups.start()
+        }
     }
 
     /**
@@ -144,7 +157,13 @@ class BackupRunner(
      * [show] gets the steps on the way, with their percent, so the screen
      * can say so. Returns how it ended.
      */
-    suspend fun write(to: Uri, show: (BackupStep) -> Unit): BackupStep {
+    suspend fun write(to: Uri, show: (BackupStep) -> Unit): BackupStep = write(to, show, written = {})
+
+    /**
+     * The same, and [written] is told once the whole backup is in the
+     * document, before the check: how many files it leaves out.
+     */
+    internal suspend fun write(to: Uri, show: (BackupStep) -> Unit, written: (leftOut: Long) -> Unit): BackupStep {
         if (!wipedFirst()) return BackupStep.NotWiped
         if (!lookedAtFiles(show)) return BackupStep.NotWritten
         show(BackupStep.Writing())
@@ -159,6 +178,7 @@ class BackupRunner(
         } catch (_: IOException) {
             return BackupStep.NotWritten
         }
+        written(export.filesLeftOut)
         show(BackupStep.Checking())
         return checkWritten(to, export, show)
     }
@@ -267,7 +287,7 @@ class BackupRunner(
      * Restores the document [picked], if it still holds the backup that
      * [question] showed, with [show] told "Restoring the backup" and its
      * percent. The restore and what the app does in it, such as moving its
-     * files in, are one step: it is not cut when the screen goes away. If
+     * files in, are one step: it is not cut when its caller goes away. If
      * the document now holds another backup, nothing changes, and the
      * answer is the question again, with what the document holds now. If
      * the database refuses the records, as on a full disk, the transaction
@@ -329,6 +349,9 @@ class BackupRunner(
     private companion object {
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only [Backups] uses it. */
         const val STAGING_FOLDER = "shk-restore"
+
+        /** The file with what the next start of the app says about a backup or a restore. Only [BackupMark] uses it. */
+        const val MARK = "shk-backup-mark"
 
         const val PERCENT = 100.0
 

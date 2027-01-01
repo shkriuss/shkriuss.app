@@ -27,6 +27,12 @@ year. Its specification is
 - If Android stopped Reminders in the background while you were choosing
   a date or a time, that choice opened again over the next reminder you
   opened. Now it does not.
+- If you tapped a reminder while Reminders wrote a backup, the backup
+  could stop half way, and nothing said so. An older backup that you
+  saved over was then lost. Now Reminders finishes the backup and shows
+  how it ended, and the same for a restore.
+- If Reminders is closed before a backup or a restore is done, for
+  example because you swipe it away, it says so when you open it again.
 - If a title that you pasted started with an invisible character and a
   space, every backup said "This backup cannot be used" until you found
   it and typed it again. Reminders now keeps such a text as you pasted

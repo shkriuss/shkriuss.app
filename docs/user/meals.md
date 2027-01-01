@@ -631,7 +631,8 @@ Limits of backups:
     its photos.
 14. If Android stops Meals while it writes a large backup in the
     background, no backup was made, and Meals shows nothing about it.
-    Make it again, with Meals on the screen.
+    Make it again, with Meals on the screen. From its next version on,
+    Meals says so when you open it again.
 15. A restore replaces a damaged photo only if Meals has found the damage
     since it was opened: when the photo says "This photo is damaged"
     ([Photos](#photos)). Removing the photo and restoring again does not
