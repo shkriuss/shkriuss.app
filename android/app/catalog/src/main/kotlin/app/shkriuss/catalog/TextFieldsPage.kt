@@ -63,6 +63,7 @@ fun TextFieldsPage(modifier: Modifier = Modifier) {
                         suffixDescription = stringResource(R.string.sample_unit_ml_spoken),
                     )
                 },
+                ComponentState(R.string.state_selected_at_start) { FileNameToTry() },
             ),
         )
 
@@ -214,6 +215,19 @@ private fun TextFieldToTry() {
         supportingText = stringResource(R.string.sample_name_limit),
         // Characters as the user sees them: an emoji is one, though it takes two UTF-16 units.
         errorText = if (value.codePointCount(0, value.length) > NAME_LIMIT) stringResource(R.string.sample_name_too_long) else null,
+    )
+}
+
+/** The name of a file, with the part before its ending selected, as in a dialog that renames it. A tap puts the cursor there instead. */
+@Composable
+private fun FileNameToTry() {
+    val name = stringResource(R.string.sample_file_name)
+    var value by remember { mutableStateOf(name) }
+    ShkTextField(
+        value = value,
+        onValueChange = { value = it },
+        label = stringResource(R.string.sample_name),
+        selectedAtStart = 0 until name.lastIndexOf('.'),
     )
 }
 

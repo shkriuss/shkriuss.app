@@ -3,6 +3,7 @@ package app.shkriuss.core.design
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +107,15 @@ import androidx.compose.ui.unit.offset
  * is decorative too: say in the row's words what it stands for. Without
  * it, the row is as it always was.
  *
+ * With [onLongClick] too, a long press on the row calls it, such as one
+ * that chooses the row among several. The phone shakes a little then, as
+ * Android does for every long press. TalkBack offers it in the words of
+ * [longClickLabel], such as "Choose". It needs [onClick]. Nobody sees that
+ * a row has a long press: offer the same in a menu or with a button.
+ *
+ * [bold] are ranges of the [headline] that are drawn bold, such as what
+ * matches a search, as in [ShkText].
+ *
  * Its content starts and ends at the edges of the space it is given, so
  * its text lines up with the page title and the other text on the screen.
  * Only its touch target, its pressed state and its selected mark, a
@@ -132,14 +142,23 @@ fun ShkListItem(
     image: Painter? = null,
     progress: Float? = null,
     mark: ShkMark? = null,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+    bold: List<IntRange> = emptyList(),
 ) {
     val colors = ShkTheme.colors
     val alpha = if (enabled) 1f else DisabledContentAlpha
-    val action = if (onClick != null) {
-        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    } else {
+    val action = when {
         // One TalkBack item, as a row that can be tapped is.
-        Modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }
+        onClick == null -> Modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }
+        onLongClick == null -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        else -> Modifier.combinedClickable(
+            enabled = enabled,
+            role = Role.Button,
+            onLongClickLabel = longClickLabel,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
     }
     val tick = if (onCheckedChange != null) {
         val state = checkedDescription ?: stringResource(if (checked) R.string.shk_ticked else R.string.shk_not_ticked)
@@ -182,7 +201,7 @@ fun ShkListItem(
             )
         }
         Column(Modifier.weight(1f)) {
-            ShkText(text = headline, style = ShkTextStyle.Subtitle, color = colors.text.copy(alpha = alpha))
+            ShkText(text = headline, style = ShkTextStyle.Subtitle, color = colors.text.copy(alpha = alpha), bold = bold)
             if (supportingText != null) {
                 ShkText(text = supportingText, color = colors.textSecondary.copy(alpha = alpha))
             }

@@ -125,6 +125,26 @@ fun ListsPage(modifier: Modifier = Modifier) {
                         image = rememberSamplePhoto(),
                     )
                 },
+                // What a search looks for, in bold. The ranges are in the headline, and TalkBack reads it as it is.
+                ComponentState(R.string.state_with_match) {
+                    val name = stringResource(R.string.sample_file_name)
+                    ShkListItem(
+                        headline = name,
+                        supportingText = stringResource(R.string.sample_file_size),
+                        onClick = {},
+                        bold = listOf(0..name.length / 2),
+                    )
+                },
+                // A long press here only shakes the phone a little.
+                ComponentState(R.string.state_with_long_press) {
+                    ShkListItem(
+                        headline = stringResource(R.string.sample_file_name),
+                        supportingText = stringResource(R.string.sample_file_size),
+                        onClick = {},
+                        onLongClick = {},
+                        longClickLabel = stringResource(R.string.sample_choose),
+                    )
+                },
                 // The bar is no item of its own: the row's words say how far it is.
                 ComponentState(R.string.state_with_progress) {
                     ShkListItem(

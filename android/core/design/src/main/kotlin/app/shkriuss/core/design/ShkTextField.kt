@@ -16,11 +16,23 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,6 +40,9 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 
 /**
@@ -56,6 +71,15 @@ import androidx.compose.ui.text.input.VisualTransformation
  * what is typed ([NoLearningKeyboard]), for the user's own text, such as
  * the title of a reminder. The keyboard still suggests and corrects. A
  * keyboard can ignore the request.
+ *
+ * A field that gets the focus without a tap, such as the first one of a
+ * form, has the cursor after its text, so that typing goes on there. A tap
+ * puts it where the finger is.
+ *
+ * With [selectedAtStart], those characters of [value] are selected when
+ * the field first shows, such as the name of a file without its ending, so
+ * that typing replaces them. Give the field the focus too. A later change
+ * of it does nothing.
  */
 @Composable
 fun ShkTextField(
@@ -72,6 +96,7 @@ fun ShkTextField(
     suffix: String? = null,
     suffixDescription: String? = null,
     keyboardLearns: Boolean = true,
+    selectedAtStart: IntRange? = null,
 ) {
     val field = @Composable {
         TextFieldInStyle(
@@ -88,6 +113,7 @@ fun ShkTextField(
             keyboardActions = keyboardActions,
             suffix = suffix,
             suffixDescription = suffixDescription,
+            selectedAtStart = selectedAtStart,
         )
     }
     if (keyboardLearns) field() else NoLearningKeyboard(field)
@@ -137,6 +163,7 @@ internal fun TextFieldInStyle(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     suffix: String? = null,
     suffixDescription: String? = null,
+    selectedAtStart: IntRange? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -152,9 +179,10 @@ internal fun TextFieldInStyle(
     val lineUnder = errorText ?: supportingText
 
     CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
-        BasicTextField(
+        FieldWithItsSelection(
             value = value,
             onValueChange = onValueChange,
+            selectedAtStart = selectedAtStart,
             modifier = modifier
                 .fillMaxWidth()
                 // Merges the label and the line under the box into the field,
@@ -218,6 +246,100 @@ internal fun TextFieldInStyle(
         )
     }
 }
+
+/**
+ * Compose's own text field, which takes a text and keeps the cursor to
+ * itself, would place the cursor before the first letter until the user
+ * moves it. So it is kept here instead, in the same way, only that a field
+ * with the focus starts with it after the text, or with [selectedAtStart]
+ * selected.
+ */
+@Composable
+private fun FieldWithItsSelection(
+    value: String,
+    onValueChange: (String) -> Unit,
+    selectedAtStart: IntRange?,
+    modifier: Modifier,
+    enabled: Boolean,
+    textStyle: TextStyle,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    singleLine: Boolean,
+    interactionSource: MutableInteractionSource,
+    cursorBrush: Brush,
+    decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit,
+) {
+    // What it was when the field first showed.
+    val selected = remember { selectedAtStart?.let { TextRange(it.first, it.last + 1) } }
+    // Null until the user types or moves the cursor. Kept over a turn of
+    // the phone only where the start would select the characters again.
+    var selection by if (selected == null) {
+        remember { mutableStateOf<TextRange?>(null) }
+    } else {
+        rememberSaveable(stateSaver = SELECTION_SAVER) { mutableStateOf<TextRange?>(selected) }
+    }
+    // What the keyboard is still composing.
+    var composed by remember { mutableStateOf<TextRange?>(null) }
+    // Two changes can come before the caller answers the first one.
+    var reported by remember(value) { mutableStateOf(value) }
+    // Not without the focus: the field would show the end of a long text.
+    // Not after a tap either: a tap before the first letter changes nothing
+    // for Compose, so it is not reported.
+    val touch = remember { TouchOnField() }
+    var startsAfterText by remember { mutableStateOf(false) }
+    val atStart = if (startsAfterText) TextRange(value.length) else TextRange.Zero
+    val shown = TextFieldValue(value, selection ?: atStart, composed)
+    // A range past the end of the text ends there, also once the caller
+    // gives a longer one.
+    SideEffect {
+        if (selection != null) selection = shown.selection
+        composed = shown.composition
+    }
+    BasicTextField(
+        value = shown,
+        onValueChange = { changed ->
+            selection = changed.selection
+            composed = changed.composition
+            if (changed.text != reported) {
+                reported = changed.text
+                onValueChange(changed.text)
+            }
+        },
+        modifier = modifier
+            .onFocusChanged { startsAfterText = it.isFocused && !touch.isOn }
+            .pointerInput(touch) { touch.follow(this) },
+        enabled = enabled,
+        textStyle = textStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+        cursorBrush = cursorBrush,
+        decorationBox = decorationBox,
+    )
+}
+
+/** Tells whether the field gets the focus from a tap on it. */
+private class TouchOnField {
+    var isOn = false
+        private set
+
+    /** A tap gives the focus when the finger lifts, between these two. */
+    suspend fun follow(scope: PointerInputScope) = scope.awaitPointerEventScope {
+        while (true) {
+            if (awaitPointerEvent(PointerEventPass.Initial).isPressed()) isOn = true
+            isOn = awaitPointerEvent(PointerEventPass.Final).isPressed()
+        }
+    }
+
+    private fun PointerEvent.isPressed(): Boolean = changes.any { it.pressed }
+}
+
+/** Keeps where a selection starts and ends, and nothing of the text. */
+private val SELECTION_SAVER: Saver<TextRange?, Any> = listSaver(
+    save = { range -> range?.let { listOf(it.start, it.end) }.orEmpty() },
+    restore = { TextRange(it[0], it[1]) },
+)
 
 /**
  * The unit after the typed text, such as "ml", in the style of the typed

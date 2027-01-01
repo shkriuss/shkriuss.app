@@ -81,6 +81,7 @@ optional parts that Water uses
 | `ShkDatePicker.kt` | `ShkDatePicker`. |
 | `ShkMonthGrid.kt` | `ShkMonthGrid`, a month of days with one chosen, `ShkMonthDay`, one of its days, and `ShkMonthGridMinWidth`, the narrowest window it fits in. |
 | `ShkDateTimeFormat.kt` | `shkDateTimeFormatter`, which writes dates and times in the phone's language, in every language. |
+| `ShkSizeFormat.kt` | `ShkSizeFormat`, which writes the size of a file as it shows, "2.4 MB", and as TalkBack reads it, "2.4 megabytes". |
 | `ShkTimePicker.kt` | `ShkTimePicker`, and `TimeFields`, the rules of its fields, internal to `core/design`. |
 | `ShkInPlace.kt` | `ShkInPlace`, the opt-in that marks the functions that draw a dialog, a sheet, a snackbar, a menu or a picker in place on a page. Only the Catalog uses them. See [Windows of their own](#windows-of-their-own). |
 | `ShkRows.kt` | `shkRow`, the layout of every row that is one touch target: a list item and the row of a checkbox, switch or radio button. Internal to `core/design`. |
@@ -88,8 +89,9 @@ optional parts that Water uses
 | `res/drawable/shk_icon_check.xml` | The check mark on a selected filter chip and on the thumb of a switch that is on. |
 | `res/drawable/shk_icon_error.xml` | The circle with an exclamation mark at the top of an error state. |
 | `res/drawable/shk_icon_back.xml` | The arrow of the Back button in a top bar. It points the other way in right-to-left languages. |
+| `res/drawable/shk_icon_cancel.xml` | The cross of the Cancel button in a top bar, in the place of Back while the user chooses items. |
 | `res/drawable/shk_icon_more.xml` | The three dots of the "More options" button in a top bar. |
-| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, "No date chosen", the name and the value of a setting as TalkBack reads them, and "Undo". |
+| `res/values/strings.xml` | The words `core/design` shows or TalkBack reads: "Back", "More options", "Drag handle", the labels, help and errors of the time picker, "Cancel" and "OK" of the pickers, "No date chosen", the name and the value of a setting as TalkBack reads them, "Undo", and the units of a file's size. |
 
 ## Colour
 
@@ -376,7 +378,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkProgressBar` | How far something has got, such as how much of a daily goal is drunk. | Picking a value: use a slider. A wait whose end is not known: use a loading state. |
 | `ShkProgressCircle` | Work under way in a small place with no room for words, such as the square of a photo while it is made. | A screen or list whose content is on its way: use a loading state, which says what is loading. |
 | `ShkCard` | One item set apart from the things around it, such as a note in a list of notes. Give it `onClick` when tapping it opens the item, and `selected` when it is the item open beside the list. | Rows of things that look alike. Use list items. |
-| `ShkListItem` | One row in a list of things that look alike, such as tasks or files. Give it `onClick` when tapping it opens or changes something, `selected` when it is the item open beside the list, and `onCheckedChange` for a tick box at its start, such as the box of a task. | A setting with a value: use a setting row. A setting that turns on and off: use a switch. |
+| `ShkListItem` | One row in a list of things that look alike, such as tasks or files. Give it `onClick` when tapping it opens or changes something, `selected` when it is the item open beside the list, `onCheckedChange` for a tick box at its start, such as the box of a task, and `onLongClick` when several rows can be chosen. | A setting with a value: use a setting row. A setting that turns on and off: use a switch. |
 | `ShkSettingRow` | A setting that shows its value under its name, such as "App lock" and "On". A tap opens what changes it. | A setting that turns on and off in place. Use a switch. |
 | `ShkSectionHeader` | The heading of a group on a screen, such as "Today" above a list of tasks. | The title of a screen. Each screen has one title. |
 | `ShkDivider` | A line between groups, where space alone does not show where one ends. | Between every two list items. Most lists need no line. |
@@ -535,6 +537,11 @@ The dialog, the sheet, the snackbar, the menu and the pickers:
   model exposes (CLAUDE.md, "Architecture rules"). It draws the label
   above the box itself, inset 4 dp, in `Caption`, as Material 3 does
   (owner decision).
+- A text field that gets the focus without a tap, from its screen or from
+  the keyboard's **Next** key, has the cursor after its text. Compose's own
+  field that takes a `String` puts it before the first letter, where
+  nobody goes on typing. A tap puts the cursor where the finger is.
+  Without the focus a long text shows from its start.
 - The box of a checkbox and the ring of a radio button that are off are
   `textSecondary`, as in Material 3. That is stronger than the outline
   (8.35:1 against 4.03:1 on the light background), because they are small
@@ -853,6 +860,25 @@ Colours pages.
 3. The line follows the dots, or the number when there are none, so it is
    always nearer to its own day than to the day below.
 
+### Optional parts for Drive's screens
+
+Drive's lists, where several rows can be chosen, a search that shows its
+match, and the renaming of a file use parts of three components
+([Drive's specification](../apps/drive/spec.md#changes-to-shared-modules)).
+None of them knows what a file is, and each part's default leaves every
+other use as it is. Each has a sample in the Catalog: on the Lists, Top
+bars and Text fields pages.
+
+| Component | Part | What it does |
+|---|---|---|
+| `ShkListItem` | `onLongClick` and `longClickLabel` | A long press on the row, such as one that chooses it among several. It needs `onClick`. TalkBack offers it in the words of `longClickLabel`, such as "Choose". Nobody sees that a row has a long press, so offer the same in a menu or with a button. |
+| `ShkListItem` | `bold` | Ranges of the headline drawn bold, such as what matches a search, as in `ShkText`. |
+| `ShkTopBar` | `onCancel` | A cross in the place of Back, which TalkBack reads as "Cancel", while rows are chosen: the title says "3 chosen", with `announceTitle`, and the actions are for what is chosen. Cancel ends the choosing, and so must the system Back. |
+| `ShkTextField` | `selectedAtStart` | The characters that are selected when the field first shows, such as the name of a file without its ending, so that typing replaces them. Give the field the focus too. |
+
+While rows are chosen, give every row its tick box (`onCheckedChange`),
+with "chosen" and "not chosen" as its `checkedDescription`.
+
 ### Optional part for the user's own text
 
 Reminders' title field, and Tasks' title and list name fields, use one
@@ -1119,15 +1145,16 @@ an icon button.
    `painterResource(R.drawable.<icon>)` with a vector drawable.
 2. There is no icon library in the build. Material's icon library would be
    a new dependency, which needs an ADR (hard rule 5 in CLAUDE.md).
-3. `core/design` needs four icons of its own, drawn for the suite. The
+3. `core/design` needs five icons of its own, drawn for the suite. The
    check mark on a selected filter chip and on the thumb of a switch that
    is on is one stroke (`shk_icon_check.xml`). The error icon of an error
    state is a circle and a line in one stroke, and a dot
    (`shk_icon_error.xml`). The Back arrow of a top bar is one stroke
    (`shk_icon_back.xml`), mirrored in right-to-left languages. The "More
    options" button of a top bar is three dots, one above the other
-   (`shk_icon_more.xml`). Material 3's date picker draws its own arrows,
-   pencil and calendar. The
+   (`shk_icon_more.xml`). Its Cancel button, while the user chooses items,
+   is a cross of two strokes (`shk_icon_cancel.xml`). Material 3's date
+   picker draws its own arrows, pencil and calendar. The
    Catalog's sample icons (plus, search, a clock and a note) are drawn the
    same way and live in the Catalog.
 4. An icon is a vector drawable on a 24 dp grid, drawn in black. The
@@ -1249,6 +1276,12 @@ for every component with an icon next to text.
 5. With `keyboardLearns = false` it asks the keyboard not to learn
    (`IME_FLAG_NO_PERSONALIZED_LEARNING`) and keeps its suggestions. By
    default it does not ask.
+6. With `selectedAtStart` those characters are selected, typing replaces
+   them, and the caller still decides what the field holds. By default
+   nothing is selected.
+7. Without a tap the cursor starts after the text, also when the caller
+   changes the text then. A tap puts it where the finger is, also before
+   the first letter.
 
 `ShkProgressCircleTest` checks the progress circle at font scale 1.0 and
 2.0:
@@ -1410,6 +1443,12 @@ with "…", and without it the same text wraps on; `bold` draws its ranges
 bold, leaves out a range that does not fit, and TalkBack reads the text
 as it is.
 
+`ShkListItemLongPressTest` checks the long press of a list item and its
+bold ranges at font scale 1.0 and 2.0. A long press and a tap each call
+their own, and a press on the tick box calls neither. TalkBack reads the
+row as a button and offers the long press by its label. A row turned off
+ignores both, and a row without `onLongClick` offers none.
+
 `ShkListItemImageTest` checks the small image of a list item at font
 scale 1.0 and 2.0: it comes before the text, is at least 40 dp, and
 grows with the text; TalkBack reads the row as one item, its text only.
@@ -1456,7 +1495,8 @@ tablet held sideways.
 2. The bar is at least 64 dp tall. In a space under 600 dp and one from
    600 dp, the title starts at the margin, 16 or 24 dp in. The icons of
    Back and of the last action sit on the margins, and beside Back the
-   title starts where Back's touch target ends.
+   title starts where Back's touch target ends. With `onCancel`, "Cancel"
+   is where Back is.
 3. A long title in a space 300 dp wide wraps between the buttons, is not
    cut, and makes the bar taller. The buttons stay centred on it.
 4. In a window of 320 by 480 dp, a title of 255 wide letters takes at
@@ -1575,6 +1615,9 @@ phone:
   pattern as it is, wherever `java.time` takes that. A calendar in the
   language changes no text, and a pattern that cannot be read gives way
   to the one of no language.
+- `ShkSizeFormatTest`: a size has steps of 1,000, one decimal under 10 and
+  the number of the phone's language, and never shows 1,000 of a unit that
+  has a larger one. TalkBack reads the unit in full, one or many.
 - `ShkTimePickerTest`: the picker is a pane announced by its title. Each
   field is read with its label, its number and its range, and is 48 dp
   tall or more. With the 12-hour clock, AM and PM are radio buttons in

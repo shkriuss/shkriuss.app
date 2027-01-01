@@ -59,6 +59,11 @@ year. Its specification is
 - If another app cut an emoji in half, and you paste that text,
   Reminders puts a "?" in the place of the half. Before, the character
   after it could change.
+- If you turned the phone while you typed the title of a new reminder,
+  the cursor jumped to before the first letter, and you went on typing
+  there. Now it stands after the text. The same goes for a field that
+  the **Next** key of the keyboard takes you to, such as the minute of a
+  time.
 
 ## 1.1.1 (2026-12-30)
 

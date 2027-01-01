@@ -27,6 +27,9 @@ Its specification is
 - If another app cut an emoji in half, and you paste that text, Meals puts
   a "?" in the place of the half. Before, the character after it could
   change.
+- If the **Next** key of the keyboard took you to a field with text in
+  it, such as the note of a meal or the minute of its time, the cursor
+  stood before the text. Now it stands after it.
 
 ## 1.0.2 (2027-01-01)
 
