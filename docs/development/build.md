@@ -2584,7 +2584,7 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has ten test classes with 138 tests: the schema,
+- `feature/drive` has ten test classes with 141 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the names

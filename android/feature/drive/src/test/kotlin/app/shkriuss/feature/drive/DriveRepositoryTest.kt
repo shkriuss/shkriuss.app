@@ -350,6 +350,16 @@ class DriveRepositoryTest {
     }
 
     @Test
+    fun foldersOfARingMoveTogether() {
+        takeRing()
+        val other = drive.folder("Other")
+        assertEquals(Moved.Done(2), move(other, TRIPS, BIG))
+        assertEquals(listOf("Other"), drive.names())
+        assertEquals(listOf("Big", "Trips"), drive.names(other))
+        assertEquals(listOf("Old"), drive.names(TRIPS))
+    }
+
+    @Test
     fun aFolderThatIsRestoredOutOfARingTakesNoOtherAlong() {
         takeRing()
         toTrash(TRIPS)
@@ -457,6 +467,29 @@ class DriveRepositoryTest {
             assertEquals(listOf("Inner"), drive.names(outer))
             assertEquals(listOf("a.pdf"), drive.names(inner))
         }
+    }
+
+    /** What is above its folder does not matter: that one comes to the first level, with the file in it. */
+    @Test
+    fun anItemFollowsItsFolderToTheFirstLevel() {
+        val outer = drive.folder("Outer")
+        val inner = drive.folder("Inner", outer)
+        val file = drive.file("a.pdf", inner)
+        listOf(file, inner, outer).forEach { toTrash(it) }
+        assertEquals(Restored(2, null), restore(file, inner))
+        assertEquals(listOf("Inner"), drive.names())
+        assertEquals(listOf("a.pdf"), drive.names(inner))
+    }
+
+    @Test
+    fun aNameIsTakenOnlyInItsOwnPlace() {
+        val places = listOf(drive.folder("Trips"), drive.folder("Work"))
+        val files = places.map { drive.file("a.pdf", it) }.toTypedArray()
+        runBlocking { repository.undo(checkNotNull(toTrash(*files))) }
+        assertEquals(listOf(listOf("a.pdf"), listOf("a.pdf")), places.map(drive::names))
+        toTrash(*files)
+        restore(*files)
+        assertEquals(listOf(listOf("a.pdf"), listOf("a.pdf")), places.map(drive::names))
     }
 
     /** A folder between the two that stays in the trash keeps the file from coming back to its place. */
