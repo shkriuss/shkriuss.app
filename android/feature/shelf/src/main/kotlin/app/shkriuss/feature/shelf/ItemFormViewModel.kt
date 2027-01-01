@@ -98,8 +98,11 @@ class ItemFormViewModel(
         // On the main thread, where Android reads what is kept.
         viewModelScope.launch {
             if (kept?.makes != null) bringBackUnlessWritten(kept, kept.makes)
-            combine(form, photos.state) { open, now -> open to now.form?.takeIf { it.opening == open?.opening } }
-                .collect { (open, now) -> keep(open, now) }
+            // What is open now, never what the change came with: after a Save, that can still be the form from before it.
+            combine(form, photos.state) { _, _ -> }.collect {
+                val open = screen.value.form
+                keep(open, photos.state.value.form?.takeIf { it.opening == open?.opening })
+            }
         }
         viewModelScope.launch(work) { followItem() }
         viewModelScope.launch(work) {

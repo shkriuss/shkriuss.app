@@ -62,9 +62,9 @@ import java.time.LocalTime
  * close it when nothing changed, and ask first when something did. While
  * Save writes, they close the sheet and the save goes on.
  *
- * [snackbar] is Meals' one snackbar while the sheet shows, so its words,
- * such as why a photo was not added, are not under the sheet; null while
- * it shows elsewhere.
+ * [snackbar] is Meals' one snackbar while the sheet shows, under the
+ * buttons of the form, so that its words, such as why a photo was not
+ * added, are not under the sheet; null while it shows elsewhere.
  */
 @Composable
 internal fun MealFormSheet(
@@ -84,9 +84,10 @@ internal fun MealFormSheet(
         onDismissRequest = model::dismissSheet,
         title = form?.let { stringResource(if (it.isEdit) R.string.meals_edit_meal else R.string.meals_new_meal) },
         snackbarHostState = snackbar,
+        roomForSnackbar = true,
     ) {
         if (form == null) return@ShkBottomSheet
-        key(form.opening) { FormFields(form, shown, models, actions, closing = screen.form == null) }
+        key(form.opening) { FormFields(form, shown, models, actions, visible, closing = screen.form == null) }
     }
 }
 
@@ -95,16 +96,17 @@ internal fun MealFormSheet(
  * date and the time, the photos, the note, and the buttons. A wrong field
  * shows its words under it, and TalkBack announces them. After a refused
  * Save the first of them is in sight, and after one that the database
- * refused "Could not save the meal. Try again." is, with the buttons. The
- * keyboard does not open by itself, so a photo can come first, and it is
- * asked not to learn the name or the note.
+ * refused "Could not save the meal. Try again." is, with the buttons, each
+ * time the sheet is [visible] again. The keyboard does not open by itself,
+ * so a photo can come first, and it is asked not to learn the name or the
+ * note.
  *
  * The date and time pickers show over the form while it is open. Once it
  * is [closing], as when its meal is deleted elsewhere, they go at once,
  * not after the sheet has slid down.
  */
 @Composable
-private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsModels, actions: PhotoActions, closing: Boolean) {
+private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsModels, actions: PhotoActions, visible: Boolean, closing: Boolean) {
     val model = models.form
     val format = rememberMealsFormat()
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
@@ -115,10 +117,11 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     LaunchedEffect(form.refusals) {
         if (form.nameProblem != null) namePlace.bringIntoView() else if (form.timeLater) timePlace.bringIntoView()
     }
-    // A form that opens again, because the database refused its Save after its sheet had gone, starts at its top. The words
-    // come into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+    // A form that opens again, because the database refused its Save after its sheet had gone, starts at its top. After a
+    // quick Keep editing it stands where it was, but the snackbar takes its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
     val notSavedPlace = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.saveFailed) { if (form.saveFailed) notSavedPlace.bringIntoView() }
+    LaunchedEffect(form.saveFailed, visible) { if (visible && form.saveFailed) notSavedPlace.bringIntoView() }
 
     if (screen.failed) {
         ShkErrorLine(stringResource(R.string.meals_could_not_open))

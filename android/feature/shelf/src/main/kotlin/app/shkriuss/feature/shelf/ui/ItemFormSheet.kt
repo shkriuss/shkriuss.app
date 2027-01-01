@@ -86,7 +86,7 @@ internal fun ItemFormSheet(
         snackbarHostState = snackbar,
         roomForSnackbar = true,
     ) {
-        if (form != null) key(form.opening) { FormFields(form, shown, models, actions, closing = screen.form == null) }
+        if (form != null) key(form.opening) { FormFields(form, shown, models, actions, visible, closing = screen.form == null) }
     }
 }
 
@@ -95,16 +95,17 @@ internal fun ItemFormSheet(
  * spot, how many there are, the photos, the note, and the buttons. A wrong
  * field shows its words under it, and TalkBack announces them; after a
  * refused Save the first of them comes into sight, and after one that
- * wrote nothing the words that say why, with the buttons. The keyboard does
- * not open by itself, so a photo can come first, and it is asked not to
- * learn the name, the spot and the note.
+ * wrote nothing the words that say why, with the buttons, each time the
+ * sheet is [visible] again. The keyboard does not open by itself, so a
+ * photo can come first, and it is asked not to learn the name, the spot
+ * and the note.
  *
  * The dialog "Place" shows over the form while it is open. Once the form is
  * [closing], as when its item is deleted elsewhere, it goes at once, not
  * after the sheet has slid down.
  */
 @Composable
-private fun FormFields(form: ItemForm, screen: ItemFormScreen, models: ShelfModels, actions: PhotoActions, closing: Boolean) {
+private fun FormFields(form: ItemForm, screen: ItemFormScreen, models: ShelfModels, actions: PhotoActions, visible: Boolean, closing: Boolean) {
     val model = models.form
     val format = rememberShelfFormat()
     val places = remember { FieldPlaces() }
@@ -170,7 +171,7 @@ private fun FormFields(form: ItemForm, screen: ItemFormScreen, models: ShelfMode
         problem = form.problems.note?.let { format.textProblem(ShelfText.NOTE, it) },
         place = places.note,
     )
-    FormEnd(form, screen, model, format)
+    FormEnd(form, screen, model, format, visible)
 
     if (choosesPlace && !closing) PlaceChooser(screen, model, onClose = { choosesPlace = false })
 }
@@ -223,11 +224,12 @@ private fun OwnTextField(
 
 /** The end of the form: why the last Save wrote nothing, and the buttons. **Save** is off while a photo is on the way. */
 @Composable
-private fun FormEnd(form: ItemForm, screen: ItemFormScreen, model: ItemFormViewModel, format: ShelfFormat) {
-    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. The words come
-    // into sight together with the buttons: alone they would stop at the window's edge, under the navigation bar.
+private fun FormEnd(form: ItemForm, screen: ItemFormScreen, model: ItemFormViewModel, format: ShelfFormat, visible: Boolean) {
+    // A form that comes back, because its Save wrote nothing after its sheet had gone, starts at its top. After a quick
+    // Keep editing it stands where it was, but the snackbar takes its room from it again. The words come into sight
+    // together with the buttons: alone they would stop at the window's edge, under the navigation bar.
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(form.saveProblem) { if (form.saveProblem != null) place.bringIntoView() }
+    LaunchedEffect(form.saveProblem, visible) { if (visible && form.saveProblem != null) place.bringIntoView() }
     Column(Modifier.bringIntoViewRequester(place)) {
         form.saveProblem?.let { problem ->
             Spacer(Modifier.height(ShkSpacing.Small))
