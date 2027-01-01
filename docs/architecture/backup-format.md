@@ -1174,8 +1174,8 @@ What is left, with the work that decides it.
    ([crypto-design.md](../security/crypto-design.md#a-new-recovery-key)).
 10. **A tap on a notification while a backup runs, in Reminders and
     Tasks.** The form of the tapped item still opens over the dialog of
-    the backup ([Work that goes on](#work-that-goes-on), point 1). A
-    **Delete** in it can't be undone until the backup has ended, because
-    the **Undo** lies under the dialog. Both are to wait for the dialog,
-    as Repairs does, before their next release. Calendar too, once it has
-    a backup.
+    the backup ([Work that goes on](#work-that-goes-on), point 1). After
+    a **Delete** in it, the **Undo** lies under the dialog, and with a
+    long backup it is gone before the user can tap it. Both are to wait
+    for the dialog, as Repairs does, before their next release. Calendar
+    too, once it has a backup.
