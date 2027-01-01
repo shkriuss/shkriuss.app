@@ -1593,7 +1593,8 @@ tablet held sideways.
    a tab that is selected or not, in one group. Its icon is not read. A
    tap calls `onSelect` with its index.
 4. A long label wraps inside its destination, in the bar and in the
-   rail, and is not cut.
+   rail, and is not cut. Of four short labels no word breaks in a bar 360
+   or 411 dp wide: the bar gives the longer ones more room.
 5. The content keeps its remembered state when the bar becomes a rail
    and back.
 

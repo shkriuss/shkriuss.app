@@ -49,7 +49,8 @@ import org.robolectric.annotation.GraphicsMode
  * - Every destination is one touch target of at least 48dp that TalkBack
  *   reads as its label, once, as a tab that is selected or not, in a
  *   group. Its icon is not read. A tap calls onSelect with its index.
- * - A long label wraps inside its destination and is not cut.
+ * - A long label wraps inside its destination and is not cut. No word of
+ *   four short labels breaks.
  * - The content keeps its state when the bar becomes a rail.
  *
  * The screen is the tablet of the screenshot tests, so the scaffold can be
@@ -155,6 +156,27 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
         }
     }
 
+    /** "Settings" needs more than a quarter of a phone at font scale 2.0, and the others need less. */
+    @Test
+    fun noWordOfFourDestinationsBreaksInTheBar() {
+        var phone by mutableStateOf(PHONE_WIDTH)
+        compose.setContent { ShkTheme { Frame(ShkWindowWidth.Compact, labels = FOUR_LABELS, width = phone) } }
+
+        listOf(PHONE_WIDTH, SMALL_PHONE_WIDTH).forEach { width ->
+            compose.runOnIdle { phone = width }
+            FOUR_LABELS.forEach { label ->
+                val text = compose.onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode()
+                assertEquals("$width: the lines of $label", 1, layoutOf(text).lineCount)
+            }
+            val frame = bounds(FRAME)
+            val tabs = tabs()
+            tabs.zipWithNext().forEach { (one, next) -> assertEquals("$width: no gap and no overlap", one.right, next.left, 0.5f) }
+            assertEquals("$width: the bar should start at the start edge", frame.left, tabs.first().left, 0.5f)
+            assertEquals("$width: the bar should end at the end edge", frame.right, tabs.last().right, 0.5f)
+            if (fontScale == 1f) tabs.forEach { assertEquals("$width: as wide as each other", tabs.first().width, it.width, 4f) }
+        }
+    }
+
     @Test
     fun theContentKeepsItsStateWhenTheBarBecomesARail() {
         var width by mutableStateOf(ShkWindowWidth.Compact)
@@ -184,8 +206,8 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
 
     /** The scaffold in a space the size of the screenshot phone, with content that fills it. */
     @Composable
-    private fun Frame(windowWidth: ShkWindowWidth, labels: List<String> = LABELS, onSelect: (Int) -> Unit = {}) {
-        Box(Modifier.size(PHONE_WIDTH, PHONE_HEIGHT).testTag(FRAME)) {
+    private fun Frame(windowWidth: ShkWindowWidth, labels: List<String> = LABELS, width: Dp = PHONE_WIDTH, onSelect: (Int) -> Unit = {}) {
+        Box(Modifier.size(width, PHONE_HEIGHT).testTag(FRAME)) {
             ShkNavigationScaffold(
                 destinations = destinations(labels),
                 selectedIndex = SELECTED,
@@ -230,11 +252,13 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
         private const val SELECTED = 1
         private const val LONG_LABEL = "Water by week and month"
         private val LABELS = listOf("Today", "History", "Goals")
+        private val FOUR_LABELS = listOf("Photos", "Albums", "Trash", "Settings")
         private val LONG_LABELS = listOf("Today", LONG_LABEL, "Goals")
 
         /** The screenshot phone. */
         private val PHONE_WIDTH = 411.dp
         private val PHONE_HEIGHT = 600.dp
+        private val SMALL_PHONE_WIDTH = 360.dp
 
         /** The rail's width at the default font size. */
         private val RAIL_WIDTH = 80.dp
