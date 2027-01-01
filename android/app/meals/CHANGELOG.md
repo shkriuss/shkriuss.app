@@ -7,6 +7,10 @@ Its specification is
 
 ## Unreleased
 
+- If you tapped **Save** or **Cancel** twice quickly in the form of a
+  meal, Meals could stop answering your taps until you turned the phone
+  or closed Meals. Nothing was lost. Now the form always closes.
+
 ## 1.0.2 (2027-01-01)
 
 Released as `meals-v1.0.2`.

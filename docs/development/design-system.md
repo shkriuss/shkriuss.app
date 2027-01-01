@@ -681,7 +681,8 @@ sheet stay in the screen, and are shown by their state: `expanded` and
 2. A sheet's content is the app's own, so a tap on a row only calls the
    row. The row closes the sheet by setting `visible` to false. The sheet
    then slides down before it goes, as it does for a swipe, a tap above
-   it, Back and TalkBack's "Dismiss" (owner decision).
+   it, Back and TalkBack's "Dismiss" (owner decision). A finger that
+   holds the sheet only delays that.
    Set `visible` to true again while it slides, and it slides back up.
 3. The dialog and the pickers keep 16 dp from the edges of the window.
    When they are taller than the window, as at font scale 2.0 on a phone
@@ -818,13 +819,14 @@ Meals' form shows a photo that is being made as a square with a turning
 circle in it, and shows its snackbars on its sheet (owner's decisions,
 [Meals' specification](../apps/meals/spec.md#changes-to-shared-modules)).
 Each has a sample in the Catalog: the circle at the end of the Progress
-bars page, the sheet with a snackbar at the end of the Bottom sheets
-page.
+bars page, the sheet with a snackbar, in room of its own, at the end of
+the Bottom sheets page.
 
 | Component | Part | What it does |
 |---|---|---|
 | `ShkProgressCircle` | New | A circle in `accent` that turns while work is under way, 40 dp at every font size, as the loading state's circle. TalkBack reads its `label`, such as "Adding a photo", and "in progress" as one item. It is not a live region: the screen says in words, once, what has started. |
-| `ShkBottomSheet` | `snackbarHostState` | While the sheet is open, the snackbars of that state show at its bottom, over its content, inside the margins and clear of the navigation bar and the keyboard, as on a screen. For a tall sheet, such as a form, whose messages would otherwise show under it. Pass the state to the sheet only while it is visible, and not to the screen under it then, so each snackbar shows in one place and TalkBack announces it once. The default, none, leaves every other sheet as it is. |
+| `ShkBottomSheet` | `snackbarHostState` | While the sheet is open, the snackbars of that state show at its bottom, inside the margins and clear of the navigation bar and the keyboard, as on a screen: over its content, or under it with `roomForSnackbar`. For a tall sheet, such as a form, whose messages would otherwise show under it. Pass the state to the sheet only while it is visible, and not to the screen under it then, so each snackbar shows in one place and TalkBack announces it once. The default, none, leaves every other sheet as it is. |
+| `ShkBottomSheet` | `roomForSnackbar` | Set it in every sheet that has a `snackbarHostState`. A snackbar then shows under the content, in room that the sheet makes for it, so that **Undo** never lies over **Save** and no snackbar hides a field that is typed in. The sheet grows by that room; one that fills the window already gives its content less height, and the content scrolls. The room goes with the snackbar. It is off by default only for the sheets that still show a snackbar over their content. |
 
 ### Parts for Calendar's screens
 
@@ -1524,9 +1526,16 @@ phone:
   the window scrolls to its last row. When a row sets it not visible, it
   is seen part of the way down before it goes; with a sheet that simply
   leaves, this check fails. Shown again on the way down, it comes back
-  up. With a snackbar state, a snackbar shows at the bottom of the part
-  of the sheet that shows, on the margins, over content taller than the
-  window, as a polite live region.
+  up. Closed just after it opened, with a double tap, or while a finger
+  holds it, it goes all the same. With a snackbar state, a snackbar shows
+  at the bottom of the part of the sheet that shows, on the margins, over
+  content taller than the window, as a polite live region. With room for
+  it, the snackbar shows under the content and covers none of it, also in
+  a sheet that fills the window, above a navigation bar, and while a
+  field is in use, which stays in sight. The room comes in one step,
+  stays while one snackbar takes the place of another, and goes with the
+  last, or once the sheet no longer has the state: the sheet is then as
+  before.
 - `ShkSnackbarTest`: a snackbar is a polite live region, goes away by
   itself and says it was dismissed. A tap on its action says it was
   performed. The action sits beside a short message and under a long
@@ -1790,8 +1799,9 @@ itself is `LicencesScreenPage_<config>.png`.
 the pickers and the snackbar from "Try it", the way a user does, and
 captures the whole screen with its window, in the four standard
 configurations: `DialogOpen`, `BottomSheetOpen`, `MenuOpen`,
-`DatePickerOpen` and `TimePickerOpen`, and `SnackbarShown`, the snackbar
-above its floating action button. They show where each window sits and
+`DatePickerOpen` and `TimePickerOpen`, `SnackbarShown`, the snackbar
+above its floating action button, and `BottomSheetSnackbar`, the snackbar
+under the rows of a sheet. They show where each window sits and
 that nothing in it is cut off at font scale 2.0. The clock stands still
 while the snackbar shows, so it does not go away before the capture.
 
@@ -1889,8 +1899,9 @@ while the snackbar shows, so it does not go away before the capture.
     row.
     Open it again and swipe it down. With TalkBack on, find "Drag handle"
     and use "Dismiss" from TalkBack's actions. Then tap "Show the sheet
-    with a snackbar", and in it "Show a message": the snackbar shows at
-    the bottom of the sheet, over it, and TalkBack reads it.
+    with a snackbar", and in it "Show a message": the sheet makes room for
+    the snackbar under its rows, and TalkBack reads it. Once it is gone,
+    the sheet is as before.
 23. On Snackbars, under "Try it", tap the plus. "Note added" shows above
     it, with Undo, and the plus does not move. Tap Undo: the count goes
     back. Tap the plus and wait: the snackbar goes away by itself. With

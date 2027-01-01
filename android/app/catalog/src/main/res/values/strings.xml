@@ -272,7 +272,7 @@
     <string name="state_with_title">With a title</string>
     <string name="state_without_title">Without a title, with supporting text</string>
     <string name="state_try_sheet">Try it: tap the button to open the sheet. Then tap a row, swipe the sheet down, tap above it, or go back.</string>
-    <string name="state_try_sheet_snackbar">Try it: a sheet with a snackbar. Open it, then tap Show a message: the snackbar shows at the bottom of the sheet, over it.</string>
+    <string name="state_try_sheet_snackbar">Try it: a sheet with a snackbar. Open it, then tap Show a message: the sheet makes room for the snackbar under its rows, and is as before once it is gone.</string>
     <string name="state_message_only">Message only</string>
     <string name="state_with_action">With an action</string>
     <string name="state_try_snackbar">Try it: tap the floating action button. The snackbar shows above it, and Undo takes the note away again.</string>
