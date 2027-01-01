@@ -6,9 +6,9 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.Backups
+import app.shkriuss.core.backup.CheckResult
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
-import app.shkriuss.core.backup.CheckResult
 import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.backup.RestoreResult
 import app.shkriuss.core.backup.UnreadableBackupException
@@ -16,6 +16,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.reminders.data.ReminderEntity
@@ -321,6 +322,60 @@ class RemindersBackupContentTest {
 
         assertEquals("nothing is left to repair", 0, repository.repairRecordsOutsideLimits())
     }
+
+    @Test
+    fun titlesThatAnOlderVersionStoredOutsideTheLimitsAreRepairedSoTheBackupCanBeUsed() = runBlocking {
+        val (spaced, empty, deleted, kept) = listOf(fields(1), fields(2), fields(3, updatedAt = 1_500, deletedAt = 1_500), fields(4))
+        val writer = RecordWriter(database, database.reminders(), clock, TestIdSource())
+        listOf(spaced, empty, deleted).forEach { writer.takeFromBackup(row(fields = it)) }
+        writer.takeFromBackup(row(title = "\uFEFFTea\u0001 \uFEFF", fields = kept))
+        // What SQLite made of "U+FEFF Gym" and of a lone U+FEFF.
+        olderTitle(spaced.id, " Gym")
+        olderTitle(empty.id, "")
+        olderTitle(deleted.id, "\u3000Bank")
+        val keptBefore = database.reminders().find(kept.id)
+
+        assertEquals(3, repository.repairRecordsOutsideLimits())
+
+        val stored = database.reminders().all().associateBy { it.record.id }
+        assertEquals(listOf("Gym", "?", "Bank"), listOf(spaced, empty, deleted).map { stored.getValue(it.id).title })
+        assertEquals("the edit times stay, so a later edit elsewhere wins", listOf(spaced, empty, deleted), listOf(spaced, empty, deleted).map { stored.getValue(it.id).record })
+        assertEquals("new change numbers, so sync sends them", setOf(5L, 6L, 7L), setOf(spaced, empty, deleted).map { stored.getValue(it.id).changeNumber }.toSet())
+        assertEquals("a title within the limits is left alone", keptBefore, stored.getValue(kept.id))
+        val other = otherDatabase()
+        restore(RemindersBackupContent(other, clock, TestIdSource()), listed())
+        assertEquals(everything(database), everything(other))
+        assertEquals("nothing is left to repair", 0, repository.repairRecordsOutsideLimits())
+    }
+
+    @Test
+    fun everyTitleThatAnOlderVersionCouldStoreIsWithinTheLimitsAfterTheRepair() = runBlocking {
+        val typed = OlderTexts.typed(300).map { TitleRules.clean(TitleRules.oneLine(it)) }.filter { TitleRules.isStored(it) }
+        val writer = RecordWriter(database, database.reminders(), clock, TestIdSource())
+        OlderTexts.stored(typed).forEachIndexed { index, title ->
+            val fields = fields(1_000L + index)
+            writer.takeFromBackup(row(fields = fields))
+            olderTitle(fields.id, title)
+        }
+        val broken = database.reminders().all().count { !TitleRules.isStored(it.title) }
+        assertTrue("$broken of ${typed.size} are outside the limits", broken > typed.size / 4)
+
+        assertEquals(broken, repository.repairRecordsOutsideLimits())
+
+        assertEquals(emptyList<String>(), database.reminders().all().map { it.title }.filterNot { TitleRules.isStored(it) })
+    }
+
+    @Test
+    fun aTitleThatStartsWithAnInvisibleCharacterIsStoredAsTypedAndItsBackupCanBeUsed() = runBlocking {
+        val titles = listOf("\uFEFF Gym", "\uFEFF", "\uFFFE Gym")
+        titles.forEach { repository.add(it, Schedule(Repeat.ONCE, MONDAY, 600)) }
+
+        assertEquals(titles, database.reminders().all().map { it.title })
+        check(content, listed())
+    }
+
+    private suspend fun olderTitle(id: String, title: String) =
+        database.useWriterConnection { it.executeSQL("UPDATE reminder SET title = ${OlderTexts.sql(title)} WHERE id = '$id'") }
 
     @Test
     fun aRecordWhoseOwnIdIsNotAVersion4UuidStopsTheRestore() {

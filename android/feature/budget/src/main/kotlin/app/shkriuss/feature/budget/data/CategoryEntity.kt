@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.budget.BudgetLimits
 
 /**
  * One category that the user made, for spending or for income (table
@@ -60,4 +61,15 @@ interface CategoryDao : RecordDao<CategoryEntity> {
     /** The `id`s of the deleted categories that are not in the wiped form yet (docs/apps/budget/spec.md, "The wiped form"). */
     @Query("SELECT id FROM category WHERE deletedAt IS NOT NULL AND (name != '' OR kind != 0)")
     suspend fun deletedNotWipedIds(): List<String>
+
+    /**
+     * The `id`s of the categories, not deleted, with a name outside its
+     * limits, which an older version stored. The sweep repairs them.
+     */
+    @Query(
+        "SELECT id FROM category WHERE deletedAt IS NULL AND (name = '' OR trim(name, " + RecordSql.SPACES + ") != name" +
+            " OR name GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(name) > ${BudgetLimits.MOST_NAME_CODE_POINTS})",
+    )
+    suspend fun idsOutsideLimits(): List<String>
 }

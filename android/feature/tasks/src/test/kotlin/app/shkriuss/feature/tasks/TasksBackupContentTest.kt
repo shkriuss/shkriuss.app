@@ -14,8 +14,9 @@ import app.shkriuss.core.backup.RestoreResult
 import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
-import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -411,6 +412,99 @@ class TasksBackupContentTest {
     }
 
     @Test
+    fun textsThatAnOlderVersionStoredOutsideTheLimitsAreRepairedSoTheBackupCanBeUsed() = runBlocking {
+        val (spaced, empty, deleted, kept) = listOf(fields(1), fields(2), fields(3, updatedAt = 1_500, deletedAt = 1_500), fields(4))
+        val (list, unnamed) = listOf(fields(50), fields(51))
+        store(listOf(list, unnamed).map { listRow(fields = it) }, listOf(spaced, empty, deleted).map { taskRow(listId = list.id, fields = it) })
+        store(tasks = listOf(taskRow(title = "\uFEFFTea\u0001 \uFEFF", fields = kept)))
+        // What SQLite made of "U+FEFF Home" and of a lone U+FEFF.
+        olderName(list.id, " Home")
+        olderName(unnamed.id, "")
+        olderTitle(spaced.id, " Milk")
+        olderTitle(empty.id, "")
+        olderTitle(deleted.id, "\u3000Bread")
+        val keptBefore = database.tasks().find(kept.id)
+        val last = database.tasks().all().maxOf { it.changeNumber }
+
+        assertEquals(5, repository.repairRecordsOutsideLimits())
+
+        assertEquals(listOf("Home", "?"), listOf(list, unnamed).map { database.lists().find(it.id)?.name })
+        val stored = listOf(spaced, empty, deleted).map { checkNotNull(database.tasks().find(it.id)) }
+        assertEquals(listOf("Milk", "?", "Bread"), stored.map { it.title })
+        assertEquals("the edit times stay, so a later edit elsewhere wins", listOf(spaced, empty, deleted), stored.map { it.record })
+        assertEquals("nothing else changes", taskRow(title = "Milk", listId = list.id, fields = spaced), stored[0].copy(changeNumber = 0))
+        assertTrue("new change numbers, so sync sends them", stored.all { it.changeNumber > last })
+        assertEquals("a title within the limits is left alone", keptBefore, database.tasks().find(kept.id))
+        val other = otherDatabase()
+        restore(TasksBackupContent(other, clock, TestIdSource()), listed())
+        assertEquals(everything(database), everything(other))
+        assertEquals("nothing is left to repair", 0, repository.repairRecordsOutsideLimits())
+    }
+
+    @Test
+    fun everyTextThatAnOlderVersionCouldStoreIsWithinTheLimitsAfterTheRepair() = runBlocking {
+        val typed = OlderTexts.typed(MANY_TEXTS)
+        val names = typed.map { TextRules.NAME.clean(it) }.filter { TextRules.NAME.isStored(it) }
+        val titles = typed.map { TextRules.TITLE.clean(it) }.filter { TextRules.TITLE.isStored(it) }
+        store(names.indices.map { listRow(fields = fields(10_000L + it)) }, titles.indices.map { taskRow(fields = fields(20_000L + it)) })
+        OlderTexts.stored(names).forEachIndexed { index, name -> olderName(fields(10_000L + index).id, name) }
+        OlderTexts.stored(titles).forEachIndexed { index, title -> olderTitle(fields(20_000L + index).id, title) }
+        val broken = database.lists().all().count { !TaskRules.isStored(it) } to database.tasks().all().count { !TaskRules.isStored(it) }
+        assertTrue("$broken are outside the limits", broken.first > names.size / 4 && broken.second > titles.size / 4)
+
+        assertEquals(broken.first + broken.second, repository.repairRecordsOutsideLimits())
+
+        assertEquals(emptyList<String>(), database.lists().all().filterNot { TaskRules.isStored(it) }.map { it.name })
+        assertEquals(emptyList<String>(), database.tasks().all().filterNot { TaskRules.isStored(it) }.map { it.title })
+    }
+
+    @Test
+    fun aTaskDeletedWhileTheRepairRunsIsLeftToTheNextStartSoItsUndoStillBringsItBack() = runBlocking {
+        val (first, second) = listOf(fields(1), fields(2))
+        store(tasks = listOf(taskRow(fields = first), taskRow(fields = second)))
+        olderTitle(first.id, " Milk")
+        olderTitle(second.id, " Bread")
+        // The repair has found both. As it writes the first, the second is deleted, as a tap on Delete does.
+        database.useWriterConnection {
+            it.executeSQL(
+                "CREATE TRIGGER deleted_meanwhile AFTER UPDATE ON task WHEN NEW.id = '${first.id}' BEGIN " +
+                    "UPDATE task SET updatedAt = 5000, deletedAt = 5000, changeNumber = 900 WHERE id = '${second.id}'; END",
+            )
+        }
+
+        assertEquals(1, repository.repairRecordsOutsideLimits())
+
+        database.useWriterConnection { it.executeSQL("DROP TRIGGER deleted_meanwhile") }
+        assertEquals("the Undo finds it by its number", 900L, database.tasks().find(second.id)?.changeNumber)
+        assertEquals(listOf(second.id), repository.undo(Undo(listOf(UndoStep.BringBackTask(second.id, 900L)))).map { it.id })
+        assertEquals("the next start repairs it", 1, repository.repairRecordsOutsideLimits())
+        assertEquals("Bread", database.tasks().find(second.id)?.title)
+    }
+
+    @Test
+    fun textsThatStartWithAnInvisibleCharacterAreStoredAsTypedAndTheirBackupCanBeUsed() = runBlocking {
+        val texts = listOf("\uFEFF Milk", "\uFEFF", "\uFFFE Milk")
+        texts.forEach { repository.addTask(NewTask(it, checkNotNull(repository.addList(it)).id, due = null)) }
+
+        assertEquals(texts, database.lists().all().map { it.name })
+        assertEquals(texts, database.tasks().all().map { it.title })
+        check(content, listed())
+    }
+
+    private suspend fun store(lists: List<TaskListEntity> = emptyList(), tasks: List<TaskEntity> = emptyList()) {
+        val listWriter = RecordWriter(database, database.lists(), clock, TestIdSource())
+        val taskWriter = RecordWriter(database, database.tasks(), clock, TestIdSource())
+        lists.forEach { listWriter.takeFromBackup(it) }
+        tasks.forEach { taskWriter.takeFromBackup(it) }
+    }
+
+    private suspend fun olderName(id: String, name: String) =
+        database.useWriterConnection { it.executeSQL("UPDATE task_list SET name = ${OlderTexts.sql(name)} WHERE id = '$id'") }
+
+    private suspend fun olderTitle(id: String, title: String) =
+        database.useWriterConnection { it.executeSQL("UPDATE task SET title = ${OlderTexts.sql(title)} WHERE id = '$id'") }
+
+    @Test
     fun aNameOrATitleOutsideItsLimitsStopsTheRestore() {
         listOf("", " Pills", "Pills ", "Two\nlines", "x".repeat(201))
             .forEach { assertRefused(listOf(TasksBackupCodec.encode(taskRow(title = it)))) }
@@ -554,5 +648,6 @@ class TasksBackupContentTest {
     private companion object {
         /** Monday 16 November 2026, in days since 1970-01-01. */
         val MONDAY_DAY: Int = MONDAY.toEpochDay().toInt()
+        const val MANY_TEXTS = 300
     }
 }

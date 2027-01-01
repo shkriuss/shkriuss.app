@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.tasks.TaskLimits
 
 /**
  * One task: a title in a list, with a due day, a repeat and a reminder
@@ -92,10 +93,22 @@ interface TaskDao : RecordDao<TaskEntity> {
     suspend fun all(): List<TaskEntity>
 
     /**
-     * The IDs of the tasks, deleted ones included, with a time outside the
-     * times a record can hold, which an older version stored. The
-     * repository repairs them at start.
+     * The tasks, deleted ones included, with a time outside the times a
+     * record can hold, or a title outside its limits, which an older
+     * version stored. The repository repairs them at start.
      */
-    @Query("SELECT id FROM task WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
-    suspend fun idsOutsideLimits(): List<String>
+    @Query(
+        "SELECT id, changeNumber FROM task WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
+            " OR title = '' OR trim(title, " + RecordSql.SPACES + ") != title" +
+            " OR title GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(title) > ${TaskLimits.MOST_TITLE_CODE_POINTS}",
+    )
+    suspend fun outsideLimits(): List<RecordToRepair>
 }
+
+/**
+ * A list or a task to repair, and its [changeNumber] when it was found. A
+ * record that changed since then is left to the next start, so that an
+ * **Undo** of that change still finds it.
+ */
+data class RecordToRepair(val id: String, val changeNumber: Long)

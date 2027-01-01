@@ -1,6 +1,7 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.data.RecordIds
+import app.shkriuss.core.data.RepairedText
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.money.Currencies
 import app.shkriuss.feature.budget.data.CategoryEntity
@@ -65,6 +66,13 @@ class TextRules(private val mostCodePoints: Int, private val mayBeEmpty: Boolean
     /** True if [text] is as it is stored: within its limits, on one line, without spaces at either end. */
     fun isStored(text: String): Boolean = text == clean(text) && text.none { it in LINE_BREAKS } && problemOf(text) == null
 
+    /** [stored], which an older version may have stored outside the limits, within them (ADR 0061). */
+    fun repaired(stored: String): String = when {
+        isStored(stored) -> stored
+        mayBeEmpty -> RepairedText.of(stored, mostCodePoints, ::clean)
+        else -> RepairedText.ofName(stored, mostCodePoints, ::clean)
+    }
+
     /** The rules of a name and of a note. */
     companion object {
         /** A category's name: 1 to 40 code points. */
@@ -109,6 +117,12 @@ object BudgetRules {
 
     /** True if the settings [row] can be stored. A settings record is never deleted. */
     fun isStored(row: SettingsEntity): Boolean = Currencies.isCode(row.currency)
+
+    /** The category [row], not deleted, with its name within the limits, as the sweep repairs it (ADR 0061). */
+    fun repaired(row: CategoryEntity): CategoryEntity = row.copy(name = TextRules.NAME.repaired(row.name))
+
+    /** The entry [row], not deleted, with its note within the limits, as the sweep repairs it (ADR 0061). */
+    fun repaired(row: EntryEntity): EntryEntity = row.copy(note = TextRules.NOTE.repaired(row.note))
 
     /**
      * True if a restore may take the category [row]: its content is within

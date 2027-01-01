@@ -1,6 +1,8 @@
 package app.shkriuss.feature.meals
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.sqlite.execSQL
 import app.shkriuss.core.backup.BackupAnswer
 import app.shkriuss.core.backup.BackupRecord
@@ -20,6 +22,7 @@ import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.testing.BeforeATransaction
+import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -323,6 +326,62 @@ class MealsBackupContentTest {
 
         assertEquals(listOf(first.photosOf(lunch).single().record.id), second.photos().map { it.record.id })
         assertFalse(second.store.has(waiting.id))
+    }
+
+    @Test
+    fun textsThatAnOlderVersionStoredOutsideTheLimitsAreRepairedBeforeABackupSoItCanBeUsed() {
+        val (first, second) = twoPhones()
+        val soup = first.meal("Soup", jpeg(), note = "With bread")
+        val tea = first.meal("Tea", note = "Green")
+        // What SQLite made of "U+FEFF Soup" and of "U+FEFF", a line break and "With bread".
+        olderTexts(first, soup, name = " Soup", note = "\nWith bread")
+        val before = first.meals().associateBy { it.record.id }
+
+        assertEquals(BackupStep.Written(count = 2, files = 1, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Restored, restore(second))
+
+        val after = first.meals().associateBy { it.record.id }
+        val repaired = after.getValue(soup)
+        assertEquals("the edit time stays, so a later edit elsewhere wins", before.getValue(soup).copy(name = "Soup", note = "With bread"),
+            repaired.copy(changeNumber = before.getValue(soup).changeNumber))
+        assertTrue("a new change number, so sync sends it", repaired.changeNumber > before.values.maxOf { it.changeNumber })
+        assertEquals("a meal within the limits is left alone", before.getValue(tea), after.getValue(tea))
+        assertEquals(mealsOf(first), mealsOf(second))
+        assertEquals(photosOf(first), photosOf(second))
+    }
+
+    @Test
+    fun everyTextThatAnOlderVersionCouldStoreIsWithinTheLimitsAfterTheSweep() {
+        val phone = phone()
+        val typed = OlderTexts.typed(200)
+        val names = typed.map(MealText::savedName).filter(MealRules::isName)
+        val notes = typed.map(MealText::savedNote).filter(MealRules::isNote)
+        OlderTexts.stored(names).forEach { olderTexts(phone, phone.meal("Soup"), name = it, note = "") }
+        OlderTexts.stored(notes).forEach { olderTexts(phone, phone.meal("Soup"), name = "", note = it) }
+        val broken = phone.meals().count { !MealRules.isStored(it) }
+        assertTrue("$broken are outside the limits", broken > (names.size + notes.size) / 8)
+
+        runBlocking { phone.repository.sweep(NoUndo) }
+
+        assertEquals(emptyList<String>(), phone.meals().filterNot(MealRules::isStored).map { it.name + it.note })
+    }
+
+    @Test
+    fun textsThatStartWithAnInvisibleCharacterAreStoredAsTypedAndTheirBackupCanBeUsed() {
+        val (first, second) = twoPhones()
+        val texts = listOf("\uFEFF Soup", "\uFEFF", "\uFFFE Soup")
+        texts.forEach { first.meal(it, note = it) }
+
+        assertEquals(texts.map { it to it }.toSet(), first.meals().map { it.name to it.note }.toSet())
+        assertEquals(BackupStep.Written(count = 3, files = 0, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Restored, restore(second))
+        assertEquals(mealsOf(first), mealsOf(second))
+    }
+
+    private fun olderTexts(phone: MealsPhone, id: String, name: String, note: String) = runBlocking {
+        phone.database.useWriterConnection {
+            it.executeSQL("UPDATE meal SET name = ${OlderTexts.sql(name)}, note = ${OlderTexts.sql(note)} WHERE id = '$id'")
+        }
     }
 
     @Test

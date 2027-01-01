@@ -2,6 +2,8 @@ package app.shkriuss.feature.tasks
 
 import android.content.Context
 import android.database.SQLException
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.ShkCrypto
@@ -598,6 +600,32 @@ class TasksSyncContentTest {
 
         assertEquals("sync finds no record to send", ExportResult.NothingToSend, sent)
         assertFalse("it left To send, so the Sync app is not asked to run for it again", phone.client.status(phone.call).hasOrdinaryChanges)
+    }
+
+    @Test
+    fun aTitleThatAnOlderVersionStoredWronglyComesToOtherPhonesOnceItIsRepairedAndNeverWinsOverANewerEdit() = runBlocking<Unit> {
+        val phone = syncingPhone("phone")
+        val milk = checkNotNull(phone.repository.addTask(NewTask("Milk", INBOX, null)))
+        val bread = checkNotNull(phone.repository.addTask(NewTask("Bread", INBOX, null)))
+        val tablet = syncingPhone("tablet")
+        tablet.take(batchOf(phone))
+        clock.advanceBy(60_000)
+        listOf(milk, bread).forEach { phone.repository.changeTask(it.id, TaskEdit(title = "Two of them")) }
+        // What SQLite made of "U+FEFF Two of them" in an older version.
+        phone.database.useWriterConnection { it.executeSQL("UPDATE task SET title = ' Two of them'") }
+        clock.advanceBy(60_000)
+        tablet.repository.changeTask(bread.id, TaskEdit(title = "Three breads"))
+
+        tablet.take(batchOf(phone))
+        assertEquals("the tablet skips both as not valid", listOf("Milk", "Three breads"), listOf(milk, bread).map { tablet.stored(it).title })
+
+        // The start of the phone after its update.
+        assertEquals(2, phone.repository.repairRecordsOutsideLimits())
+        tablet.take(batchOf(phone))
+        phone.take(batchOf(tablet))
+
+        assertEquals("the newer edit of the tablet stays", listOf("Two of them", "Three breads"), listOf(milk, bread).map { tablet.stored(it).title })
+        assertEquals("and both phones hold the same", tablet.records(), phone.records())
     }
 
     @Test

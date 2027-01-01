@@ -13,10 +13,12 @@ import app.shkriuss.core.backup.NotWipedException
 import app.shkriuss.core.backup.RestoreResult
 import app.shkriuss.core.backup.UnreadableBackupException
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.BeforeATransaction
+import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.pickerDocumentsIn
@@ -337,6 +339,70 @@ class BudgetBackupContentTest {
         assertTrue("still deleted", stored.record.deletedAt != null)
         assertEquals("and wiped", BudgetRules.wiped(stored), stored)
     }
+
+    @Test
+    fun textsThatAnOlderVersionStoredOutsideTheLimitsAreRepairedByTheSweepSoTheBackupCanBeUsed() = runBlocking {
+        val (food, unnamed) = listOf(fields(1), fields(2))
+        val (spaced, empty, kept) = listOf(fields(11), fields(12), fields(13))
+        restore(content, (listOf(food, unnamed).map { categoryRow(fields = it) } + entriesOf(spaced, empty, kept)).map(::encoded))
+        // What SQLite made of "U+FEFF Food" and of a lone U+FEFF.
+        olderText("category", "name", food.id, " Food")
+        olderText("category", "name", unnamed.id, "")
+        olderText("entry", "note", spaced.id, "\u3000Bread")
+        olderText("entry", "note", empty.id, "")
+        val (emptyBefore, keptBefore) = listOf(empty, kept).map { database.entries().find(it.id) }
+
+        repository.sweep()
+
+        assertEquals(listOf("Food", "?"), listOf(food, unnamed).map { database.categories().find(it.id)?.name })
+        val bread = checkNotNull(database.entries().find(spaced.id))
+        assertEquals("the edit time stays, so a later edit elsewhere wins", entryRow(note = "Bread", fields = spaced), bread.copy(changeNumber = 0))
+        assertTrue("a new change number, so sync sends it", bread.changeNumber > 5)
+        assertEquals("a note may be empty", emptyBefore, database.entries().find(empty.id))
+        assertEquals("a note within the limits is left alone", keptBefore, database.entries().find(kept.id))
+        val other = otherDatabase()
+        restore(BudgetBackupContent(other, clock, ids), listed())
+        assertEquals(everything(database), everything(other))
+    }
+
+    @Test
+    fun everyTextThatAnOlderVersionCouldStoreIsWithinTheLimitsAfterTheSweep() = runBlocking {
+        val typed = OlderTexts.typed(300)
+        val names = typed.map { TextRules.NAME.clean(it) }.filter { TextRules.NAME.isStored(it) }
+        val notes = typed.map { TextRules.NOTE.clean(it) }.filter { TextRules.NOTE.isStored(it) }
+        restore(content, names.indices.map { encoded(categoryRow(fields = fields(10_000L + it))) })
+        restore(content, notes.indices.map { encoded(entryRow(fields = fields(20_000L + it))) })
+        OlderTexts.stored(names).forEachIndexed { index, name -> olderText("category", "name", fields(10_000L + index).id, name) }
+        OlderTexts.stored(notes).forEachIndexed { index, note -> olderText("entry", "note", fields(20_000L + index).id, note) }
+        val broken = database.categories().live().count { !BudgetRules.isStored(it) } to database.entries().every().count { !BudgetRules.isStored(it) }
+        assertTrue("$broken are outside the limits", broken.first > names.size / 4 && broken.second > notes.size / 8)
+
+        repository.sweep()
+
+        assertEquals(emptyList<String>(), database.categories().live().filterNot { BudgetRules.isStored(it) }.map { it.name })
+        assertEquals(emptyList<String>(), database.entries().every().filterNot { BudgetRules.isStored(it) }.map { it.note })
+    }
+
+    @Test
+    fun textsThatStartWithAnInvisibleCharacterAreStoredAsTypedAndTheirBackupCanBeUsed() = runBlocking {
+        val texts = listOf("\uFEFF Food", "\uFEFF", "\uFFFE Food")
+        texts.forEach { text ->
+            val category = checkNotNull(repository.addCategory(text, Kind.SPENDING))
+            repository.addEntry(NewEntry(Kind.SPENDING, gel(1_250), category.id, DEC_16, text))
+        }
+
+        assertEquals(texts.toSet(), database.categories().live().map { it.name }.toSet())
+        assertEquals(texts.toSet(), database.entries().every().map { it.note }.toSet())
+        check(content, listed())
+    }
+
+    private fun entriesOf(vararg fields: RecordFields) = fields.map { entryRow(categoryId = FOOD, fields = it) }
+
+    private fun encoded(row: Record<*>): BackupRecord =
+        if (row is CategoryEntity) BudgetBackupCodec.encode(row) else BudgetBackupCodec.encode(row as EntryEntity)
+
+    private suspend fun olderText(table: String, column: String, id: String, text: String) =
+        database.useWriterConnection { it.executeSQL("UPDATE $table SET $column = ${OlderTexts.sql(text)} WHERE id = '$id'") }
 
     @Test
     fun aLimitOfABackupThatIsOlderThanTheDeletionOfItsCategoryHereGoesAfterTheRestore() = runBlocking {

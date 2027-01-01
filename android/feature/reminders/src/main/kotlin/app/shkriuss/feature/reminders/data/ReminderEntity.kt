@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.reminders.ReminderLimits
 
 /**
  * One reminder: a title, and when it shows (table `reminder` in
@@ -76,9 +77,14 @@ interface ReminderDao : RecordDao<ReminderEntity> {
 
     /**
      * The IDs of the reminders, deleted ones included, with a time outside
-     * the times a record can hold, which an older version stored. The
-     * repository repairs them at start.
+     * the times a record can hold, or a title outside its limits, which an
+     * older version stored. The repository repairs them at start.
      */
-    @Query("SELECT id FROM reminder WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    @Query(
+        "SELECT id FROM reminder WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
+            " OR title = '' OR trim(title, " + RecordSql.SPACES + ") != title" +
+            " OR title GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(title) > ${ReminderLimits.MOST_TITLE_CODE_POINTS}",
+    )
     suspend fun idsOutsideLimits(): List<String>
 }

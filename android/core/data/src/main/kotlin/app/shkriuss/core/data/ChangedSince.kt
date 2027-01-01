@@ -33,6 +33,27 @@ object RecordSql {
         "(createdAt < 0 OR createdAt > ${RecordTimes.LAST_MILLIS}" +
             " OR updatedAt < 0 OR updatedAt > ${RecordTimes.LAST_MILLIS}" +
             " OR deletedAt < 0 OR deletedAt > ${RecordTimes.LAST_MILLIS})"
+
+    /**
+     * The characters that Kotlin's `trim` takes from both ends of a text,
+     * as the second value of SQLite's `trim`, which alone takes only the
+     * space. `trim(title, SPACES) != title` holds for a title that an
+     * older version stored with a space at an end (ADR 0061).
+     */
+    const val SPACES: String =
+        "char(9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200," +
+            " 8201, 8202, 8232, 8233, 8239, 8287, 12288)"
+
+    /**
+     * A pattern for SQLite's `GLOB` that holds for a text with a control
+     * character, or a line or paragraph separator, anywhere in it: what no
+     * column of one line holds (ADR 0061).
+     */
+    const val CONTROL_CHARACTER: String = "char(42, 91, 1, 45, 31, 127, 45, 159, 8232, 8233, 93, 42)"
+
+    /** [CONTROL_CHARACTER] for a column of several lines: it does not hold for a tab or a line feed. */
+    const val CONTROL_CHARACTER_IN_LINES: String =
+        "char(42, 91, 1, 45, 8, 11, 45, 31, 127, 45, 159, 8232, 8233, 93, 42)"
 }
 
 /**

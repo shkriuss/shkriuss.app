@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import app.shkriuss.core.data.RecordIds
+import app.shkriuss.core.data.RepairedText
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.time.LocalDate
@@ -226,6 +227,12 @@ object MealRules {
             isWrappedKey(row.wrappedKey)
         return withinLimits || (row.record.deletedAt != null && isWiped(row))
     }
+
+    /** The meal [row], not deleted, with its name and its note within the limits, as the sweep repairs it (ADR 0061). */
+    fun repaired(row: MealEntity): MealEntity = row.copy(
+        name = if (isName(row.name)) row.name else RepairedText.of(row.name, MealLimits.MOST_NAME, MealText::savedName),
+        note = if (isNote(row.note)) row.note else RepairedText.of(row.note, MealLimits.MOST_NOTE, MealText::savedNote),
+    )
 
     /** True if the name [name] is as stored: 0 to 100 code points, one line, no control character, no space at either end. */
     fun isName(name: String): Boolean = MealText.length(name) <= MealLimits.MOST_NAME && name == MealText.savedName(name)

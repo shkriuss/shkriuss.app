@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
+import app.shkriuss.feature.notes.NoteLimits
 
 /**
  * One note: a title and a text with its marks (table `note` in
@@ -85,11 +86,27 @@ interface NoteDao : RecordDao<NoteEntity> {
 
     /**
      * The `id`s of the notes, deleted ones included, with a time outside
-     * the times a record can hold, which an older version stored. The
-     * sweep repairs them.
+     * the times a record can hold, and of the others with a title outside
+     * its limits. An older version stored them. The sweep repairs them.
      */
-    @Query("SELECT id FROM note WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    @Query(
+        "SELECT id FROM note WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS +
+            " OR (deletedAt IS NULL AND (trim(title, " + RecordSql.SPACES + ") != title" +
+            " OR title GLOB " + RecordSql.CONTROL_CHARACTER +
+            " OR length(title) > ${NoteLimits.MOST_TITLE}))",
+    )
     suspend fun idsOutsideLimits(): List<String>
+
+    /**
+     * The `id`s of the notes, not deleted, with a text outside its limits,
+     * which an older version stored. It reads every text to its end, so
+     * the sweep asks for them before its transaction.
+     */
+    @Query(
+        "SELECT id FROM note WHERE deletedAt IS NULL AND (body GLOB " + RecordSql.CONTROL_CHARACTER_IN_LINES +
+            " OR length(body) > ${NoteLimits.MOST_BODY})",
+    )
+    suspend fun idsWithTextOutsideLimits(): List<String>
 }
 
 /** What the list reads of every shown note at once: which note it is, and a number that moves when the note changes. */
