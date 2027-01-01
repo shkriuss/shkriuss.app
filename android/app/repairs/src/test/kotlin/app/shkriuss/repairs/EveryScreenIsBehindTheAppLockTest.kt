@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.R as BackupR
 import app.shkriuss.core.money.R as MoneyR
 import app.shkriuss.core.security.LOCK_SCREEN_TEST_TAG
 import app.shkriuss.core.security.R as SecurityR
@@ -56,6 +57,11 @@ import org.robolectric.shadows.ShadowBiometricPrompt
  *   turns the screen off so that the app locks, and fails unless only the
  *   lock screen shows, in every window.
  * - A tap on a reminder opens its form only after the unlock.
+ *
+ * One dialog is not here: the one for the moment the recovery key is first
+ * needed. The app lock needs the recovery key, so that dialog never shows
+ * while the lock is on. core/security checks it, drawn inside a gate
+ * (`FirstNeedBehindTheAppLockTest`).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = AppLockOnRepairsApp::class, qualifiers = PHONE)
@@ -66,7 +72,7 @@ class EveryScreenIsBehindTheAppLockTest {
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    /** Holds a copy that is being written, so that its progress dialog stays. Opened again at the end of the test. */
+    /** Holds a copy or a backup that is being written, so that its progress dialog stays. Opened again at the end of the test. */
     private val held = CountDownLatch(1)
 
     /** The screen of the test that runs now, for the result of a file picker. */
@@ -239,6 +245,52 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    // A backup and a restore.
+
+    /** The photos are checked only while Repairs is on the screen: as if it were away, the look waits before its first one. */
+    @Test
+    fun theProgressDialogOfTheLookThroughThePhotosGoes() = openThenLock {
+        compose.openSettings()
+        testApp.repairs.onScreen(false)
+        compose.makeABackup(checkNotNull(shown))
+        compose.waitFor(hasContentDescription(words(R.string.repairs_backup_checking_photos)))
+    }
+
+    @Test
+    fun theProgressDialogOfABackupGoes() {
+        // The storage does not answer, so "Writing the backup" stays on the screen.
+        TestDocuments.onOpen = { held.await() }
+        openThenLock {
+            compose.openSettings()
+            compose.makeABackup(checkNotNull(shown))
+            compose.waitForText(words(BackupR.string.backup_writing))
+        }
+    }
+
+    @Test
+    fun theDialogBackupWrittenGoes() = openThenLock {
+        compose.openSettings()
+        compose.makeABackup(checkNotNull(shown))
+        compose.waitForText(words(BackupR.string.backup_written_title))
+    }
+
+    @Test
+    fun theQuestionBeforeARestoreGoes() = openThenLock { openTheQuestionBeforeARestore() }
+
+    @Test
+    fun theDialogBackupRestoredGoes() = openThenLock {
+        openTheQuestionBeforeARestore()
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+    }
+
+    @Test
+    fun theAnswerForAFileThatRepairsDoesNotTakeGoes() = openThenLock {
+        compose.openSettings()
+        compose.pickABackup(checkNotNull(shown), document("photo.jpg", ByteArray(100)))
+        compose.waitForText(words(BackupR.string.backup_refused_not_a_backup_title))
+    }
+
     // Licences.
 
     @Test
@@ -272,6 +324,14 @@ class EveryScreenIsBehindTheAppLockTest {
     }
 
     private fun openTheCar() = compose.openThing("Car")
+
+    /** Picks a backup that another phone wrote. */
+    private fun openTheQuestionBeforeARestore() {
+        val backup = writeABackupOfAnotherPhone { repository.newEntry(repository.newThing("Boiler"), photos = listOf(photo())) }
+        compose.openSettings()
+        compose.pickABackup(checkNotNull(shown), backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+    }
 
     /** Opens the form of the oil change of the car, once its fields show. */
     private fun openTheForm() {

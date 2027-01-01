@@ -13,6 +13,7 @@ import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.feature.repairs.data.PhotoEntity
 import app.shkriuss.feature.repairs.data.RepairsDatabase
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
@@ -36,6 +37,12 @@ class PhotoFiles internal constructor(
 
     /** Holds the new photos, and removes the streams that no photo needs. */
     private val keeper = StreamKeeper(store, writer, isShown = { photos.find(it)?.record?.isDeleted == false }, notWiped = { photos.notWiped() })
+
+    /**
+     * Held while streams are removed. A backup holds it while it writes, and
+     * a restore while it moves streams in, so that none goes meanwhile.
+     */
+    internal val removals: Mutex get() = keeper.removals
 
     override suspend fun wrappedKeyOf(id: String): ByteArray? {
         val stored = photos.find(id) ?: return keeper.keyOfNew(id)

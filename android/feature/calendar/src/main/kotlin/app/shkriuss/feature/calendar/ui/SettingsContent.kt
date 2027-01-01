@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import app.shkriuss.core.backup.BackupSectionContent
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
@@ -17,6 +18,8 @@ import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.DamagedFileSection
+import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.security.SecuritySectionContent
 import app.shkriuss.feature.calendar.CalendarColour
 import app.shkriuss.feature.calendar.R
 import app.shkriuss.feature.calendar.ShownGroup
@@ -26,17 +29,31 @@ import app.shkriuss.feature.calendar.ShownGroup
  * under section headers. The section **Calendars** has a row for My
  * calendar, for each calendar of the user, for the Georgian public holidays
  * and for the Orthodox feasts, each with the tick that shows or hides it,
- * and **New calendar**. Then About, with [versionName], the version name of
- * the installed app, such as `1.0.0`, and Licences, which [onLicences]
- * opens. The [snackbar] says when a tick could not be saved, and offers
- * **Undo** for a deleted calendar.
+ * and **New calendar**. Then Backup and Security, whose rows start
+ * [firstNeed], and About, with [versionName], the version name of the
+ * installed app, such as `1.0.0`, and Licences, which [onLicences] opens.
+ * The [snackbar] says when a tick could not be saved, and offers **Undo**
+ * for a deleted calendar.
  */
 @Composable
-internal fun SettingsContent(models: CalendarModels, versionName: String, snackbar: ShkSnackbarHostState?, onLicences: () -> Unit) {
+internal fun SettingsContent(
+    models: CalendarModels,
+    versionName: String,
+    snackbar: ShkSnackbarHostState?,
+    firstNeed: RecoveryKeyFirstNeedState,
+    onLicences: () -> Unit,
+) {
+    val keys by models.keys.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.calendar_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, CalendarDamagedFile)
         ShkSectionHeader(stringResource(R.string.calendar_section_calendars))
         CalendarsSection(models)
+
+        // Nothing until the keys were read once, so no row says "Not set up" for a moment in an app that has its recovery key.
+        keys?.let {
+            BackupSectionContent(it.recoveryKey, firstNeed)
+            SecuritySectionContent(it, firstNeed)
+        }
 
         ShkSectionHeader(stringResource(R.string.calendar_section_about))
         ShkListItem(headline = stringResource(R.string.calendar_version), supportingText = versionName)

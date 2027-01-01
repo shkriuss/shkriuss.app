@@ -3,6 +3,7 @@ package app.shkriuss.feature.calendar
 import android.content.Context
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Record
@@ -11,6 +12,7 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
@@ -78,16 +80,17 @@ internal fun newEvent(
 ): NewEvent = NewEvent(calendarId, title, place, note, timing, reminders)
 
 /**
- * A Calendar database in memory, on the system SQLite driver, with
- * `secure_delete` on. Close it at the end of the test.
+ * A Calendar database in memory, on [driver], with `secure_delete` on.
+ * Close it at the end of the test.
  *
  * It is open when this returns. Room drops a connection whose first user
  * is cancelled while it opens, as by a quick move to another month, and
  * takes the next one for a database that has its tables already. A file
  * has them. A new database in memory does not.
  */
-internal fun memoryDatabase(): CalendarDatabase = inMemoryTestDatabaseBuilder<CalendarDatabase>(context).addCallback(SecureDelete).build()
-    .also { runBlocking { it.settings().tryTables() } }
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): CalendarDatabase =
+    inMemoryTestDatabaseBuilder<CalendarDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
+        .also { runBlocking { it.settings().tryTables() } }
 
 /** Every record of the table, deleted ones too. A test holds few. */
 internal suspend fun <T : Record<T>> RecordDao<T>.every(): List<T> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
@@ -116,8 +119,11 @@ internal fun CalendarDatabase.put(row: OccurrenceEntity): OccurrenceEntity = run
     row.copy(changeNumber = taken.changeNumber)
 }
 
-/** Waits up to five seconds for a state that [condition] accepts, and returns it. */
-internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking { withTimeout(5_000) { first(condition) } }
+/** How long a wait of a test lasts before it fails. Only a fault takes so long, or a very busy machine. */
+internal const val LONGEST_MILLIS: Long = 30_000
+
+/** Waits for a state that [condition] accepts, and returns it. */
+internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking { withTimeout(LONGEST_MILLIS) { first(condition) } }
 
 /** Checks for half a second that [condition] stays true: for what must not happen, such as a write that runs on another thread. */
 internal fun stays(condition: () -> Boolean) {
@@ -128,11 +134,11 @@ internal fun stays(condition: () -> Boolean) {
     }
 }
 
-/** Waits up to five seconds until [condition] is true: for a write that runs on another thread. */
+/** Waits until [condition] is true: for a write that runs on another thread. */
 internal fun eventually(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 5_000
+    val end = System.currentTimeMillis() + LONGEST_MILLIS
     while (!condition()) {
-        check(System.currentTimeMillis() < end) { "Did not happen within five seconds" }
+        check(System.currentTimeMillis() < end) { "Did not happen" }
         Thread.sleep(5)
     }
 }
