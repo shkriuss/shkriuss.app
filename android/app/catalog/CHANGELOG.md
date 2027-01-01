@@ -133,6 +133,12 @@ development.
     (`suffix`). TalkBack reads the unit in words, such as "millilitres".
   - **Lists**: an icon at the end of a row, after its trailing text
     (`trailingIcon`), such as a check next to "Done". It is decorative.
+- **Lists** shows a list item that answers a long press, and one with the
+  match of a search in bold.
+- **Top bars** shows the bar while three rows are chosen, with Cancel in
+  the place of Back.
+- **Text fields** shows a field that starts with a part of its text
+  selected, such as the name of a file without its ending.
 
 ## 0.3.0 (2026-11-13)
 

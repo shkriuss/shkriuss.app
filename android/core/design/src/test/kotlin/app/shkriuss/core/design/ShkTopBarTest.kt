@@ -60,6 +60,7 @@ import org.robolectric.annotation.GraphicsMode
  *   and TalkBack still gets it whole.
  * - With `announceTitle`, the title is a polite live region, so TalkBack
  *   says it when it changes. Without it, it is none.
+ * - With `onCancel`, a button read as "Cancel" takes the place of Back.
  *
  * The screen is the tablet of the screenshot tests, so bars can be given
  * a narrow and a wide space at once. Graphics run natively, so text is
@@ -176,6 +177,25 @@ class ShkTopBarTest(private val fontScale: Float) {
     }
 
     @Test
+    fun cancelTakesThePlaceOfBack() {
+        val pressed = mutableListOf<String>()
+        show {
+            Column {
+                Box(Modifier.width(PHONE_WIDTH).testTag("back")) { ShkTopBar(title = TITLE, onBack = {}) }
+                Box(Modifier.width(PHONE_WIDTH).testTag("cancel")) {
+                    ShkTopBar(title = TITLE, onBack = { pressed += BACK }, onCancel = { pressed += CANCEL })
+                }
+            }
+        }
+
+        compose.onAllNodes(hasContentDescription(BACK)).assertCountEquals(1)
+        assertEquals("Cancel is where Back is", button(BACK, "back").center.x, button(CANCEL, "cancel").center.x, 1f)
+        assertEquals("The title stays where it is", title("back").boundsInRoot.left, title("cancel").boundsInRoot.left, 1f)
+        compose.onNode(hasContentDescription(CANCEL)).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        compose.runOnIdle { assertEquals(listOf(CANCEL), pressed) }
+    }
+
+    @Test
     fun aLongTitleWrapsBetweenTheButtonsAndTheBarGrows() {
         show {
             Box(Modifier.width(NARROW_WIDTH).testTag(NARROW)) {
@@ -260,6 +280,7 @@ class ShkTopBarTest(private val fontScale: Float) {
         /** A file's name of 255 wide letters, the longest Notes allows. */
         private val NAME_OF_255 = "W".repeat(251) + ".png"
         private const val BACK = "Back"
+        private const val CANCEL = "Cancel"
         private const val SEARCH = "Search"
         private const val ADD = "New note"
 

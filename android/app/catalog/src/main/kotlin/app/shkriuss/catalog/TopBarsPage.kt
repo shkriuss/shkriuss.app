@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.design.ShkMenuItem
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkTopBarAction
@@ -59,6 +60,18 @@ fun TopBarsPage(modifier: Modifier = Modifier) {
                         ShkTopBar(
                             title = stringResource(R.string.sample_month),
                             actions = listOf(searchAction()),
+                            announceTitle = true,
+                        )
+                    }
+                },
+                // While several rows of a list are chosen. TalkBack says the number each time it changes.
+                ComponentState(R.string.state_choosing) {
+                    WindowFrame {
+                        ShkTopBar(
+                            title = stringResource(R.string.sample_chosen),
+                            onCancel = {},
+                            actions = listOf(reminderAction(enabled = true)),
+                            menuItems = listOf(ShkMenuItem(text = stringResource(R.string.sample_choose_all), onClick = {})),
                             announceTitle = true,
                         )
                     }

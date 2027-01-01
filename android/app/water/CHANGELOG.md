@@ -42,6 +42,9 @@ get reminders during the hours you choose. Its specification is
   ended, and the same for a restore.
 - If Water is closed before a backup or a restore is done, for example
   because you swipe it away, it says so when you open it again.
+- If the **Next** key of the keyboard took you to a field with a number
+  in it, such as the minute of a time, the cursor stood before the
+  number. Now it stands after it.
 
 ## 1.1.1 (2026-12-30)
 

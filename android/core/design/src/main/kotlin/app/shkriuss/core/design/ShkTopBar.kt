@@ -56,6 +56,12 @@ import androidx.compose.ui.unit.offset
  * when the screen first shows. Use it only for a title that changes in
  * answer to the user.
  *
+ * With [onCancel], a button with a cross takes the place of Back, which
+ * TalkBack reads as "Cancel". Use it while the user chooses several rows
+ * of a list: the title says "3 chosen", [announceTitle] is on, and the
+ * actions are for what is chosen. Cancel ends the choosing, and so must the
+ * system Back.
+ *
  * The bar is at least 64dp tall and has no fill of its own: it is part of
  * the screen. The title starts at the screen margin, where the content
  * under it starts, and the icons of the Back button and the last action
@@ -70,7 +76,9 @@ fun ShkTopBar(
     actions: List<ShkTopBarAction> = emptyList(),
     menuItems: List<ShkMenuItem> = emptyList(),
     announceTitle: Boolean = false,
+    onCancel: (() -> Unit)? = null,
 ) {
+    val buttonAtStart = onCancel != null || onBack != null
     val buttonsAtEnd = actions.isNotEmpty() || menuItems.isNotEmpty()
     CompositionLocalProvider(LocalContentColor provides ShkTheme.colors.text) {
         Row(
@@ -80,7 +88,13 @@ fun ShkTopBar(
                 .screenMarginLessIconReach(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
+            if (onCancel != null) {
+                ShkIconButton(
+                    icon = painterResource(R.drawable.shk_icon_cancel),
+                    contentDescription = stringResource(R.string.shk_cancel),
+                    onClick = onCancel,
+                )
+            } else if (onBack != null) {
                 ShkIconButton(
                     icon = painterResource(R.drawable.shk_icon_back),
                     contentDescription = stringResource(R.string.shk_back),
@@ -96,7 +110,7 @@ fun ShkTopBar(
                 Modifier
                     .weight(1f)
                     .padding(
-                        start = if (onBack == null) IconReach else 0.dp,
+                        start = if (buttonAtStart) 0.dp else IconReach,
                         end = if (buttonsAtEnd) 0.dp else IconReach,
                     ),
             )

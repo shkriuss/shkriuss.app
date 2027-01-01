@@ -376,9 +376,10 @@ second build must write the same mapping file, or the release stops. See
   `ShkTextFieldTest`, `ShkSliderTest`, `ShkProgressBarTest`,
   `ShkSelectionControlSizeTest`, `ShkRadioGroupTest`,
   `ShkContentComponentsTest`, `ShkRowEdgeTest`,
-  `ShkListItemTickBoxTest`, `ShkListItemImageTest`,
-  `ShkListItemProgressTest`, `ShkTextEditorTest`, `ShkTextPartsTest`,
-  `ShkUndoSnackbarTest` and `ShkLicencesScreenTest`.
+  `ShkListItemTickBoxTest`, `ShkListItemLongPressTest`,
+  `ShkListItemImageTest`, `ShkListItemProgressTest`,
+  `ShkTextEditorTest`, `ShkTextPartsTest`, `ShkUndoSnackbarTest` and
+  `ShkLicencesScreenTest`.
   They check the contrast of every colour pair, how Material 3 is set
   up, and every `Shk*` component at font scale 1.0 and 2.0: its touch
   target, what TalkBack hears and announces, that long text wraps inside

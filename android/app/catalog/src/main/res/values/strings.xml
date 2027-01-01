@@ -299,6 +299,10 @@
     <string name="state_with_image">With a small image, not tinted</string>
     <string name="sample_file_name">ticket.jpg</string>
     <string name="sample_file_size">2.4 MB</string>
+    <string name="state_selected_at_start">With a part selected at the start, which typing replaces</string>
+    <string name="state_with_match">With the match of a search in bold</string>
+    <string name="state_with_long_press">With a long press. Try it: touch and hold the row</string>
+    <string name="sample_choose">Choose</string>
     <string name="state_with_progress">With a progress bar under the text</string>
     <!-- The samples of the round mark at the start of a row. -->
     <string name="state_with_mark">With a mark</string>
@@ -324,6 +328,9 @@
     </plurals>
     <string name="state_title_announced">With a title TalkBack says each time it changes</string>
     <string name="sample_month">December 2026</string>
+    <string name="state_choosing">While several rows are chosen, with Cancel</string>
+    <string name="sample_chosen">3 chosen</string>
+    <string name="sample_choose_all">Choose all</string>
     <string name="sample_food">Food</string>
     <string name="sample_food_spent">320.50 of 500.00 GEL · 179.50 left</string>
     <string name="state_progress_empty">Empty</string>

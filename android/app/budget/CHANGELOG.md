@@ -57,6 +57,11 @@ month against the limits you plan. Its specification is
 - If you tapped **Add an entry** right after you opened Budget, before the
   month showed, nothing happened. Now the form opens as soon as the month
   is read.
+- If you turned the phone while you typed the amount of a new entry, or
+  opened a category or a limit to change it, the cursor stood before the
+  first letter or digit, and you went on typing there. Now it stands
+  after the text. The same goes for a field that the **Next** key of the
+  keyboard takes you to.
 
 ## 1.1.2 (2026-12-29)
 

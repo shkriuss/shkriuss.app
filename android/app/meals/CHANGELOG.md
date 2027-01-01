@@ -34,6 +34,9 @@ Its specification is
   Meals in that moment, the form could come back, very rarely, although
   the meal was saved. Another **Save** then added the meal twice. Now the
   form stays closed.
+- If the **Next** key of the keyboard took you to a field with text in
+  it, such as the note of a meal or the minute of its time, the cursor
+  stood before the text. Now it stands after it.
 
 ## 1.0.2 (2027-01-01)
 
