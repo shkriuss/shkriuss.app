@@ -164,7 +164,7 @@ class OpenPlacesTest {
         assertThrows(FileNotFoundException::class.java) { open() }
     }
 
-    /** A video goes on after the app locked and opened again: the file key was opened before, as for a copy. A new one waits. */
+    /** Only the opening waits. A file that is open already holds its key: the app closes it when it locks. */
     @Test
     fun aFileOpensOnlyWhileTheAppMayUseItsKeys() = runBlocking {
         file

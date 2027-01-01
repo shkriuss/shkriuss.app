@@ -95,6 +95,9 @@ class PickedFileWriter(
      * ends it: then its provider is no longer waited for, and nothing of the
      * file stays. Each call needs a [stop] of its own.
      *
+     * One file is written at a time. A second call waits for the first, and
+     * so does its [stop], which is heard once its turn comes.
+     *
      * Call it in a scope that lives as long as the app, as [NewFileWriter]
      * needs it too: a caller that is cancelled never hears of the file that
      * was finished, and cannot drop it before the next start.
@@ -120,7 +123,7 @@ class PickedFileWriter(
         awaitKeysOrStop(stop)
         if (stop.isCanceled) return PickedFileWritten.Stopped
         if (saidSize != null && saidSize > mostBytes) return PickedFileWritten.Refused(PickedFileProblem.TOO_LARGE)
-        if (freeRoom() - StreamLength.of(saidSize ?: 0) < keepFree) return PickedFileWritten.Refused(PickedFileProblem.NO_ROOM)
+        if (!hasRoomFor(saidSize)) return PickedFileWritten.Refused(PickedFileProblem.NO_ROOM)
         val end = try {
             writer.write { output -> copy(picked, saidSize, output, stop, written) }
         } catch (refused: NotCopied) {
@@ -151,6 +154,8 @@ class PickedFileWriter(
      * is one of [output]. Whatever else ends it early is a [NotCopied].
      */
     private fun copy(picked: PickedFile, saidSize: Long?, output: OutputStream, stop: CancellationSignal, written: (Long) -> Unit) {
+        // Again, now that its turn has come: the file before it took some of the room.
+        if (!hasRoomFor(saidSize)) throw NotCopied(PickedFileProblem.NO_ROOM)
         ProviderThread(stop).use { provider ->
             val input = reading(stop) { provider.open(picked) }
             val count = copyAll({ buffer -> reading(stop) { provider.ask { input.read(buffer) } } }, output, written)
@@ -175,6 +180,9 @@ class PickedFileWriter(
             written(count)
         }
     }
+
+    /** True if [keepFree] stays free with a file of [saidSize], or with an empty one if nothing is known. */
+    private fun hasRoomFor(saidSize: Long?): Boolean = freeRoom() - StreamLength.of(saidSize ?: 0) >= keepFree
 
     /** The folder of the streams is made with the first file. The one it is in is always there. */
     private fun freeRoom(): Long = freeBytes(checkNotNull(records.store.folder.parentFile))

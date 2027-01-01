@@ -163,8 +163,12 @@ class StreamReader(
      * player and the reader of a PDF do ("Reading from the middle" in
      * docs/architecture/large-files.md). Throws [BlobException] or
      * [IOException] if it cannot be opened, as when its stream is cut or
-     * longer: the file is damaged from then on. Close it after use.
-     * [openChannel] opens its stream file. Tests pass one that fails.
+     * longer: the file is damaged from then on.
+     *
+     * Close it after use, and as soon as the app locks ("Keys and the app
+     * lock", point 2, on that page): an open one holds its key, and would
+     * go on giving out the file. [openChannel] opens its stream file. Tests
+     * pass one that fails.
      */
     suspend fun openAtAnyPlace(
         id: String,

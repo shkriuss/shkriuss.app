@@ -11,6 +11,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -145,14 +146,38 @@ class PickedFileWriterTest {
     @Test
     fun theFreeRoomIsLookedAtAgainWhileAFileIsWritten() {
         var looks = 0
-        freeRoom = { if (looks++ < 2) KEEP_FREE + 100 else KEEP_FREE - 1 }
+        freeRoom = { if (looks++ < 3) KEEP_FREE + 100 else KEEP_FREE - 1 }
         var last = 0L
 
         val written = runBlocking { writer.write(Picked { Endless() }, null, stop) { last = it } }
 
         assertRefused(PickedFileProblem.NO_ROOM, written)
-        assertEquals("Once before the file, and after each 64 MiB", 3, looks)
+        assertEquals("Before the file, when its turn comes, and after each 64 MiB", 4, looks)
         assertTrue("It stopped at $last", last in 127L * MIB..128L * MIB)
+    }
+
+    /** The one before it took the room that it saw while it waited. */
+    @Test
+    fun aFileLooksAtTheFreeRoomAgainWhenItsTurnComes() = runBlocking {
+        val free = AtomicLong(KEEP_FREE + StreamLength.of(CONTENT.size.toLong()))
+        freeRoom = free::get
+        val held = Held(CONTENT)
+        val first = async(Dispatchers.IO) { writer.write(Picked { held }, CONTENT.size.toLong(), stop) }
+        held.awaitRead()
+        val looked = CountDownLatch(1)
+        freeRoom = { free.get().also { looked.countDown() } }
+        val waits = Picked(CONTENT)
+        val second = async(Dispatchers.IO) { writer.write(waits, CONTENT.size.toLong(), CancellationSignal()) }
+        assertTrue(looked.await(30, TimeUnit.SECONDS))
+
+        free.set(KEEP_FREE)
+        held.goOn()
+
+        val kept = (first.await() as PickedFileWritten.Kept).file
+        assertEquals(PickedFileProblem.NO_ROOM, (second.await() as? PickedFileWritten.Refused)?.problem)
+        assertFalse(waits.opened)
+        assertEquals("Nothing of the second is left", listOf(kept.id), records.held.keys.toList())
+        assertEquals(1, records.store.list()?.size)
     }
 
     @Test
