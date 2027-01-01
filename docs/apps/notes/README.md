@@ -31,7 +31,8 @@ Code:
   restore, and the screens, in the package `ui`: Notes with its search,
   an open note and its image view, Settings with the rows of the backup,
   sync, the recovery key and the app lock, the dialogs, and Licences.
-  Notes' records and streams for sync are in `NotesSyncContent`.
+  Notes' records for sync are in `NotesSyncContent`, and its files for
+  sync in `NotesSyncFiles`.
 - `android/app/notes`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/notes/CHANGELOG.md).
 - How the modules fit together:

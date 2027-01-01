@@ -9,16 +9,16 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.data.SyncTaken
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.sync.NoSyncFiles
 import app.shkriuss.core.sync.SyncChange
 import app.shkriuss.core.sync.SyncContent
+import app.shkriuss.core.sync.SyncFiles
 import app.shkriuss.core.sync.SyncRecord
 import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitEntity
 import app.shkriuss.feature.budget.data.SettingsEntity
-import java.io.File
-import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -29,8 +29,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * that is not wiped yet, because its **Undo** is open or its wipe failed,
  * waits on this phone (`SyncContent.wipes`). No record that is not
  * deleted is ever in the wiped form, so the wiped form alone says that
- * the content is gone. Budget stores no files, so the parts of
- * [SyncContent] for streams and file keys have nothing to do.
+ * the content is gone. Budget stores no files ([files]).
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`
  * of its table. Sync writes no other record because of it: a limit that is
@@ -63,6 +62,8 @@ class BudgetSyncContent(
     override val dataVersion: Int = BudgetBackupContent.DATA_VERSION
 
     override val wipes: Boolean = true
+
+    override val files: SyncFiles = NoSyncFiles
 
     override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> {
         // Each table gives its lowest change numbers; the lowest of the four lists together are the lowest of all.
@@ -118,29 +119,6 @@ class BudgetSyncContent(
         tie: (stored: SyncRecord, came: SyncRecord) -> Int,
     ): SyncTaken = takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
 
-    /** Budget's records have no wrapped file key. */
-    override fun fileKeysOnlyOnThisPhone(): Boolean = false
-
-    /** Budget stores no streams. */
-    override fun hasStream(fileId: String, length: Long): Boolean = false
-
-    override fun mayHaveStream(fileId: String, length: Long): Boolean = false
-
-    /** Never called: [hasStream] finds none. */
-    override fun openStream(fileId: String): InputStream = throw IllegalStateException("Budget stores no streams")
-
-    /** No record of Budget names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
-        fetched.delete()
-        return false
-    }
-
-    /** Budget stores no streams, so there is none to remove. */
-    override suspend fun removeStream(fileId: String) = Unit
-
-    /** No record of Budget names a stream. */
-    override suspend fun wantsStream(fileId: String): Boolean = false
-
     /**
      * After a page is written: if it took a deletion here, the write-ahead
      * file is checkpointed, as after every wipe (spec, "Deleting and the
@@ -163,9 +141,6 @@ class BudgetSyncContent(
 
     /** After the last page: what [afterPage] left undone. Budget sets no alarm. */
     override suspend fun afterImport() = afterPage()
-
-    /** Budget has no file keys to seal again. */
-    override suspend fun sealFileKeysAgain() = Unit
 
     /** [row] as sync sees it. A deleted record exactly in its wiped form is wiped; a record that is not deleted never is. */
     private fun syncRecordOf(row: Record<*>): SyncRecord = SyncRecord(

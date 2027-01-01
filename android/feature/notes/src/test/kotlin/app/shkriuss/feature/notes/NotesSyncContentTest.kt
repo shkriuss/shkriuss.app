@@ -559,14 +559,14 @@ class NotesSyncContentTest {
         val damaged = stream.readBytes()
         val fetched = { temporary.newFile().apply { writeBytes(good) } }
 
-        assertFalse(content.moveStreamIn(file.record.id, fetched()))
-        assertFalse(content.replaceStream(file.record.id, fetched()) { false })
+        assertFalse(content.files.moveStreamIn(file.record.id, fetched()))
+        assertFalse(content.files.replaceStream(file.record.id, fetched()) { false })
         assertArrayEquals("it stays", damaged, stream.readBytes())
 
-        assertTrue(content.replaceStream(file.record.id, fetched()) { true })
+        assertTrue(content.files.replaceStream(file.record.id, fetched()) { true })
         assertArrayEquals(good, stream.readBytes())
         assertTrue(stream.delete())
-        assertTrue("one that is missing needs no yes", content.replaceStream(file.record.id, fetched()) { false })
+        assertTrue("one that is missing needs no yes", content.files.replaceStream(file.record.id, fetched()) { false })
         assertArrayEquals(good, stream.readBytes())
     }
 
@@ -781,19 +781,19 @@ class NotesSyncContentTest {
         val content = phone.notes.services.syncContent
         val bytes = phone.notes.store.stream(file.record.id).readBytes()
 
-        content.removeStream(file.record.id)
+        content.files.removeStream(file.record.id)
         assertTrue("a file that is not deleted keeps its stream", phone.notes.store.has(file.record.id))
 
         val undo = checkNotNull(phone.repository.removeFile(file.record.id))
         val fetched = temporary.newFile().apply { writeBytes(bytes) }
         phone.notes.store.remove(file.record.id)
-        content.moveStreamIn(file.record.id, fetched)
+        content.files.moveStreamIn(file.record.id, fetched)
         assertFalse("a deleted file takes no stream", phone.notes.store.has(file.record.id))
         assertFalse(fetched.exists())
 
         phone.repository.undo(undo)
         val again = temporary.newFile().apply { writeBytes(bytes) }
-        content.moveStreamIn(file.record.id, again)
+        content.files.moveStreamIn(file.record.id, again)
         assertArrayEquals(bytes, phone.notes.store.stream(file.record.id).readBytes())
         assertEquals(listOf(file.record.id), phone.notes.filesOf(id).map { it.record.id })
     }
@@ -819,14 +819,14 @@ class NotesSyncContentTest {
         client.export(call, request)
         client.streams(call, ByteArrayOutputStream())
         client.streamSent(call, file.record.id, sha256(notes.store.stream(file.record.id)), fits = true)
-        assertTrue(content.fileKeysOnlyOnThisPhone())
+        assertTrue(content.files.fileKeysOnlyOnThisPhone())
         val waiting = client.export(call, request) as ExportResult.Batch
         assertEquals("the note goes; the file's record, whose stream is on the server, waits for the move", 1, recordsIn(waiting.bytes))
         val pokesBefore = pokes.pokes.get()
 
         assertTrue(notes.services.keyMove.run())
 
-        assertFalse(content.fileKeysOnlyOnThisPhone())
+        assertFalse(content.files.fileKeysOnlyOnThisPhone())
         // Its key sealed again is a new change: it goes as an ordinary one.
         val ordinary = client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) as ExportResult.Batch
         assertEquals("now the file goes", listOf(file.record.id), idsIn(ordinary.bytes))
@@ -960,13 +960,13 @@ class NotesSyncContentTest {
         val content = phone.notes.services.syncContent
 
         phone.takeOne(file)
-        assertFalse("its note has not come: it shows nowhere, so it is not fetched", content.wantsStream(file.record.id))
+        assertFalse("its note has not come: it shows nowhere, so it is not fetched", content.files.wantsStream(file.record.id))
         phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
-        assertTrue(content.wantsStream(file.record.id))
+        assertTrue(content.files.wantsStream(file.record.id))
         phone.notes.clock.advanceBy(60_000)
         phone.repository.wipe(checkNotNull(phone.repository.deleteNote(id)))
-        assertFalse("its note is deleted", content.wantsStream(file.record.id))
-        assertFalse("no such file", content.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
+        assertFalse("its note is deleted", content.files.wantsStream(file.record.id))
+        assertFalse("no such file", content.files.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
     }
 
     @Test
@@ -979,7 +979,7 @@ class NotesSyncContentTest {
         phone.take(tablet.batch())
         // Room for two of the three, as 1 GB is for Notes.
         val services = phone.notes.services
-        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
         val (a, b, c) = added.map { it.record.id }
 
         assertTrue("nothing is here yet: each fits", listOf(a, b, c).all { room.wantsStream(it) })
@@ -991,7 +991,7 @@ class NotesSyncContentTest {
         assertFalse("a removed file keeps its stream while its Undo is open: it still counts", room.wantsStream(c))
         phone.repository.wipe(removed)
         assertTrue("once its Undo ended and its stream went, it fits", room.wantsStream(c))
-        assertTrue("the content of the app counts the same way", services.syncContent.wantsStream(c))
+        assertTrue("the content of the app counts the same way", services.syncContent.files.wantsStream(c))
     }
 
     @Test
@@ -1004,7 +1004,7 @@ class NotesSyncContentTest {
         val plan = tablet.notes.note("Plan")
         val c = tablet.notes.add(plan, picked("c.jpg", 1_000)).single()
         val phone = syncingPhone()
-        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
 
         // As a server could hand them out: an old version of Trip with its later files, whose streams come.
         phone.takeOne(before.copy(changeNumber = 0))
@@ -1032,8 +1032,8 @@ class NotesSyncContentTest {
         val phone = syncingPhone()
         phone.take(tablet.batch())
         val services = phone.notes.services
-        val room = NotesSyncContent(
-            phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {},
+        val room = NotesSyncFiles(
+            phone.notes.database, phone.repository, { false }, {},
             mostStreamBytes = 2_500, fetchFolder = services.fetchFolder,
         )
         val (a, b, c) = added.map { it.record.id }
@@ -1048,11 +1048,30 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun theAppItselfCountsTheFetchesUnderWayAgainstItsGigabyte() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        val file = tablet.notes.add(id, picked("a.jpg", 1_000)).single()
+        val phone = syncingPhone()
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
+        // Files of 25 MB, the largest there are: 40 of them are 1 GB.
+        val ids = List(41) { UUID.randomUUID().toString() }
+        for (fileId in ids) phone.takeOne(file.copy(record = file.record.copy(id = fileId), changeNumber = 0, size = NoteLimits.MOST_FILE_BYTES))
+        val services = phone.notes.services
+        services.fetchFolder.mkdirs()
+        for (fileId in ids.take(39)) File(services.fetchFolder, fileId).writeBytes(ByteArray(1))
+
+        assertTrue("39 fetches have begun: the next file still fits", services.syncContent.files.wantsStream(ids.last()))
+        File(services.fetchFolder, ids[39]).writeBytes(ByteArray(1))
+        assertFalse("40 have begun: no file fits beside them", services.syncContent.files.wantsStream(ids.last()))
+    }
+
+    @Test
     fun aStreamThatIsHereAndIsFetchedAgainIsNotCountedTwice() = runBlocking<Unit> {
         val phone = syncingPhone()
         val id = phone.notes.note("Trip")
         val (a, b) = phone.notes.add(id, picked("a.jpg", 1_000), picked("b.jpg", 1_000))
-        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
 
         // As sync asks for a stream that does not fit its hash: the new one takes the place of the one that is here.
         assertTrue(room.wantsStream(a.record.id))
@@ -1078,8 +1097,8 @@ class NotesSyncContentTest {
         assertTrue(found.isFile)
         assertEquals(StreamLength.of(file.size), found.streamLength)
         assertEquals("the file key names the key that sync seals with", phone.call.serverKeyId, found.wrappedKeyId)
-        assertTrue(content.hasStream(file.record.id, StreamLength.of(file.size)))
-        assertFalse(content.hasStream(file.record.id, StreamLength.of(file.size) + 1))
+        assertTrue(content.files.hasStream(file.record.id, StreamLength.of(file.size)))
+        assertFalse(content.files.hasStream(file.record.id, StreamLength.of(file.size) + 1))
 
         phone.repository.wipe(checkNotNull(phone.repository.deleteNote(first)))
         val wiped = checkNotNull(content.find(file.record.id))

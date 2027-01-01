@@ -39,6 +39,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -574,14 +575,14 @@ class MealsSyncContentTest {
         val damaged = stream.readBytes()
         val fetched = { temporary.newFile().apply { writeBytes(good) } }
 
-        assertFalse(content.moveStreamIn(photo.record.id, fetched()))
-        assertFalse(content.replaceStream(photo.record.id, fetched()) { false })
+        assertFalse(content.files.moveStreamIn(photo.record.id, fetched()))
+        assertFalse(content.files.replaceStream(photo.record.id, fetched()) { false })
         assertArrayEquals("it stays", damaged, stream.readBytes())
 
-        assertTrue(content.replaceStream(photo.record.id, fetched()) { true })
+        assertTrue(content.files.replaceStream(photo.record.id, fetched()) { true })
         assertArrayEquals(good, stream.readBytes())
         assertTrue(stream.delete())
-        assertTrue("one that is missing needs no yes", content.replaceStream(photo.record.id, fetched()) { false })
+        assertTrue("one that is missing needs no yes", content.files.replaceStream(photo.record.id, fetched()) { false })
         assertArrayEquals(good, stream.readBytes())
     }
 
@@ -719,25 +720,25 @@ class MealsSyncContentTest {
         val content = phone.content
         val bytes = phone.meals.store.stream(photo.record.id).readBytes()
 
-        content.removeStream(photo.record.id)
+        content.files.removeStream(photo.record.id)
         assertTrue("a photo that is not deleted keeps its stream", phone.meals.store.has(photo.record.id))
 
         val undo = checkNotNull(phone.repository.deleteMeal(id))
         val fetched = temporary.newFile().apply { writeBytes(bytes) }
         phone.meals.store.remove(photo.record.id)
-        assertFalse(content.moveStreamIn(photo.record.id, fetched))
+        assertFalse(content.files.moveStreamIn(photo.record.id, fetched))
         assertFalse("a deleted photo takes no stream", phone.meals.store.has(photo.record.id))
         assertFalse(fetched.exists())
 
         phone.repository.undo(undo)
         val again = temporary.newFile().apply { writeBytes(bytes) }
-        assertTrue(content.moveStreamIn(photo.record.id, again))
+        assertTrue(content.files.moveStreamIn(photo.record.id, again))
         assertArrayEquals(bytes, phone.meals.store.stream(photo.record.id).readBytes())
         assertEquals(listOf(photo.record.id), phone.meals.photosOf(id).map { it.record.id })
 
         phone.repository.wipe(checkNotNull(phone.repository.deleteMeal(id)))
         phone.meals.store.stream(photo.record.id).writeBytes(bytes)
-        content.removeStream(photo.record.id)
+        content.files.removeStream(photo.record.id)
         assertFalse("the stream of a deleted photo goes", phone.meals.store.has(photo.record.id))
     }
 
@@ -751,7 +752,7 @@ class MealsSyncContentTest {
         assertNull(phone.meals.services.images.decode(photo.record.id, photo.size, 100))
         assertEquals(FileState.DAMAGED, phone.meals.stateOf(photo))
 
-        assertTrue(phone.content.moveStreamIn(photo.record.id, temporary.newFile().apply { writeBytes(whole) }))
+        assertTrue(phone.content.files.moveStreamIn(photo.record.id, temporary.newFile().apply { writeBytes(whole) }))
 
         assertEquals("the stream that came replaced the damaged one", FileState.READY, phone.meals.stateOf(photo))
     }
@@ -777,14 +778,14 @@ class MealsSyncContentTest {
         client.export(call, request)
         client.streams(call, ByteArrayOutputStream())
         client.streamSent(call, photo.record.id, sha256(meals.store.stream(photo.record.id)), fits = true)
-        assertTrue(content.fileKeysOnlyOnThisPhone())
+        assertTrue(content.files.fileKeysOnlyOnThisPhone())
         val waiting = client.export(call, request) as ExportResult.Batch
         assertEquals("the meal goes; the photo's record, whose stream is on the server, waits for the move", 1, recordsIn(waiting.bytes))
         val pokesBefore = pokes.pokes.get()
 
         assertTrue(meals.services.keyMove.run())
 
-        assertFalse(content.fileKeysOnlyOnThisPhone())
+        assertFalse(content.files.fileKeysOnlyOnThisPhone())
         // Its key sealed again is a new change: it goes as an ordinary one.
         val ordinary = client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) as ExportResult.Batch
         assertEquals("now the photo goes", listOf(photo.record.id), idsIn(ordinary.bytes))
@@ -801,9 +802,9 @@ class MealsSyncContentTest {
         eventually { pokes.pokes.get() == 0 }
         val before = pokes.pokes.get()
 
-        meals.services.syncContent.sealFileKeysAgain()
+        meals.services.syncContent.files.sealFileKeysAgain()
 
-        assertFalse(meals.services.syncContent.fileKeysOnlyOnThisPhone())
+        assertFalse(meals.services.syncContent.files.fileKeysOnlyOnThisPhone())
         stays { pokes.pokes.get() == before }
     }
 
@@ -965,13 +966,13 @@ class MealsSyncContentTest {
         val content = phone.content
 
         phone.takeOne(photo)
-        assertFalse("its meal has not come: it shows nowhere, so it is not fetched", content.wantsStream(photo.record.id))
+        assertFalse("its meal has not come: it shows nowhere, so it is not fetched", content.files.wantsStream(photo.record.id))
         phone.takeOne(checkNotNull(tablet.meal(id)))
-        assertTrue(content.wantsStream(photo.record.id))
+        assertTrue(content.files.wantsStream(photo.record.id))
         phone.meals.clock.advanceBy(60_000)
         phone.repository.wipe(checkNotNull(phone.repository.deleteMeal(id)))
-        assertFalse("its meal is deleted", content.wantsStream(photo.record.id))
-        assertFalse("no such photo", content.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
+        assertFalse("its meal is deleted", content.files.wantsStream(photo.record.id))
+        assertFalse("no such photo", content.files.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
     }
 
     @Test
@@ -986,7 +987,7 @@ class MealsSyncContentTest {
         val phone = syncingPhone()
         phone.take(tablet.batch())
         // Room for two of the three, as 2 GB is for Meals.
-        val room = MealsSyncContent(phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
 
         assertTrue("nothing is here yet: each fits", listOf(a, b, c).all { room.wantsStream(it.record.id) })
         assertEquals(StreamFinish.STORED, phone.fetchStream(a.record.id, tablet))
@@ -998,7 +999,7 @@ class MealsSyncContentTest {
         assertFalse("a deleted photo keeps its stream while its Undo is open: it still counts", room.wantsStream(c.record.id))
         phone.repository.wipe(deleted)
         assertTrue("once its Undo ended and its stream went, it fits", room.wantsStream(c.record.id))
-        assertTrue("the content of the app counts the same way", phone.content.wantsStream(c.record.id))
+        assertTrue("the content of the app counts the same way", phone.content.files.wantsStream(c.record.id))
     }
 
     /** Sync fetches a photo again whose stream here has its length but not its bytes: the new stream takes the place of that one. */
@@ -1014,8 +1015,8 @@ class MealsSyncContentTest {
         listOf(a, b).forEach { assertEquals(StreamFinish.STORED, phone.fetchStream(it.record.id, tablet)) }
         val fetchFolder = phone.meals.services.fetchFolder
         // Two photos are here, and there is room for no byte more.
-        val room = MealsSyncContent(
-            phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {},
+        val room = MealsSyncFiles(
+            phone.meals.database, phone.repository, { false }, {},
             mostStreamBytes = a.size + b.size, fetchFolder = fetchFolder,
         )
 
@@ -1037,7 +1038,7 @@ class MealsSyncContentTest {
         tablet.sendStreams(a.record.id, b.record.id)
         val phone = syncingPhone()
         phone.take(tablet.batch())
-        val room = MealsSyncContent(phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
 
         // A form here holds a new photo: its stream is on the phone, its record not yet.
         val held = phone.meals.newPhoto(bytes)
@@ -1061,7 +1062,7 @@ class MealsSyncContentTest {
         val dinner = tablet.meals.meal("Lobio", bytes)
         val c = tablet.meals.photosOf(dinner).single()
         val phone = syncingPhone()
-        val room = MealsSyncContent(phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
 
         // As a server could hand them out: an old version of the lunch with its later photos, whose streams come.
         phone.takeOne(before)
@@ -1089,8 +1090,8 @@ class MealsSyncContentTest {
         tablet.sendStreams(a.record.id, b.record.id, c.record.id)
         val phone = syncingPhone()
         phone.take(tablet.batch())
-        val room = MealsSyncContent(
-            phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {},
+        val room = MealsSyncFiles(
+            phone.meals.database, phone.repository, { false }, {},
             mostStreamBytes = a.size * 5 / 2, fetchFolder = phone.meals.services.fetchFolder,
         )
 
@@ -1104,6 +1105,24 @@ class MealsSyncContentTest {
     }
 
     @Test
+    fun theAppItselfCountsTheFetchesUnderWayAgainstItsTwoGigabytes() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val id = tablet.meals.meal("Khachapuri", jpeg())
+        val photo = tablet.meals.photosOf(id).single()
+        val phone = syncingPhone()
+        phone.takeOne(checkNotNull(tablet.meal(id)))
+        // Photos of 10 MB, the largest there are: 200 of them are 2 GB.
+        val ids = List(201) { UUID.randomUUID().toString() }
+        for (photoId in ids) phone.takeOne(photo.copy(record = photo.record.copy(id = photoId), size = MealLimits.MOST_PHOTO_BYTES))
+        val fetchFolder = phone.meals.services.fetchFolder.apply { mkdirs() }
+        for (photoId in ids.take(199)) File(fetchFolder, photoId).writeBytes(ByteArray(1))
+
+        assertTrue("199 fetches have begun: the next photo still fits", phone.content.files.wantsStream(ids.last()))
+        File(fetchFolder, ids[199]).writeBytes(ByteArray(1))
+        assertFalse("200 have begun: no photo fits beside them", phone.content.files.wantsStream(ids.last()))
+    }
+
+    @Test
     fun photosListedTogetherAreCheckedAgainOneByOneAsTheSyncAppWritesThemSoTheListCannotPassTheRoom() = runBlocking<Unit> {
         val tablet = syncingPhone()
         val bytes = jpeg()
@@ -1113,12 +1132,13 @@ class MealsSyncContentTest {
         val phone = syncingPhone()
         phone.take(tablet.batch())
         val fetchFolder = phone.meals.services.fetchFolder
-        val room = MealsSyncContent(
-            phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {},
+        val room = MealsSyncFiles(
+            phone.meals.database, phone.repository, { false }, {},
             mostStreamBytes = a.size * 5 / 2, fetchFolder = fetchFolder,
         )
         // The phone's engine, with room for two of the three photos.
-        val client = SyncClient(phone.meals.database, room, SyncKeys.ofSealer(phone.meals.keys.crypto.records), phone.meals.clock, fetchFolder)
+        val content = MealsSyncContent(phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), room)
+        val client = SyncClient(phone.meals.database, content, SyncKeys.ofSealer(phone.meals.keys.crypto.records), phone.meals.clock, fetchFolder)
 
         // Nothing is here yet, so each photo fits alone, and one list names all three, as from a server that hands out more than fits.
         assertTrue(listOf(a, b, c).all { room.wantsStream(it.record.id) })
@@ -1170,9 +1190,9 @@ class MealsSyncContentTest {
         assertTrue(found.isFile)
         assertEquals(StreamLength.of(photo.size), found.streamLength)
         assertEquals("the file key names the key that sync seals with", phone.call.serverKeyId, found.wrappedKeyId)
-        assertTrue(content.hasStream(photo.record.id, StreamLength.of(photo.size)))
-        assertFalse(content.hasStream(photo.record.id, StreamLength.of(photo.size) + 1))
-        assertFalse("an ID that is not a version 4 UUID names no stream", content.hasStream("../shk-keys", 0))
+        assertTrue(content.files.hasStream(photo.record.id, StreamLength.of(photo.size)))
+        assertFalse(content.files.hasStream(photo.record.id, StreamLength.of(photo.size) + 1))
+        assertFalse("an ID that is not a version 4 UUID names no stream", content.files.hasStream("../shk-keys", 0))
 
         phone.repository.wipe(checkNotNull(phone.repository.deleteMeal(id)))
         val wiped = checkNotNull(content.find(photo.record.id))

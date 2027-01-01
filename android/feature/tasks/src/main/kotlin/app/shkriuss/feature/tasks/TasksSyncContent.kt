@@ -8,14 +8,14 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.data.SyncTaken
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.sync.NoSyncFiles
 import app.shkriuss.core.sync.SyncChange
 import app.shkriuss.core.sync.SyncContent
+import app.shkriuss.core.sync.SyncFiles
 import app.shkriuss.core.sync.SyncRecord
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
 import app.shkriuss.feature.tasks.data.TasksDatabase
-import java.io.File
-import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -64,9 +64,8 @@ class SyncedTask(val row: TaskEntity) {
 /**
  * Tasks' records for sync (docs/apps/tasks/spec.md, "Sync"): every list
  * and every task, deleted ones too, as a backup holds them, in data
- * version 1 ([TasksBackupCodec]). Tasks stores no files and wipes
- * nothing, so it holds no record back, and the parts of [SyncContent] for
- * streams and file keys have nothing to do.
+ * version 1 ([TasksBackupCodec]). Tasks stores no files ([files]) and
+ * wipes nothing, so it holds no record back.
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`
  * of its table. The mark, the snooze and `showing` stay on this phone, so
@@ -99,6 +98,8 @@ class TasksSyncContent(
     override val dataVersion: Int = TasksBackupContent.DATA_VERSION
 
     override val wipes: Boolean = false
+
+    override val files: SyncFiles = NoSyncFiles
 
     override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> {
         // Each table gives its lowest change numbers; the lowest of the two lists together are the lowest of both.
@@ -175,26 +176,6 @@ class TasksSyncContent(
         synchronized(taken) { ids.forEach { taken.remove(it) } }
     }
 
-    /** Tasks' records have no wrapped file key. */
-    override fun fileKeysOnlyOnThisPhone(): Boolean = false
-
-    /** Tasks stores no streams. */
-    override fun hasStream(fileId: String, length: Long): Boolean = false
-
-    override fun mayHaveStream(fileId: String, length: Long): Boolean = false
-
-    /** Never called: [hasStream] finds none. */
-    override fun openStream(fileId: String): InputStream = throw IllegalStateException("Tasks stores no streams")
-
-    /** No record of Tasks names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
-        fetched.delete()
-        return false
-    }
-
-    /** Tasks stores no streams, so there is none to remove. */
-    override suspend fun removeStream(fileId: String) = Unit
-
     /**
      * After a page is written: the entries and the notifications follow
      * what it brought, so that no alarm runs on a new reminder with an
@@ -242,9 +223,6 @@ class TasksSyncContent(
             { synced -> synchronized(taken) { taken[synced.id] === synced } },
         ) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
     }
-
-    /** Tasks has no file keys to seal again. */
-    override suspend fun sealFileKeysAgain() = Unit
 
     private fun syncRecordOf(row: TaskEntity): SyncRecord = SyncRecord(TasksBackupCodec.encode(row), changeNumber = row.changeNumber)
 

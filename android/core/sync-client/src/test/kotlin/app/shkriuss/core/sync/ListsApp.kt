@@ -113,9 +113,10 @@ abstract class ListsDatabase : RoomDatabase() {
 }
 
 /**
- * The [SyncContent] of Lists. [dataVersion] 1 writes an item as its title;
- * version 2 adds a pin byte in front, and reads items of version 1 as not
- * pinned. [streams] is the folder of the stored streams.
+ * The [SyncContent] of Lists, and its [SyncFiles]. [dataVersion] 1 writes
+ * an item as its title; version 2 adds a pin byte in front, and reads
+ * items of version 1 as not pinned. [streams] is the folder of the stored
+ * streams.
  */
 class ListsContent(
     private val database: ListsDatabase,
@@ -125,7 +126,9 @@ class ListsContent(
     override val dataVersion: Int = 1,
     override val wipes: Boolean = true,
     private val currentKeyId: () -> KeyId,
-) : SyncContent {
+) : SyncContent, SyncFiles {
+    override val files: SyncFiles get() = this
+
     /** True while a file key is sealed by a key that exists only on this phone. */
     var fileKeysOnlyHere = false
 

@@ -628,12 +628,13 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 20 test classes with 210 tests. They are the
+- `core/sync-client` has 21 test classes with 213 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
-  from the Sync app (`CourierLayoutsTest`), and the section "Sync" of a
-  data app's Settings (`DataAppSyncTest`, `SyncSectionViewModelTest`,
+  from the Sync app (`CourierLayoutsTest`), what an app that stores no
+  files answers about them (`NoSyncFilesTest`), and the section "Sync"
+  of a data app's Settings (`DataAppSyncTest`, `SyncSectionViewModelTest`,
   `SyncLineFormatTest`).
   - They use real keys: `SoftwareKeysApp` from the
     [test fixtures](#test-fixtures) of `core/crypto`. A made-up app,
@@ -1235,7 +1236,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 20 test classes with 422 tests: the limits of every
+- `feature/notes` has 20 test classes with 427 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1369,7 +1370,7 @@ second build must write the same mapping file, or the release stops. See
     after the restore, that a good file stays when
     another phone sends a damaged copy of it, and a damaged one is
     replaced once Notes read it, that a stream fetched again
-    counts once in the 1 GB, that a file
+    counts once in the 1 GB and a fetch under way counts too, that a file
     whose note has not come is left out of a backup, where a fetched
     stream may move in, and what a restore would refuse.
 - `app/notes` has six test classes:
@@ -1906,7 +1907,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 357 tests: the schema,
+- `feature/meals` has 16 test classes with 362 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
