@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -180,6 +181,67 @@ class PickedFileWriterTest {
         assertFalse(waits.opened)
         assertEquals("Nothing of the second is left", listOf(kept.id), records.held.keys.toList())
         assertEquals(1, records.store.list()?.size)
+    }
+
+    /** The room went to the one before it. But the user no longer wants it, so that is no news. */
+    @Test
+    fun aFileThatIsStoppedWhileItWaitsBehindAnotherIsStopped() = runBlocking {
+        val held = Held(CONTENT)
+        val first = async(Dispatchers.IO) { writer.write(Picked { held }, null, stop) }
+        held.awaitRead()
+        val looked = CountDownLatch(1)
+        freeRoom = { (2 * KEEP_FREE).also { looked.countDown() } }
+        val waits = Picked(CONTENT)
+        val stopOfTheSecond = CancellationSignal()
+        val second = async(Dispatchers.IO) { writer.write(waits, null, stopOfTheSecond) }
+        assertTrue(looked.await(30, TimeUnit.SECONDS))
+
+        freeRoom = { 0 }
+        stopOfTheSecond.cancel()
+        held.goOn()
+
+        assertTrue(first.await() is PickedFileWritten.Kept)
+        assertSame(PickedFileWritten.Stopped, second.await())
+        assertFalse(waits.opened)
+        assertEquals(1, records.store.list()?.size)
+    }
+
+    /** The app looks into the whole file before it is kept, when its provider is no longer needed. */
+    @Test
+    fun aFileIsLookedIntoOnceItIsWhole() {
+        val picked = Picked(CONTENT)
+        var looked = ByteArray(0)
+        val written = runBlocking {
+            writer.write(
+                picked,
+                null,
+                stop,
+                look = { new ->
+                    picked.awaitClosed()
+                    looked = ByteArray(CONTENT.size).also { bytes -> new.open().use { it.readAt(0, bytes, 0, bytes.size) } }
+                },
+            )
+        }
+        assertArrayEquals(CONTENT, looked)
+        assertArrayEquals(CONTENT, read((written as PickedFileWritten.Kept).file))
+    }
+
+    @Test
+    fun aFileThatTheLookDoesNotWantLeavesNothing() {
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            runBlocking { writer.write(Picked(CONTENT), null, stop, look = { error("It is here already") }) }
+        }
+        assertEquals("It is here already", thrown.message)
+        assertNothingIsLeft()
+    }
+
+    /** A file that came short is not looked into, and a **Stop** during the look ends the file. */
+    @Test
+    fun onlyAWholeFileThatIsStillWantedIsKept() {
+        fun writeWith(saidSize: Long?, look: suspend (NewContent) -> Unit) = runBlocking { writer.write(Picked(CONTENT), saidSize, stop, look) }
+        assertRefused(PickedFileProblem.INCOMPLETE, writeWith(saidSize = CONTENT.size + 1L) { error("It was looked into") })
+        assertSame(PickedFileWritten.Stopped, writeWith(saidSize = null) { stop.cancel() })
+        assertNothingIsLeft()
     }
 
     @Test

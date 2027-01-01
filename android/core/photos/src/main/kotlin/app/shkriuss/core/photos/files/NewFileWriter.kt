@@ -3,8 +3,12 @@ package app.shkriuss.core.photos.files
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
+import app.shkriuss.core.crypto.FileKey
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -25,6 +29,39 @@ sealed interface FileWritten {
 
     /** The phone could not store the key or the stream: it may be full. Nothing of the file is kept. */
     data object NotStored : FileWritten
+}
+
+/**
+ * The whole content of a new file whose stream has no name and whose record
+ * is not written yet, for an app that looks into a file before it takes it,
+ * as Photos does for the time of a photo ("Adding photos and videos" in
+ * docs/apps/photos/spec.md). It is read back from the encrypted part, in
+ * memory, with the key that wrote it: so it can be read also if the app
+ * locked meanwhile.
+ */
+class NewContent internal constructor(
+    private val id: String,
+    private val key: FileKey,
+    private val part: File,
+    /** Its length in bytes. */
+    val size: Long,
+) {
+    /**
+     * Opens it to be read from any place. Throws an [IOException] if the
+     * storage does not give back what was just written. Close it before the
+     * look ends.
+     */
+    fun open(): OpenPlaces {
+        val input = FileChannel.open(part.toPath(), StandardOpenOption.READ)
+        val decrypting = try {
+            key.decryptingChannel(id, size, input)
+        } catch (failed: Exception) {
+            input.close()
+            throw failed
+        }
+        // Nothing is noted of damage: a file with no record has no state.
+        return OpenPlaces(decrypting, onDamage = {})
+    }
 }
 
 /**
@@ -52,12 +89,17 @@ class NewFileWriter(
      * [IOException] of [content] is [FileWritten.NotStored]; anything else
      * it throws is thrown on, and nothing of the file is kept either. It
      * reads and writes: call it off the main thread.
+     *
+     * [look] may read the whole content before the stream gets its name, and
+     * what it throws counts as if [content] threw it: so an app that finds
+     * that it does not need the file ends it there. It holds up the move of
+     * the file keys, so it must end by itself, also while the app is locked.
      */
-    suspend fun write(content: (OutputStream) -> Unit): FileWritten =
-        fileKeys.withLock { if (fileKeysUsable.first()) store(content) else FileWritten.Locked }
+    suspend fun write(look: suspend (NewContent) -> Unit = {}, content: (OutputStream) -> Unit): FileWritten =
+        fileKeys.withLock { if (fileKeysUsable.first()) store(look, content) else FileWritten.Locked }
 
     /** Reserves an `id`, makes and wraps a key, and stores [content] under it. The caller holds [fileKeys]. */
-    private suspend fun store(content: (OutputStream) -> Unit): FileWritten {
+    private suspend fun store(look: suspend (NewContent) -> Unit, content: (OutputStream) -> Unit): FileWritten {
         val id = records.reserveFileId()
         var kept = false
         try {
@@ -82,6 +124,7 @@ class NewFileWriter(
                 val size = try {
                     val counted = CountedOutput(key.encryptingStream(id, part.output))
                     counted.use(content)
+                    look(NewContent(id, key, records.store.part(id), counted.count))
                     part.finish()
                     counted.count
                 } catch (failed: Throwable) {

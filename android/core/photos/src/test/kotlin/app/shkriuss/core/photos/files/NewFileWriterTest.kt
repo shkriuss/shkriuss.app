@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos.files
 
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import java.io.File
@@ -149,6 +150,76 @@ class NewFileWriterTest {
         assertEquals(listOf(true), held)
         assertFalse(fileKeys.isLocked)
     }
+
+    /** An app can look into a file before it keeps it. The app may lock while the file is written: the look needs no key but that of the file. */
+    @Test
+    fun theWholeFileCanBeReadBeforeItGetsItsName() = runBlocking {
+        listOf(0, 1, 2_400_000).forEach { size ->
+            val content = ByteArray(size) { (it % 251).toByte() }
+            usable.value = true
+            var looks = 0
+
+            val written = writer.write(
+                look = { new ->
+                    looks++
+                    assertEquals(size.toLong(), new.size)
+                    val read = ByteArray(size + 10)
+                    new.open().use { assertEquals(if (size == 0) -1 else size, it.readAt(0, read, 0, read.size)) }
+                    assertArrayEquals(content, read.copyOf(size))
+                    assertEquals("It is still a part", listOf("part"), records.store.list()?.map { it.extension })
+                    assertTrue("The move of the file keys waits", fileKeys.isLocked)
+                },
+                content = { output ->
+                    usable.value = false
+                    output.write(content)
+                },
+            )
+
+            val file = (written as FileWritten.Kept).file
+            assertEquals(1, looks)
+            usable.value = true
+            assertArrayEquals(content, read(file.id))
+            records.save(file)
+            assertTrue(records.store.remove(file.id))
+        }
+    }
+
+    @Test
+    fun aLookThatFailsLeavesNothing() {
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            runBlocking { writer.write(look = { error("It is not needed") }) { it.write(1) } }
+        }
+        assertEquals("It is not needed", thrown.message)
+        assertNothingIsLeft()
+
+        val unreadable = runBlocking { writer.write(look = { throw IOException("The storage fails") }) { it.write(1) } }
+        assertSame(FileWritten.NotStored, unreadable)
+        assertNothingIsLeft()
+    }
+
+    /** What was just written does not come back as it was: the storage fails. */
+    @Test
+    fun aPartThatIsDamagedCannotBeReadAndIsClosed() {
+        val content = ByteArray(2_400_000)
+        val written = runBlocking {
+            writer.write(
+                look = { new ->
+                    val part = checkNotNull(records.store.list()).single()
+                    part.writeBytes(part.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+                    val open = openFiles(part)
+                    val failed = assertThrows(BlobException::class.java) { new.open() }
+                    assertEquals("It does not stay open", open, openFiles(part))
+                    throw failed
+                },
+                content = { it.write(content) },
+            )
+        }
+        assertSame(FileWritten.NotStored, written)
+        assertNothingIsLeft()
+    }
+
+    /** How often this process has [file] open. */
+    private fun openFiles(file: File): Int = File("/proc/self/fd").listFiles().orEmpty().count { it.canonicalFile == file.canonicalFile }
 
     @Test
     fun aFileWhoseCallerGoesOnceItsKeyIsMadeIsFinishedAndKept() = runBlocking {
