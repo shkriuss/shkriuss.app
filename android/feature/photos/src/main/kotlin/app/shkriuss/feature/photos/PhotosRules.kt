@@ -3,6 +3,7 @@ package app.shkriuss.feature.photos
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.photos.ThumbnailLook
 import app.shkriuss.core.photos.files.FileNames
 import app.shkriuss.core.photos.files.FileTypes
 import app.shkriuss.core.photos.files.NameText
@@ -27,8 +28,11 @@ object PhotosLimits {
     /** The most photos and videos of one pick. */
     const val MOST_OF_A_PICK: Int = 1_000
 
-    /** The largest picture whose time is read, in bytes. */
+    /** The largest picture whose time is read, and that gets a thumbnail, in bytes. */
     const val MOST_BYTES_OF_A_PICTURE_READ: Long = 100_000_000L
+
+    /** The middle square of a picture or a video, at most 360 by 360 pixels (docs/apps/photos/spec.md, "Thumbnails"). */
+    val THUMBNAIL: ThumbnailLook = ThumbnailLook(pixels = 360, isSquare = true, MOST_BYTES_OF_A_PICTURE_READ)
 }
 
 /** Why a name of an album is refused ([AlbumNames.problemOf]). */

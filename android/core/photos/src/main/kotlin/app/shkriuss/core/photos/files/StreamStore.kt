@@ -31,6 +31,9 @@ class StreamStore(databaseFile: DatabaseWithFiles) {
     /** The folder of the streams, in the app's no-backup files folder. It is made when the first stream is written. */
     val folder: File = databaseFile.filesFolder
 
+    /** The thumbnails of the files, if the app makes any. Each goes with the stream of its file. */
+    val thumbnails: ThumbnailStore = ThumbnailStore(folder)
+
     private val changes = AtomicLong()
 
     /** Counts the streams written, moved in and removed while the app runs: what was worked out from the folder is out of date once it moves. */
@@ -147,11 +150,15 @@ class StreamStore(databaseFile: DatabaseWithFiles) {
         }
     }
 
-    /** Removes the stream of the file [id], if it is there. False if it is there and could not be removed: the next start tries again. */
+    /**
+     * Removes the stream of the file [id] and then its thumbnail, if they are
+     * there. False if one is there and could not be removed: the next start
+     * tries again.
+     */
     fun remove(id: String): Boolean {
         val stream = stream(id)
-        if (!stream.exists()) return true
-        return stream.delete().also { changes.incrementAndGet() }
+        val isGone = !stream.exists() || stream.delete().also { changes.incrementAndGet() }
+        return thumbnails.remove(id) && isGone
     }
 
     /**

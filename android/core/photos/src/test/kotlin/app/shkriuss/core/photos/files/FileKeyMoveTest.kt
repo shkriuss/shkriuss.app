@@ -285,6 +285,39 @@ class FileKeyMoveTest {
         assertTrue(crypto.setup.fileKeyMoveIsPending())
     }
 
+    /** They hold their keys themselves, sealed by the old one, and the app can make them again. */
+    @Test
+    fun everyThumbnailGoesBeforeTheOldKeysDo() = runBlocking {
+        val (first, second) = saveFiles(2)
+        val thumbnails = records.store.thumbnails
+        listOf(first, second).forEach { id -> thumbnails.write(id, byteArrayOf(1), crypto.files) { true } }
+        getRecoveryKey()
+        records.canFlush = false
+
+        assertFalse(move().run())
+        assertEquals("They stay while the move is not at its end", setOf(first, second), thumbnails.folder.list()?.toSet())
+        assertEquals(listOf<Byte>(1), thumbnails.read(first, crypto.files)?.toList())
+
+        records.canFlush = true
+        assertTrue(move().run())
+        assertEquals(emptyList<String>(), thumbnails.folder.list()?.toList())
+    }
+
+    @Test
+    fun aThumbnailThatCannotBeRemovedKeepsTheOldKeys() = runBlocking {
+        val id = saveFiles(1).single()
+        getRecoveryKey()
+        val inTheWay = File(records.store.thumbnails.folder, "$id/inside").apply { mkdirs() }
+
+        assertFalse(move().run())
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertEquals(0, ended.get())
+
+        inTheWay.delete()
+        assertTrue(move().run())
+        assertEquals(1, ended.get())
+    }
+
     @Test
     fun aRunThatSyncAsksForPokesNothing() = runBlocking {
         saveFiles(1)

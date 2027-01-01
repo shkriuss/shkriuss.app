@@ -36,9 +36,9 @@ import kotlinx.coroutines.withContext
  * turn of the Undo ([undoTurns]). Only when every such key is sealed
  * again, holding [fileKeys] so that no file is being made, the app holds
  * no new file, whose key is wrapped before its record exists, and the new
- * seals are flushed to storage, does it call `finishFileKeyMove()`. A key
- * that cannot be sealed again keeps the move pending: it never ends by
- * itself.
+ * seals are flushed to storage, does it delete every thumbnail and call
+ * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
+ * pending: it never ends by itself.
  *
  * The rows of a damaged database that is put aside cannot be sealed
  * again. While [databaseFile] says that there may be one, the old keys are
@@ -133,10 +133,13 @@ class FileKeyMove(
             if (left == null || left.isNotEmpty() || !records.flushWrites()) {
                 false
             } else {
-                // After this call the app can never open a key again that the old keyset sealed.
-                setup.finishFileKeyMove(keepOld = databaseFile.mayHaveSetAside())
-                finished = true
-                true
+                // The thumbnails hold their keys themselves, and nothing seals those again: the app makes new ones.
+                records.store.thumbnails.removeAllAnd {
+                    // After this call the app can never open a key again that the old keyset sealed.
+                    setup.finishFileKeyMove(keepOld = databaseFile.mayHaveSetAside())
+                    finished = true
+                    true
+                }
             }
         }
     }

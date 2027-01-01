@@ -24,6 +24,8 @@ class PhotosAdds(
     private val noName: () -> String,
     /** The type that Android's own list has for the ending of a name, without its dot. */
     private val typeOfEnding: (ending: String) -> String?,
+    /** Makes the thumbnail of a photo that is added. */
+    private val makeThumbnail: suspend (NewFile, PickedPhoto) -> Unit,
 ) : FilesToAdd<String?, PickedPhoto> {
     override fun recordOf(facts: PickedFacts, place: String?): PickedPhoto {
         val name = FileNames.ofPicked(facts.name, noName())
@@ -52,6 +54,8 @@ class PhotosAdds(
     }
 
     override suspend fun write(file: NewFile, record: PickedPhoto): Boolean = repository.addPhoto(file, record)
+
+    override suspend fun added(file: NewFile, record: PickedPhoto): Unit = makeThumbnail(file, record)
 
     override suspend fun drop(file: NewFile): Unit = repository.files.drop(file)
 

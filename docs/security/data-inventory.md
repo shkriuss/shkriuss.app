@@ -1918,6 +1918,7 @@ Android Keystore holds.
 |---|---|---|---|
 | The database `photos.db` | Photos' database folder | Three record tables ([spec.md](../apps/photos/spec.md#data)). `photo`, one row per photo or video: **its file name**, its type, its size, **the clock time when it was taken** and where that time comes from, when it was moved to the trash, and its file key, wrapped by the `file-key` keyset. `album`, one row per album: **its name**. `album_photo`, one row for each photo in an album: the two random IDs. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. **The file names, the times and the names of the albums are not encrypted by the app**, only by Android (owner's decision). **The place, the camera and the other details of a photo are in no column** ([ADR 0057](../adr/0057-what-photos-keeps-of-a-photo.md)). | Not yet |
 | The streams of the photos, `files/` | Photos' no-backup folder | One file per photo or video, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). It holds the original byte for byte, with the place and the camera if they were in it. Its length says how large the photo is. While a photo is added, `<id>.part`, deleted at every start. The folder is made with the first photo. | Not yet |
+| The thumbnails, `thumbnails/` | Photos' no-backup folder | One small picture for each photo and video that gives one, named by the random ID of its record: the middle square, at most 360 by 360 pixels, **encrypted** with a random key of its own, which lies in front of it, wrapped by the `file-key` keyset ([crypto-design.md](crypto-design.md#where-keys-are-stored)). It holds no time, no place and no camera. While one is written, `<id>.part`, deleted at every start. | No |
 | The preferences file `app.shkriuss.photos` | Photos' preferences folder | When Photos last looked at the trash and from when it may erase by age, whether the dialog about originals was shown, and how many photos it was asked to add and has not told the end of ([spec.md](../apps/photos/spec.md#on-this-phone-only)). Numbers and times only. Never a name. | No |
 | The preferences file `app.shkriuss.core.security` | Photos' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Photos has no screen that changes them yet. | No |
 | Key files, `shk-keys/` | Photos' no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Photos has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
@@ -1932,10 +1933,12 @@ Android Keystore holds.
 - **Erased photos and deleted albums are wiped.** In one step the names,
   the type, the size, the times and the wrapped keys are cleared in the
   database, and the entries that say which photo was in which album. Then
-  the streams are removed. What is left is the deletion marker: the random
-  ID and the record's times
-  ([spec.md](../apps/photos/spec.md#the-wiped-form)). A stream that a stop
-  left is removed at the next start.
+  the streams and the thumbnails are removed. What is left is the deletion
+  marker: the random ID and the record's times
+  ([spec.md](../apps/photos/spec.md#the-wiped-form)). A stream or a
+  thumbnail that a stop left is removed at the next start. After **Start
+  empty**, which puts a damaged database aside with the streams, the next
+  start removes every thumbnail.
 - `photos.db` is opened with SQLite's `secure_delete` on, so the bytes a
   write clears are written over. After each wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1947,18 +1950,19 @@ Android Keystore holds.
   photos were added, and at every start, Photos moves them into
   `photos.db` and cuts the write-ahead file to zero.
 - What a wipe cannot reach: old blocks that the flash storage keeps, of
-  the streams, of `photos.db` and of its write-ahead file, under Android's
-  file-based encryption.
+  the streams, of the thumbnails, of `photos.db` and of its write-ahead
+  file, under Android's file-based encryption.
 - While a photo is added, Photos holds a small piece of it in memory, and
-  the names of the photos that wait. To find the time in a picture, it can
-  hold up to 100 MB of it, which then are dropped. Only a picture that is
-  made to keep its reader busy for hours can stay in memory until Photos
-  ends
+  the names of the photos that wait. To find the time in a picture, and to
+  make its thumbnail, it can hold up to 100 MB of it, which then are
+  dropped. Only a picture that is made to keep its reader busy for hours
+  can stay in memory until Photos ends
   ([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md),
-  point 4). Nothing of it is written anywhere but into the stream,
-  encrypted.
-- To find the time in a video, or in a HEIC or AVIF picture, Android's own
-  media process asks Photos for pieces of it and gets them decrypted
+  point 4). Nothing of it is written anywhere but into the stream and the
+  thumbnail, both encrypted.
+- To find the time of a video or of a HEIC or AVIF picture, and to make
+  its thumbnail, Android's own media process gets pieces of it or all of
+  it from Photos, decrypted
   ([large-files.md](../architecture/large-files.md#showing-a-file-without-writing-it-out)).
 - To find an exact copy, Photos opens the photos of the same size that it
   has and compares the bytes in memory. It keeps no hash of a photo.

@@ -96,6 +96,9 @@ class FileAddsTest {
         @Volatile
         var flushing: () -> Boolean = { true }
 
+        @Volatile
+        var finishing: suspend (Row) -> Unit = {}
+
         override fun recordOf(facts: PickedFacts, place: String) = Row(FileNames.ofPicked(facts.name, "File"), place)
 
         override fun nameOf(record: Row): String = record.name
@@ -110,6 +113,8 @@ class FileAddsTest {
             rows += file to record
             return true
         }
+
+        override suspend fun added(file: NewFile, record: Row) = finishing(record)
 
         override suspend fun drop(file: NewFile) {
             records.held -= file.id
@@ -492,6 +497,50 @@ class FileAddsTest {
     }
 
     // Stop
+
+    /** Two large pictures do not fit into memory: one whose thumbnail is made, and the next one, whose time is read. */
+    @Test
+    fun theNextFileIsReadOnlyAfterTheAppIsDoneWithTheLast() {
+        val done = CopyOnWriteArrayList<String>()
+        val gate = Gate()
+        app.finishing = { row -> done += row.name.also { if (it == "first.pdf") gate.hold() } }
+        app.looking = { row, _, _ -> Looked.Add(row.copy(found = done.toString())) }
+        app.writing = { app.rows.size < 2 }
+        adds.pick(Picked("first.pdf"), Picked("second.pdf"), Picked("third.pdf"))
+        gate.awaitReached()
+        stays { adds.state.value?.now?.number == 1 && app.names == listOf("first.pdf") }
+        gate.goOn()
+
+        assertEquals(listOf(NotAdded("third.pdf", AddProblem.TOO_MANY)), adds.awaitEnd()?.notAdded)
+        assertEquals(listOf("[]", "[first.pdf]"), app.rows.map { it.second.found })
+        assertEquals("Not for one that is not added", listOf("first.pdf", "second.pdf"), done)
+        assertNothingIsLeft()
+    }
+
+    /** It can be a picture that keeps Android busy. Its work goes on, and the file stays. */
+    @Test
+    fun aStopDoesNotWaitForWhatTheAppMakesOfTheFile() {
+        val gate = Gate()
+        app.finishing = { gate.hold() }
+        adds.pick(Picked("first.pdf"), Picked("second.pdf"))
+        gate.awaitReached()
+        adds.stop()
+        assertEquals(Adding(asked = 2, added = 1, isStopped = true), adds.awaitEnd())
+        assertEquals(listOf("first.pdf"), app.names)
+        assertNothingIsLeft()
+        gate.goOn()
+    }
+
+    /** Nothing that fails there may take the file away: its record is written. */
+    @Test
+    fun aFileStaysAddedIfTheAppCanMakeNothingOfIt() {
+        app.finishing = { throw CancellationException("The thumbnail was given up") }
+        adds.pick(Picked("first.pdf"), Picked("second.pdf"))
+        assertNull(adds.awaitEnd())
+        eventually { told == listOf(2 to 0) }
+        assertEquals(listOf("first.pdf", "second.pdf"), app.names)
+        assertNothingIsLeft()
+    }
 
     @Test
     fun stopKeepsWhatWasAddedAndDropsTheRest() {

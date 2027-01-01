@@ -7,8 +7,11 @@ import app.shkriuss.core.testing.TestTarget
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -148,6 +151,32 @@ class StreamReaderTest {
 
         assertTrue(closed)
         assertEquals(FileState.DAMAGED, runBlocking { watched.stateOf(file.id, file.size) })
+    }
+
+    /** The caller never gets such a stream, so it cannot close it. */
+    @Test
+    fun aStreamWhoseCallerGoesWhileItOpensIsClosed() = runBlocking {
+        val file = saved()
+        val opens = CountDownLatch(1)
+        val hold = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val reader = StreamReader(records, keys.crypto, usable, Dispatchers.IO) { stream ->
+            opens.countDown()
+            hold.await()
+            object : FileInputStream(stream) {
+                override fun close() {
+                    super.close()
+                    closed.countDown()
+                }
+            }
+        }
+        val opening = async(Dispatchers.IO) { reader.open(file.id) }
+        assertTrue(opens.await(30, TimeUnit.SECONDS))
+        opening.cancel()
+        hold.countDown()
+        opening.join()
+
+        assertEquals("It is closed before the caller is told", 0, closed.count)
     }
 
     /** The words of a damaged file ask to remove it. While the user can still put the keys right, no file may say so. */

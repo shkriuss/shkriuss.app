@@ -7,16 +7,16 @@ thumbnails are kept.
 - Status: agreed for Drive and Photos. Drive builds it, and Photos then
   uses the same code. Built so far, in the shared modules: reading from
   the middle, the adding of picked files one after the other, the trash
-  that empties itself, and the progress of **Save a copy**. Drive uses
-  them all but the reading from the middle. Photos' data and logic are
-  built on the first three, and no screen of Photos uses them yet.
+  that empties itself, the progress of **Save a copy**, and the
+  thumbnails. Drive uses the adding, the trash and the progress. Photos'
+  data and logic are built on all of them but the progress, and no screen
+  of Photos uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
-  This page changes neither. Of its two new uses,
-  [reading from the middle](#reading-from-the-middle) is on that page
-  too. The build of the thumbnails adds
-  [the thumbnail's ID](#the-bytes-of-a-thumbnail).
+  This page changes neither. Its two new uses,
+  [reading from the middle](#reading-from-the-middle) and
+  [the thumbnail's ID](#the-bytes-of-a-thumbnail), are on that page too.
 - What one app shows, its limits and its words are in its specification,
   [Drive's](../apps/drive/spec.md) or [Photos'](../apps/photos/spec.md).
 
@@ -54,8 +54,8 @@ thumbnails are kept.
    change after its record is written.
 3. No function takes or gives a whole file in memory. A length is a
    64-bit number. The two exceptions are a text that is shown, and a
-   picture that is shown or whose time is read. Each has a limit in the
-   app's specification.
+   picture that is shown, whose time is read or whose thumbnail is made.
+   Each has a limit in the app's specification.
 4. Plain bytes are never written to the phone's storage, also not to a
    cache or a temporary file. **Save a copy** writes them only to the
    place the user picked. The one exception is a photo that the camera app
@@ -203,28 +203,58 @@ drawn in the app's own process.
 1. A thumbnail is a small picture of a picture or of the first image of
    a video, WebP, quality 80. The app's specification says its size: in
    Drive at most 320 pixels on its long side, in Photos the middle square,
-   at most 360 by 360. It holds no details such as place or time.
+   at most 360 by 360. It is never enlarged. What is transparent is white.
+   It holds no details such as place or time.
 2. It lies in a folder of its own, beside the folder of the streams, with
    the file ID as its name. It is not a record, and no table names it.
 3. The app makes it right after the file is added, or later when a row
-   first needs it. One is made at a time, only while the app is on the
-   screen and not locked.
+   first needs it. The next file of a pick is read only after that, so
+   that two large pictures are not in memory at the same time. A **Stop**
+   does not wait for it. One is made at a time, only while the app is on
+   the screen and not locked. One that is being made when that ends is
+   given up, and made when a row needs it. It is not flushed to the
+   storage, because a lost one is made again.
+   - A picture is read into memory for it, up to the limit in the app's
+     specification. One that Android says has more than 200 million pixels
+     gives none, and neither does a file that Android cannot decode. The
+     gain map of an "Ultra HDR" photo, a second picture inside it, is not
+     decoded: it can be huge in a small photo, and Android does not say how
+     large it is.
+   - Android's own media processes look for the first image of a video,
+     and decode a HEIC or AVIF picture, as
+     [for their time](#showing-a-file-without-writing-it-out).
+   - A file can be made to keep Android busy for hours. So the app waits
+     at most 20 seconds for it. Then the file gives none.
+   - A small picture can be made so that it takes more than a gigabyte to
+     decode, and one that was given up keeps that until it ends. Until
+     then no other picture is decoded for a thumbnail, and the rows wait.
+     Stored thumbnails show meanwhile, and a video is decoded outside the
+     app.
+   - The limit counts the size that Android says. A raw picture (DNG) and
+     an icon file (ICO) can hold much more than that, and no check of the
+     app finds all of it. So one that is made for it can still fill the
+     memory, and Android then ends the app. Nothing stored is lost.
 4. It is never in a backup, and will not sync. Another phone makes its
    own from the file. So a change of its size or its format is never a
    change of a format of the suite.
-5. A thumbnail that is missing, damaged or cannot be opened is no error:
-   the app deletes it and makes it again. A file that gives none shows
-   its icon. The app remembers that in memory only and tries again after
-   its next start.
+5. A thumbnail that is missing or damaged is no error: the app deletes it
+   and makes it again. One whose key cannot be opened now, because the app
+   is locked, stays. A file that gives none shows its icon. The app
+   remembers that in memory only and tries again after its next start, or
+   when a restore moves another stream in.
 6. It goes with its file: right after the stream is removed, and in the
    sweep at every start, which removes every thumbnail whose file has no
-   record or a deleted one.
+   record or a deleted one, and every part. A file that is erased while
+   its thumbnail is written leaves none: once it is written, the app looks
+   whether the stream is still there.
 7. When [the file keys move](../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key),
    the app does not seal the keys of the thumbnails again. It deletes
-   every thumbnail before it ends the move, and makes none meanwhile.
+   every thumbnail right before it ends the move, and stores none until
+   the move has ended. If one cannot be deleted, the move ends later.
 8. When a damaged database is put aside, the streams go with it, as in
    [Notes](../apps/notes/spec.md#as-in-water-and-tasks). The thumbnails
-   are deleted.
+   stay behind, and the sweep of the next start deletes them, since no
+   record names their files any more.
 
 ### The bytes of a thumbnail
 
@@ -415,7 +445,9 @@ the stream when sync first needs them
 | The picker with the check of what it gave, the names and types, the line of files that are added one after the other with its **Stop** and the flush at its end, and what the phone keeps of it | The file part of `core/photos` (`FilePicker`, `FileNames`, `FileAdds`, `FilesOnPhone`). The app answers what differs: `FilesToAdd`. |
 | The trash that empties itself after 30 days, also with a wrong clock | The file part of `core/photos` (`TrashByAge`). The app erases. |
 | The places of an open file, for a player and a PDF | The file part of `core/photos` (`OpenPlaces`) |
-| Thumbnails, and the player for video and sound | `core/photos`, beside its photo part |
+| The folder of the thumbnails, with their bytes and the rules above for when they go | The file part of `core/photos` (`ThumbnailStore`). It belongs to the folder of streams, so no app can forget it. |
+| Making a thumbnail, and its image for a row | `core/photos`, beside its photo part (`Thumbnails`). The app says the size and the shape (`ThumbnailLook`). |
+| The player for video and sound | `core/photos`, beside its photo part |
 | The check of the room before a restore, and **Stop** in the backup dialogs | `core/backup` |
 | The PDF process | `feature/drive`. Photos does not need it. |
 

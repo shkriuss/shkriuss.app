@@ -1,10 +1,6 @@
 package app.shkriuss.core.photos
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Gainmap
 import android.graphics.ImageDecoder
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,13 +18,13 @@ import org.junit.Test
 class StoredPhotoOnAndroidTest {
     @Test
     fun theGainMapOfAnUltraHdrPhotoIsNotKept() {
-        val original = ultraHdrJpeg(width = 640, height = 480)
-        assertTrue("Android reads the gain map of the original", decoded(original).hasGainmap())
+        val original = UltraHdrPhotos.jpeg(width = 640, height = 480)
+        assertTrue("Android reads the gain map of the original", UltraHdrPhotos.decoded(original).hasGainmap())
         assertTrue("The original names its gain map", namesAGainMap(original))
 
         val stored = storedPhotoOf(original)
 
-        val shown = decoded(stored)
+        val shown = UltraHdrPhotos.decoded(stored)
         assertEquals(640 to 480, shown.width to shown.height)
         assertFalse("Android finds no gain map in the stored photo", shown.hasGainmap())
         assertFalse("Nothing in the stored photo names one", namesAGainMap(stored))
@@ -37,32 +33,18 @@ class StoredPhotoOnAndroidTest {
     /** The same for a photo that is made smaller, for which Android reads the gain map at another size. */
     @Test
     fun theGainMapOfALargeUltraHdrPhotoIsNotKept() {
-        val original = ultraHdrJpeg(width = 4_096, height = 1_024)
-        assertTrue("Android reads the gain map of the original", decoded(original).hasGainmap())
+        val original = UltraHdrPhotos.jpeg(width = 4_096, height = 1_024)
+        assertTrue("Android reads the gain map of the original", UltraHdrPhotos.decoded(original).hasGainmap())
 
         val stored = storedPhotoOf(original)
 
-        val shown = decoded(stored)
+        val shown = UltraHdrPhotos.decoded(stored)
         assertEquals(2_048 to 512, shown.width to shown.height)
         assertFalse("Android finds no gain map in the stored photo", shown.hasGainmap())
         assertFalse("Nothing in the stored photo names one", namesAGainMap(stored))
     }
 
     private fun storedPhotoOf(original: ByteArray): ByteArray = (PhotoMaker.make(PickedBytes(original)) as Made.Photo).jpeg
-
-    /** A JPEG of [width] by [height] pixels with a gain map a quarter as wide and high, as a phone's camera writes one. */
-    private fun ultraHdrJpeg(width: Int, height: Int): ByteArray {
-        val photo = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 120, 40)) }
-        val brighter = Bitmap.createBitmap(width / 4, height / 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GRAY) }
-        photo.gainmap = Gainmap(brighter).apply {
-            setRatioMax(4f, 4f, 4f)
-            displayRatioForFullHdr = 4f
-        }
-        return ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-    }
-
-    private fun decoded(jpeg: ByteArray): Bitmap =
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(jpeg))) { decoder, _, _ -> decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
 
     /** True if [jpeg] holds the name that the metadata of a gain map starts with. */
     private fun namesAGainMap(jpeg: ByteArray): Boolean = String(jpeg, Charsets.ISO_8859_1).contains("hdr-gain-map")

@@ -501,7 +501,7 @@ waits its 24 hours also after a stop.
 | Move, trash, **Undo**, **Restore**, **Erase** | Nothing changes: "Could not change your files. Try again." After an **Undo** that failed, that snackbar keeps **Undo**. |
 | Erasing by age | Tried again at the next look. |
 | Removing a stream or a thumbnail, or the cut of the write-ahead file | Tried again at the next start. Before a backup, a failed cut stops the backup. |
-| A thumbnail | None is kept. The icon shows. |
+| A thumbnail | None is kept. The picture shows, and is made again the next time. |
 | The phone-only file | No file is added. A new order holds until Drive stops. The trash erases nothing by age at that look. |
 | Reading a stream | The file's [state](#files-that-cannot-be-opened). |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails). |
