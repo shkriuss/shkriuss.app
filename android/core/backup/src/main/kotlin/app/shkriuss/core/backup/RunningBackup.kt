@@ -2,12 +2,14 @@ package app.shkriuss.core.backup
 
 import android.net.Uri
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -47,10 +49,22 @@ internal class RunningBackup(
     @Volatile
     private var closing: Job? = null
 
+    /** Completed once [start] has read [mark]. Until then, no [step] can also mean that one is about to show. */
+    private val markIsRead = CompletableDeferred<Unit>()
+
     /** Shows what the user was not told before the app stopped, if anything. It reads a file: call it off the main thread, once. */
     fun start() {
-        val untold = mark.read() ?: return
-        shown.compareAndSet(null, untold)
+        try {
+            mark.read()?.let { untold -> shown.compareAndSet(null, untold) }
+        } finally {
+            markIsRead.complete(Unit)
+        }
+    }
+
+    /** Returns once no dialog shows, and [start] has none to show. */
+    suspend fun untilNoDialogShows() {
+        markIsRead.await()
+        step.first { it == null }
     }
 
     /** Writes a backup into [to], and checks it. */

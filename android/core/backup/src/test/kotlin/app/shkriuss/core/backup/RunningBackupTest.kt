@@ -267,6 +267,7 @@ class RunningBackupTest {
     fun whatWaitsForTheDialogGoesOnOnceTheUserHasClosedIt() {
         val looked = CompletableDeferred<Unit>()
         runner = runner(StoresFiles(look = { looked.await() }))
+        runner.running.start()
         val screen = Screen()
         val wentOn = mutableListOf<BackupStep?>()
         fun waits() = CoroutineScope(Dispatchers.Unconfined).launch {
@@ -284,6 +285,30 @@ class RunningBackupTest {
         screen.model.close()
 
         assertEquals(listOf<BackupStep?>(null, null), wentOn)
+    }
+
+    /** A tap on a notification can start the app. Its screen can then be faster than the start that reads what to say. */
+    @Test
+    fun whatWaitsForTheDialogAlsoWaitsForTheStartOfTheApp() {
+        markFile.writeText("backup")
+        val threads = LastFirst()
+        runner = runner(work = threads)
+        runner.start(CoroutineScope(threads))
+        val screen = Screen()
+        val wentOn = mutableListOf<BackupStep?>()
+        CoroutineScope(Dispatchers.Unconfined).launch {
+            screen.model.untilNoDialogShows()
+            wentOn += screen.step
+        }
+        assertNull("the start has not read it yet", screen.step)
+        assertEquals(emptyList<BackupStep?>(), wentOn)
+
+        threads.runAll()
+        assertEquals(BackupStep.NotFinished, screen.step)
+        assertEquals("not before OK", emptyList<BackupStep?>(), wentOn)
+        screen.model.close()
+
+        assertEquals(listOf<BackupStep?>(null), wentOn)
     }
 
     /** What a screen opens is its own: two file pickers for one tap would be one too many. */

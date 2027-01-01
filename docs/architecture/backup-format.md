@@ -631,7 +631,8 @@ nobody would be told.
    Nothing that the user tapped in a notification may open over that
    dialog: in its form the user could delete a record while the backup
    reads it. So an app looks the record up, and opens it, only once no
-   dialog shows (`BackupViewModel.untilNoDialogShows`). Repairs does.
+   dialog shows, and at a start once the mark of point 3 is read
+   (`BackupViewModel.untilNoDialogShows`). Repairs does.
    Reminders, Tasks and Calendar do not yet
    ([Open questions](#open-questions), point 10).
 2. **The document.** Android gives the access to the document to the
