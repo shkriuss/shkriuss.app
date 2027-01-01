@@ -15,12 +15,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.backup.BackupFlow
+import app.shkriuss.core.backup.BackupWords
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.calendar.CalendarLimits
 import app.shkriuss.feature.calendar.CalendarMessage
 import app.shkriuss.feature.calendar.CalendarSnackbars
@@ -41,8 +44,9 @@ import app.shkriuss.feature.calendar.offeredUndo
  *   dialog or Licences closes first. Back from Month leaves the app.
  * - The one snackbar of Calendar shows on the screen in front, or on the
  *   sheet that is open over it.
- * - The event sheet, the event form and the dialogs are drawn once, after
- *   the destinations, and in the order in which one opens another, so each
+ * - The event sheet, the event form and the dialogs, also those of a
+ *   backup and a restore ([BackupFlow]), are drawn once, after the
+ *   destinations, and in the order in which one opens another, so each
  *   comes over what opened it.
  *
  * After a tap on a notification the day and the sheet of its event open
@@ -75,6 +79,7 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
     val inFront = sheetInFront(models)
     val onScreen = snackbar.takeIf { inFront == null }
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     ShkNavigationScaffold(
         destinations = CalendarDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
         selectedIndex = destination.ordinal,
@@ -89,7 +94,7 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
                 CalendarDestination.SETTINGS -> if (licences) {
                     ShkLicencesScreen(stringResource(R.string.calendar_app_name), Licences.parts, onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models, versionName, onScreen, onLicences = { licencesOpen = true })
+                    SettingsContent(models, versionName, onScreen, firstNeed, onLicences = { licencesOpen = true })
                 }
             }
         }
@@ -98,7 +103,17 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
     EventFormSheet(models, snackbar.takeIf { inFront == CalendarSheet.FORM })
     CalendarDialogContent(models.calendarDialog)
     NotificationQuestion(models.reminders)
+    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
+    BackupFlow(models.backup, firstNeed, CalendarBackupWords, goOnWithSync = {})
 }
+
+/** The words of Calendar in the dialogs of a backup and a restore, which `core/backup` draws. */
+private val CalendarBackupWords = BackupWords(
+    appName = R.string.calendar_app_name,
+    counted = R.plurals.calendar_event_count,
+    notWiped = R.string.calendar_backup_not_wiped_text,
+    files = null,
+)
 
 /** The key of the saved state of Licences. No destination has this name. */
 private const val LICENCES_KEY = "licences"

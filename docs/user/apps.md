@@ -10,10 +10,10 @@ example `app.shkriuss.catalog`.
 | [Water](water.md) | Log the water you drink, see how close you are to your daily goal, and get reminders during the hours you choose. The pilot app. | Released: 1.1.1 |
 | [Reminders](reminders-app.md) | Set one-time and repeating reminders with a title, and see each one as a notification at its time. | Released: 1.1.1 |
 | [Tasks](tasks.md) | Keep the things you have to do in lists, with a due date, a repeat and a reminder if you want them. | Released: 1.1.1 |
-| [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.1.2 |
+| [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.1.3 |
 | [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. Water, Reminders, Tasks, Notes, Budget and Meals can sync. | Released: 1.1.1 |
 | [Budget](budget.md) | Keep what you spend and what you receive, each in a category and in its own currency, and see each month against the limits you plan. | Released: 1.1.2 |
-| [Meals](meals.md) | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | Released: 1.0.1 |
+| [Meals](meals.md) | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | Released: 1.0.2 |
 | Repairs | Keep a log of the repairs and services of your things, with what each one cost, photos if you want them, encrypted on your phone, and a reminder for the next one. | In development |
 | Shelf | Keep a list of the things you own and where each one is, with photos if you want them, encrypted on your phone, and find them with search. | In development |
 | Trades | Keep a journal of your trades: what you bought and sold at the prices and fees you type, why, the result, and what you learned. It looks up no prices. | In development |

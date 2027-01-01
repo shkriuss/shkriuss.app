@@ -3,13 +3,17 @@ package app.shkriuss.feature.calendar
 import android.app.Activity
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.calendar.data.CalendarDatabase
+import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -32,7 +36,18 @@ class CalendarServicesTest {
     private val clock = clockAt()
     private val ids = TestIdSource()
     private val app: RemindersTestApp = ApplicationProvider.getApplicationContext()
-    private val services = CalendarServices(app, CalendarDatabase.file(app), database, clock, ids, Intent(), notify = { app.notify }, Dispatchers.Unconfined) { TBILISI }
+    private val keystore = SoftwareKeysApp(File(app.filesDir, "shk-keys"), CalendarServices.APP_NAME)
+    private val services = CalendarServices(
+        app,
+        CalendarDatabase.file(app),
+        database,
+        clock,
+        ids,
+        Intent(),
+        notify = { app.notify },
+        keystore.crypto,
+        Dispatchers.Unconfined,
+    ) { TBILISI }
 
     /** The repository of an earlier run of Calendar, which stopped before its Undo ended. */
     private val earlier = CalendarRepository(database, clock, ids, checkpoint = { true })
@@ -45,7 +60,9 @@ class CalendarServicesTest {
 
     @After
     fun close() {
-        services.scope.cancel()
+        // The work of a start ends first, or it finds the database closed.
+        val running = services.scope.coroutineContext.job
+        runBlocking { withTimeout(LONGEST_MILLIS) { running.cancelAndJoin() } }
         database.close()
     }
 

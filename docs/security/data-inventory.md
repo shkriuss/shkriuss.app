@@ -1175,9 +1175,10 @@ the clipboard.
 
 ## Calendar (`app.shkriuss.calendar`)
 
-Calendar is in development. Its data, its reminders and its screens are in
-place. It makes no backup and does not sync yet. When it starts, it wipes
-what is still deleted, and sets the alarms of its events.
+Calendar is in development. On its screens you type events and calendars.
+It stores them on the phone, reminds you of events, and makes and restores
+backups. It does not sync yet. When it starts, it wipes what is still
+deleted, and sets the alarms of its events.
 
 ### On the phone
 
@@ -1186,14 +1187,15 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `calendar.db` | Calendar's database folder | Four record tables ([spec.md](../apps/calendar/spec.md#data)). `calendar`, one row per calendar the user made: **its name**, its colour, and whether it is shown. `event`, one row per event: the random ID of its calendar, **its title, place and note**, its days and times, **the name of its time zone**, such as `Asia/Tbilisi`, its repeat, and when it reminds. `occurrence`, one row for each single date of a repeating event that was changed or deleted alone: the random ID of the event, that date and, if it was changed, **a title, place and note**, days, times, time zone and reminders of its own. `settings`, one row per settings record: whether My calendar, the public holidays and the feasts are shown. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of calendars, and the titles, places and notes of events.** | No backup yet |
+| The database `calendar.db` | Calendar's database folder | Four record tables ([spec.md](../apps/calendar/spec.md#data)). `calendar`, one row per calendar the user made: **its name**, its colour, and whether it is shown. `event`, one row per event: the random ID of its calendar, **its title, place and note**, its days and times, **the name of its time zone**, such as `Asia/Tbilisi`, its repeat, and when it reminds. `occurrence`, one row for each single date of a repeating event that was changed or deleted alone: the random ID of the event, that date and, if it was changed, **a title, place and note**, days, times, time zone and reminders of its own. `settings`, one row per settings record: whether My calendar, the public holidays and the feasts are shown. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of calendars, and the titles, places and notes of events.** | `calendar`, `event`, `occurrence` and `settings`: yes, deleted rows only in their wiped form. The change numbers, `change_counter` and the `sync_` tables: no |
 | The preferences file `app.shkriuss.calendar` | Calendar's preferences folder | For each event with a reminder, and each single date that was changed, by its random ID: when it takes place and when it reminds, as these entries were written for them (`for.<id>`, made of its days, times, repeat, reminders and **the name of its time zone**), its mark (`mark.<id>`, a time), the end of its snooze (`snooze.<id>`), the time of its notification on screen (`showing.<id>`) and the day these two are about (`day.<id>`) ([spec.md](../apps/calendar/spec.md#on-this-phone-only)). IDs, times, numbers and names of time zones only. Never a title, a place or a note. An entry goes when its event is deleted, or when nothing of it is still to come and its notification is gone: if the user swiped it away, at the first start more than a day after its reminder was due. | No |
 | The preferences file `app.shkriuss.core.notify` | Calendar's preferences folder | For each alarm, named by the random ID of its event or single date: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
-| The preferences file `app.shkriuss.core.security` | Calendar's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Calendar has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Calendar has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The preferences file `app.shkriuss.core.security` | Calendar's preferences folder | Three settings of the app lock: `lock-after` (when it locks), `block-screenshots` and `notification-text` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
+| Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Calendar's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Calendar's no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that was damaged, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The restore staging folder, `shk-restore/` | Calendar's no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, the names of calendars and the titles, places and notes of events too, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Calendar. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 - Calendar stores no files: it never asks `core/crypto` for a file key.
 - The public holidays, the feasts and Easter are worked out on the phone
@@ -1208,6 +1210,13 @@ Android Keystore holds.
   cleared at once. Calendar keeps them in memory while the **Undo** is
   open. The random ID of the event and that date stay stored, so that the
   date stays away. A stop before a wipe is mended at the next start.
+  Before a backup, Calendar wipes too, and makes no backup if it cannot.
+  A restore wipes what it brings. When a backup and this phone each
+  changed the same date of an event, the older of the two is deleted and
+  wiped right after the restore. An event that a restore brings for a
+  calendar deleted here stays and shows in My calendar, and a changed date
+  whose event is deleted stays as an entry of its own
+  ([spec.md](../apps/calendar/spec.md#one-occurrence-alone), point 4).
 - `calendar.db` is opened with SQLite's `secure_delete` on, so the bytes
   a write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1217,9 +1226,9 @@ Android Keystore holds.
   They can hold rows, titles, places and notes too, until SQLite writes
   them into `calendar.db`. After a wipe, and at every start, Calendar
   moves them into `calendar.db` and cuts the write-ahead file to zero.
-- What a wipe cannot reach: old blocks that the flash storage keeps, of
-  `calendar.db` and of its write-ahead file, under Android's file-based
-  encryption.
+- What a wipe cannot reach: a backup made before it, and old blocks that
+  the flash storage keeps, of `calendar.db` and of its write-ahead file,
+  under Android's file-based encryption.
 
 Android also keeps some things for Calendar, outside Calendar's folders:
 
@@ -1250,15 +1259,31 @@ the request ([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 
-Nothing. Calendar makes no backup and does not sync yet. Its courier
-provider answers no call, and the handover between apps gives nothing,
-since Calendar keeps no recovery key
-([permissions.md](permissions.md#calendar-appshkriusscalendar)). Calendar
-neither reads nor writes Android's own calendar.
+1. **A backup file**, only when you make one, to the place you pick in
+   Android's file picker. That place can be a USB stick or a cloud
+   storage app. Calendar suggests the name `calendar-<date>.shkbackup`,
+   for example `calendar-2026-12-24.shkbackup`.
+   - In the clear, at its start: that it is a backup of the suite, its
+     format version, the app name `calendar`, and the short name (key ID)
+     of the recovery key it needs
+     ([backup-format.md](../architecture/backup-format.md)).
+   - Encrypted with the backup key of the recovery key: when it was
+     made, Calendar's data version, every record of `calendar`, `event`,
+     `occurrence` and `settings`, deleted ones too in their wiped form,
+     with the names of calendars, the titles, places and notes, the days,
+     times, time zones, repeats and reminders of events, and their counts
+     ([spec.md](../apps/calendar/spec.md#backup-contents)).
+   - Not in it: the keysets, the recovery key, the preferences files,
+     change numbers, a snooze, and the holidays and feasts, which Calendar
+     works out.
+   - Its size shows roughly how many events it holds, and how long the
+     texts are. The date is in the suggested name.
+2. **A restore** reads one file that you pick. It writes nothing outside
+   Calendar.
 
-Two things leave Calendar's storage. They stay inside the phone:
+Three more things leave Calendar's storage. They stay inside the phone:
 
-1. **Notifications.** An event's reminder shows its title, when it takes
+3. **Notifications.** An event's reminder shows its title, when it takes
    place and its place: "14:00 · Room 2", with the button **Snooze 10
    min**. Never its note, and never the name of its calendar.
    - On the lock screen it is private: Android shows its words only if
@@ -1274,17 +1299,35 @@ Two things leave Calendar's storage. They stay inside the phone:
    - If a reminder cannot be shown, a notice comes in its place: "Event
      reminders" and "A reminder could not be shown. Open the app to see
      it.", with no title and no button.
-2. **Intents.** An alarm carries only the random ID of its event or
+4. **Intents.** An alarm carries only the random ID of its event or
    single date. A tap on a reminder opens Calendar with that ID. The
    button's press goes only to Calendar's own receiver, and carries the
    ID, the button, the reminder's time and the 10 minutes. Never a title,
    a place or a note.
+5. **Keys to another app of the suite on the phone**, through the
+   handover between apps, as in Water: only when you allow it on
+   Calendar's screen and answer the system prompt, only that app's own
+   keysets, made from the recovery key Calendar keeps, and only to a data
+   app of the suite signed with exactly Calendar's own current certificate
+   ([ADR 0041](../adr/0041-the-handover-between-apps.md)). The check of
+   four words, and the signature for the Sync app, work as in Water. Its
+   status provider says only whether Calendar keeps the recovery key now,
+   and the short name of the key its keys come from, to such an app and
+   to the Sync app. Calendar takes its own keys from a keeper the same
+   way.
+
+Calendar does not sync yet: its courier provider answers no call
+([permissions.md](permissions.md#calendar-appshkriusscalendar)). Calendar
+neither reads nor writes Android's own calendar.
 
 ### How to delete it
 
 - In Android's Settings, open **Apps**, then **Calendar**, **Storage**,
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Calendar does the same.
+- Backup files stay where you put them. Delete them there.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Trades (`app.shkriuss.trades`)
 
@@ -1412,9 +1455,9 @@ goes to the clipboard.
 ## Shelf (`app.shkriuss.shelf`)
 
 Shelf is in development. On its screens you type places and items, and
-add photos. It stores them on the phone. It makes no backup and does not
-sync yet. When it starts, it sweeps: it wipes what is still deleted and
-removes the streams that no photo needs.
+add photos. It stores them on the phone, and makes and restores backups.
+It does not sync yet. When it starts, it sweeps: it wipes what is still
+deleted and removes the streams that no photo needs.
 
 ### On the phone
 
@@ -1423,14 +1466,15 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `shelf.db` | Shelf's database folder | Three record tables ([spec.md](../apps/shelf/spec.md#data)). `place`, one row per place: **its name**. `item`, one row per item: **its name**, the random ID of its place, **the exact spot in it**, how many there are, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its item, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of places, and the names, spots and notes of items.** | No backup yet |
-| The streams of the photos, `photos/` | Shelf's no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
-| The files of the camera, `camera/<random UUID>.jpg` | Shelf's no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Shelf's camera provider ([permissions.md](permissions.md#shelf-appshkriussshelf)). Made empty when the camera is to start, with a new name each time. Cut to zero and removed once Shelf has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start. | No |
-| The preferences file `app.shkriuss.core.security` | Shelf's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Shelf has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Shelf's no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Shelf has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The database `shelf.db` | Shelf's database folder | Three record tables ([spec.md](../apps/shelf/spec.md#data)). `place`, one row per place: **its name**. `item`, one row per item: **its name**, the random ID of its place, **the exact spot in it**, how many there are, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its item, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of places, and the names, spots and notes of items.** | `place`, `item` and `photo`: yes, deleted rows only in their wiped form, except a photo whose item is not on the phone. The change numbers, `change_counter` and the `sync_` tables: no |
+| The streams of the photos, `photos/` | Shelf's no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | Yes, byte for byte, still encrypted: the streams of the photos that are not deleted and are whole on the phone |
+| The files of the camera, `camera/<random UUID>.jpg` | Shelf's no-backup folder | One for each open camera, where the camera app writes the photo it takes, **not encrypted**, through Shelf's camera provider ([permissions.md](permissions.md#shelf-appshkriussshelf)). Made empty when the camera is to start, with a new name each time. Cut to zero and removed once Shelf has made the stored photo from it, when the camera returns with none, when its form closes, and, if one is left, at every start and before a backup. | No |
+| The preferences file `app.shkriuss.core.security` | Shelf's preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Shelf shows no notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
+| Key files, `shk-keys/` | Shelf's no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. With the recovery key: `record`, `backup` and `file-key`, each wrapped by a hardware key, and `file-key-old` until every photo key is sealed again. `file-key-kept`, the same old keys, only while a damaged database is put aside. `recovery`, the recovery key, only if the phone keeps it ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Shelf's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Shelf's no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that was damaged, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The restore staging folder, `shk-restore/` | Shelf's no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, names, spots and notes too, and the streams of its photos, still encrypted with their own keys, so that nothing changes until the whole file is checked. A stream that the restore takes moves from here into `photos/`. The rest is deleted when the restore ends, well or badly, and again at every start of Shelf. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 - **Deleted items, photos and places are wiped.** A deleted item with its
   photos, or a deleted place, keeps its content only while its **Undo** is
@@ -1440,7 +1484,13 @@ Android Keystore holds.
   is wiped the same way, right after the save. What is left is the
   deletion marker: the random ID and the times, and of a photo also the
   random ID of its item ([spec.md](../apps/shelf/spec.md#the-wiped-form)).
-  A stop before a wipe is mended at the next start.
+  A stop before a wipe is mended at the next start. Before a backup, Shelf
+  wipes too, and makes no backup if it cannot, so a backup never holds
+  deleted content. A restore wipes what it brings. A photo that a restore
+  brings for an item deleted here, and that is older than the deletion, is
+  deleted and wiped too, right after the restore. A newer one stays, shows
+  nowhere, and goes into backups
+  ([spec.md](../apps/shelf/spec.md#deleting-and-the-wipe)).
 - `shelf.db` is opened with SQLite's `secure_delete` on, so the bytes a
   write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1449,20 +1499,22 @@ Android Keystore holds.
   database. They can hold rows and texts too, until SQLite writes them
   into `shelf.db`. After a wipe, and at every start, Shelf moves them into
   `shelf.db` and cuts the write-ahead file to zero.
-- What a wipe cannot reach: old blocks that the flash storage keeps, of
-  the streams, of `shelf.db` and of its write-ahead file, under Android's
-  file-based encryption.
+- What a wipe cannot reach: a backup made before it, and old blocks that
+  the flash storage keeps, of the streams, of `shelf.db` and of its
+  write-ahead file, under Android's file-based encryption.
 
-To show a photo, Shelf decrypts it in memory only. A decrypted photo is
-never written to storage, but as a copy that you ask for. Which photos a
-read found damaged stays in memory, by their random IDs, until Shelf
-stops. A search stays in memory too.
+To show a photo, Shelf decrypts it in memory only. Before a backup, every
+photo is decrypted once to check it, in memory only and a small piece at a
+time. A decrypted photo is never written to storage, but as a copy that you
+ask for. Which photos a read found damaged stays in memory, by their random
+IDs, until Shelf stops. A search stays in memory too.
 
 Android also keeps some things for Shelf, outside Shelf's folders:
 
 - A picture of Shelf's screen in the recent apps, which can show the names
   of items and places, spots, notes and photos. While the app lock is on,
-  the picture is blank.
+  or "Hide in recent apps and block screenshots" is on, the picture is
+  blank.
 - The saved state of Shelf's screen while it waits in the background: the
   place that is open in the navigation, a part of Licences, the random ID
   of the open place, whether the dialog "Place" of the form is open, the
@@ -1493,16 +1545,51 @@ takes it back when the camera returns.
 
 ### What leaves the phone, and how
 
-**A copy of a photo**, only when you tap **Save a copy** in the photo
-view, decrypted, to the place you pick in Android's "create document"
-screen, named after the item, such as `shelf-Folding chair-2.jpg`: the
-storage app you pick sees **the start of the item's name**. The copy is
-the photo as Shelf keeps it: shrunk, with no place, time or camera details
-([spec.md](../apps/shelf/spec.md#photos)).
+1. **A backup file**, only when you make one, to the place you pick in
+   Android's file picker. That place can be a USB stick or a cloud
+   storage app. Shelf suggests the name `shelf-<date>.shkbackup`, for
+   example `shelf-2026-12-24.shkbackup`.
+   - In the clear, at its start: that it is a backup of the suite, its
+     format version, the app name `shelf`, and the short name (key ID)
+     of the recovery key it needs
+     ([backup-format.md](../architecture/backup-format.md)).
+   - Encrypted with the backup key of the recovery key: when it was
+     made, Shelf's data version, every record of `place`, `item` and
+     `photo`, deleted ones too in their wiped form, with the names of
+     places, the names, places, spots, numbers and notes of items, and
+     the sizes and wrapped keys of photos, and their counts
+     ([spec.md](../apps/shelf/spec.md#backup-contents)). Then the stream
+     of each photo that is not deleted and is whole on the phone, byte
+     for byte as stored, still encrypted with its own key.
+   - Not in it: the keysets, the recovery key, the preferences file,
+     change numbers, the photos of a form that is not saved yet, and the
+     streams of photos that are not on the phone, are damaged or cannot
+     be read.
+   - Its size shows roughly how many items and photos it holds, and how
+     large the photos are. The date is in the suggested name.
+2. **A restore** reads one file that you pick. It writes nothing outside
+   Shelf.
+3. **A copy of a photo**, only when you tap **Save a copy** in the photo
+   view, decrypted, to the place you pick in Android's "create document"
+   screen, named after the item, such as `shelf-Folding chair-2.jpg`: the
+   storage app you pick sees **the start of the item's name**. The copy is
+   the photo as Shelf keeps it: shrunk, with no place, time or camera
+   details ([spec.md](../apps/shelf/spec.md#photos)).
 
-Nothing else. Shelf makes no backup and does not sync yet. Its courier
-provider answers no call, and the handover between apps gives nothing,
-since Shelf keeps no recovery key
+One more thing leaves Shelf's storage. It stays inside the phone:
+
+4. **Keys to another app of the suite on the phone**, through the
+   handover between apps, as in Water: only when you allow it on Shelf's
+   screen and answer the system prompt, only that app's own keysets, made
+   from the recovery key Shelf keeps, and only to a data app of the suite
+   signed with exactly Shelf's own current certificate
+   ([ADR 0041](../adr/0041-the-handover-between-apps.md)). The check of
+   four words, and the signature for the Sync app, work as in Water. Its
+   status provider says only whether Shelf keeps the recovery key now, and
+   the short name of the key its keys come from, to such an app and to the
+   Sync app. Shelf takes its own keys from a keeper the same way.
+
+Shelf does not sync yet: its courier provider answers no call
 ([permissions.md](permissions.md#shelf-appshkriussshelf)). It puts nothing
 on the clipboard itself and writes no log. Its text fields allow the usual
 copy and paste, so a text you copy goes to the clipboard.
@@ -1512,7 +1599,10 @@ copy and paste, so a text you copy goes to the clipboard.
 - In Android's Settings, open **Apps**, then **Shelf**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Shelf does the same.
-- Copies of photos stay where you put them. Delete them there.
+- Backup files and copies of photos stay where you put them. Delete them
+  there.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Repairs (`app.shkriuss.repairs`)
 
