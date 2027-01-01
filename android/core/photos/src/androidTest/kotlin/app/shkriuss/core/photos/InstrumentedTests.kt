@@ -12,5 +12,6 @@ import org.junit.runners.Suite
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
     StoredPhotoOnAndroidTest::class,
+    ThumbnailsOnAndroidTest::class,
 )
 class InstrumentedTests

@@ -3,16 +3,12 @@ package app.shkriuss.core.photos
 import android.database.SQLException
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.graphics.Rect
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.StreamReader
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import kotlin.coroutines.CoroutineContext
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -77,15 +73,7 @@ class PhotoImages(private val reader: StreamReader, private val work: CoroutineC
         return try {
             val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val width = info.size.width
-                val height = info.size.height
-                val across = placeWidth.toFloat() / width
-                val down = placeHeight.toFloat() / height
-                val scale = if (cover) max(across, down) else min(across, down)
-                val shownWidth = if (scale < 1f) (width * scale).roundToInt().coerceAtLeast(1) else width
-                val shownHeight = if (scale < 1f) (height * scale).roundToInt().coerceAtLeast(1) else height
-                if (scale < 1f) decoder.setTargetSize(shownWidth, shownHeight)
-                if (cover) decoder.crop = middleOf(shownWidth, shownHeight, placeWidth, placeHeight)
+                ImageFit(info.size.width, info.size.height, placeWidth, placeHeight, cover).applyTo(decoder)
             }
             PhotoImage.Shown(bitmap)
         } catch (_: IOException) {
@@ -108,19 +96,6 @@ class PhotoImages(private val reader: StreamReader, private val work: CoroutineC
     }
 
     private companion object {
-        /**
-         * The largest part in the middle of an image of [width] by [height]
-         * pixels that has the shape of a place of [placeWidth] by
-         * [placeHeight]: what a place that the image covers shows of it.
-         */
-        fun middleOf(width: Int, height: Int, placeWidth: Int, placeHeight: Int): Rect {
-            val partWidth = min(width, (height.toLong() * placeWidth / placeHeight).toInt()).coerceAtLeast(1)
-            val partHeight = min(height, (width.toLong() * placeHeight / placeWidth).toInt()).coerceAtLeast(1)
-            val left = (width - partWidth) / 2
-            val top = (height - partHeight) / 2
-            return Rect(left, top, left + partWidth, top + partHeight)
-        }
-
         /** The [size] bytes of [input], in one array of that size, or null when it holds fewer or more: such a photo is damaged. */
         fun readExactly(input: InputStream, size: Int): ByteArray? {
             val bytes = ByteArray(size)

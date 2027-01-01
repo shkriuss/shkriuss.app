@@ -8,6 +8,7 @@ import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.photos.files.PickedFacts
 import app.shkriuss.core.photos.files.TrashTimes
 import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.photos.data.PhotosDatabase
 import java.io.ByteArrayInputStream
@@ -31,9 +32,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /** What the app class starts, and how the parts of Photos work together: the adding, the one snackbar, the trash and the file key move. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhotosServicesTest {
     /** An earlier run of Photos, on the same database and the same folder. */
     private val earlier = TestPhotos()
@@ -95,6 +98,30 @@ class PhotosServicesTest {
         assertNull(services.adds.state.value)
         val first = repository.timeline().now().single { !it.isVideo }
         assertArrayEquals(ByteArray(5) { 1 }, runBlocking { services.reader.open(first.id).use { it.readBytes() } })
+    }
+
+    /** The middle square of each, as soon as it is added, and never one of a photo that is not here. */
+    @Test
+    fun anAddedPhotoGetsItsThumbnailWhichGoesWithIt() {
+        services.onScreen(true)
+        add(Picked("a.jpg", jpeg(800, 600)), Picked("copy.jpg", jpeg(800, 600)), Picked("b.jpg", jpeg(100, 50)), Picked("none.jpg"))
+        val ids = earlier.timeline().associateBy { earlier.row(it).name }
+        val folder = repository.files.store.thumbnails.folder
+        assertEquals(setOf(ids["a.jpg"], ids["b.jpg"]), folder.list()?.toSet())
+        val sizes = listOf("a.jpg", "b.jpg", "none.jpg").map { name ->
+            val photo = earlier.row(checkNotNull(ids[name]))
+            runBlocking { services.thumbnails.of(photo.record.id, photo.size, photo.mimeType, pixels = 1_000) }?.let { it.width to it.height }
+        }
+        assertEquals(listOf(360 to 360, 50 to 50, null), sizes)
+
+        runBlocking {
+            repository.moveToTrash(listOfNotNull(ids["a.jpg"]))
+            repository.erase(listOfNotNull(ids["a.jpg"]))
+        }
+        assertEquals(listOf(ids["b.jpg"]), folder.list()?.toList())
+        File(folder, idOf(7)).writeBytes(byteArrayOf(1))
+        services.start()
+        eventually { folder.list()?.toList() == listOf(ids["b.jpg"]) }
     }
 
     /** What the app gives for a name and for a type that the picker does not say: both are in resources and lists of Android. */

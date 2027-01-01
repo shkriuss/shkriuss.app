@@ -252,10 +252,19 @@ class FileAdds<P, R : Any>(
         try {
             if (isStopped(signal)) return End.Stopped
             isAdded = app.write(file, record)
-            return if (isAdded) End.Added else End.Refused(AddProblem.TOO_MANY)
         } finally {
             if (!isAdded) app.drop(file)
         }
+        if (!isAdded) return End.Refused(AddProblem.TOO_MANY)
+        finish(file, record, signal)
+        return End.Added
+    }
+
+    /** Waits for [FilesToAdd.added], in a job of its own: nothing that happens there changes that the file is added. A **Stop** ends the wait. */
+    private suspend fun finish(file: NewFile, record: R, signal: CancellationSignal) {
+        val isOver = MutableStateFlow(false)
+        scope.launch(work) { app.added(file, record) }.invokeOnCompletion { isOver.value = true }
+        combine(isOver, stopSignal) { over, current -> over || current !== signal }.first { it }
     }
 
     /** Flushes what was written of the files. It is tried again twice, and not in the background: the line waits for it. */

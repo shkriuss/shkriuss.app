@@ -9,6 +9,7 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.UndoSnackbars
+import app.shkriuss.core.photos.Thumbnails
 import app.shkriuss.core.photos.files.FileAdds
 import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.FilesOnPhone
@@ -88,8 +89,10 @@ class PhotosServices(
     /** What stays on this phone only: the numbers of the trash and of the adding, and whether the dialog about the originals was shown. */
     val phone: FilesOnPhone = FilesOnPhone(context.getSharedPreferences(PHONE_FILE, Context.MODE_PRIVATE))
 
+    private val store = StreamStore(databaseFile)
+
     /** The photos and the albums. */
-    val repository: PhotosRepository = PhotosRepository(database, clock, ids, StreamStore(databaseFile), background = scope)
+    val repository: PhotosRepository = PhotosRepository(database, clock, ids, store, background = scope)
 
     /** The one snackbar, which every screen shares. When its Undo ends, the move of the file keys goes on. */
     val snackbars: PhotosSnackbars = PhotosSnackbars(repository, scope, work) { keyMove.run() }
@@ -100,6 +103,9 @@ class PhotosServices(
     /** Whether a photo can be opened, and its content. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
 
+    /** The thumbnails of the photos and videos. Each is made right after its photo is added, or when its square first shows. */
+    val thumbnails: Thumbnails = Thumbnails(reader, store, crypto.files, fileKeysUsable, PhotosLimits.THUMBNAIL, work)
+
     /** The adding of picked photos, with its line above the timeline. */
     val adds: FileAdds<String?, PickedPhoto> = FileAdds(
         PhotosAdds(
@@ -108,6 +114,7 @@ class PhotosServices(
             times,
             noName = { context.getString(R.string.photo_without_name) },
             typeOfEnding = MimeTypeMap.getSingleton()::getMimeTypeFromExtension,
+            makeThumbnail = { file, photo -> thumbnails.make(file.id, file.size, photo.mimeType) },
         ),
         PickedFileWriter(
             repository.files,

@@ -25,6 +25,9 @@ Not released yet.
   details stay inside the encrypted photo, and nothing reads them yet.
 - A photo that is in Photos already, byte for byte, is not added again. It
   goes into the album that was open.
+- Each photo and video gets a small square picture for the timeline,
+  encrypted with a key of its own. It is made on the phone, and goes with
+  its photo. No screen shows one yet.
 - Albums: making, renaming and deleting one, putting photos in and taking
   them out. A photo can be in several.
 - The trash keeps what you move there for 30 days and then erases it. A

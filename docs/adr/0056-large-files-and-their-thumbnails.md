@@ -84,8 +84,8 @@
 - A restore needs free room for the whole backup.
 - [permissions.md](../security/permissions.md) gets a service that is not
   exported, when Drive is built.
-- [crypto-design.md](../security/crypto-design.md) gets the call and the
-  thumbnail's ID, when they are built.
+- [crypto-design.md](../security/crypto-design.md) says how the call and
+  the thumbnail's ID work.
 - Before Drive or Photos can sync, the protocol must be able to ask about
   streams with more than 900 chunks
   ([What sync needs first](../architecture/large-files.md#what-sync-needs-first)).

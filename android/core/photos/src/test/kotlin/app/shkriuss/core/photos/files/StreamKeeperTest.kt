@@ -234,6 +234,54 @@ class StreamKeeperTest {
         assertTrue("There is no folder yet", keeper.removeUnneeded())
     }
 
+    private fun thumbnail(id: String): File = File(store.thumbnails.folder.apply { mkdirs() }, id).apply { writeBytes(byteArrayOf(1)) }
+
+    private fun thumbnails(): Set<String> = store.thumbnails.folder.list().orEmpty().toSet()
+
+    @Test
+    fun theSweepTakesTheThumbnailsThatNoFileNeedsAndEveryPart() = runBlocking {
+        records["shown"] = false
+        records["deleted, and Undo is open"] = true
+        val new = newFile()
+        listOf("shown", "shown.part", "deleted, and Undo is open", new.id, "unknown").forEach(::thumbnail)
+
+        assertTrue(keeper.removeUnneeded())
+
+        assertEquals("Also of a file whose stream is not on this phone", setOf("shown", "deleted, and Undo is open", new.id), thumbnails())
+    }
+
+    @Test
+    fun aThumbnailThatCannotGoHoldsUpNothingElseAndIsTold() = runBlocking {
+        val stuck = File(thumbnail("stuck").apply { delete() }, "inside").apply { mkdirs() }
+        thumbnail("unknown")
+        stream("unknown")
+
+        assertFalse(keeper.removeUnneeded())
+        assertEquals(setOf("stuck"), thumbnails())
+        assertFalse(store.has("unknown"))
+
+        assertTrue(stuck.delete())
+        assertTrue(keeper.removeUnneeded())
+        assertTrue(store.thumbnails.folder.delete())
+        store.thumbnails.folder.writeText("A file where the folder should be")
+        stream("unknown")
+        assertFalse("It cannot be listed", keeper.removeUnneeded())
+        assertFalse(store.has("unknown"))
+    }
+
+    /** One that is made after the list may be of a file that the records did not have yet. */
+    @Test
+    fun aThumbnailThatIsMadeDuringTheSweepStays() = runBlocking {
+        afterRead = {
+            records["late"] = false
+            thumbnail("late")
+        }
+
+        assertTrue(keeper.removeUnneeded())
+
+        assertEquals(setOf("late"), thumbnails())
+    }
+
     /** A Save writes its record while the sweep runs: whichever comes first, the stream stays. */
     @Test
     fun aFileThatIsMadeOrSavedDuringTheSweepStays() = runBlocking {

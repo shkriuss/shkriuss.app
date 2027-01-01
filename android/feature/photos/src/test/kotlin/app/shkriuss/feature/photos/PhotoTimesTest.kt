@@ -9,6 +9,7 @@ import androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL
 import androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME
 import androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME_DIGITIZED
 import androidx.exifinterface.media.ExifInterface.TAG_SUBSEC_TIME_ORIGINAL
+import app.shkriuss.core.photos.files.ReaderThread
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.png
 import java.io.IOException
@@ -16,7 +17,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -236,7 +236,11 @@ class PhotoTimesTest {
         }
     }
 
-    /** Lets the service of Android hang with a video, and does [meanwhile]. What the service gets of the video when it goes on. */
+    /**
+     * Lets the service of Android hang with a video, and does [meanwhile].
+     * What the service gets of the video when it goes on, while the file is
+     * still open: after the time, Photos looks for an exact copy in it.
+     */
     private fun bytesAfterTheWait(times: PhotoTimes, stop: CancellationSignal, meanwhile: () -> Unit): Int {
         val asked = CountDownLatch(1)
         val goesOn = CountDownLatch(1)
@@ -247,15 +251,20 @@ class PhotoTimesTest {
             given.complete(video.readAt(0, ByteArray(10), 0, 10))
             "20261224T183005.000Z"
         }
-        val answer = CompletableFuture.supplyAsync { Optional.ofNullable(streams.opened(ByteArray(10)) { times.inPhoto(it, "video/mp4", stop) }) }
+        val bytes = CompletableFuture.supplyAsync {
+            streams.opened(ByteArray(10)) { file ->
+                assertNull(times.inPhoto(file, "video/mp4", stop))
+                goesOn.countDown()
+                given.get(30, TimeUnit.SECONDS)
+            }
+        }
         try {
             assertTrue(asked.await(30, TimeUnit.SECONDS))
             meanwhile()
-            assertEquals(Optional.empty<Long>(), answer.get(30, TimeUnit.SECONDS))
+            return bytes.get(60, TimeUnit.SECONDS)
         } finally {
             goesOn.countDown()
         }
-        return given.get(30, TimeUnit.SECONDS)
     }
 
     /** Else a video with which the service of Android hangs could not be stopped, and every later file would wait. */

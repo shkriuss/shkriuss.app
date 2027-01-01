@@ -106,10 +106,10 @@ sealed interface Looked<out R> {
  * folder or an album. [R] is what the app will store of a file beside its
  * content, as it makes it from what the provider says.
  *
- * Nothing here has a default: an app that forgot an answer could lose a
- * file, or say that one was added that was not. What the database refuses
- * may leave each of them as an `SQLException`: then the file could not be
- * stored, or the flush did not work.
+ * Only [added] has a default: an app that forgot another answer could lose
+ * a file, or say that one was added that was not. What the database refuses
+ * may leave each of the others as an `SQLException`: then the file could not
+ * be stored, or the flush did not work.
  */
 interface FilesToAdd<P, R : Any> {
     /** What the app will store of a file of which its provider says [facts]. */
@@ -140,6 +140,14 @@ interface FilesToAdd<P, R : Any> {
 
     /** Writes the record of [file], with [record]. False if the app holds too many files by now. Then, and if it throws, nothing is written. */
     suspend fun write(file: NewFile, record: R): Boolean
+
+    /**
+     * What the app makes of a [file] whose record is written, such as its
+     * thumbnail. The next file is read only after it, so that the two are
+     * not in memory at the same time. A **Stop** ends that wait, not this
+     * work. The file is added whatever comes of it, so it must not throw.
+     */
+    suspend fun added(file: NewFile, record: R) = Unit
 
     /** Removes the stream of [file], whose record nothing will write. */
     suspend fun drop(file: NewFile)

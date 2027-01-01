@@ -842,7 +842,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 27 test classes with 306 tests. The file part: the
+- `core/photos` has 31 test classes with 361 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -868,10 +868,15 @@ second build must write the same mapping file, or the release stops. See
   (`FileNamesTest`); the adding of several files one after the other with
   its line: each reason why one is not added, one that is here already,
   **Stop** at each step, a second pick, a locked app, a database or a
-  phone that refuses, a flush that fails, and a stop of the app
-  (`FileAddsTest`); the trash that empties itself, and that a wrong clock
+  phone that refuses, a flush that fails, a stop of the app, and that the
+  next file waits for the thumbnail of the last one (`FileAddsTest`); the trash that empties itself, and that a wrong clock
   does not empty it, with what the app keeps of both on this phone only
-  (`TrashByAgeTest`);
+  (`TrashByAgeTest`); the thumbnails beside the streams: the example in
+  crypto-design.md, a new key each time, one in the place of another or of
+  a file, each changed byte, a file erased while its thumbnail is written,
+  a full phone, and keys that are not there now (`ThumbnailStoreTest`); a
+  reader that hangs, which **Stop** and a limit of time leave behind, and
+  what it still answers, which is forgotten (`ReaderThreadTest`);
   the new files until their records are written,
   and which streams go, also while a Save writes, while a backup reads,
   and when the database refuses the look (`StreamKeeperTest`); the look
@@ -894,8 +899,13 @@ second build must write the same mapping file, or the release stops. See
   refused from its header alone, and a picked photo whose grant has ended
   (`PhotoMakerTest`); the most bytes of an app (`PhotoAddsTest`); the
   image of a photo, and none of one that is no image or of another length
-  than its record says (`PhotoImagesTest`); the capture files, one for
-  each camera, and which of them go (`PhotoCameraTest`); the camera
+  than its record says (`PhotoImagesTest`); the thumbnails of pictures, and
+  of videos with a stand-in for Android's media service: their size and
+  shape, one at a time, a row that goes, a lock at each step, a file that
+  gives none, a service that never answers, and a picture that was given
+  up and still works (`ThumbnailsTest`), and how an image is made smaller
+  and cut (`ImageFitTest`); the capture files, one for each camera, and
+  which of them go (`PhotoCameraTest`); the camera
   provider in an app that has no camera, and with another authority
   (`CameraProviderTest`); what an app starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes
@@ -2696,9 +2706,10 @@ Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
 the tests of the alarms in `core/notify`, the tests of the courier
 interface in `core/sync-client`, the test of Notes at its limits in
-`feature/notes`, the tests of the stored photo in `core/photos`, the
-tests of the time of a photo in `feature/photos`, and the tests of the
-courier interface between two apps in `app/sync` and `app/water`. They cannot run in a cloud session, which has no emulator.
+`feature/notes`, the tests of the stored photo and of the thumbnails in
+`core/photos`, the tests of the time of a photo in `feature/photos`, and
+the tests of the courier interface between two apps in `app/sync` and
+`app/water`. They cannot run in a cloud session, which has no emulator.
 What they are, how they run and what they found is in
 [emulator-tests.md](emulator-tests.md).
 
