@@ -89,8 +89,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   on `core/photos`. See [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/feature/calendar/`: the data and logic of Calendar: its
   database, with the committed schemas in `schemas/`, its rules, with
-  the repeats, the time zones and the Georgian holidays, its reminders
-  and its ViewModels, and its screens, in the package `ui`. See
+  the repeats, the time zones and the Georgian holidays, its reminders,
+  its backup, its ViewModels, and its screens, in the package `ui`. See
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
@@ -2021,7 +2021,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 25 test classes with 392 tests: the schema,
+- `feature/calendar` has 29 test classes with 450 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -2042,9 +2042,10 @@ second build must write the same mapping file, or the release stops. See
   dates, times, repeats and reminders read (`CalendarFormatTest`); the
   licences (`LicencesTest`); the ViewModels (`EventFormViewModelTest`,
   `EventSheetViewModelTest`, `MonthAndUpcomingTest`,
-  `SettingsAndDialogTest`, `RemindersViewModelTest`); and each of them
-  while the database cannot be read for a moment (`FailedReadsTest`). The
-  reminders:
+  `SettingsAndDialogTest`, `RemindersViewModelTest`); each of them
+  while the database cannot be read for a moment (`FailedReadsTest`); and
+  what Calendar gives the shared rows about the keys
+  (`CalendarKeysTest`). The reminders:
   - `RemindingItemTest`: when an event or a changed date reminds, also
     3,000 random ones in seven time zones, against a count day by day.
   - `ReminderMemoryTest`: what this phone remembers, a value outside its
@@ -2057,16 +2058,40 @@ second build must write the same mapping file, or the release stops. See
     specification; a phone that was off, a new time zone and a clock set
     back; **Snooze 10 min**; each save, delete and **Undo**; a stop
     between two writes; a database that cannot be read and a disk that
-    refuses a write; an alarm in the middle of a save; and a tap.
+    refuses a write; an alarm in the middle of a save or of a restore; and
+    a tap.
+
+  Backup and restore:
+  - `CalendarBackupContentTest` checks the bytes of the spec's example and
+    of the wiped forms, texts and numbers at their limits, the list of
+    every record a page at a time, a deleted record that is not wiped,
+    which stops a backup, also one that is deleted right before the
+    records are read, the newest edit that wins, which items the reminders
+    learn of, a restore that the storage refuses or that stops at any
+    record, and every value, length and rule that a restore refuses.
+  - `TwoPhonesBackupTest`: two phones change the same calendars, events
+    and single dates in a random order and restore each other's backups.
+    After each restore, every record is there once, with its newest edit,
+    as the test works it out itself.
+  - `CalendarBackupTest` goes through the shared steps of `core/backup`,
+    with real keys from `SoftwareKeysApp`: what a backup counts, the wipe
+    that comes first, also refused or with an Undo still open, a restore
+    from another phone, one that the storage refuses, and the files that
+    Calendar does not take. Right after a restore, with no new start, it
+    looks at what follows: the sweep, also refused, the alarms, a reminder
+    whose time has passed, a snooze, a notification on screen, and an Undo
+    that is open or that writes at that moment.
+
   The tests use a database in memory, but for `CalendarDatabaseTest`. Each
   waits for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/calendar` has eleven test classes:
+- `app/calendar` has 14 test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also locks
     the app over the event sheet and its questions, the form, new, to edit
     and for one date, each dialog and picker of the form, the question for
-    notifications, the dialog of a calendar with its question, and
-    Licences with the notice of a part.
+    notifications, the dialog of a calendar with its question, the dialogs
+    of backup and restore and the progress dialog, held open by the test,
+    and Licences with the notice of a part.
   - `DamagedFileTest`, as in Water.
   - `MonthAndUpcomingScreensTest`, `EventScreensTest` and
     `SettingsScreensTest`: what the screens do and what TalkBack hears, on
@@ -2078,6 +2103,17 @@ second build must write the same mapping file, or the release stops. See
     the text of a deleted event is wiped once its snackbar is gone. Licences lists every part, a tap
     shows its notice and its licence, and Back closes the notice, then
     Licences, then Settings.
+  - `CalendarSecurityScreensTest`: the order of the sections of Settings;
+    the rows "Recovery key" and "App lock", what each says and opens; and
+    the dialog for the moment the recovery key is first needed for the app
+    lock.
+  - `CalendarBackupScreensTest`: the section "Backup", which shows only
+    once the keys were read, a backup and a restore through the file
+    picker, with the words that count the events, the events on their day
+    and their alarms after a restore, and the dialog for the moment the
+    recovery key is first needed, which goes on to the file picker.
+  - `BackupScreenshotTest`: the screenshots of every dialog of a backup
+    and a restore.
   - `CalendarNotificationsTest`: a tap on a reminder, which opens its day
     and its sheet, also after a turn of the phone and from Recents, the
     line in Month and Upcoming, and the question for notifications.
@@ -2099,7 +2135,9 @@ second build must write the same mapping file, or the release stops. See
     two parts of the handover and the courier provider, with the queries
     for the Sync app's courier.
   - `CalendarScreenshotTest`: the screenshots of every screen, sheet and
-    dialog, on a day in November 2026 in Tbilisi. Material's date picker
+    dialog, on a day in November 2026 in Tbilisi, and of Settings with a
+    recovery key that is set up, not set up, not finished or not readable
+    and with an app lock that needs a repair. Material's date picker
     marks the real today, which that month never holds again.
 - `feature/trades` has 19 test classes with 237 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
@@ -2532,10 +2570,10 @@ Test helpers that the tests of other modules may use
    `core/backup`, `core/security`, `core/photos`, `feature/water`,
    `app/water`, `feature/reminders`, `app/reminders`, `feature/tasks`,
    `app/tasks`, `feature/notes`, `app/notes`, `feature/budget`,
-   `app/budget`, `feature/meals`, `app/meals`, `app/calendar`,
-   `feature/trades`, `app/trades`, `feature/shelf`, `app/shelf`,
-   `feature/repairs` and `app/repairs` use those of `core/crypto` in their
-   tests, and
+   `app/budget`, `feature/meals`, `app/meals`, `feature/calendar`,
+   `app/calendar`, `feature/trades`, `app/trades`, `feature/shelf`,
+   `app/shelf`, `feature/repairs` and `app/repairs` use those of
+   `core/crypto` in their tests, and
    `core/testing` compiles against them
    ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
@@ -2726,8 +2764,9 @@ refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
 `feature/budget`, `app/budget`, `feature/meals`, `app/meals`,
-`feature/trades`, `app/trades`, `feature/shelf`, `app/shelf`,
-`feature/repairs` and `app/repairs` write and read backups through it.
+`feature/calendar`, `app/calendar`, `feature/trades`, `app/trades`,
+`feature/shelf`, `app/shelf`, `feature/repairs` and `app/repairs` write
+and read backups through it.
 
 ### Tests that wait for a background thread
 

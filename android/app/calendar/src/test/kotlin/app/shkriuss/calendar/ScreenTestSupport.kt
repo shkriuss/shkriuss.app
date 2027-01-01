@@ -11,8 +11,11 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.IS_EDITABLE
+import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.calendar.CalendarColour
@@ -29,6 +32,7 @@ import app.shkriuss.feature.calendar.Span
 import app.shkriuss.feature.calendar.Times
 import app.shkriuss.feature.calendar.Timing
 import app.shkriuss.feature.calendar.ui.CalendarFormat
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -141,9 +145,29 @@ const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"
 /** A window too narrow for seven days of 48dp, as on a phone with split screen or a large display size. */
 const val NARROW = "w320dp-h640dp-normal-notlong-notround-port-420dpi"
 
+/**
+ * Opens Settings, and waits until it shows all of its sections. The
+ * calendars come once the database was read, and Backup and Security once
+ * the keys were, on threads Compose does not wait for.
+ */
+fun ComposeTestRule.openSettings() {
+    goTo(R.string.calendar_settings)
+    waitForText(words(R.string.calendar_orthodox_feasts))
+    waitForTheKeys()
+}
+
+/** Waits until Settings shows Backup and Security, which come once the keys were read. */
+fun ComposeTestRule.waitForTheKeys() = waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
+}
+
 /** Opens Licences from Settings. */
 fun ComposeTestRule.openLicences() {
-    goTo(R.string.calendar_settings)
+    openSettings()
     tap(DesignR.string.shk_licences)
     waitForText(words(DesignR.string.shk_licences_intro, "Calendar"))
 }
