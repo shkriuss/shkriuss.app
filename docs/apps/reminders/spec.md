@@ -162,13 +162,13 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
    for Wed 18 Nov, 18:30."
 6. A save that the database refuses, as on a full disk, changes
    nothing. The form stays open with what was typed, and says above its
-   buttons: "Could not save the reminder. Try again." The form is a
-   sheet over the bottom of the screen, where a snackbar would be
-   hidden. The words stay until the next Save.
+   buttons: "Could not save the reminder. Try again." A snackbar would
+   go away by itself. The words stay until the next Save.
 7. Delete closes the form, with the snackbar "Reminder deleted" and
    **Undo**. A delete or an **Undo** that the database refuses changes
    nothing: the snackbar says "Could not change your reminders. Try
-   again.", with no **Undo**.
+   again.", with no **Undo**. If another form opens as a sheet while a
+   snackbar shows, the snackbar moves into the sheet, under the buttons.
 
 ## Data
 
@@ -397,7 +397,8 @@ As [Water does](../water/spec.md#how-water-uses-corenotify), except:
    the tap as its identifier. No title travels. The notice of
    `core/notify` when the handler fails carries the same identifier, and
    a tap on it does the same. If that reminder is deleted by then, or no
-   reminder has that id, the tap opens Upcoming.
+   reminder has that id, the tap opens Upcoming. While a dialog of a
+   backup or a restore shows, the form opens only once that is closed.
 
 **Done** (action `done`) removes the notification. **Snooze 10 min**
 (action `snooze`, value 10) sets a snooze until 10 minutes after the

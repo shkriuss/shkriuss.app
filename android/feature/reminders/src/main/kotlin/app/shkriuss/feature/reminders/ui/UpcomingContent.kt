@@ -58,7 +58,7 @@ internal fun UpcomingContent(
     val snackbars = rememberShkSnackbarHostState()
     // The list leaves room under its last row for the floating button, so that row can scroll clear of it.
     var buttonHeight by remember { mutableIntStateOf(0) }
-    ListAndForm(form, screen.today, snackbars, format, windowWidth) {
+    ListAndForm(form, screen.today, snackbars, format, windowWidth) { shownHere ->
         ShkScreen(
             topBar = { ShkTopBar(title = stringResource(R.string.reminders_upcoming)) },
             floatingActionButton = {
@@ -69,7 +69,7 @@ internal fun UpcomingContent(
                     modifier = Modifier.onSizeChanged { buttonHeight = it.height },
                 )
             },
-            snackbarHostState = snackbars,
+            snackbarHostState = shownHere,
         ) {
             val roomForButton = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
             // A state ends above the floating button, so that its words, scrolled to, are not under it.

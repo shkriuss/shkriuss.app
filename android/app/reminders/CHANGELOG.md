@@ -27,10 +27,13 @@ year. Its specification is
 - If Android stopped Reminders in the background while you were choosing
   a date or a time, that choice opened again over the next reminder you
   opened. Now it does not.
+- If you opened a reminder on a phone right after you deleted another,
+  the form covered the message with **Undo** until it was gone. Now the
+  message shows under the form, and covers none of its buttons.
 - If you tapped a reminder while Reminders wrote a backup, the backup
   could stop half way, and nothing said so. An older backup that you
-  saved over was then lost. Now Reminders finishes the backup and shows
-  how it ended, and the same for a restore.
+  saved over was then lost. Now Reminders finishes the backup, shows how
+  it ended, and then opens the reminder. The same for a restore.
 - If Reminders is closed before a backup or a restore is done, for
   example because you swipe it away, it says so when you open it again.
 - If a title that you pasted started with an invisible character and a

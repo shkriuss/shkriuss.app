@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -69,6 +70,7 @@ class NotificationsViewModel(
 ) : ViewModel() {
     private val question = alarms.question()
     private val tapped = MutableStateFlow<TappedReminder?>(null)
+    private val waitingTap = MutableStateFlow<String?>(null)
 
     /** What the screens show. */
     val state: StateFlow<NotificationsScreen> = combine(question.permission, question.asking, tapped) { state, open, tap ->
@@ -98,12 +100,23 @@ class NotificationsViewModel(
 
     /**
      * A tap on the notification of the reminder [id], or on the notice of
-     * `core/notify` in its place: the form of that reminder, on the list it
-     * is in now, or Upcoming if it is deleted or there is none. A read that
-     * fails opens Upcoming too, which says that it cannot open the
-     * reminders.
+     * `core/notify` in its place. Only the id is kept: the reminder is
+     * looked up when the screens show ([showing]). Sync or a restore can
+     * change it until then, and the form opens as it is at that moment.
      */
-    fun open(id: String) {
+    fun tapped(id: String) {
+        waitingTap.value = id
+    }
+
+    /**
+     * The screens show, after the app lock, and no dialog of a backup or a
+     * restore. A tap that waits opens: the form of that reminder, on the
+     * list it is in now, or Upcoming if it is deleted or there is none. A
+     * read that fails opens Upcoming too, which says that it cannot open
+     * the reminders. With no tap waiting, nothing happens.
+     */
+    fun showing() {
+        val id = waitingTap.getAndUpdate { null } ?: return
         viewModelScope.launch(work) {
             val reminder = try {
                 repository.find(id)

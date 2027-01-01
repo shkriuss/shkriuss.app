@@ -1015,7 +1015,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 17 test classes with 316 tests: the occurrences
+- `feature/reminders` has 17 test classes with 321 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -1092,14 +1092,15 @@ second build must write the same mapping file, or the release stops. See
     screen, the two parts of the handover and the courier provider of
     `core/sync-client`, with the `<queries>`.
   - `RemindersScreensTest`: what the screens do and what TalkBack hears,
-    on a phone and on a tablet, with the switch of sync, the pokes
-    after each write and **Open Sync**.
+    on a phone and on a tablet, with **Undo** under an open form, the
+    switch of sync, the pokes after each write and **Open Sync**.
   - `RemindersBackupScreensTest`, a copy of Water's
     `WaterBackupScreensTest`: the rows of Backup and Security and what
     each opens, the first-need dialog with the sentence about another
     app's key, a backup and a restore on the screen, which pokes the
-    Sync app while sync is on, the answers, and the Licences screen,
-    where a notice beside the list opens at its top.
+    Sync app while sync is on, a tap on a reminder while a backup is
+    written, whose form opens only after the dialog, the answers, and the
+    Licences screen, where a notice beside the list opens at its top.
   - `RemindersNotificationsTest` and
     `RemindersNotificationsWithTheAppLockTest`: the notifications from
     end to end through Robolectric's `AlarmManager` and the receivers of
@@ -1107,7 +1108,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 18 test classes with 399 tests: the dates of each
+- `feature/tasks` has 18 test classes with 406 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1191,8 +1192,9 @@ second build must write the same mapping file, or the release stops. See
     `RemindersBackupScreensTest`: the rows of Backup and Security and
     what each opens, the first-need dialog with the sentence about
     another app's key, a backup and a restore on the screen, which pokes
-    the Sync app while sync is on, the answers, and the Licences screen,
-    where a notice beside the list opens at its top.
+    the Sync app while sync is on, a tap on a reminder while a backup is
+    written, whose form opens only after the dialog, the answers, and the
+    Licences screen, where a notice beside the list opens at its top.
   - `TasksManifestTest` names everything Tasks' merged manifest lets
     another app reach: five permissions and none that it defines, the
     three receivers of `core/notify`, none exported, Tasks' screen, with

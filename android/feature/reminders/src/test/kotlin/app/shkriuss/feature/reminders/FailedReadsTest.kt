@@ -183,7 +183,8 @@ class FailedReadsTest {
         database.rename("reminder RENAME TO reminder_away")
         val notifications = models.started(NotificationsViewModel(setup.alarms, repository, time, work))
 
-        notifications.open(pills.id)
+        notifications.tapped(pills.id)
+        notifications.showing()
 
         assertEquals(TappedReminder.Missing, notifications.state.await { it.tapped != null }.tapped)
     }
