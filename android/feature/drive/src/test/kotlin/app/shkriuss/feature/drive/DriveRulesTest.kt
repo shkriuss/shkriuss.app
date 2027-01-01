@@ -2,15 +2,16 @@ package app.shkriuss.feature.drive
 
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.photos.files.FileNames
+import app.shkriuss.core.photos.files.NameText
 import app.shkriuss.feature.drive.data.FileEntity
 import app.shkriuss.feature.drive.data.FolderEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The limits of every value, and the names and types that Drive makes (docs/apps/drive/spec.md, "Naming", "Names that are taken", "Adding files" and "Data"). */
+/** The limits of every value, and the numbers of names that are taken (docs/apps/drive/spec.md, "Names that are taken" and "Data"). */
 class DriveRulesTest {
     private val fields = RecordFields(idOf(1), createdAt = 1, updatedAt = 2, deletedAt = null)
     private val deleted = fields.copy(deletedAt = 2)
@@ -18,54 +19,8 @@ class DriveRulesTest {
     private val file = FileEntity(fields, 1, folderId = idOf(2), name = "ticket.jpg", mimeType = "image/jpeg", size = 5, modifiedAt = 0, trashedAt = null, wrappedKey = WRAPPED_KEY)
 
     @Test
-    fun aNameIsStoredOnOneLineWithoutSpacesAtItsEnds() {
-        assertEquals("a b  c", DriveNames.toStore("\u00A0 a\r\nb\n\tc\u3000"))
-        assertEquals("a b c d", DriveNames.toStore("a\u0000b\u2028c\u0085d\u007F"))
-        // What is no space to Android 15, and what is one to Android 17 only, is none here.
-        assertEquals("\u200Ba\u180E", DriveNames.toStore("\u200Ba\u180E"))
-        assertEquals("", DriveNames.toStore("\u2000\u200A \u202F\u205F\u1680"))
-    }
-
-    @Test
-    fun whatIsNoNameIsSaid() {
-        assertEquals(NameProblem.EMPTY, DriveNames.problemOf(" \n "))
-        assertEquals(NameProblem.SLASH, DriveNames.problemOf("a/b"))
-        assertEquals(NameProblem.DOTS, DriveNames.problemOf(" . "))
-        assertEquals(NameProblem.DOTS, DriveNames.problemOf(".."))
-        assertEquals(NameProblem.TOO_LONG, DriveNames.problemOf("a".repeat(256)))
-        // 255 characters, of two chars each.
-        assertNull(DriveNames.problemOf("🚲".repeat(255)))
-        assertEquals(NameProblem.TOO_LONG, DriveNames.problemOf("🚲".repeat(256)))
-        listOf("...", ".hidden", "a\\b", "x", " spaces go ").forEach { assertNull(it, DriveNames.problemOf(it)) }
-    }
-
-    @Test
-    fun aStoredNameIsExactlyOneThatSaveWrites() {
-        listOf("ticket.jpg", "a b", "🚲".repeat(255), "...").forEach { assertTrue(it, DriveNames.allows(it)) }
-        listOf("", " a", "a ", "a\nb", "a/b", ".", "..", "a".repeat(256), "a\u0000").forEach { assertFalse(it, DriveNames.allows(it)) }
-    }
-
-    @Test
-    fun thePickersNameBecomesOneThatCanBeStored() {
-        fun nameOf(said: String?) = DriveNames.ofPicked(said, otherwise = "File").also { assertTrue(it, DriveNames.allows(it)) }
-        assertEquals("ticket.jpg", nameOf("ticket.jpg"))
-        assertEquals(".._a_b c.pdf", nameOf(" ../a/b\nc.pdf "))
-        listOf(null, "", "  ", ".", " .. ", "\n").forEach { assertEquals("File", nameOf(it)) }
-        assertEquals("_", nameOf("/"))
-        assertEquals("🚲".repeat(255), nameOf("🚲".repeat(300)))
-        // Cut first, and the space that is then at the end goes.
-        assertEquals("a".repeat(254), nameOf("a".repeat(254) + " b.pdf"))
-    }
-
-    @Test
-    fun twoNamesAreTheSameWithoutTheirCapitals() {
-        assertEquals(DriveNames.keyOf("TRIP Ä.PDF"), DriveNames.keyOf("trip ä.pdf"))
-        assertFalse(DriveNames.keyOf("e") == DriveNames.keyOf("é"))
-    }
-
-    @Test
     fun aTakenNameGetsTheFirstFreeNumber() {
-        fun free(name: String, vararg taken: String, isFile: Boolean = true) = DriveNames.free(name, isFile, taken.map(DriveNames::keyOf).toSet())
+        fun free(name: String, vararg taken: String, isFile: Boolean = true) = DriveNames.free(name, isFile, taken.map(NameText::keyOf).toSet())
         assertEquals("Trip.pdf", free("Trip.pdf"))
         assertEquals("Trip (2).pdf", free("Trip.pdf", "trip.PDF"))
         assertEquals("Trip (3).pdf", free("Trip.pdf", "Trip.pdf", "TRIP (2).pdf", "Trip (4).pdf"))
@@ -79,25 +34,14 @@ class DriveRulesTest {
     @Test
     fun aNameThatIsTooLongWithItsNumberIsCutBeforeIt() {
         val long = "🚲".repeat(251) + ".pdf"
-        assertEquals("🚲".repeat(247) + " (2).pdf", DriveNames.free(long, isFile = true, setOf(DriveNames.keyOf(long))))
+        assertEquals("🚲".repeat(247) + " (2).pdf", DriveNames.free(long, isFile = true, setOf(NameText.keyOf(long))))
         val allEnding = "a." + "b".repeat(253)
         val numbered = DriveNames.free(allEnding, isFile = true, setOf(allEnding))
         assertEquals("a." + "b".repeat(249) + " (2)", numbered)
-        assertTrue(DriveNames.allows(numbered))
+        assertTrue(FileNames.allows(numbered))
         // The cut can leave a space at the end, which the number keeps inside.
         val spaces = "a".repeat(250) + " bcde"
-        assertTrue(DriveNames.allows(DriveNames.free(spaces, isFile = false, setOf(spaces))))
-    }
-
-    @Test
-    fun theTypeComesFromThePickerAndElseFromTheEnding() {
-        val known = mapOf("pdf" to "application/pdf", "odd" to "not a type")
-        fun typeOf(said: String?, name: String) = DriveTypes.ofPicked(said, name, known::get).also { assertTrue(it, DriveTypes.allows(it)) }
-        assertEquals("image/jpeg", typeOf("Image/JPEG", "ticket.pdf"))
-        listOf(null, "", "application/octet-stream", "pdf", "a/b/c", "image/*", "text/plain; charset=utf-8", "a/" + "b".repeat(126)).forEach {
-            assertEquals("$it", "application/pdf", typeOf(it, "ticket.PDF"))
-        }
-        listOf("ticket", "ticket.", ".pdf", "ticket.none", "ticket.odd").forEach { assertEquals(it, DriveTypes.ANY, typeOf(null, it)) }
+        assertTrue(FileNames.allows(DriveNames.free(spaces, isFile = false, setOf(spaces))))
     }
 
     @Test

@@ -9,10 +9,12 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.UndoSnackbars
+import app.shkriuss.core.photos.files.FileAdds
 import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.PickedFileWriter
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
+import app.shkriuss.core.photos.files.TrashByAge
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.feature.drive.data.DriveDatabase
 import java.io.File
@@ -93,8 +95,8 @@ class DriveServices(
     val keyMove: FileKeyMove = FileKeyMove(repository.files, crypto, fileKeys, snackbars, work, fileKeysUsable, scope, databaseFile)
 
     /** The adding of picked files, with its line above the lists. */
-    val adds: DriveAdds = DriveAdds(
-        repository,
+    val adds: FileAdds<String, PickedRecord> = FileAdds(
+        DriveAdds(repository, noName = { context.getString(R.string.file_without_name) }, typeOfEnding = MimeTypeMap.getSingleton()::getMimeTypeFromExtension),
         PickedFileWriter(
             repository.files,
             crypto.files,
@@ -104,12 +106,11 @@ class DriveServices(
             mostBytes = DriveLimits.MOST_BYTES,
             keepFree = DriveLimits.KEEP_FREE_BYTES,
         ),
-        phone,
+        phone.files,
         fileKeysUsable,
         scope,
         work,
-        PickedNames(noName = { context.getString(R.string.file_without_name) }, typeOfEnding = MimeTypeMap.getSingleton()::getMimeTypeFromExtension),
-        allAdded = { snackbars.tell(DriveMessage.FilesAdded(it)) },
+        allAdded = { added, _ -> snackbars.tell(DriveMessage.FilesAdded(added)) },
         ended = {
             trash.look()
             keyMove.run()
@@ -117,7 +118,7 @@ class DriveServices(
     )
 
     /** What empties the trash after 30 days. */
-    val trash: TrashByAge = TrashByAge(repository, phone, clock, isBusy = { adds.isBusy })
+    val trash: TrashByAge = TrashByAge(phone.files, clock, isBusy = { adds.isBusy }, eraseOlder = repository::eraseOlder)
 
     /** Whether a file can be opened, its content, and **Save a copy**. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)

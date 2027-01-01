@@ -65,7 +65,7 @@ class DriveAppTest {
         val kept = leaveAFile()
         File(files, "22222222-2222-4222-8222-222222222222").writeBytes(byteArrayOf(1))
         File(files, "33333333-3333-4333-8333-333333333333.part").writeBytes(byteArrayOf(1))
-        DriveOnPhone.of(context).keepAdding(3)
+        DriveOnPhone.of(context).files.keepAdding(3)
         val drive = start().drive
         assertEquals(listOf("ticket.pdf"), runBlocking { drive.database.files().heads() }.map { it.name })
         assertEquals(listOf(kept), files.list()?.toList())
