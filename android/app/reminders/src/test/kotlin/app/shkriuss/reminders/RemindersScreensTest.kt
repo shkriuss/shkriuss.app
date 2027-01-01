@@ -301,16 +301,64 @@ class RemindersScreensTest {
         compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
     }
 
+    /** Words at the edge of the window would be under a phone's navigation bar, which Robolectric does not have. So Save shows under them. */
     @Test
-    fun withFiveHundredRemindersSaveSaysWhyAndTheFormStays() {
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        start()
+        refuseNewReminders()
+        compose.tap(R.string.reminders_add)
+        aRefusedSaveSaysSoInSight(swipe = true)
+        // The keyboard would cover the words.
+        compose.field(words(R.string.reminders_title)).assertIsNotFocused()
+    }
+
+    /** The snackbar takes its room from the form, also once the form has come back and scrolled. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun aRefusedSaveIsInSightAlsoWhileUndoShowsUnderTheForm() {
+        deletePills()
+        refuseNewReminders()
+        val undo = hasText(words(DesignR.string.shk_undo))
+        for (swipe in listOf(false, true)) {
+            compose.tap(R.string.reminders_add)
+            aRefusedSaveSaysSoInSight(swipe)
+            assertIsUnder(undo, save)
+
+            // The same after Keep editing, at once too, when the sheet has not quite gone.
+            for (atOnce in listOf(false, true)) {
+                askAndKeepEditing(atOnce)
+                assertShowsWhole(hasText(words(R.string.reminders_reminder_not_saved)))
+                assertIsUnder(undo, save)
+            }
+            compose.tap(R.string.reminders_cancel)
+            compose.waitForGone(hasText(words(R.string.reminders_new_reminder)))
+        }
+    }
+
+    /** A large phone held sideways: the form stands beside the list, and there is little height. */
+    @Test
+    @Config(qualifiers = LARGE_SIDEWAYS_PHONE)
+    fun besideTheListARefusedSaveIsInSightToo() {
+        start()
+        refuseNewReminders()
+        compose.tap(R.string.reminders_add)
+        aRefusedSaveSaysSoInSight(swipe = false)
+        compose.onNode(hasContentDescription(words(DesignR.string.shk_drag_handle))).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun withFiveHundredRemindersSaveSaysWhyInSightAndTheFormStays() {
         seed { repeat(ReminderLimits.MOST_REMINDERS) { addSaved("Reminder ${it + 1}", Schedule(Repeat.DAILY, TODAY, 12 * 60)) } }
         start(ready = "Reminder 1")
         compose.tap(R.string.reminders_add)
         compose.field(words(R.string.reminders_title)).performTextInput("One more")
         compose.tap(R.string.reminders_save)
 
-        errorLine("Reminders keeps 500 reminders. Delete one to add another.").assertIsDisplayed()
-        compose.onNode(hasText(words(R.string.reminders_new_reminder))).assertIsDisplayed()
+        errorLine("Reminders keeps 500 reminders. Delete one to add another.")
+        assertShowsWhole(hasText("Reminders keeps 500 reminders. Delete one to add another."))
+        assertShowsWhole(save)
         compose.field(words(R.string.reminders_title)).assert(hasText("One more"))
         assertEquals(ReminderLimits.MOST_REMINDERS, storedReminders().size)
     }
@@ -873,7 +921,6 @@ class RemindersScreensTest {
         hasText(title) and hasClickAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText),
     )
 
-    /** The line [text] that refuses a field or the Save. It waits for it, and checks that TalkBack announces it by itself. */
     /** The database takes no new reminder from now on, as on a full disk. */
     private fun refuseNewReminders() = runBlocking {
         testApp.test.database.useWriterConnection {
@@ -881,6 +928,76 @@ class RemindersScreensTest {
         }
     }
 
+    /** Starts Reminders with "Pills", and deletes it. Its **Undo** shows then. */
+    private fun deletePills() {
+        seed { addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
+        start(ready = "Pills")
+        compose.tap("Pills")
+        compose.field(words(R.string.reminders_title))
+        compose.onNode(hasText(words(R.string.reminders_delete)) and hasClickAction()).performScrollTo()
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_deleted))
+        compose.waitForGone(hasText(words(R.string.reminders_edit_reminder)))
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.reminders_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.reminders_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
+    /**
+     * Saves the open form of a new item, which the database refuses: the
+     * words and Save under them are in sight. With [swipe] the sheet is
+     * swiped away while Save writes, and the form comes back.
+     */
+    private fun aRefusedSaveSaysSoInSight(swipe: Boolean) {
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        compose.onNode(save).performScrollTo()
+        whileTheDatabaseIsHeld {
+            compose.tap(R.string.reminders_save)
+            if (swipe) {
+                compose.swipeTheSheetDown()
+                compose.waitForGone(hasText(words(R.string.reminders_title)))
+            }
+        }
+
+        compose.waitForText(words(R.string.reminders_reminder_not_saved))
+        compose.waitForIdle()
+        assertShowsWhole(hasText(words(R.string.reminders_reminder_not_saved)))
+        assertShowsWhole(save)
+    }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.reminders_save)) and hasClickAction() }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
+    }
+
+    /** The line [text] that refuses a field or the Save. It waits for it, and checks that TalkBack announces it by itself. */
     private fun errorLine(text: String): SemanticsNodeInteraction {
         compose.waitForText(text)
         return compose.onNode(hasText(text)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
@@ -923,6 +1040,9 @@ private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
 
 /** A phone held sideways: medium width, so the form is still a sheet, and little height. */
 private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
+
+/** A large phone held sideways: expanded, so the form stands beside the list, and little height. */
+private const val LARGE_SIDEWAYS_PHONE = "w915dp-h411dp-normal-long-notround-land-420dpi"
 
 /** An expanded window, from 840dp: the Pixel Tablet. */
 private const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"

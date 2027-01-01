@@ -11,6 +11,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.backup.R as BackupR
@@ -26,6 +28,8 @@ import app.shkriuss.feature.reminders.Schedule
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -50,6 +54,32 @@ fun storedReminders(): List<Reminder> = runBlocking { testApp.test.services.repo
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:00". */
 fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
+}
+
+/**
+ * Runs [block] while another write holds the database of the test: what
+ * the screens ask of it meanwhile waits until [block] has ended.
+ */
+fun whileTheDatabaseIsHeld(block: () -> Unit) {
+    val isHeld = CountDownLatch(1)
+    val letGo = CountDownLatch(1)
+    val holder = thread {
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.immediateTransaction {
+                    isHeld.countDown()
+                    letGo.await()
+                }
+            }
+        }
+    }
+    isHeld.await()
+    try {
+        block()
+    } finally {
+        letGo.countDown()
+        holder.join()
+    }
 }
 
 /** The text field labelled [label]. It waits for it first, as [tap] does. */

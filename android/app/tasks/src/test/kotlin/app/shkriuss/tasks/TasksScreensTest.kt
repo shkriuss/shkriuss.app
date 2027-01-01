@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
@@ -406,6 +407,41 @@ class TasksScreensTest {
         assertTrue(storedTasks().isEmpty())
     }
 
+    /** Words at the edge of the window would be under a phone's navigation bar, which Robolectric does not have. So Save shows under them. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFormThatComesBackShowsThatItsSaveWasRefused() {
+        start()
+        refuseWritesOfTasks()
+        compose.tap(R.string.tasks_add)
+        aRefusedSaveSaysSoInSight(swipe = true)
+        // The keyboard would cover the words.
+        compose.field(words(R.string.tasks_title)).assertIsNotFocused()
+    }
+
+    /** The snackbar takes its room from the form, also once the form has come back and scrolled. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun aRefusedSaveIsInSightAlsoWhileUndoShowsUnderTheForm() {
+        deletePills()
+        refuseWritesOfTasks()
+        val undo = hasText(words(DesignR.string.shk_undo))
+        for (swipe in listOf(false, true)) {
+            compose.tap(R.string.tasks_add)
+            aRefusedSaveSaysSoInSight(swipe)
+            assertIsUnder(undo, save)
+
+            // The same after Keep editing, at once too, when the sheet has not quite gone.
+            for (atOnce in listOf(false, true)) {
+                askAndKeepEditing(atOnce)
+                assertShowsWhole(hasText(words(R.string.tasks_task_not_saved)))
+                assertIsUnder(undo, save)
+            }
+            compose.tap(R.string.tasks_cancel)
+            compose.waitForGone(hasText(words(R.string.tasks_new_task)))
+        }
+    }
+
     @Test
     fun with5000TasksSaveSaysWhyAndTheFormStays() {
         seedTheMostTasks()
@@ -436,6 +472,52 @@ class TasksScreensTest {
         compose.tap(DesignR.string.shk_undo)
         compose.waitForText("Pills")
         assertTrue(storedTasks().any { it.title == "Pills" })
+    }
+
+    /** The sheet of a form covers the bottom of the screen, where the snackbar was. */
+    @Test
+    fun aFormThatOpensWhileUndoShowsHasItInReach() {
+        deletePills()
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Vitamins")
+
+        // On the sheet, under its buttons, and there alone.
+        compose.waitFor(hasText(words(R.string.tasks_task_deleted)) and ON_THE_SHEET)
+        compose.onAllNodes(hasText(words(R.string.tasks_task_deleted))).assertCountEquals(1)
+        compose.onNode(save).performScrollTo()
+        assertIsUnder(hasText(words(DesignR.string.shk_undo)), save)
+        compose.tap(hasText(words(DesignR.string.shk_undo)) and ON_THE_SHEET)
+
+        compose.waitUntil(5_000) { storedTasks().any { it.title == "Pills" } }
+        // What was typed stays.
+        compose.field(words(R.string.tasks_title)).assert(hasText("Vitamins"))
+        compose.tap(R.string.tasks_save)
+        compose.waitFor(hasText(words(R.string.tasks_task_added)) and !ON_THE_SHEET)
+    }
+
+    /** At every width, and for the Undo of a tick too. It goes back to the open list with the sheet, and while the question shows. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun theUndoOfAListMovesToAFormThatOpensAndBackToTheList() {
+        seedLists()
+        start(ready = "Pay rent")
+        compose.tap(R.string.tasks_lists)
+        compose.tap(rowMatcher("Home"))
+        compose.tick("Fix the tap", R.string.tasks_mark_done)
+        compose.waitForText(words(R.string.tasks_task_done))
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Vitamins")
+        val done = hasText(words(R.string.tasks_task_done))
+        compose.waitFor(done and ON_THE_SHEET)
+        compose.onAllNodes(done).assertCountEquals(1)
+
+        compose.swipeTheSheetDown()
+        compose.waitForText(words(R.string.tasks_discard_question))
+        compose.waitFor(done and !ON_THE_SHEET)
+        compose.onAllNodes(done).assertCountEquals(1)
+        compose.tap(R.string.tasks_discard)
+        compose.tap(DesignR.string.shk_undo)
+        compose.waitUntil(5_000) { storedTasks().single { it.title == "Fix the tap" }.doneAt == null }
     }
 
     // Closing a form.
@@ -956,6 +1038,75 @@ class TasksScreensTest {
         }
     }
 
+    /** Starts Tasks with the tasks of [seedToday], and deletes "Pills". Its **Undo** shows then. */
+    private fun deletePills() {
+        seedToday()
+        start(ready = "Pills")
+        compose.tap(rowMatcher("Pills"))
+        compose.field(words(R.string.tasks_title))
+        compose.onNode(hasText(words(R.string.tasks_delete)) and hasClickAction()).performScrollTo()
+        compose.tap(R.string.tasks_delete)
+        compose.waitForText(words(R.string.tasks_task_deleted))
+        compose.waitForGone(hasText(words(R.string.tasks_edit_task)))
+    }
+
+    /** Swipes the open form away and presses **Keep editing**, [atOnce] in the frame in which the question shows. */
+    private fun askAndKeepEditing(atOnce: Boolean) {
+        val question = hasText(words(R.string.tasks_discard_question))
+        compose.mainClock.autoAdvance = !atOnce
+        compose.swipeTheSheetDown()
+        if (atOnce) {
+            compose.waitUntil(30_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(question).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.tap(R.string.tasks_keep_editing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(question)
+        compose.waitFor(save)
+        compose.waitForIdle()
+    }
+
+    /**
+     * Saves the open form of a new item, which the database refuses: the
+     * words and Save under them are in sight. With [swipe] the sheet is
+     * swiped away while Save writes, and the form comes back.
+     */
+    private fun aRefusedSaveSaysSoInSight(swipe: Boolean) {
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        compose.onNode(save).performScrollTo()
+        whileTheDatabaseIsHeld {
+            compose.tap(R.string.tasks_save)
+            if (swipe) {
+                compose.swipeTheSheetDown()
+                compose.waitForGone(hasText(words(R.string.tasks_title)))
+            }
+        }
+
+        compose.waitForText(words(R.string.tasks_task_not_saved))
+        compose.waitForIdle()
+        assertShowsWhole(hasText(words(R.string.tasks_task_not_saved)))
+        assertShowsWhole(save)
+    }
+
+    /** **Save** of the open form. */
+    private val save by lazy { hasText(words(R.string.tasks_save)) and hasClickAction() }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    /** All of [below] shows, and so does all of [above], which ends where it starts or before. */
+    private fun assertIsUnder(below: SemanticsMatcher, above: SemanticsMatcher) {
+        listOf(below, above).forEach(::assertShowsWhole)
+        val top = compose.onNode(below).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNode(above).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("It starts at $top, and what is above it ends at $bottom", top >= bottom)
+    }
+
     /** The tick box of the row of [title]: its own touch target. A tap on it is a real touch at its middle. */
     private fun tickBox(title: String): SemanticsNodeInteraction {
         compose.waitFor(rowMatcher(title))
@@ -1022,6 +1173,10 @@ class TasksScreensTest {
 
 /** The day the tests start on: Monday 16 November 2026. */
 private val TODAY: LocalDate = THE_TIME.toLocalDate()
+
+/** In the window of an open sheet: the one with the handle. */
+private val ON_THE_SHEET: SemanticsMatcher
+    get() = hasAnyAncestor(hasAnyDescendant(hasContentDescription(words(DesignR.string.shk_drag_handle))))
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"

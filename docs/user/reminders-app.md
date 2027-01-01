@@ -560,7 +560,7 @@ Other:
     request. Use test words.
 20. If you swipe the form away while it saves, and open another form
     before that save fails, Reminders does not say that the first save
-    failed.
+    failed, and what you typed in the first form is gone.
 
 Not in version 1.1.1:
 

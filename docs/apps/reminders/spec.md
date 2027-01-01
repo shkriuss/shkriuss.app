@@ -163,7 +163,8 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
 6. A save that the database refuses, as on a full disk, changes
    nothing. The form stays open with what was typed, and says above its
    buttons: "Could not save the reminder. Try again." A snackbar would
-   go away by itself. The words stay until the next Save.
+   go away by itself. The form scrolls to the words, as it does to those
+   of point 4, and they stay until the next Save.
 7. **Cancel** writes nothing. Back, a swipe down or a tap outside does
    the same when nothing changed. With a change, or while the form says
    that its save was refused (points 4 and 6), they ask "Discard your

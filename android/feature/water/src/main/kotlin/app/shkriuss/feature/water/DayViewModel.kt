@@ -368,14 +368,18 @@ class DayViewModel(
      * Undo in the snackbar [shown]: its new drink is marked as deleted, or
      * its deleted drink comes back. It acts on the drink that snackbar
      * named, also when a newer snackbar has come meanwhile, and clears the
-     * snackbar only if it is still that one.
+     * snackbar only if it is still that one. A sheet that is open on the new
+     * drink closes with it: a Save there would write nothing.
      */
     fun undo(shown: DrinkSnackbar) {
         snackbar.compareAndSet(shown, null)
         viewModelScope.launch(work) {
             changing {
                 when (shown.kind) {
-                    DrinkSnackbar.Kind.ADDED -> repository.deleteDrink(shown.drinkId)
+                    DrinkSnackbar.Kind.ADDED -> {
+                        repository.deleteDrink(shown.drinkId)
+                        sheet.update { open -> open?.takeUnless { it.drinkId == shown.drinkId } }
+                    }
                     DrinkSnackbar.Kind.DELETED -> repository.bringBackDrink(shown.drinkId)
                 }
             }

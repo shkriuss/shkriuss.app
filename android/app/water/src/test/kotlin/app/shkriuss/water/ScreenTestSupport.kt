@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.room3.executeSQL
+import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
@@ -22,6 +23,8 @@ import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.water.WaterRepository
 import app.shkriuss.feature.water.WaterServices
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 
 /** The app class of the test. */
@@ -44,6 +47,32 @@ fun acceptWritesTo(table: String) = runBlocking {
     testApp.test.database.useWriterConnection {
         it.executeSQL("DROP TRIGGER refuse_insert_$table")
         it.executeSQL("DROP TRIGGER refuse_update_$table")
+    }
+}
+
+/**
+ * Runs [block] while another write holds the database of the test: what
+ * the screens ask of it meanwhile waits until [block] has ended.
+ */
+fun whileTheDatabaseIsHeld(block: () -> Unit) {
+    val isHeld = CountDownLatch(1)
+    val letGo = CountDownLatch(1)
+    val holder = thread {
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.immediateTransaction {
+                    isHeld.countDown()
+                    letGo.await()
+                }
+            }
+        }
+    }
+    isHeld.await()
+    try {
+        block()
+    } finally {
+        letGo.countDown()
+        holder.join()
     }
 }
 

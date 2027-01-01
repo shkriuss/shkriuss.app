@@ -264,6 +264,25 @@ class ViewModelsTest {
         assertEquals(listOf(drink), model.state.await { it.drinks.isNotEmpty() }.drinks)
     }
 
+    /** In a sheet that stayed, a Save would write nothing and say nothing. */
+    @Test
+    fun undoOfANewDrinkClosesTheSheetOfThatDrinkAndNoOther() {
+        val other = runBlocking { repository.addDrink(THE_DAY, 600, 300) }
+        val model = today()
+        model.state.await { it.drinks.isNotEmpty() }
+        for (sheetOfTheNewDrink in listOf(false, true)) {
+            model.addQuick(1)
+            val added = model.state.await { it.drinks.size == 2 && it.snackbar != null }
+            val snackbar = added.snackbar as DrinkSnackbar
+            model.openEdit(if (sheetOfTheNewDrink) added.drinks.single { it.id == snackbar.drinkId } else other)
+            model.onAmountChange("330")
+            model.undo(snackbar)
+
+            val undone = model.state.await { it.drinks == listOf(other) && (it.sheet == null) == sheetOfTheNewDrink }
+            if (!sheetOfTheNewDrink) assertEquals("330", undone.sheet?.amountText)
+        }
+    }
+
     @Test
     fun undoOnAnOlderSnackbarDeletesTheDrinkItNamedAndLeavesTheNewerSnackbar() {
         val model = today()
