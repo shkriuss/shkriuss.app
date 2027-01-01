@@ -749,6 +749,8 @@ class EntryFormPhotosTest(onThreads: Boolean) {
         repairs.hide("photo")
         startAgain { _, form, _ ->
             form.form.waitFor { it != null }
+            // The photos on the screen follow the form a moment later. Until then they are those of no form, with every place free.
+            form.screen.waitFor { !it.photos.areKnown }
             staysSo { form.choosePhotos() == null && form.screen.value.photos.freePlaces == 0 }
             repairs.bringBack("photo")
             form.screen.waitFor { it.photos.canAdd }
