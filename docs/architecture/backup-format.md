@@ -632,7 +632,9 @@ nobody would be told.
    dialog: in its form the user could delete a record while the backup
    reads it. So an app looks the record up, and opens it, only once no
    dialog shows, and at a start once the mark of point 3 is read
-   (`BackupViewModel.untilNoDialogShows`).
+   (`BackupViewModel.untilNoDialogShows`). Calendar finds out before that
+   which date of an event the notification is about, because a restore
+   forgets it, and reads what is stored for that date after it.
 2. **The document.** Android gives the access to the document to the
    screen that opened the picker, and takes it back when that screen
    ends. The work opens the document more than once. So the app passes

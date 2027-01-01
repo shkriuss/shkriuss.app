@@ -766,18 +766,13 @@ class EventRemindersTest {
 
     // A restore. What follows one through the services is in CalendarBackupTest.
 
-    /** A restore that takes the events whose `id`s [write] gives, once it has written them. */
-    private fun restore(write: () -> List<String>) = runBlocking {
-        phone.reminders.followingARestore { write().associateWith { checkNotNull(phone.repository.findEvent(it)).timingKey } }
-    }
-
     /** Those that were here, and those that are new, count from the end of the restore. One that it did not take still shows. */
     @Test
     fun aReminderThatPassesWhileARestoreIsWrittenDoesNotShow() {
         val known = phone.addDentist(reminders = listOf(5, 15))
         phone.addDentist()
         phone.setClock("2026-11-16T13:44:59")
-        restore {
+        phone.restore {
             phone.change(known, titled("Newer"), with = phone.unfollowed)
             listOf(known, phone.addStandup(reminders = listOf(5, 15), with = phone.unfollowed)).also { phone.setClock("2026-11-16T13:45:01") }
         }
@@ -812,7 +807,7 @@ class EventRemindersTest {
             device.fireTheAlarm()
             assertEquals("14:00 · Room 2", textOf(id))
         }
-        restore {
+        phone.restore {
             phone.change(id, titled("Newer"), with = phone.unfollowed)
             listOf(id)
         }
@@ -824,7 +819,7 @@ class EventRemindersTest {
     fun aClockSetBackDuringARestoreCountsFromTheNewTime() {
         val id = phone.addDentist()
         phone.passTo("2026-11-16T13:50")
-        restore { listOf(id).also { phone.setClock("2026-11-16T10:00") } }
+        phone.restore { listOf(id).also { phone.setClock("2026-11-16T10:00") } }
         assertEquals(listOf("Mon 16 Nov 13:45"), phone.alarms())
     }
 
@@ -1218,6 +1213,19 @@ class EventRemindersTest {
         phone.delete(id)
         assertNull(phone.tapOpens(id))
         assertNull(phone.tapOpens("no-item-has-this-id"))
+    }
+
+    /** Such a tap ends the old screen, and never the restore. Right after it, this phone has forgotten the date. */
+    @Test
+    fun aTapWhileARestoreIsWrittenOpensTheDateOfTheNotification() {
+        val id = phone.addStandup()
+        phone.passTo("2026-11-18T14:00")
+        phone.restore {
+            phone.change(id, reminding(15), with = phone.unfollowed)
+            assertEquals(day("2026-11-19"), phone.tapOpens(id))
+            listOf(id)
+        }
+        assertEquals("The last that passed", NOV_16, phone.tapOpens(id))
     }
 
     private companion object {

@@ -70,12 +70,8 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
             destination = to
         }
     }
-    // Drawn only after the app lock. What a tapped notification is about is looked up, and its sheet opens, only once no dialog
-    // of a backup or a restore shows: the sheet would lie over that dialog, and its Delete would change what the backup reads.
-    LaunchedEffect(models) {
-        models.backup.untilNoDialogShows()
-        models.reminders.unlocked(models.sheet::open)
-    }
+    // Drawn only after the app lock. The sheet of a tapped notification waits for the dialogs of a backup and a restore.
+    LaunchedEffect(models) { models.reminders.unlocked(models.backup::untilNoDialogShows, models.sheet::open) }
     // Licences has a Back of its own.
     BackHandler(enabled = destination != CalendarDestination.MONTH) { go(CalendarDestination.MONTH) }
     val snackbar = rememberShkSnackbarHostState()

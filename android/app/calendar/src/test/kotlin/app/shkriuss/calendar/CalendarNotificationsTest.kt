@@ -89,18 +89,9 @@ class CalendarNotificationsTest {
 
     private fun heading(day: LocalDate) = hasText(format.longDay(day, TODAY)) and isHeading()
 
-    /** "Standup", with the reminder of Thursday's on screen, which came the day before. */
-    private fun standupOnScreen(): String {
-        val id = seed { newEvent("Standup", STANDUP, reminders = listOf(1_440)) }
-        testApp.test.setClock(THE_TIME.withHour(14).withMinute(0).plusDays(2))
-        device.fireTheAlarm()
-        checkNotNull(device.shown(id)) { "No reminder shows" }
-        return id
-    }
-
     @Test
     fun aTapOnAReminderOpensMonthOnItsDayWithTheSheetOfItsDate() {
-        val id = standupOnScreen()
+        val id = standupOnScreen(device)
         start(ready = words(R.string.calendar_edit), intent = checkNotNull(device.shown(id)?.tap))
         compose.waitForText("Thu, Nov 19, 2026, 14:00 – 15:00")
         compose.waitFor(rowMatcher("Thursday, November 19") and isSelected())
@@ -109,7 +100,7 @@ class CalendarNotificationsTest {
 
     @Test
     fun aTapOnAnEventThatIsGoneOpensMonthOnToday() {
-        val id = standupOnScreen()
+        val id = standupOnScreen(device)
         seed { deleteEvent(id) }
         start(intent = tapOn(id))
         compose.waitFor(rowMatcher("Wednesday, November 18") and isSelected())
@@ -118,7 +109,7 @@ class CalendarNotificationsTest {
 
     @Test
     fun turningThePhoneAfterATapLeavesTheScreenAsTheUserLeftIt() {
-        val id = standupOnScreen()
+        val id = standupOnScreen(device)
         start(ready = words(R.string.calendar_edit), intent = tapOn(id))
         compose.tap(R.string.calendar_delete)
         compose.tap("Only ", substring = true)
@@ -132,7 +123,7 @@ class CalendarNotificationsTest {
     /** The tap started the task, so Android passes its intent again when the user opens Calendar from Recents. */
     @Test
     fun openingCalendarAgainFromRecentsDoesNotOpenTheSheetOfAnOldTap() {
-        val id = standupOnScreen()
+        val id = standupOnScreen(device)
         start(intent = tapOn(id).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
         // The event of a tap is looked up on another thread. Once Upcoming has read all events, that would be over.
         compose.goTo(R.string.calendar_upcoming)

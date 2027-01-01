@@ -43,7 +43,7 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
     /** The line about notifications, the question for them, and a tap on a notification. */
     val reminders: RemindersViewModel = ViewModelProvider(
         owner,
-        viewModelFactory { initializer { RemindersViewModel(services.reminders, services.chosenDay) } },
+        viewModelFactory { initializer { RemindersViewModel(services.reminders, services.repository, services.chosenDay, services.now) } },
     )[RemindersViewModel::class.java]
 
     /** The event form, a bottom sheet. */

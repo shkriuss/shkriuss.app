@@ -19,6 +19,7 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.giveTheAppARecoveryKey
 import app.shkriuss.core.testing.openedForResult
 import app.shkriuss.core.testing.pickerDocuments
@@ -29,10 +30,13 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.calendar.CalendarRepository
+import app.shkriuss.feature.calendar.DateDelete
 import app.shkriuss.feature.calendar.EventEdit
 import app.shkriuss.feature.calendar.MY_CALENDAR
 import app.shkriuss.feature.calendar.NewEvent
 import app.shkriuss.feature.calendar.R
+import app.shkriuss.feature.calendar.Saved
 import app.shkriuss.feature.calendar.Timing
 import java.time.Instant
 import java.time.LocalDateTime
@@ -88,6 +92,15 @@ class CalendarBackupScreensTest {
     private fun openSettings(ready: String = words(R.string.calendar_nothing_on_this_day)) {
         start(ready)
         compose.openSettings()
+    }
+
+    /** A tap closes every screen of Calendar and starts it anew (`CalendarApp`). */
+    private fun tapTheReminderOf(id: String) {
+        scenario.close()
+        scenario = ActivityScenario.launch(
+            Intent(testApp as Application, CalendarActivity::class.java).setIdentifier(id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
     }
 
     private fun assertNotShown(text: String) = compose.onAllNodes(hasText(text)).assertCountEquals(0)
@@ -178,8 +191,8 @@ class CalendarBackupScreensTest {
     }
 
     /**
-     * A tap closes every screen of Calendar and starts it anew (`CalendarApp`). The event of the tap waits for **OK**: over the
-     * dialog, its **Delete** would change what the backup reads. Then its sheet opens as the event is by then.
+     * The event of the tap waits for **OK**: over the dialog, its **Delete** would change what the backup reads. Then its sheet
+     * opens as the event is by then.
      */
     @Test
     fun anEventTappedWhileABackupIsWrittenOpensOnceItsDialogIsClosed() {
@@ -192,11 +205,7 @@ class CalendarBackupScreensTest {
             compose.makeABackup(scenario)
             compose.waitForText(words(BackupR.string.backup_writing))
 
-            scenario.close()
-            scenario = ActivityScenario.launch(
-                Intent(testApp as Application, CalendarActivity::class.java).setIdentifier(dentist)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
+            tapTheReminderOf(dentist)
 
             compose.waitForText(words(BackupR.string.backup_writing))
             val yesterday = Timing(timed(TODAY.minusDays(1), "14:00", "15:00"), repeat = null)
@@ -246,6 +255,50 @@ class CalendarBackupScreensTest {
         )
         compose.goTo(R.string.calendar_month)
         listOf("Lunch", "Dentist", "Standup").forEach { compose.waitFor(rowMatcher("$it, ")) }
+    }
+
+    /**
+     * The user taps the reminder of Thursday's "Standup" at the question, and restores a backup of the same event, which was added
+     * the same way on another phone and edited there with [edit] since. Ends after **OK**.
+     */
+    private fun tapOnThursdayAndRestore(edit: suspend CalendarRepository.(id: String) -> Unit) {
+        val id = standupOnScreen(NotifyTestDevice(testApp as Application).also { it.allowNotifications(true) })
+        val backup = writeABackupOfAnotherPhone(ids = TestIdSource()) {
+            addEvent(NewEvent(MY_CALENDAR, "Standup", "", "", STANDUP, reminders = listOf(1_440)))
+            edit(id)
+        }
+        openSettings()
+        compose.pickABackup(scenario, backup)
+        compose.waitForText(words(BackupR.string.backup_restore_question_title))
+
+        tapTheReminderOf(id)
+
+        compose.tap(BackupR.string.backup_restore)
+        compose.waitForText(words(BackupR.string.backup_restored_title))
+        assertNotShown(words(R.string.calendar_edit))
+        compose.tap(BackupR.string.backup_ok)
+    }
+
+    @Test
+    fun aDateTappedBeforeARestoreOpensAfterItAlsoWhenItRemindsAnew() {
+        tapOnThursdayAndRestore { assertEquals(Saved.Stored, changeEvent(it, EventEdit(wasAllDay = false, title = "Daily", reminders = listOf(15)))) }
+
+        compose.waitForText(words(R.string.calendar_edit))
+        compose.waitFor(hasText("Daily") and isHeading())
+        compose.waitForText("Thu, Nov 19, 2026, 14:00 – 15:00")
+        compose.waitFor(rowMatcher("Thursday, November 19") and isSelected())
+    }
+
+    /** No other date opens in its place: a quick **Delete** there would take the wrong one. */
+    @Test
+    fun aTappedDateThatTheRestoreDeletesLeavesMonthOnToday() {
+        tapOnThursdayAndRestore { assertTrue(deleteDate(it, TODAY.plusDays(3)) is DateDelete.Deleted) }
+
+        compose.waitFor(rowMatcher("Wednesday, November 18") and isSelected())
+        // The sheet would open from another thread. Once Upcoming has read all events, that would be over.
+        compose.goTo(R.string.calendar_upcoming)
+        compose.waitFor(rowMatcher("Standup, "))
+        assertNotShown(words(R.string.calendar_edit))
     }
 
     @Test
