@@ -13,10 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkUndoSnackbar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.feature.photos.Licences
 import app.shkriuss.feature.photos.PhotosMessage
 import app.shkriuss.feature.photos.PhotosSnackbars
 import app.shkriuss.feature.photos.R
@@ -29,8 +31,8 @@ import app.shkriuss.feature.photos.R
  * - Each destination keeps its scroll position, and Albums its open album,
  *   when the user switches between them. Changing the destination ends the
  *   **Undo** of a snackbar.
- * - Back from an open album goes to Albums, and from another destination to
- *   Photos. Back from there leaves the app.
+ * - Back from an open album goes to Albums, from Licences to Settings, and
+ *   from another destination to Photos. Back from there leaves the app.
  * - The dialogs, the sheet of **Add to album** and Android's file picker are
  *   drawn and started here, once, so they don't depend on which screen
  *   shows, and come back after the app lock.
@@ -45,13 +47,14 @@ import app.shkriuss.feature.photos.R
 @Composable
 fun PhotosScreens(models: PhotosModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(PhotosDestination.PHOTOS) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: PhotosDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
             destination = to
         }
     }
-    // What shows in Photos, Albums and Trash has a Back of its own, which comes first.
+    // What shows in Photos, Albums and Trash, and Licences, have a Back of their own, which comes first.
     BackHandler(enabled = destination != PhotosDestination.PHOTOS) { go(PhotosDestination.PHOTOS) }
     val format = rememberPhotosFormat(models)
     val snackbar = rememberShkSnackbarHostState()
@@ -66,12 +69,18 @@ fun PhotosScreens(models: PhotosModels, versionName: String) {
         selectedIndex = destination.ordinal,
         onSelect = { go(PhotosDestination.entries[it]) },
     ) {
-        saved.SaveableStateProvider(destination.name) {
+        val licences = destination == PhotosDestination.SETTINGS && licencesOpen
+        // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+        saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
             when (destination) {
                 PhotosDestination.PHOTOS -> TimelineContent(models, { addPhotos(null) }, format, inFront)
                 PhotosDestination.ALBUMS -> AlbumsContent(models, addPhotos, format, inFront)
                 PhotosDestination.TRASH -> TrashContent(models, format, inFront)
-                PhotosDestination.SETTINGS -> SettingsContent(models, versionName, format, inFront)
+                PhotosDestination.SETTINGS -> if (licences) {
+                    ShkLicencesScreen(stringResource(R.string.photos_app_name), Licences.parts, onBack = { licencesOpen = false })
+                } else {
+                    SettingsContent(models, versionName, format, inFront, onLicences = { licencesOpen = true })
+                }
             }
         }
     }
@@ -107,3 +116,6 @@ private fun PhotosSnackbar(snackbars: PhotosSnackbars, host: ShkSnackbarHostStat
         onGone = { snackbars.gone(it.message) },
     )
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"

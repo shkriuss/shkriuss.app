@@ -1,7 +1,10 @@
 package app.shkriuss.photos
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.lifecycle.Lifecycle
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.testing.readsAs
@@ -124,5 +127,48 @@ class PhotosTrashTest : PhotosScreenTest() {
         testApp.test.free = 2_000_000_000
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForText("2 GB free on this phone")
+    }
+    @Test
+    fun licencesListsEveryPartByNameAndATapShowsItsNoticeAndItsLicence() {
+        start()
+        compose.openLicences()
+        listOf(
+            "AndroidX libraries",
+            "BIP-39 English word list",
+            "Jetpack Compose and Material 3",
+            "Kotlin standard library",
+            "kotlinx.coroutines",
+            "Protocol Buffers, inside Tink",
+            "Tink for Java",
+        ).forEach { compose.onNode(hasText(it) and hasClickAction()).assertExists() }
+
+        compose.tap("AndroidX libraries")
+        compose.waitForText("In Photos: Activity", substring = true)
+        compose.onNode(hasText("ExifInterface", substring = true)).assertExists()
+        compose.onNode(hasText("Apache License 2.0")).assert(isHeading())
+    }
+
+    @Test
+    fun backClosesTheNoticeThenLicencesThenGoesToTheTimeline() {
+        start()
+        compose.openTheNoticeOfTheWordList()
+        val intro = words(DesignR.string.shk_licences_intro, "Photos")
+        assertTrue(pressBack())
+        compose.waitForText(intro)
+        assertTrue(pressBack())
+        compose.waitFor(title(words(R.string.photos_settings)))
+        isGone(hasText(intro))
+        assertTrue(pressBack())
+        compose.waitFor(title(words(R.string.photos_photos)))
+    }
+
+    @Test
+    fun licencesAndItsOpenNoticeStayWhenThePhoneIsTurned() {
+        start()
+        compose.openTheNoticeOfTheWordList()
+        scenario.recreate()
+        compose.waitFor(title("BIP-39 English word list"))
+        pressBack()
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Photos"))
     }
 }

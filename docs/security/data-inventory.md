@@ -1981,7 +1981,8 @@ Android also keeps some things for Photos, outside Photos' folders:
   albums**. While the app lock is on, the picture is blank.
 - The saved state of Photos' screen while it waits in the background: the
   place that is open in the navigation, which album is open, by its random
-  ID, how far the timeline, the albums and the trash are scrolled, whether
+  ID, a part of Licences, how far the timeline, the albums and the trash
+  are scrolled, whether
   the file picker, the dialog about originals or **Go to a date** is open,
   the day that is chosen there, the random ID of the album that the picked
   photos go into, and whether the name in an open dialog was still the old

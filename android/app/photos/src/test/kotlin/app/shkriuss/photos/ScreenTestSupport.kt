@@ -41,6 +41,7 @@ import app.shkriuss.core.testing.tap
 import app.shkriuss.core.testing.theOpenedScreenCloses
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.photos.AlbumSaved
 import app.shkriuss.feature.photos.PhotosRepository
@@ -236,6 +237,20 @@ fun isChosen(chosen: Boolean): SemanticsMatcher =
 /** Taps the destination with the words of string [label] in the navigation. */
 fun ComposeTestRule.destination(label: Int) =
     tap(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+
+/** Opens Licences from Settings. */
+fun ComposeTestRule.openLicences() {
+    destination(R.string.photos_settings)
+    tap(DesignR.string.shk_licences)
+    waitForText(words(DesignR.string.shk_licences_intro, "Photos"))
+}
+
+/** Opens Licences, and in it the word list, whose licence is the shortest. */
+fun ComposeTestRule.openTheNoticeOfTheWordList() {
+    openLicences()
+    tap("BIP-39 English word list")
+    waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+}
 
 /** The phone's "Use 24-hour format", for the time of a photo: "14:05". */
 fun use24HourClock() {
