@@ -92,6 +92,13 @@ class NotesDatabaseTest {
         }
     }
 
+    /** Under another name, an update would find no note, or no file, and delete every file as one that nothing needs. */
+    @Test
+    fun theNamesOnThePhoneNeverChange() {
+        assertEquals("notes.db", NotesDatabase.file(context).name)
+        assertEquals("attachments", NotesServices.ATTACHMENTS_FOLDER)
+    }
+
     @Test
     fun theNewestSchemaFollowsTheRecordConventions() {
         // The sync_ tables hold the state of sync on this phone, not records (ADR 0044).

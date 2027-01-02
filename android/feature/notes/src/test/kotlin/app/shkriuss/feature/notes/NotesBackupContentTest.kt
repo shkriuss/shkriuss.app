@@ -23,7 +23,9 @@ import app.shkriuss.core.testing.BeforeATransaction
 import app.shkriuss.core.testing.OlderTexts
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.testPreferences
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
@@ -933,6 +935,10 @@ class NotesBackupContentTest {
             writeBytes(ByteArray(3))
         }
         val fetchOfKept = File(phone.services.fetchFolder, kept.record.id).apply { writeBytes(ByteArray(3)) }
+        // Both files were images that ended Notes as it decoded them.
+        val ends = testPreferences(NotesServices.PHONE_FILE)
+        endsTheApp(ofGone.record.id, times = 2, ends)
+        endsTheApp(kept.record.id, times = 2, ends)
         // The recovery key came before the stop: the keys of the files have not moved yet.
         phone.giveKeys()
         assertTrue(phone.keys.crypto.setup.fileKeyMoveIsPending())
@@ -948,6 +954,7 @@ class NotesBackupContentTest {
         assertFalse("And every stream no record needs", stray.exists())
         assertFalse("The bytes of a fetch of a file that is deleted go, also with sync off", fetchOfGone.exists())
         assertTrue("Those of a file that stays wait for its fetch to go on", fetchOfKept.exists())
+        assertEquals("What is kept of an image goes with its file", mapOf("picture-${kept.record.id}" to 2), ends.all)
         val moved = phone.files().single { it.record.id == kept.record.id }
         assertTrue("The key of the file that stays is sealed by the key of the recovery key", phone.keys.crypto.files.isSealedByCurrentKey(moved.wrappedKey))
         assertEquals("Its record times are as they were", kept.record, moved.record)

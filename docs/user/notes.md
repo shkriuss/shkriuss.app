@@ -670,6 +670,15 @@ Other:
     sync can bring the damaged copy to a phone that has none. A phone
     that has the good copy keeps it. [Files](#files) says how to get the
     file back from there.
+24. A small image can be made on purpose so that it fills the phone's
+    memory when it opens. Android then closes Notes, each time you open
+    the note. Nothing stored is lost. Before it closes, you have a second
+    or two to tap the image's **More** and then **Remove**, or to delete
+    the note. From its next version on, Notes no longer opens such an
+    image by itself after it was closed twice: its row shows the icon of
+    a file, and a tap on it offers **Save a copy** and **Open anyway**.
+    That version also shows an image of more than 210 million pixels as a
+    file.
 
 Not in version 1.1.3:
 

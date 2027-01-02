@@ -114,7 +114,8 @@ In the form, tap **Take a photo** or **Choose photos**.
   long side, and encrypts it with a key of its own. It keeps nothing of
   the original but its pixels: no place, time or camera details. The
   original stays where it was. An image of more than 200 million pixels
-  is refused: "This photo is too large."
+  is refused: "This photo is too large." From its next version on, Meals
+  takes up to 210 million, so that the largest photos of some phones fit.
 - A new photo is stored only when you tap **Save**. **Cancel** or
   **Delete** drops it.
 - The **Remove** button at the corner of a photo takes it out of the
@@ -680,6 +681,10 @@ Other:
     meal's form, the form can come back with **Save**, **Take a photo**
     and **Choose photos** switched off. Tap **Cancel**, and type the meal
     or your changes again. What you had saved before is safe.
+28. A small picture can be made on purpose so that it fills the phone's
+    memory when you add it. Android then closes Meals. What you had
+    saved is safe, but the new photos of the form are lost. Add them
+    again without that picture.
 
 Not in version 1.0.2:
 

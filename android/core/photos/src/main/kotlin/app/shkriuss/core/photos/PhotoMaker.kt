@@ -56,8 +56,12 @@ class PickedPhoto(private val resolver: ContentResolver, private val uri: Uri) :
 
 /** What every stored photo is, in every app (docs/apps/meals/spec.md, "Limits, defaults and units"). */
 object StoredPhoto {
-    /** An image to add with more pixels than this is refused. */
-    const val MOST_PIXELS: Long = 200_000_000L
+    /**
+     * An image with more pixels than this is not decoded. It lets in what a
+     * phone of "200 megapixels" takes: up to 16,384 by 12,288, which is
+     * 201,326,592.
+     */
+    const val MOST_PIXELS: Long = 210_000_000L
 
     /** The longer side of a stored photo, in pixels, at most. */
     const val LONGER_SIDE: Int = 2_048
@@ -77,7 +81,7 @@ sealed interface Made {
     /** The source holds nothing, as a capture file that the camera left empty. */
     data object Nothing : Made
 
-    /** The image is too large: more than 200 million pixels, too large to hold, or a JPEG over 10,000,000 bytes. */
+    /** The image is too large: more than 210 million pixels, too large to hold, or a JPEG over 10,000,000 bytes. */
     data object TooLarge : Made
 
     /** Android cannot decode the image. */
@@ -134,11 +138,7 @@ object PhotoMaker {
 
     /** Decodes [source] at the size of the stored photo, upright, in sRGB, in memory the app can read. */
     private fun decode(source: PhotoSource): Bitmap =
-        ImageDecoder.decodeBitmap(source.decoderSource()) { decoder, info, _ ->
-            val width = info.size.width
-            val height = info.size.height
-            if (width.toLong() * height > StoredPhoto.MOST_PIXELS) throw TooManyPixels()
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decodePicture(source.decoderSource()) { decoder, width, height ->
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             val longer = max(width, height)
             if (longer > StoredPhoto.LONGER_SIDE) {
@@ -153,8 +153,8 @@ object PhotoMaker {
     /** The JPEG of [image], on white where it is transparent, or null if Android wrote none. */
     private fun jpegOf(image: Bitmap): ByteArray? {
         val opaque = if (image.hasAlpha()) onWhite(image) else image
-        // An "Ultra HDR" photo holds a gain map: a second, smaller image of the same scene. Android reads it with the
-        // photo and would write it into the JPEG, with its own metadata. It can still show what an editor covered.
+        // An "Ultra HDR" photo holds a gain map: a second, smaller image of the same scene, which can still show what an
+        // editor covered. Android would write it into the JPEG, with its own metadata. None was decoded, and none may be.
         opaque.gainmap = null
         try {
             val output = ByteArrayOutputStream()
@@ -173,7 +173,4 @@ object PhotoMaker {
         }
         return opaque
     }
-
-    /** An image with more than 200 million pixels, found from its header before it is decoded. */
-    private class TooManyPixels : RuntimeException()
 }

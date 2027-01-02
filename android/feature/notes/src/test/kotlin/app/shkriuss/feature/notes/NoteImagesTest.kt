@@ -5,6 +5,10 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.app.Activity
 import android.content.ClipData
+import app.shkriuss.core.photos.PictureTries
+import app.shkriuss.core.testing.blackPng
+import app.shkriuss.core.testing.endsTheApp
+import app.shkriuss.core.testing.testPreferences
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +50,11 @@ class NoteImagesTest {
     private val crypto by lazy { cryptoIn(File(folder, "shk-keys")).crypto }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val adds by lazy { FileAdds(phone.repository, crypto.files, MutableStateFlow(true), Mutex(), {}, { "File" }, scope, Dispatchers.IO) }
-    private val images by lazy { NoteImages(FileReader(phone.repository, crypto.files, { false }, flowOf(true), Dispatchers.IO), Dispatchers.IO) }
+    private val reader by lazy { FileReader(phone.repository, crypto.files, { false }, flowOf(true), Dispatchers.IO) }
+
+    /** The images after a start of Notes: what it kept of the one before is there. */
+    private fun images() = NoteImages(reader, PictureTries(testPreferences()), Dispatchers.IO)
+    private val images by lazy { images() }
 
     @After
     fun close() {
@@ -58,7 +66,7 @@ class NoteImagesTest {
     fun anImageIsDecodedScaledDownToTheSizeItShowsAt() {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(400, 200)))
 
-        val shown = checkNotNull(runBlocking { images.decode(file, 100) })
+        val shown = shown(file, 100)
 
         assertEquals(100, shown.width)
         assertEquals(50, shown.height)
@@ -68,8 +76,8 @@ class NoteImagesTest {
     fun anImageFitsAPaneThatIsNotSquareAndIsNoLargerThanItShowsThere() {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(400, 200)))
 
-        val tall = checkNotNull(runBlocking { images.decode(file, 100, 300) })
-        val wide = checkNotNull(runBlocking { images.decode(file, 300, 60) })
+        val tall = shown(file, 100, 300)
+        val wide = shown(file, 300, 60)
 
         assertEquals("A portrait pane: as wide as the pane", 100 to 50, tall.width to tall.height)
         assertEquals("A landscape pane: as high as the pane", 120 to 60, wide.width to wide.height)
@@ -79,7 +87,7 @@ class NoteImagesTest {
     fun theSmallImageOfARowIsTheSquareInTheMiddleOfTheImageScaledToCoverIt() {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(400, 200, middle = 200)))
 
-        val shown = checkNotNull(runBlocking { images.decode(file, 100, cover = true) })
+        val shown = shown(file, 100, cover = true)
 
         assertEquals(100, shown.width)
         assertEquals(100, shown.height)
@@ -94,8 +102,8 @@ class NoteImagesTest {
         val tall = add(TestPick(name = "receipt.png", type = "image/png", bytes = png(200, 8_000)))
         val thin = add(TestPick(name = "strip.png", type = "image/png", bytes = png(20, 2_000)))
 
-        val shown = checkNotNull(runBlocking { images.decode(tall, 100, cover = true) })
-        val small = checkNotNull(runBlocking { images.decode(thin, 100, cover = true) })
+        val shown = shown(tall, 100, cover = true)
+        val small = shown(thin, 100, cover = true)
 
         assertEquals(100 to 100, shown.width to shown.height)
         assertEquals("Smaller than its place: not scaled, only cut", 20 to 20, small.width to small.height)
@@ -105,7 +113,7 @@ class NoteImagesTest {
     fun anImageLessThanTwiceItsPlaceIsScaledDownToFitIt() {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(190, 100)))
 
-        val shown = checkNotNull(runBlocking { images.decode(file, 100) })
+        val shown = shown(file, 100)
 
         assertEquals(100, shown.width)
         assertEquals(53, shown.height)
@@ -115,7 +123,7 @@ class NoteImagesTest {
     fun anImageSmallerThanItsPlaceKeepsItsSize() {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(40, 20)))
 
-        val shown = checkNotNull(runBlocking { images.decode(file, 100) })
+        val shown = shown(file, 100)
 
         assertEquals(40, shown.width)
     }
@@ -125,8 +133,8 @@ class NoteImagesTest {
         val pdf = add(TestPick(name = "plan.pdf", type = "application/pdf", bytes = png(40, 20)))
         val broken = add(TestPick(name = "scan.jpg", type = "image/jpeg", bytes = ByteArray(2_000) { it.toByte() }))
 
-        assertNull(runBlocking { images.decode(pdf, 100) })
-        assertNull(runBlocking { images.decode(broken, 100) })
+        assertEquals(NoteImage.CannotShow, imageOf(pdf))
+        assertEquals(NoteImage.CannotShow, imageOf(broken))
     }
 
     @Test
@@ -144,14 +152,52 @@ class NoteImagesTest {
                     }
                 }
             },
+            PictureTries(testPreferences()),
             Dispatchers.IO,
         )
         val files = List(4) { add(TestPick(name = "photo$it.png", type = "image/png", bytes = png(40, 20))) }
 
-        val shown = runBlocking { files.map { file -> async(Dispatchers.IO) { counting.decode(file, 100) } }.awaitAll() }
+        val shown = runBlocking { files.map { file -> async(Dispatchers.IO) { counting.imageOf(file, 100) } }.awaitAll() }
 
-        assertTrue(shown.all { it != null })
+        assertTrue(shown.all { it is NoteImage.Shown })
         assertEquals("One stream open at a time", 1, most.get())
+    }
+
+    /** Android reads this one without much memory. Another kind of picture of that size would need gigabytes. */
+    @Test
+    fun anImageOfMoreThan210MillionPixelsIsNotShown() {
+        val most = add(TestPick(name = "most.png", type = "image/png", bytes = blackPng(21_000, 10_000)))
+        val more = add(TestPick(name = "more.png", type = "image/png", bytes = blackPng(21_000, 10_001)))
+
+        assertEquals(100, shown(most, 100).width)
+        assertEquals(NoteImage.CannotShow, imageOf(more))
+    }
+
+    /** As with a raw picture that is made to fill the memory: Android ends Notes each time its note opens. */
+    @Test
+    fun anImageThatEndedNotesTwiceIsDecodedOnlyForTheUser() {
+        val file = add(TestPick(name = "raw.dng", type = "image/x-adobe-dng", bytes = png(400, 200)))
+        val other = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(40, 20)))
+
+        endsTheApp(file.id, times = 1)
+        assertTrue("Once can be a swipe that closed Notes", imageOf(file) is NoteImage.Shown)
+        endsTheApp(file.id, times = 1)
+        assertTrue("It showed in between", imageOf(file) is NoteImage.Shown)
+        endsTheApp(file.id, times = 2)
+        repeat(2) { assertEquals(NoteImage.ClosedNotes, runBlocking { images().imageOf(file, 100) }) }
+        assertEquals("Another image shows", 40, shown(other, 100).width)
+        assertTrue("Its stream is as it was", phone.store.isWhole(file.id, file.size))
+
+        assertTrue(runBlocking { images().imageOf(file, 300, anyway = true) } is NoteImage.Shown)
+        assertEquals("It showed, so it shows by itself again", 100, shown(file, 100, cover = true).width)
+    }
+
+    @Test
+    fun aFileThatAndroidRefusesDoesNotCountAsOneThatEndedNotes() {
+        val broken = add(TestPick(name = "scan.jpg", type = "image/jpeg", bytes = ByteArray(2_000) { it.toByte() }))
+
+        repeat(3) { assertEquals(NoteImage.CannotShow, imageOf(broken)) }
+        assertEquals(emptyMap<String, Any>(), testPreferences().all)
     }
 
     @Test
@@ -159,7 +205,7 @@ class NoteImagesTest {
         val file = add(TestPick(name = "ticket.png", type = "image/png", bytes = png(40, 20)))
         phone.repository.store.remove(file.id)
 
-        assertNull(runBlocking { images.decode(file, 100) })
+        assertEquals(NoteImage.CannotShow, imageOf(file))
     }
 
     @Test
@@ -243,6 +289,11 @@ class NoteImagesTest {
             NoteDocuments.pickedOf(Activity.RESULT_OK, answer(manyProviders), context),
         )
     }
+
+    private fun imageOf(file: NoteFile): NoteImage = runBlocking { images.imageOf(file, 100) }
+
+    private fun shown(file: NoteFile, width: Int, height: Int = width, cover: Boolean = false): Bitmap =
+        (runBlocking { images.imageOf(file, width, height, cover) } as NoteImage.Shown).bitmap
 
     /** Adds [pick] to a new note, as Add a file does, and gives the file. */
     private fun add(pick: PickedFile): NoteFile {

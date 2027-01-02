@@ -4,8 +4,8 @@ Tests that need a real Android run on an emulator in GitHub Actions.
 They are called instrumented tests. Eight modules have them:
 `core/crypto`, for the hardware keys, `core/notify`, for alarms and
 notifications, `core/sync-client`, for the courier interface between two
-processes, `core/photos`, for the stored photo and the
-thumbnails, `feature/notes`, for Notes at its limits on a real Android heap,
+processes, `core/photos`, for the decoding of pictures, the stored photo
+and the thumbnails, `feature/notes`, for Notes at its limits on a real Android heap,
 for the words of a wiped note and for stored texts, `feature/photos`,
 for the time of a photo, and the apps Sync and Water, for the courier
 interface between two apps.
@@ -455,6 +455,21 @@ reads the gain map from it. Without that check, the test would pass
 and show nothing. Then it makes the stored photo. Android must find
 no gain map in it, and its bytes must not name one. One photo keeps its
 size, and the other is made smaller.
+
+## The tests of the picture decoder
+
+`core/photos` has two tests on the emulator, in
+`PictureDecoderOnAndroidTest`, for what `decodePicture` gives, through
+which every app decodes its pictures.
+
+1. An "Ultra HDR" photo, as in
+   [the tests of the stored photo](#the-tests-of-the-stored-photo), has no
+   gain map. That can be huge in a small photo, and Android does not say
+   how large it is
+   ([large-files.md](../architecture/large-files.md#a-picture-that-fills-the-memory)).
+   The test first checks that Android finds one in the photo.
+2. A HEIC picture is decoded. Robolectric cannot do that: Android's media
+   service does it.
 
 ## The tests of the thumbnails
 

@@ -55,7 +55,7 @@ class PhotoAddsTest {
     /** Every app keeps its photos so: a change of one of these changes what Meals stores (docs/apps/meals/spec.md, "Making the stored photo"). */
     @Test
     fun theStoredPhotoHasTheLimitsOfTheSpecification() {
-        assertEquals(200_000_000L, StoredPhoto.MOST_PIXELS)
+        assertEquals(210_000_000L, StoredPhoto.MOST_PIXELS)
         assertEquals(2_048, StoredPhoto.LONGER_SIDE)
         assertEquals(85, StoredPhoto.JPEG_QUALITY)
         assertEquals(10_000_000L, StoredPhoto.MOST_BYTES)

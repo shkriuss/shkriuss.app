@@ -34,6 +34,7 @@ dependencies {
     // note and its image view, as Tasks has three destinations and one open
     // list (ADR 0003, point 2).
     implementation(project(":core:design"))
+    implementation(project(":core:photos"))
     // The recovery key and the app lock: Settings opens the screens of
     // core/security through SecurityScreens, and shows its dialog for the
     // moment the recovery key is first needed (ADR 0035). It comes after

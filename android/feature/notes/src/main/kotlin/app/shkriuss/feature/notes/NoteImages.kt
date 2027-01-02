@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.Rect
 import app.shkriuss.core.crypto.BlobException
+import app.shkriuss.core.photos.PictureTries
+import app.shkriuss.core.photos.decodePicture
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -16,6 +18,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** What became of an image that was to be shown ([NoteImages.imageOf]). */
+sealed interface NoteImage {
+    /** The image, decoded in memory. */
+    data class Shown(val bitmap: Bitmap) : NoteImage
+
+    /** It is no image, it cannot be read or is damaged, Android refuses it, or it is too large. */
+    data object CannotShow : NoteImage
+
+    /** It was not tried: Notes ended more than once while it decoded this image. Only the user may ask for it now. */
+    data object ClosedNotes : NoteImage
+}
+
 /**
  * Decodes the images of files, in memory only (docs/apps/notes/spec.md,
  * "Showing an image, and saving a copy", point 1). A file is an image when
@@ -24,8 +38,12 @@ import kotlinx.coroutines.withContext
  * image view shows; the screens hold the bitmap only while they show it,
  * so it goes when the note closes or Notes locks. Nothing Notes decodes
  * is written anywhere.
+ *
+ * A small file can be made so that it fills the memory, and Android then
+ * ends Notes. So [tries] remembers on the phone which image is being
+ * decoded, or a note with such a file would end Notes each time it opens.
  */
-class NoteImages(private val reader: FileReader, private val work: CoroutineContext) {
+class NoteImages(private val reader: FileReader, private val tries: PictureTries, private val work: CoroutineContext) {
     /** One image at a time, so that the rows of a note full of large photos never hold several of them in memory at once. */
     private val decoding = Mutex()
 
@@ -34,15 +52,23 @@ class NoteImages(private val reader: FileReader, private val work: CoroutineCont
      * [height] pixels when it is larger, as the image view shows it in its
      * pane; with [cover], scaled down to cover that place and cut to the
      * middle of it, as the small image of a row shows it in its square, so
-     * a very long image keeps no more than the place. Null when it cannot
-     * be shown: its type is not an image, its stream cannot be read or is
-     * damaged, or `ImageDecoder` refuses it, or it is too large to hold. A
+     * a very long image keeps no more than the place. A
      * read that meets damage marks the file damaged ([FileReader.open]).
      * One image is decoded at a time.
+     *
+     * With [anyway], the user asked for an image that gave
+     * [NoteImage.ClosedNotes]. If Notes does not end now, it shows by
+     * itself again from then on.
      */
-    suspend fun decode(file: NoteFile, width: Int, height: Int = width, cover: Boolean = false): Bitmap? = withContext(work) {
-        if (!file.maybeImage || width <= 0 || height <= 0 || file.size > NoteLimits.MOST_FILE_BYTES) return@withContext null
-        decoding.withLock { decodeNow(file, width, height, cover) }
+    suspend fun imageOf(file: NoteFile, width: Int, height: Int = width, cover: Boolean = false, anyway: Boolean = false): NoteImage = withContext(work) {
+        if (!file.maybeImage || width <= 0 || height <= 0 || file.size > NoteLimits.MOST_FILE_BYTES) return@withContext NoteImage.CannotShow
+        decoding.withLock {
+            when {
+                // Asked only now: while an image is decoded, it counts as one that ended Notes.
+                !anyway && !tries.mayTry(file.id) -> NoteImage.ClosedNotes
+                else -> decodeNow(file, width, height, cover)?.let(NoteImage::Shown) ?: NoteImage.CannotShow
+            }
+        }
     }
 
     private suspend fun decodeNow(file: NoteFile, placeWidth: Int, placeHeight: Int, cover: Boolean): Bitmap? {
@@ -59,24 +85,23 @@ class NoteImages(private val reader: FileReader, private val work: CoroutineCont
             return null
         }
         return try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+            tries.decode(file.id) {
                 // In memory the screens draw from, and never larger than it shows.
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val width = info.size.width
-                val height = info.size.height
-                // Exactly the size it shows at: never larger, and never smaller, which would blur it.
-                val across = placeWidth.toFloat() / width
-                val down = placeHeight.toFloat() / height
-                val scale = if (cover) max(across, down) else min(across, down)
-                val shownWidth = if (scale < 1f) (width * scale).roundToInt().coerceAtLeast(1) else width
-                val shownHeight = if (scale < 1f) (height * scale).roundToInt().coerceAtLeast(1) else height
-                if (scale < 1f) decoder.setTargetSize(shownWidth, shownHeight)
-                if (cover) decoder.crop = middleOf(shownWidth, shownHeight, placeWidth, placeHeight)
+                decodePicture(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, width, height ->
+                    // Exactly the size it shows at: never larger, and never smaller, which would blur it.
+                    val across = placeWidth.toFloat() / width
+                    val down = placeHeight.toFloat() / height
+                    val scale = if (cover) max(across, down) else min(across, down)
+                    val shownWidth = if (scale < 1f) (width * scale).roundToInt().coerceAtLeast(1) else width
+                    val shownHeight = if (scale < 1f) (height * scale).roundToInt().coerceAtLeast(1) else height
+                    if (scale < 1f) decoder.setTargetSize(shownWidth, shownHeight)
+                    if (cover) decoder.crop = middleOf(shownWidth, shownHeight, placeWidth, placeHeight)
+                }
             }
         } catch (_: IOException) {
             null
         } catch (_: RuntimeException) {
-            // ImageDecoder refuses some broken images with an unchecked exception of its own.
+            // It has too many pixels, or ImageDecoder refuses a broken image with an unchecked exception of its own.
             null
         } catch (_: OutOfMemoryError) {
             // An image too large to hold, even scaled down: it cannot be shown.
