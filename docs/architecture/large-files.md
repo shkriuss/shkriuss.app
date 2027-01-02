@@ -8,9 +8,9 @@ thumbnails are kept.
   uses the same code. Built so far, in the shared modules: reading from
   the middle, the adding of picked files one after the other, the trash
   that empties itself, the progress of **Save a copy**, and the
-  thumbnails. Photos' data and logic are built on all of them but the
-  progress, and Drive's on the adding and the trash. No screen uses them
-  yet.
+  thumbnails. Drive uses the adding, the trash and the progress. Photos'
+  data and logic are built on all of them but the progress, and no screen
+  of Photos uses them yet.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).

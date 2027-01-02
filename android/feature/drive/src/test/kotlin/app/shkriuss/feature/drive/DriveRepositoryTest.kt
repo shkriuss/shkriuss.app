@@ -699,6 +699,24 @@ class DriveRepositoryTest {
     }
 
     @Test
+    fun aFileIsReadWithItsPlaceWhileItShows() {
+        val trips = drive.folder("Trips")
+        val a = drive.file("a.pdf", trips)
+        fun read(id: String) = repository.file(id).now()?.let { it.file.name to it.place }
+        assertEquals("a.pdf" to trips, read(a))
+        assertNull(read(trips))
+        assertNull(read(idOf(77)))
+        toTrash(trips)
+        assertNull("It is in a folder of the trash", read(a))
+        restore(trips)
+        toTrash(a)
+        assertNull(read(a))
+        // The folder of a file from another phone may not be here.
+        drive.takeFile(BIG, "big.pdf", place = idOf(50))
+        assertEquals("big.pdf" to FIRST_LEVEL, read(BIG))
+    }
+
+    @Test
     fun aListThatCannotBeReadSaysSoAndIsReadAgain() = runBlocking {
         drive.file("a.pdf")
         drive.database.sql("ALTER TABLE file RENAME TO file_away")
@@ -715,11 +733,5 @@ class DriveRepositoryTest {
         val BIG = idOf(1)
         val TRIPS = idOf(2)
         val OLD = idOf(3)
-        private const val COUNTER = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) "
-        private const val NEW_ID = "printf('22222222-2222-4222-8222-%%012d', i), createdAt, updatedAt, deletedAt, 1000000 + i, "
-        const val COPIES_OF_THE_FIRST_FILE = "INSERT INTO file (id, createdAt, updatedAt, deletedAt, changeNumber, folderId, name, mimeType, size, modifiedAt, trashedAt, wrappedKey) " +
-            COUNTER + "SELECT " + NEW_ID + "folderId, 'n' || i, mimeType, size, modifiedAt, trashedAt, wrappedKey FROM n, file"
-        const val COPIES_OF_THE_FIRST_FOLDER = "INSERT INTO folder (id, createdAt, updatedAt, deletedAt, changeNumber, parentId, name, trashedAt) " +
-            COUNTER + "SELECT " + NEW_ID + "parentId, 'n' || i, trashedAt FROM n, folder"
     }
 }

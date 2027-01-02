@@ -3,8 +3,12 @@ package app.shkriuss.feature.drive
 import android.content.Context
 import android.os.CancellationSignal
 import android.os.Looper
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
@@ -28,14 +32,20 @@ import app.shkriuss.feature.drive.data.DriveDatabase
 import app.shkriuss.feature.drive.data.FileEntity
 import app.shkriuss.feature.drive.data.FolderEntity
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.robolectric.Shadows.shadowOf
@@ -86,6 +96,17 @@ internal fun DriveDatabase.acceptWrites(table: String) = sql("DROP TRIGGER no_in
 internal fun DriveDatabase.sql(vararg statements: String) = runBlocking {
     useWriterConnection { connection -> statements.forEach { connection.executeSQL(it) } }
 }
+
+private const val COUNTER = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) "
+private const val NEW_ID = "printf('22222222-2222-4222-8222-%%012d', i), createdAt, updatedAt, deletedAt, 1000000 + i, "
+
+/** Writes the first file again as often as its number says. */
+internal const val COPIES_OF_THE_FIRST_FILE = "INSERT INTO file (id, createdAt, updatedAt, deletedAt, changeNumber, folderId, name, mimeType, size, modifiedAt, trashedAt, wrappedKey) " +
+    COUNTER + "SELECT " + NEW_ID + "folderId, 'n' || i, mimeType, size, modifiedAt, trashedAt, wrappedKey FROM n, file"
+
+/** Writes the first folder again as often as its number says. */
+internal const val COPIES_OF_THE_FIRST_FOLDER = "INSERT INTO folder (id, createdAt, updatedAt, deletedAt, changeNumber, parentId, name, trashedAt) " +
+    COUNTER + "SELECT " + NEW_ID + "parentId, 'n' || i, trashedAt FROM n, folder"
 
 /**
  * Stops what runs in this scope and waits until it ended: a write that
@@ -208,6 +229,64 @@ internal class TestDrive(val database: DriveDatabase = memoryDatabase()) {
 
     fun close() = database.close()
 }
+
+/** What the ViewModels of the screens share, on the records of [drive]. End it with [close]. */
+internal class TestModels(val drive: TestDrive = TestDrive()) {
+    /** Where the writes run that outlive a screen. */
+    val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val phone = DriveOnPhone.of(context)
+    val language = PhoneLanguage()
+    val snackbars = DriveSnackbars(drive.repository, writes, Dispatchers.IO) {}
+    private val made = ArrayList<ViewModel>()
+
+    fun files(saved: SavedStateHandle = SavedStateHandle(), wait: suspend (Long) -> Unit = {}): FilesViewModel =
+        FilesViewModel(drive.repository, phone, language, saved, Dispatchers.IO, wait).also(made::add)
+
+    fun file(saved: SavedStateHandle = SavedStateHandle()): FileViewModel = FileViewModel(drive.repository, saved, Dispatchers.IO).also(made::add)
+
+    fun actions(): ActionsViewModel = ActionsViewModel(drive.repository, snackbars, phone, language, writes, Dispatchers.IO).also(made::add)
+
+    fun trash(wait: suspend (Long) -> Unit = { awaitCancellation() }): TrashViewModel =
+        TrashViewModel(drive.repository, snackbars, drive.clock, writes, Dispatchers.IO, wait).also(made::add)
+
+    fun settings(folder: File = drive.store.folder, free: (File) -> Long): SettingsViewModel =
+        SettingsViewModel(drive.repository, folder, free, Dispatchers.IO).also(made::add)
+
+    /** Runs [action] while every read and every write waits for its turn. */
+    fun whileTheDatabaseWaits(action: () -> Unit) = runBlocking {
+        val isHeld = CompletableDeferred<Unit>()
+        val isOver = CompletableDeferred<Unit>()
+        launch(Dispatchers.IO) {
+            // Only a transaction holds the others up: Room hands the connection of Android's SQLite to all at once.
+            drive.database.withWriteTransaction {
+                isHeld.complete(Unit)
+                isOver.await()
+            }
+        }
+        isHeld.await()
+        try {
+            action()
+        } finally {
+            isOver.complete(Unit)
+        }
+    }
+
+    /** Moves the items [ids] to the trash, as another screen does. */
+    fun toTrash(vararg ids: String) = runBlocking { checkNotNull(drive.repository.moveToTrash(ids.toList())) }
+
+    fun close() {
+        // The work of a screen also needs the main thread to end.
+        made.map { it.viewModelScope.coroutineContext.job }.onEach { it.cancel() }.forEach { job -> eventually { job.isCompleted } }
+        writes.end()
+        drive.close()
+    }
+}
+
+/** What the screen has of an item that shows, for a ViewModel that gets one. */
+internal fun DriveItem.Companion.of(drive: TestDrive, id: String, place: String = FIRST_LEVEL): DriveItem =
+    checkNotNull(drive.repository.folder(place).now()).let { open ->
+        open.folders.find { it.folder.id == id }?.let { of(it.folder, it.items, place) } ?: of(open.files.single { it.id == id }, place)
+    }
 
 /** A picked file with [content], of which its storage app says [facts]. */
 internal class Picked(

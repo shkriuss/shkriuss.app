@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    An open book, for a PDF document. Drawn for the suite on the 24 dp grid; not taken from an icon
+    set. The colour is replaced by the icon colour of its place.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,6C10,4.5 7,4 3,4V18C7,18 10,18.5 12,20C14,18.5 17,18 21,18V4C17,4 14,4.5 12,6ZM12,6V20"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
