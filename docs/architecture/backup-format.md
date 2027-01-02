@@ -567,9 +567,10 @@ from the answers and from each other:
    restore does so too, once the whole document was read and found good,
    and what a stopped restore left in the staging folder is deleted. So a
    backup that is cut or damaged is called so on a phone without room
-   too. The check of a backup that was just written does not look at the
-   room: it puts nothing aside. A document whose provider tells no length
-   is read until the room ends.
+   too, and the answer for a good one holds what the question would show:
+   when it was made and what it holds. The check of a backup that was just
+   written does not look at the room: it puts nothing aside. A document
+   whose provider tells no length is read until the room ends.
 3. The app's own code that fails while it takes the records. A check
    runs the app's own checks of the records too. What they refuse comes
    out only once the whole file was read and found good.
@@ -1070,9 +1071,10 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     document is kept until the end, and then given back.
 17. An app with large files: a good backup that does not fit is refused
     before the question, by one byte, and again before a restore puts
-    anything aside. One that is cut or changed is damaged, also without
-    room. A document without a length is read. What a stopped restore
-    left goes before the look at the room.
+    anything aside, both with what the question shows of it. One that is
+    cut or changed is damaged, also without room. A document without a
+    length is read. What a stopped restore left goes before the look at the
+    room.
     **Stop** at each step, with a storage app that hangs, with one that
     fails, and with a next work on the same document and on another; that
     an older backup stays whole until the document is opened; the very

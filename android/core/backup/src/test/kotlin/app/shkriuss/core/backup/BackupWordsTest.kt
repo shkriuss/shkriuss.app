@@ -71,12 +71,6 @@ class BackupWordsTest {
         buttons.forEach { compose.onNode(hasText(it) and hasClickAction()).assertExists() }
     }
 
-    private fun questionWith(lists: Long, scans: Long = 0) = BackupStep.Question(
-        LocalDateTime.of(2026, 11, 13, 14, 5),
-        lists,
-        BackupSummary(dataVersion = 1, madeAt = 1, records = lists + scans, files = scans, notDeleted = mapOf("list" to lists)),
-    )
-
     @Test
     fun withNothingToSayNoDialogShows() {
         show()
@@ -335,6 +329,12 @@ class BackupWordsTest {
     }
 
     private companion object {
+        fun questionWith(lists: Long, scans: Long = 0) = BackupStep.Question(
+            LocalDateTime.of(2026, 11, 13, 14, 5),
+            lists,
+            BackupSummary(dataVersion = 1, madeAt = 1, records = lists + scans, files = scans, notDeleted = mapOf("list" to lists)),
+        )
+
         /** Each end that an app without files never has, or that reads differently there. */
         val ENDS_WITH_SCANS: List<Triple<BackupStep, String, String>> = listOf(
             Triple(BackupStep.Written(1, files = 1), "Backup written", "The backup is written and checked. It holds 1 list and 1 scan."),
@@ -381,10 +381,10 @@ class BackupWordsTest {
                 "For every record, the newest edit stays. The phone could not confirm that everything is saved. Keep the backup for now.",
             ),
             Triple(
-                BackupStep.NotEnoughRoom(12_345_678_901),
+                BackupStep.NotEnoughRoom(12_345_678_901, questionWith(1_250, 12)),
                 "Not enough room on the phone",
-                "The backup is whole. A restore needs free room for about the size of the backup. Free 13 GB more, then try again. " +
-                    "Nothing in Lists has changed.",
+                "The backup is whole. It was made on November 13, 2026, 14:05, and holds 1,250 lists and 12 scans. A restore needs free room for " +
+                    "about the size of the backup. Free 13 GB more, then try again. Nothing in Lists has changed.",
             ),
         )
 

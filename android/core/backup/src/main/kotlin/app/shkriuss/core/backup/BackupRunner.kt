@@ -302,7 +302,7 @@ class BackupRunner(
     } catch (_: UnreadableBackupException) {
         BackupStep.Unreadable
     } catch (noRoom: NotEnoughRoomException) {
-        BackupStep.NotEnoughRoom(noRoom.missing)
+        BackupStep.NotEnoughRoom(noRoom.missing, questionOf(noRoom.backup))
     } catch (_: IOException) {
         BackupStep.NotRead
     }
@@ -332,7 +332,7 @@ class BackupRunner(
         } catch (_: UnreadableBackupException) {
             BackupStep.Unreadable
         } catch (noRoom: NotEnoughRoomException) {
-            BackupStep.NotEnoughRoom(noRoom.missing)
+            BackupStep.NotEnoughRoom(noRoom.missing, questionOf(noRoom.backup))
         } catch (_: BackupStagingException) {
             BackupStep.NoRoom
         } catch (_: SQLException) {

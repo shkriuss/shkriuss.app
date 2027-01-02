@@ -125,11 +125,12 @@ class RoomAndStopTest {
         free = KEEP_FREE + lengthOfTheBackup() - 1
         val steps = mutableListOf<BackupStep>()
 
-        assertEquals(BackupStep.NotEnoughRoom(missing = 1), runner().look(document) { steps += it })
+        val noRoom = runner().look(document) { steps += it } as BackupStep.NotEnoughRoom
 
+        assertEquals(1, noRoom.missing)
         assertEquals("the whole file was read", BackupStep.Checking(100, canStop = true), steps.last())
         free++
-        assertTrue("with one byte more it fits", runner().look(document) {} is BackupStep.Question)
+        assertEquals("with one byte more it fits, and the same backup shows", noRoom.question, runner().look(document) {})
         assertTheAppIsEmpty()
     }
 
@@ -173,7 +174,7 @@ class RoomAndStopTest {
         val question = runner.look(document) {} as BackupStep.Question
         free = 0
 
-        assertEquals(BackupStep.NotEnoughRoom(missing = KEEP_FREE + lengthOfTheBackup()), runner.restore(document, question) {})
+        assertEquals(BackupStep.NotEnoughRoom(KEEP_FREE + lengthOfTheBackup(), question), runner.restore(document, question) {})
 
         assertTheAppIsEmpty()
         free = Long.MAX_VALUE

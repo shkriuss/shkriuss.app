@@ -305,9 +305,11 @@ drawn in the app's own process.
    are on the phone already. Before anything is put aside, the app compares
    the backup's length with the free room, and keeps the 500 MB. It does
    so once the backup was read and is good, and again when the restore
-   begins. So a damaged backup is called damaged on a full phone too. If
-   the place does not tell the length, the restore stops when the room
-   ends. Nothing in the app has changed then.
+   begins. So a damaged backup is called damaged on a full phone too, and
+   for a good one the app says when it was made and what it holds: whoever
+   erases files to make room must see which backup holds them. If the place
+   does not tell the length, the restore stops when the room ends. Nothing
+   in the app has changed then.
 
 ## Long work
 

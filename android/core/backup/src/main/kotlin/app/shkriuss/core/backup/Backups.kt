@@ -117,7 +117,7 @@ class Backups(
     suspend fun check(from: Uri, forRestore: Boolean = false, progress: (BackupProgress) -> Unit = {}): CheckResult = withContext(io) {
         requireFromPicker(from)
         open(from, progress).use { document ->
-            engine.check(document.buffered()).also { if (forRestore && it is CheckResult.Good) requireRoomFor(document.total) }
+            engine.check(document.buffered()).also { if (forRestore && it is CheckResult.Good) requireRoomFor(it.backup, document.total) }
         }
     }
 
@@ -146,14 +146,14 @@ class Backups(
     suspend fun restore(from: Uri, shown: BackupSummary, progress: (BackupProgress) -> Unit = {}): RestoreResult = withContext(io) {
         requireFromPicker(from)
         open(from, progress).use { document ->
-            engine.restore(document.buffered(), shown, isOurs = { requireRoomFor(document.total) }, changes = document::ends)
+            engine.restore(document.buffered(), shown, isOurs = { requireRoomFor(shown, document.total) }, changes = document::ends)
         }
     }
 
-    /** Throws if [length] bytes do not fit on the phone. A document that does not say its length is read until the room ends. */
-    private fun requireRoomFor(length: Long?) {
+    /** Throws if the [length] bytes of [backup] do not fit on the phone. A document that does not say its length is read until the room ends. */
+    private fun requireRoomFor(backup: BackupSummary, length: Long?) {
         val missing = large?.missingFor(length ?: return) ?: return
-        if (missing > 0) throw NotEnoughRoomException(missing)
+        if (missing > 0) throw NotEnoughRoomException(missing, backup)
     }
 
     /**

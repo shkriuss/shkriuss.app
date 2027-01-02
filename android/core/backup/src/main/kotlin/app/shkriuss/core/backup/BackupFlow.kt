@@ -235,7 +235,13 @@ private fun wordsOf(step: BackupStep, words: BackupWords, hasLargeFiles: Boolean
         BackupStep.NotRead -> titleAndText(R.string.backup_not_read_title, R.string.backup_not_read_text, app)
         BackupStep.NoRoom -> titleAndText(R.string.backup_no_room_title, R.string.backup_no_room_text, app)
         is BackupStep.NotEnoughRoom -> stringResource(R.string.backup_no_room_title) to
-            stringResource(R.string.backup_no_room_large_text, app, format.toFree(step.missing))
+            stringResource(
+                R.string.backup_no_room_large_text,
+                app,
+                format.toFree(step.missing),
+                format.madeAt(step.question.madeAt),
+                format.holds(words, step.question.count, step.question.backup.files),
+            )
         BackupStep.Unreadable -> titleAndText(R.string.backup_unreadable_title, R.string.backup_unreadable_text, app)
         // These have dialogs of their own.
         is BackupStep.Working, is BackupStep.Question -> "" to ""
