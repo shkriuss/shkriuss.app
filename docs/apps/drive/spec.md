@@ -619,7 +619,7 @@ Wiped, a folder and a file:
 
    | When | What follows |
    |---|---|
-   | While it writes | "Backup stopped", "No backup was made. The unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, that one is gone." |
+   | While it writes | "Backup stopped", "No backup was made. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
    | While it checks what it wrote | "Backup written, not checked", with Water's words |
    | While a restore reads and checks | "Restore stopped", "Nothing in Drive has changed." |
    | Once a restore writes | There is no **Stop**. |
@@ -655,9 +655,9 @@ refuse: [Where an item shows](#where-an-item-shows) has a place for it.
 
 1. Before anything is put aside, Drive compares the backup's length with
    the free room ([Room](../../architecture/large-files.md#room), point
-   4): "Not enough room on the phone", "A restore needs free room for about
-   the size of the backup. Free 12.4 GB more, then try again. Nothing in
-   Drive has changed."
+   4): "Not enough room on the phone", "The backup is whole. A restore needs
+   free room for about the size of the backup. Free 13 GB more, then try
+   again. Nothing in Drive has changed."
 2. A stream moves in for every file that is not deleted now and has no
    whole stream here, whichever of the two records is the newer one
    ([Backup](../../architecture/large-files.md#backup), points 4 and 5).

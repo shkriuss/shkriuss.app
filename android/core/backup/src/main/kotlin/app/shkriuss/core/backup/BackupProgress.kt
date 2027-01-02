@@ -16,9 +16,15 @@ import java.io.InputStream
  *   tells it. A restore then still writes the records and moves the files
  *   in, with all bytes read.
  *
+ * What is told this may stop the work: it throws a `CancellationException`.
+ * While a backup is written, what is in the document then is not a backup,
+ * and while one is checked or restored, nothing has changed. [canStop] is
+ * false the last time, right before the end of a backup is written, and
+ * right before a restore changes the app.
+ *
  * It holds two numbers and nothing of what the backup holds.
  */
-data class BackupProgress(val done: Long, val total: Long?) {
+data class BackupProgress(val done: Long, val total: Long?, val canStop: Boolean = true) {
     /** [done] as a part of [total], from 0 to 1, or null when the total is not known or is 0. */
     val fraction: Float?
         get() = total?.takeIf { it > 0 }?.let { (done.toDouble() / it).coerceIn(0.0, 1.0).toFloat() }
@@ -31,7 +37,8 @@ data class BackupProgress(val done: Long, val total: Long?) {
  */
 internal class CountingInput(
     input: InputStream,
-    private val total: Long?,
+    /** The length of the document, or null if its provider does not tell it. */
+    val total: Long?,
     private val progress: (BackupProgress) -> Unit,
 ) : FilterInputStream(input) {
     private var done = 0L
@@ -42,6 +49,9 @@ internal class CountingInput(
         super.read(buffer, offset, length).also { if (it > 0) counted(it.toLong()) }
 
     override fun skip(count: Long): Long = super.skip(count).also { if (it > 0) counted(it) }
+
+    /** Says for the last time how far it is ([BackupProgress.canStop]). */
+    fun ends() = progress(BackupProgress(done, total, canStop = false))
 
     private fun counted(bytes: Long) {
         done += bytes

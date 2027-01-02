@@ -91,6 +91,9 @@ class BackupFlowTest {
     private lateinit var firstNeed: RecoveryKeyFirstNeedState
     private var recoveryKey by mutableStateOf(RecoveryKeyLine.SET_UP)
 
+    /** What the app does at a tap on a row, or null for what every app does. */
+    private var startOfRows: ((RecoveryKeyNeed) -> Unit)? = null
+
     /** How often the app read its keys for [model], and how often it was told to go on with sync. */
     private var keyReads = 0
     private var syncs = 0
@@ -116,7 +119,7 @@ class BackupFlowTest {
         compose.setContent {
             WithLists {
                 firstNeed = rememberRecoveryKeyFirstNeedState()
-                Column { BackupSectionContent(recoveryKey, firstNeed) }
+                Column { BackupSectionContent(recoveryKey, firstNeed, startOfRows ?: firstNeed::start) }
                 BackupFlow(model, firstNeed, words, goOnWithSync = { syncs++ })
             }
         }
@@ -174,6 +177,22 @@ class BackupFlowTest {
             compose.onAllNodes(hasText(NO_KEY) or hasText(UNFINISHED)).assertCountEquals(0)
             compose.onAllNodes(hasClickAction() and isEnabled()).assertCountEquals(2)
         }
+    }
+
+    /** An app that is busy with its files says so, and neither dialog nor picker opens. */
+    @Test
+    fun anAppCanAnswerATapOnARowItself() {
+        val tapped = mutableListOf<RecoveryKeyNeed>()
+        startOfRows = { tapped += it }
+        show()
+
+        compose.tap("Make a backup")
+        compose.tap("Restore a backup")
+        compose.waitForIdle()
+
+        assertEquals(listOf(RecoveryKeyNeed.BACKUP, RecoveryKeyNeed.RESTORE), tapped)
+        assertNull(scenario.openedForResult())
+        assertNoDialog()
     }
 
     // A backup and a restore.
@@ -279,6 +298,43 @@ class BackupFlowTest {
         compose.tap("OK")
         compose.waitForGone(isDialog())
         assertFalse(keepsTheScreenOn())
+    }
+
+    @Test
+    fun aBackupOfLargeFilesIsStoppedWithItsButton() {
+        val goesOn = CompletableDeferred<Unit>()
+        show(StoresFiles(large = LargeFiles({ Long.MAX_VALUE }, keepFree = 0)), LISTS_WITH_SCANS)
+        val notes = app.records.values.toTypedArray()
+        var lists = 0
+        // The first list only reads the records. The document is opened for the second.
+        app.beforeTheEnd = { if (++lists == 2) goesOn.await() }
+
+        model.write(document)
+        compose.waitForText("Writing the backup")
+        compose.tap("Stop")
+
+        compose.waitForText("Backup stopped")
+        goesOn.complete(Unit)
+        compose.waitForIdle()
+        compose.tap("OK")
+        compose.waitForGone(isDialog())
+        assertEquals(emptyList<String>(), notesOfTheBackup())
+
+        compose.waitForText("Damaged or changed")
+        compose.tap("OK")
+        app.add(*notes)
+        model.write(document)
+        compose.waitForText("Backup written")
+        compose.tap("OK")
+        assertEquals("one that is not stopped holds them", notes.map { it.fields.id }, notesOfTheBackup())
+    }
+
+    /** The records in the document, or none if it is no backup. */
+    private fun notesOfTheBackup(): List<String> {
+        app.records.clear()
+        model.look(document)
+        model.restore()
+        return app.records.keys.toList()
     }
 
     /** A backup of records alone takes a moment. */

@@ -98,13 +98,21 @@ internal class BackupEngine(
      * describes. Otherwise nothing changes, and the answer is
      * [RestoreResult.Changed] with what the file holds now, once the app's
      * own checks took all of it, as at a [check]. What they throw passes
-     * through.
+     * through. [isOurs] is called once the header says that the backup is
+     * of this app and its key is here, before anything is put aside, and
+     * [changes] right before the app's own code gets the backup: if one of
+     * them throws, nothing changes.
      */
-    suspend fun restore(input: InputStream, shown: BackupSummary? = null): RestoreResult {
+    suspend fun restore(
+        input: InputStream,
+        shown: BackupSummary? = null,
+        isOurs: () -> Unit = {},
+        changes: () -> Unit = {},
+    ): RestoreResult {
         val staged = StagingOnDemand(staging)
         try {
             val summary = try {
-                read(input, staged)
+                read(input, staged, isOurs)
             } catch (refused: BackupRefused) {
                 return RestoreResult.Refused(refused.answer)
             }
@@ -113,7 +121,9 @@ internal class BackupEngine(
                 checkWithTheApp(staged.finish().checked(summary))
                 return RestoreResult.Changed(summary)
             }
-            content.restore(staged.finish().checked(summary))
+            val checked = staged.finish().checked(summary)
+            changes()
+            content.restore(checked)
             return RestoreResult.Restored(summary)
         } finally {
             staged.delete()
@@ -137,7 +147,7 @@ internal class BackupEngine(
      * [BackupRefused] with the answer of the first rule that does not
      * hold. A read of [input] that fails stays the failure it was.
      */
-    private suspend fun read(input: InputStream, sink: BodySink): BackupSummary {
+    private suspend fun read(input: InputStream, sink: BodySink, isOurs: () -> Unit = {}): BackupSummary {
         val header = BackupHeader.read(input)
         if (header.appName != appName.value) throw BackupRefused(BackupAnswer.OtherApp(header.appName))
         val hasKey = try {
@@ -146,6 +156,7 @@ internal class BackupEngine(
             throw BackupRefused(BackupAnswer.NoKeysNow)
         }
         if (!hasKey) throw BackupRefused(BackupAnswer.OtherRecoveryKey(header.keyId))
+        isOurs()
 
         return try {
             val body = crypto.decryptingStream(header.bytes, input).buffered(BackupFormat.COPY_BUFFER)

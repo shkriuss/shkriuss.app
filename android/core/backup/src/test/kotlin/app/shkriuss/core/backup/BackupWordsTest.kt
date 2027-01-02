@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -47,12 +48,15 @@ class BackupWordsTest {
 
     private var step by mutableStateOf<BackupStep?>(null)
     private var restores = 0
+    private var stops = 0
     private var closes = 0
 
     /** Shows the dialog of [step], on a phone that shows times as in "14:05", or with [clock] "12" as in "2:05 PM". */
-    private fun show(clock: String = "24", words: BackupWords = LISTS) {
+    private fun show(clock: String = "24", words: BackupWords = LISTS, hasLargeFiles: Boolean = false) {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, clock)
-        compose.setContent { WithLists { BackupDialog(step, words, onRestore = { restores++ }, onClose = { closes++ }) } }
+        compose.setContent {
+            WithLists { BackupDialog(step, words, onRestore = { restores++ }, onStop = { stops++ }, onClose = { closes++ }, hasLargeFiles) }
+        }
     }
 
     private fun showStep(next: BackupStep?) {
@@ -88,8 +92,11 @@ class BackupWordsTest {
     fun inAnAppThatStoresFilesTheEndsSayWhatHappenedToThemToo() =
         assertEnds(LISTS_WITH_SCANS, ENDS_WITH_SCANS + ENDS.filterNot { (end) -> end is BackupStep.Written })
 
-    private fun assertEnds(words: BackupWords, ends: List<Triple<BackupStep, String, String>>) {
-        show(words = words)
+    @Test
+    fun inAnAppWithLargeFilesAFailedWriteAlsoNamesWhatMemoryCardsRefuse() = assertEnds(LISTS_WITH_SCANS, ENDS_WITH_LARGE_SCANS, hasLargeFiles = true)
+
+    private fun assertEnds(words: BackupWords, ends: List<Triple<BackupStep, String, String>>, hasLargeFiles: Boolean = false) {
+        show(words = words, hasLargeFiles = hasLargeFiles)
         ends.forEachIndexed { index, (end, title, text) ->
             showStep(end)
 
@@ -157,6 +164,49 @@ class BackupWordsTest {
         assertEquals(0, closes)
     }
 
+    /** A tap by mistake must not end the work of an hour: only the button does. */
+    @Test
+    fun whileTheWorkCanBeStoppedTheDialogHasStopAndBackDoesNothing() {
+        show(words = LISTS_WITH_SCANS, hasLargeFiles = true)
+        listOf(
+            BackupStep.Writing(canStop = true) to "Writing the backup",
+            BackupStep.Writing(29, canStop = true) to "Writing the backup",
+            BackupStep.Checking(99, canStop = true) to "Checking the backup",
+            BackupStep.Restoring(7, canStop = true) to "Restoring the backup",
+        ).forEachIndexed { index, (work, words) ->
+            showStep(work)
+
+            compose.onNode(hasText(words)).assert(isHeading())
+            val percents = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).fetchSemanticsNodes()
+                .map { it.config[SemanticsProperties.StateDescription] }
+            assertEquals(words, listOfNotNull(work.percent?.let { "$it%" }), percents)
+            assertButtons("Stop")
+            pressBack()
+            assertEquals(index, stops)
+            compose.tap("Stop")
+            assertEquals(index + 1, stops)
+            assertDialogs(1)
+        }
+        assertEquals("what stopped says so itself", 0, closes)
+    }
+
+    /** The start and the end of writing take a moment, and the button stays. Once a restore writes, there is none. */
+    @Test
+    fun whatCannotBeStoppedNowHasNoButtonThatWorks() {
+        show(words = LISTS_WITH_SCANS, hasLargeFiles = true)
+        listOf(BackupStep.Writing(), BackupStep.Writing(100)).forEach { work ->
+            showStep(work)
+            compose.onNode(hasText("Stop")).assertIsNotEnabled()
+        }
+
+        listOf(BackupStep.CheckingFiles(50) to "Checking your scans", BackupStep.Restoring(100) to "Restoring the backup").forEach { (work, words) ->
+            showStep(work)
+            compose.onNode(hasText(words)).assertExists()
+            assertButtons()
+        }
+        assertEquals(0, stops)
+    }
+
     @Test
     fun inAnAppThatStoresFilesTheQuestionCountsThemToo() {
         show(words = LISTS_WITH_SCANS)
@@ -171,6 +221,18 @@ class BackupWordsTest {
             compose.onNode(hasText(text)).assertExists()
             assertButtons("Cancel", "Restore")
         }
+    }
+
+    /** In an app such as Drive the files are what the user counts. */
+    @Test
+    fun anAppCanNameItsFilesFirst() {
+        val resources = ListsResources(RuntimeEnvironment.getApplication().resources)
+        val scans = checkNotNull(LISTS_WITH_SCANS.files)
+        val first = BackupFileWords(scans.counted, scans.checking, scans.leftOut, scans.stillMoving, scans.notMovedIn, first = true)
+        val format = BackupWordsFormat(resources, Locale.UK, is24Hour = true)
+
+        assertEquals("1,204 scans and 1 list", format.holds(BackupWords(LISTS.appName, LISTS.counted, files = first), count = 1, files = 1_204))
+        assertEquals("1 list and 1,204 scans", format.holds(LISTS_WITH_SCANS, count = 1, files = 1_204))
     }
 
     @Test
@@ -253,6 +315,17 @@ class BackupWordsTest {
         assertEquals("more than the quantity of a plural can say", "4,294,967,297 lists", uk.counted(LISTS.counted, 4_294_967_297))
     }
 
+    /** The user frees what the dialog says, and it is enough. */
+    @Test
+    fun theRoomToMakeIsRoundedUpToTwoDigits() {
+        val format = BackupWordsFormat(ListsResources(RuntimeEnvironment.getApplication().resources), Locale.UK, is24Hour = true)
+
+        val shown = listOf(1L, 99L, 101L, 999_999L, 12_000_000_000, 12_000_000_001, 12_999_999_999, 99_000_000_001, 1_234_567_890)
+
+        assertEquals(listOf("1 B", "99 B", "110 B", "1 MB", "12 GB", "13 GB", "13 GB", "100 GB", "1.3 GB"), shown.map(format::toFree))
+        assertTrue("a storage app can name any length", format.toFree(Long.MAX_VALUE).endsWith(" GB"))
+    }
+
     /** Android's settings do not offer Toki Pona, and `java.time` refuses its patterns. */
     @Test
     fun aLanguageThatNoSettingOffersHasItsTimesToo() {
@@ -284,6 +357,35 @@ class BackupWordsTest {
             ),
             Triple(BackupStep.FilesStillMoving, "No backup was made", "Lists cannot move some scans yet."),
             Triple(BackupStep.RestoredFilesLeft, "Backup restored", "For every record, the newest edit stays. Some scans did not come in."),
+        )
+
+        /** Each end that only an app with large files has, or that reads differently there. */
+        val ENDS_WITH_LARGE_SCANS: List<Triple<BackupStep, String, String>> = listOf(
+            Triple(
+                BackupStep.NotWritten,
+                "The backup could not be written",
+                "Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can " +
+                    "delete it. If you saved over an older backup, check that file with Restore a backup first. " +
+                    "Some memory cards take no file over 4 GB.",
+            ),
+            Triple(
+                BackupStep.Stopped,
+                "Backup stopped",
+                "No backup was made. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, " +
+                    "check that file with Restore a backup first.",
+            ),
+            Triple(BackupStep.RestoreStopped, "Restore stopped", "Nothing in Lists has changed."),
+            Triple(
+                BackupStep.RestoredKeepBackup,
+                "Backup restored",
+                "For every record, the newest edit stays. The phone could not confirm that everything is saved. Keep the backup for now.",
+            ),
+            Triple(
+                BackupStep.NotEnoughRoom(12_345_678_901),
+                "Not enough room on the phone",
+                "The backup is whole. A restore needs free room for about the size of the backup. Free 13 GB more, then try again. " +
+                    "Nothing in Lists has changed.",
+            ),
         )
 
         /** Each way a backup or a restore can end, with the title and the text of its dialog. */

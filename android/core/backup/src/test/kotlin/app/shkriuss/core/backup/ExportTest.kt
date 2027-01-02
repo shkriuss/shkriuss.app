@@ -158,7 +158,8 @@ class ExportTest {
         assertTrue(result is ExportResult.Written)
         val total = sizes.sum().toLong()
         assertEquals("the total comes first, at 0", BackupProgress(0, total), told.first())
-        assertEquals("all of it at the end", BackupProgress(total, total), told.last())
+        assertEquals("all of it at the end, which can't be stopped", BackupProgress(total, total, canStop = false), told.last())
+        assertTrue("before it, it can", told.dropLast(1).all { it.canStop })
         assertTrue("it only goes forward", told.zipWithNext().all { (before, after) -> after.done >= before.done })
         assertTrue("every one has the total", told.all { it.total == total })
         assertEquals(1f, told.last().fraction)
@@ -173,7 +174,7 @@ class ExportTest {
 
         runBlocking { engine.write(progress = { told += it }) { ByteArrayOutputStream() } }
 
-        assertEquals(BackupProgress(500, null), told.last())
+        assertEquals(BackupProgress(500, null, canStop = false), told.last())
         assertTrue("a circle, not a bar", told.all { it.fraction == null })
         assertEquals("a total of 0 has no fraction either", null, BackupProgress(0, 0).fraction)
         assertEquals("more than the total is all of it", 1f, BackupProgress(12, 10).fraction)

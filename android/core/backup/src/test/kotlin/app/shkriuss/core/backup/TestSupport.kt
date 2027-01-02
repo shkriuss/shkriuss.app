@@ -89,6 +89,9 @@ internal class FakeApp(val fileStore: File, override val dataVersion: Int = 1) :
     /** How often [restore] was called. */
     var restores = 0
 
+    /** Runs at the end of each [list], before the backup gets its end, and at the end of each [restore]. */
+    var beforeTheEnd: suspend () -> Unit = {}
+
     /** The data version of the last backup [restore] got. */
     var restoredDataVersion: Int? = null
 
@@ -127,6 +130,7 @@ internal class FakeApp(val fileStore: File, override val dataVersion: Int = 1) :
             file.inputStream().use { into.file(id, file.length(), it) }
         }
         if (filesLeftOut > 0) into.filesLeftOut(filesLeftOut)
+        beforeTheEnd()
     }
 
     override fun checker(dataVersion: Int): BackupChecker {
@@ -165,6 +169,7 @@ internal class FakeApp(val fileStore: File, override val dataVersion: Int = 1) :
             val target = File(fileStore, file.id)
             if (file.id in taken || (file.id in same && !target.exists())) file.moveTo(target)
         }
+        beforeTheEnd()
     }
 
     /** Everything the app holds, as text that two apps can be compared by. No order of adding is in it. */
@@ -190,15 +195,16 @@ internal class WipesFirst(wipe: suspend () -> Boolean) : AppBackup by CountsNote
 /**
  * An app that counts its notes and stores files. [move] is its move of the
  * file keys, [look] its look at every file before a backup, and [wipe]
- * runs before both.
+ * runs before both. With [large] its files can be gigabytes.
  */
 internal class StoresFiles(
     move: suspend () -> Unit = {},
     look: suspend (looked: (done: Long, total: Long) -> Unit) -> Unit = {},
     wipe: suspend () -> Boolean = { true },
+    large: LargeFiles? = null,
 ) : AppBackup {
     override val countedType: String = "note"
-    override val files: BackupFiles = BackupFiles.Stored(moveFileKeys = move, lookAtFiles = look)
+    override val files: BackupFiles = BackupFiles.Stored(moveFileKeys = move, lookAtFiles = look, large = large)
     override val wipe: BackupWipe = BackupWipe.BeforeEach(wipe)
 }
 
@@ -227,6 +233,17 @@ internal class HeldFirst(private val then: CoroutineDispatcher) : CoroutineDispa
     fun goOn() = synchronized(this) {
         held?.invoke()
         held = null
+    }
+}
+
+/** What was given last runs first, as threads that take the work in any order can have it. */
+internal class LastFirst : CoroutineDispatcher() {
+    private val waiting = ArrayDeque<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = waiting.addLast(block)
+
+    fun runAll() {
+        while (waiting.isNotEmpty()) waiting.removeLast().run()
     }
 }
 
