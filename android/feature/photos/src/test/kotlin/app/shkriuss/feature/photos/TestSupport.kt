@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.CancellationSignal
 import android.os.Looper
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
@@ -29,13 +32,19 @@ import app.shkriuss.feature.photos.data.PhotosDatabase
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
+import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.robolectric.Shadows.shadowOf
@@ -203,6 +212,53 @@ internal class TestPhotos(val database: PhotosDatabase = memoryDatabase()) {
 
     fun close() = database.close()
 }
+
+/** The ViewModels of the screens, on the records of [photos]. End it with [close], which ends those too. */
+internal class TestModels(val photos: TestPhotos = TestPhotos()) {
+    /** Where the writes run that outlive a screen. */
+    val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val snackbars = PhotosSnackbars(photos.repository, writes, Dispatchers.IO) {}
+    private val made = ArrayList<ViewModel>()
+
+    fun timeline(): TimelineViewModel = TimelineViewModel(photos.repository, Dispatchers.IO).also(made::add)
+
+    fun actions(): ActionsViewModel = ActionsViewModel(photos.repository, snackbars, writes, Dispatchers.IO).also(made::add)
+
+    fun trash(times: Flow<PhoneTime> = flowOf(timeAt(photos.clock.nowMillis))): TrashViewModel =
+        TrashViewModel(photos.repository, snackbars, times, writes, Dispatchers.IO).also(made::add)
+
+    fun settings(folder: File = photos.store.folder, free: (File) -> Long): SettingsViewModel =
+        SettingsViewModel(photos.repository, folder, free, Dispatchers.IO).also(made::add)
+
+    /** Runs [action] while every read and every write waits for its turn. */
+    fun whileTheDatabaseWaits(action: () -> Unit) = runBlocking {
+        val isHeld = CompletableDeferred<Unit>()
+        val isOver = CompletableDeferred<Unit>()
+        launch(Dispatchers.IO) {
+            // Only a transaction holds the others up: Room hands the connection of Android's SQLite to all at once.
+            photos.database.withWriteTransaction {
+                isHeld.complete(Unit)
+                isOver.await()
+            }
+        }
+        isHeld.await()
+        try {
+            action()
+        } finally {
+            isOver.complete(Unit)
+        }
+    }
+
+    fun close() {
+        // The work of a screen also needs the main thread to end.
+        made.map { it.viewModelScope.coroutineContext.job }.onEach { it.cancel() }.forEach { job -> eventually { job.isCompleted } }
+        writes.end()
+        photos.close()
+    }
+}
+
+/** What the phone says at [now]. The date counts only for "Today". */
+internal fun timeAt(now: Long, today: LocalDate = LocalDate.EPOCH): PhoneTime = PhoneTime(now, today, is24Hour = true)
 
 /** What the record of a photo says. */
 internal fun picked(takenAt: Long = 0, album: String? = null, type: String = "image/jpeg", name: String = "a.jpg") =

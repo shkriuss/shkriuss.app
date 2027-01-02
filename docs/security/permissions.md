@@ -953,9 +953,10 @@ device-to-device transfer are turned off.
 
 Two permissions, from `core/security`, for the recovery key screens and
 the app lock. No network, no storage, no photos and videos, no location,
-no camera and no notifications: photos are to come in through Android's
-file picker or from the phone's camera app, and to go out only through
-Android's file picker ([spec.md](../apps/photos/spec.md#permissions)).
+no camera and no notifications: photos come in through Android's file
+picker. They are to come from the phone's camera app too, and to go out
+only through Android's file picker
+([spec.md](../apps/photos/spec.md#permissions)).
 
 | Permission | From | Why |
 |---|---|---|

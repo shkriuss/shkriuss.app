@@ -2,6 +2,7 @@ package app.shkriuss.feature.photos
 
 import android.app.Activity
 import android.content.Context
+import android.text.format.DateFormat
 import android.webkit.MimeTypeMap
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
@@ -22,6 +23,7 @@ import app.shkriuss.feature.photos.data.PhotosDatabase
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,10 +60,14 @@ class PhotosServices(
     gateOpen: Flow<Boolean>,
     /** Where the reads and writes run, off the main thread. Tests pass their own. */
     val work: CoroutineContext = Dispatchers.IO,
+    /** The zone of the phone, for "Today" and for the times that are moments. */
+    zone: () -> ZoneId = ZoneId::systemDefault,
     /** Finds the time of a photo. Tests pass one that needs no media service. */
-    times: PhotoTimes = PhotoTimes(clock),
+    times: PhotoTimes = PhotoTimes(clock, zone),
     /** Opens the stream of a photo. Tests pass one that fails. */
     openStream: (File) -> InputStream = ::FileInputStream,
+    /** The bytes that are free now where a folder is, or 0 if Android cannot tell. */
+    val freeBytes: (File) -> Long = File::getUsableSpace,
 ) {
     /** The scope of what outlives a screen: the adding of photos, an erase and an Undo. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
@@ -106,6 +112,12 @@ class PhotosServices(
     /** The thumbnails of the photos and videos. Each is made right after its photo is added, or when its square first shows. */
     val thumbnails: Thumbnails = Thumbnails(reader, store, crypto.files, fileKeysUsable, PhotosLimits.THUMBNAIL, work)
 
+    /** What each square that shows a photo shows of it. */
+    val looks: SquareLooks = SquareLooks(reader, thumbnails)
+
+    /** The time of the phone, for the screens. */
+    val phoneClock: PhoneClock = PhoneClock(clock, zone, { DateFormat.is24HourFormat(context) }, scope)
+
     /** The adding of picked photos, with its line above the timeline. */
     val adds: FileAdds<String?, PickedPhoto> = FileAdds(
         PhotosAdds(
@@ -124,6 +136,7 @@ class PhotosServices(
             work,
             mostBytes = PhotosLimits.MOST_BYTES,
             keepFree = PhotosLimits.KEEP_FREE_BYTES,
+            freeBytes = freeBytes,
         ),
         phone,
         fileKeysUsable,
