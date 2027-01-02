@@ -6,8 +6,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -43,6 +41,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -73,7 +72,7 @@ import androidx.compose.ui.unit.dp
  * sits on a pill in the accent colour, so the choice does not rely on
  * colour alone. Each destination is one touch target, at least 48dp, that
  * TalkBack reads as its label, "tab", and whether it is selected. Labels
- * wrap at large font sizes. The rail grows wider with the font size, so a
+ * wrap at large font sizes, between words while there is room. The rail grows wider with the font size, so a
  * label keeps the room it has at the default size.
  *
  * It fills the space it is given, which is normally the whole window, and
@@ -172,28 +171,57 @@ class ShkDestination(
 
 /**
  * The bar along the bottom of a narrow window: the surface colour, a line
- * in the divider colour along its top, and the destinations side by side,
- * each as wide as the others and as tall as the tallest.
+ * in the divider colour along its top, and the destinations side by side
+ * ([SideBySide]).
  */
 @Composable
 private fun NavigationBar(destinations: List<ShkDestination>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Row(
+    Layout(
         modifier = Modifier
             .fillMaxWidth()
             .background(ShkTheme.colors.surface)
             .lineOnEdge(LineEdge.Top, ShkTheme.colors.divider)
             .windowInsetsPadding(NavigationInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .height(IntrinsicSize.Min)
             .selectableGroup(),
-    ) {
-        destinations.forEachIndexed { index, destination ->
-            NavigationItem(
-                destination = destination,
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-                verticalPadding = ShkSpacing.Medium,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
+        content = {
+            destinations.forEachIndexed { index, destination ->
+                NavigationItem(
+                    destination = destination,
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    sidePadding = BarItemSides,
+                    verticalPadding = ShkSpacing.Medium,
+                    modifier = Modifier,
+                )
+            }
+        },
+        measurePolicy = SideBySide,
+    )
+}
+
+/**
+ * The destinations of the bar, from edge to edge, each as wide as the
+ * others and as tall as the tallest. If a word is wider than that, as
+ * "Settings" is beside three others at the largest font size, each
+ * destination gets what its longest word needs, and the same part of the
+ * rest: a word that breaks is hard to read. If that is too much for the
+ * window, they stay as wide as each other, and the word breaks.
+ */
+private val SideBySide = MeasurePolicy { items, constraints ->
+    val same = constraints.maxWidth / items.size
+    val needed = items.map { it.minIntrinsicWidth(Constraints.Infinity) }
+    val rest = constraints.maxWidth - needed.sum()
+    val shared = if (rest < 0 || needed.all { it <= same }) items.map { same } else needed.map { it + rest / items.size }
+    // The pixels that are left go to the first ones, one each.
+    val left = constraints.maxWidth - shared.sum()
+    val sized = items.zip(shared.mapIndexed { index, width -> if (index < left) width + 1 else width })
+    val height = sized.maxOf { (item, width) -> item.minIntrinsicHeight(width) }.coerceAtMost(constraints.maxHeight)
+    val placed = sized.map { (item, width) -> item.measure(Constraints.fixed(width, height)) }
+    layout(constraints.maxWidth, height) {
+        var start = 0
+        placed.forEach { item ->
+            item.placeRelative(start, 0)
+            start += item.width
         }
     }
 }
@@ -226,6 +254,7 @@ private fun NavigationRail(destinations: List<ShkDestination>, selectedIndex: In
                 destination = destination,
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
+                sidePadding = ShkSpacing.ExtraSmall,
                 verticalPadding = ShkSpacing.ExtraSmall,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -243,6 +272,7 @@ private fun NavigationItem(
     destination: ShkDestination,
     selected: Boolean,
     onClick: () -> Unit,
+    sidePadding: Dp,
     verticalPadding: Dp,
     modifier: Modifier,
 ) {
@@ -259,7 +289,7 @@ private fun NavigationItem(
                     interactionSource = interactionSource,
                     indication = null,
                 )
-                .padding(horizontal = ShkSpacing.ExtraSmall, vertical = verticalPadding),
+                .padding(horizontal = sidePadding, vertical = verticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -318,6 +348,9 @@ private val RailWidth = 80.dp
 
 /** The size of a destination's icon at the default font size, as in Material 3. */
 private val NavigationIconSize = 24.dp
+
+/** The space at the sides of a destination of the bar. Small, so that four fit beside each other at font scale 2.0. */
+private val BarItemSides = ShkSpacing.ExtraSmall / 2
 
 /** The size of a destination's label. The rail grows as text of this size does. */
 private val LabelSize = ShkTextStyle.Label.fontSize

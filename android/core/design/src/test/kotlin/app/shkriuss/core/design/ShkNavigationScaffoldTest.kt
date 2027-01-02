@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
@@ -49,7 +52,9 @@ import org.robolectric.annotation.GraphicsMode
  * - Every destination is one touch target of at least 48dp that TalkBack
  *   reads as its label, once, as a tab that is selected or not, in a
  *   group. Its icon is not read. A tap calls onSelect with its index.
- * - A long label wraps inside its destination and is not cut.
+ * - A long label wraps inside its destination and is not cut. No word of
+ *   four short labels breaks on a phone. In a narrower window, and from
+ *   right to left, the bar fills the width too.
  * - The content keeps its state when the bar becomes a rail.
  *
  * The screen is the tablet of the screenshot tests, so the scaffold can be
@@ -155,6 +160,54 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
         }
     }
 
+    /** "Settings" needs more than a quarter of a phone at font scale 2.0, and the others need less. */
+    @Test
+    fun noWordOfFourDestinationsBreaksInTheBar() {
+        var phone by mutableStateOf(PHONE_WIDTH)
+        compose.setContent { ShkTheme { Frame(ShkWindowWidth.Compact, labels = FOUR_LABELS, width = phone) } }
+
+        listOf(PHONE_WIDTH, SMALL_PHONE_WIDTH).forEach { width ->
+            compose.runOnIdle { phone = width }
+            FOUR_LABELS.forEach { label ->
+                val text = compose.onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode()
+                assertEquals("$width: the lines of $label", 1, layoutOf(text).lineCount)
+            }
+            fillTheBar("$width", tabs())
+            if (fontScale == 1f) assertSameWidths("$width", tabs())
+        }
+    }
+
+    /** At font scale 2.0 the four words together are wider than this window: each place has a quarter of it, and the long words break. */
+    @Test
+    fun theBarOfANarrowWindowEndsAtItsEdgeWhenTheWordsDoNotFit() {
+        compose.setContent { ShkTheme { Frame(ShkWindowWidth.Compact, labels = FOUR_LABELS, width = NARROW_WIDTH) } }
+        fillTheBar("narrow", tabs())
+        assertSameWidths("narrow", tabs())
+    }
+
+    @Test
+    fun theBarStartsAtTheRightInALanguageFromRightToLeft() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ShkTheme { Frame(ShkWindowWidth.Compact, labels = FOUR_LABELS) }
+            }
+        }
+        val fromTheRight = tabs()
+        assertEquals("The first destination should be at the right", bounds(FRAME).right, fromTheRight.first().right, 0.5f)
+        fillTheBar("from right to left", fromTheRight.reversed())
+    }
+
+    /** [tabs], from left to right, should fill the bar without a gap and without an overlap. */
+    private fun fillTheBar(which: String, tabs: List<Rect>) {
+        val frame = bounds(FRAME)
+        tabs.zipWithNext().forEach { (one, next) -> assertEquals("$which: no gap and no overlap", one.right, next.left, 0.5f) }
+        assertEquals("$which: the bar should start at the left edge", frame.left, tabs.first().left, 0.5f)
+        assertEquals("$which: the bar should end at the right edge", frame.right, tabs.last().right, 0.5f)
+    }
+
+    private fun assertSameWidths(which: String, tabs: List<Rect>) =
+        tabs.forEach { assertEquals("$which: as wide as each other", tabs.first().width, it.width, 4f) }
+
     @Test
     fun theContentKeepsItsStateWhenTheBarBecomesARail() {
         var width by mutableStateOf(ShkWindowWidth.Compact)
@@ -184,8 +237,8 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
 
     /** The scaffold in a space the size of the screenshot phone, with content that fills it. */
     @Composable
-    private fun Frame(windowWidth: ShkWindowWidth, labels: List<String> = LABELS, onSelect: (Int) -> Unit = {}) {
-        Box(Modifier.size(PHONE_WIDTH, PHONE_HEIGHT).testTag(FRAME)) {
+    private fun Frame(windowWidth: ShkWindowWidth, labels: List<String> = LABELS, width: Dp = PHONE_WIDTH, onSelect: (Int) -> Unit = {}) {
+        Box(Modifier.size(width, PHONE_HEIGHT).testTag(FRAME)) {
             ShkNavigationScaffold(
                 destinations = destinations(labels),
                 selectedIndex = SELECTED,
@@ -230,11 +283,14 @@ class ShkNavigationScaffoldTest(private val fontScale: Float) {
         private const val SELECTED = 1
         private const val LONG_LABEL = "Water by week and month"
         private val LABELS = listOf("Today", "History", "Goals")
+        private val FOUR_LABELS = listOf("Photos", "Albums", "Trash", "Settings")
         private val LONG_LABELS = listOf("Today", LONG_LABEL, "Goals")
 
         /** The screenshot phone. */
         private val PHONE_WIDTH = 411.dp
         private val PHONE_HEIGHT = 600.dp
+        private val SMALL_PHONE_WIDTH = 360.dp
+        private val NARROW_WIDTH = 300.dp
 
         /** The rail's width at the default font size. */
         private val RAIL_WIDTH = 80.dp

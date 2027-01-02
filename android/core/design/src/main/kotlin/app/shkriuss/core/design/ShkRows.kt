@@ -46,7 +46,7 @@ internal val RowReach: Dp = ShkSpacing.Small
  * and drawing reach past it. Padding of [amount] inside brings the content
  * back to the parent's edges.
  */
-private fun Modifier.reachPastEdges(amount: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.reachPastEdges(amount: Dp): Modifier = layout { measurable, constraints ->
     val reach = amount.roundToPx()
     val placeable = measurable.measure(constraints.offset(horizontal = 2 * reach))
     val width = (placeable.width - 2 * reach).coerceAtLeast(0)

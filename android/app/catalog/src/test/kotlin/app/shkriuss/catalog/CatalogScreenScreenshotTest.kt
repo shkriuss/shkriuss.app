@@ -153,6 +153,11 @@ class CatalogScreenScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun squareGridsPage() {
+        captureWholePage(CatalogPage.SquareGrids, "SquareGridsPage")
+    }
+
+    @Test
     fun timePickersPage() {
         captureWholePage(CatalogPage.TimePickers, "TimePickersPage")
     }

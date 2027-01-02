@@ -67,6 +67,8 @@ year. Its specification is
   there. Now it stands after the text. The same goes for a field that
   the **Next** key of the keyboard takes you to, such as the minute of a
   time.
+- On a small phone with large text, the word "Upcoming" at the bottom
+  broke into two lines. Now it stays in one.
 
 ## 1.1.1 (2026-12-30)
 

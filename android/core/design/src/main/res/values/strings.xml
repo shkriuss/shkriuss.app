@@ -26,6 +26,12 @@
     <!-- The action TalkBack offers on a list item with a tick box, unless the app gives its own words. -->
     <string name="shk_tick">Tick</string>
     <string name="shk_clear_tick">Clear the tick</string>
+    <!-- While several squares of a grid are chosen: what TalkBack reads after the words of each, and after the check of a whole group. -->
+    <string name="shk_chosen">chosen</string>
+    <string name="shk_not_chosen">not chosen</string>
+    <!-- The actions TalkBack offers on a square: choose it with others, and leave it out again. -->
+    <string name="shk_choose">Choose</string>
+    <string name="shk_leave_out">Leave out</string>
     <!-- Shown large in a date picker, in place of the date, until a date is chosen. -->
     <string name="shk_no_date">No date chosen</string>
     <!-- What TalkBack reads for the row of a setting: its name and its value, such as "App lock, On". -->

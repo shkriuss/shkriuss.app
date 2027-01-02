@@ -2,13 +2,7 @@ package app.shkriuss.catalog
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDivider
@@ -245,33 +239,6 @@ private fun TasksWithDividers() {
         ShkListItem(headline = stringResource(R.string.sample_water_plants))
     }
 }
-
-/**
- * A small picture drawn in code, as a photo of a file would be: a sky, a
- * sun and a hill. Catalog has no image of its own to show, and needs no
- * bitmap for it.
- */
-@Composable
-private fun rememberSamplePhoto(): Painter = remember { SamplePhoto() }
-
-/** The sample picture: a sky, a sun and a hill, drawn at any size. */
-private class SamplePhoto : Painter() {
-    override val intrinsicSize: Size = Size(PHOTO_SIDE.toFloat(), PHOTO_SIDE.toFloat())
-
-    override fun DrawScope.onDraw() {
-        drawRect(Color(SKY))
-        drawCircle(Color(SUN), radius = size.minDimension / 6, center = Offset(size.width * 0.7f, size.height * 0.3f))
-        drawCircle(Color(HILL), radius = size.minDimension * 0.6f, center = Offset(size.width * 0.3f, size.height * 1.2f))
-    }
-}
-
-/** The side of the sample picture as drawn by itself, in pixels. The row draws it at its own size. */
-private const val PHOTO_SIDE = 96
-
-/** The colours of the sample picture: a sky, a sun and a hill. */
-private const val SKY = 0xFF7EC8E3
-private const val SUN = 0xFFFFD54F
-private const val HILL = 0xFF4CAF50
 
 /** How far the sample's bar is: 320.50 of 500.00. */
 private const val SAMPLE_PROGRESS = 0.641f

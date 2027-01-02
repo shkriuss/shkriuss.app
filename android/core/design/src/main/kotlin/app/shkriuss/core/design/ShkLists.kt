@@ -335,7 +335,7 @@ private fun TickBox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enable
  * less than what follows measured; touches and drawing reach past it. In
  * right-to-left languages it is mirrored.
  */
-private fun Modifier.reachPast(start: Dp, end: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.reachPast(start: Dp, end: Dp): Modifier = layout { measurable, constraints ->
     val before = start.roundToPx()
     val after = end.roundToPx()
     val placeable = measurable.measure(constraints.offset(horizontal = before + after))

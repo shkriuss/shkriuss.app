@@ -303,6 +303,21 @@ class ShkTextFieldTest(private val fontScale: Float) {
         assertEquals("A cursor that moves is no new text", emptyList<String>(), told)
     }
 
+    /** As in a form that adds one item after another: **Add** empties the field, and the keyboard offers the same word again. */
+    @Test
+    fun theSameTextAgainAfterTheCallerEmptiedTheFieldIsReported() {
+        var value by mutableStateOf("")
+        compose.setContent { ShkTheme { ShkTextField(value, { value = it }, LABEL) } }
+
+        repeat(2) {
+            keyboardRequest()
+            compose.runOnUiThread { keyboard.commitText("milk", 1) }
+            compose.runOnIdle { assertEquals("milk", value) }
+            compose.runOnIdle { value = "" }
+            compose.waitForIdle()
+        }
+    }
+
     /** Most keyboards mark the word that is being typed, and change all of it with each letter. */
     @Test
     fun aWordIsComposedOverManyFrames() {
