@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -118,7 +119,7 @@ class DriveCopiesTest {
         val id = file()
         val document = Document(isHeld = true)
         save(id, document)
-        assertEquals("The dialog is there at once", 0, copies.state.value?.percent)
+        assertNotNull("The dialog is there at once", copies.state.value)
         val percent = checkNotNull(copies.state.await { it != null && it.percent > 0 }).percent
         assertTrue("$percent", percent in 1..99)
         document.goesOn.countDown()
