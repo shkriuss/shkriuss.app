@@ -71,6 +71,16 @@ class ListsTest {
         assertFalse(Search("a") == Search("A"))
     }
 
+    @Test
+    fun theMatchIsFoundInTheName() {
+        assertEquals(listOf(3..8), Search("ticket").matchesIn("My Ticket.pdf"))
+        assertEquals(listOf(0..1, 2..3), Search("AA").matchesIn("aaaab"))
+        assertEquals(emptyList<IntRange>(), Search("a").matchesIn("b"))
+        assertEquals("Nothing is searched", emptyList<IntRange>(), Search(" ").matchesIn("a b"))
+        // In lower case "İ" is two characters, so no place after it would be right.
+        assertEquals(emptyList<IntRange>(), Search("a").matchesIn("İa"))
+    }
+
     private val all = EveryItem(
         Folders(
             listOf(

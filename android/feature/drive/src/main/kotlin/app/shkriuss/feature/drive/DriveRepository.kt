@@ -136,6 +136,12 @@ class DriveRepository(
         )
     }
 
+    /** The file [id] and where it shows ([reads]). Null once it is not shown any more: then its view closes. */
+    fun file(id: String): Flow<Result<ShownFile?>> = reads {
+        val tree = foldersNow()
+        fileRows.head(id)?.takeIf { it.trashedAt == null }?.let { ShownFile(it, tree.placeIn(it.folderId)) }?.takeIf { tree.isShown(it.place) }
+    }
+
     /** Every item, for a search and the details of one ([reads]). */
     fun everyItem(): Flow<Result<EveryItem>> = reads { EveryItem(foldersNow(), fileRows.heads()) }
 
