@@ -107,6 +107,29 @@ class PhotoCameraTest {
         assertTrue("Nothing to remove is done", nextRun.removeLeftCaptures())
     }
 
+    /** For an app that keeps the photo of the camera over a stop. */
+    @Test
+    fun theNextRunTakesBackTheFilesThatAreLeftOnce() {
+        val earlier = List(2) { camera.newCapture().file }
+        earlier.first().writeBytes(byteArrayOf(1))
+        val nextRun = PhotoCamera(folder, AUTHORITY)
+        val ofThisRun = nextRun.newCapture()
+
+        val left = nextRun.takeLeftCaptures(areWaiting = true).sortedBy { it.isEmpty }
+
+        assertEquals(earlier, left.map { it.file })
+        assertEquals(listOf(false, true), left.map { it.isEmpty })
+        assertEquals("content://$AUTHORITY/${earlier.first().name}", left.first().uri.toString())
+        assertTrue("Their cameras may still write", left.all { it.isWaiting })
+        assertEquals(setOf(ofThisRun) + left, nextRun.captures.toSet())
+        assertEquals(emptyList<CaptureFile>(), nextRun.takeLeftCaptures(areWaiting = true))
+        assertTrue(nextRun.removeLeftCaptures())
+        assertEquals("They are in use now", 3, namesInTheFolder().size)
+        assertTrue(left.first().remove())
+        assertTrue("A file that is gone holds nothing", left.first().isEmpty)
+        assertFalse(PhotoCamera(folder, AUTHORITY).takeLeftCaptures(areWaiting = false).any { it.isWaiting })
+    }
+
     @Test
     fun withNoFolderThereIsNothingToRemove() {
         assertTrue(camera.removeLeftCaptures())

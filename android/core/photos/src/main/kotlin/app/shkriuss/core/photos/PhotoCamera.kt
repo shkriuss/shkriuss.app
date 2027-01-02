@@ -19,7 +19,8 @@ import java.util.UUID
  *
  * Which files are in use lives in memory only. So a new run of the app,
  * after Android stopped it while a camera was open, refuses that camera,
- * and removes its file ([removeLeftCaptures]).
+ * and removes its file ([removeLeftCaptures]). An app that keeps the photo
+ * instead takes the file back first ([takeLeftCaptures]).
  */
 class PhotoCamera(
     /** The folder of the capture files, in the app's no-backup files folder. Nothing else is in it. It is made when the camera first starts. */
@@ -53,8 +54,24 @@ class PhotoCamera(
             file.delete()
             throw notMade
         }
-        val uri = Uri.Builder().scheme("content").authority(authority).path(name).build()
-        CaptureFile(file, uri, ::remove).also { inUse += it }
+        captureOf(file, isWaiting = true)
+    }
+
+    private fun captureOf(file: File, isWaiting: Boolean): CaptureFile {
+        val uri = Uri.Builder().scheme("content").authority(authority).path(file.name).build()
+        return CaptureFile(file, uri, ::remove, isWaiting).also { inUse += it }
+    }
+
+    /**
+     * Takes back the capture files that an earlier run of the app left, so
+     * that they are in use as if this one had made them. With [areWaiting]
+     * their cameras may still write, also one that Android starts the app
+     * for: call it before the app hands out its [CameraHost.camera]. Only
+     * the first call finds them.
+     */
+    fun takeLeftCaptures(areWaiting: Boolean): List<CaptureFile> = synchronized(lock) {
+        val known = inUse.map { it.file }
+        folder.listFiles().orEmpty().filter { it !in known }.map { captureOf(it, areWaiting) }
     }
 
     private fun remove(capture: CaptureFile): Boolean = synchronized(lock) {
@@ -100,11 +117,15 @@ class CaptureFile internal constructor(
     /** Its `content:` address, which the camera writes into through [CameraProvider]. */
     val uri: Uri,
     private val removeFile: (CaptureFile) -> Boolean,
+    isWaiting: Boolean,
 ) {
     /** True while the app waits for this camera. Only then does [CameraProvider] open the file. */
     @Volatile
-    var isWaiting: Boolean = true
+    var isWaiting: Boolean = isWaiting
         private set
+
+    /** True if the camera wrote nothing into it, or if it is gone. */
+    val isEmpty: Boolean get() = file.length() == 0L
 
     /** The camera returned, could not start, or its form closed: it can write no more. */
     fun end() {

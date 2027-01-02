@@ -2,6 +2,9 @@ package app.shkriuss.core.photos
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -107,6 +111,52 @@ class ZoomableImageTest {
         assertEquals(5f / 1.5f, zoom.scale)
         repeat(9) { talkBack("Zoom out") }
         assertEquals(1f, zoom.scale)
+    }
+
+    /** A swipe over the whole picture is for what is around it, such as the next photo. One over a zoomed picture is not. */
+    @Test
+    fun aDragOfAPictureThatIsNotZoomedIsLeftToWhatIsAroundIt() {
+        var scrolled = 0f
+        compose.setContent {
+            Box(Modifier.size(side).scrollable(rememberScrollableState { scrolled += it; it }, Orientation.Horizontal)) {
+                ZoomableImage(Picture(Size(200f, 100f)), "trip.jpg", "Zoom in", "Zoom out", zoom = zoom)
+            }
+        }
+        fun swipe() = image.performTouchInput { swipe(Offset(150f, 100f), Offset(50f, 100f)) }
+        fun scrolledBy(action: () -> Unit): Float {
+            scrolled = 0f
+            action()
+            compose.waitForIdle()
+            return scrolled
+        }
+        assertTrue(scrolledBy { swipe() } < -50f)
+        assertEquals(Offset.Zero, zoom.offset)
+        assertEquals("Two fingers zoom", 0f, scrolledBy { image.performTouchInput { pinch(Offset(90f, 100f), Offset(50f, 100f), Offset(110f, 100f), Offset(150f, 100f)) } })
+        assertTrue(zoom.isZoomed)
+        assertEquals(0f, scrolledBy { swipe() })
+        assertTrue(zoom.offset.x < 0f)
+        // Also if the finger stops for a moment just where a drag begins.
+        assertEquals(0f, scrolledBy { image.performTouchInput { down(center); moveBy(Offset(-viewConfiguration.touchSlop, 0f)); repeat(5) { moveBy(Offset(-10f, 0f)) }; up() } })
+        // At its edge too.
+        assertEquals(0f, scrolledBy { repeat(5) { swipe() } })
+        compose.runOnUiThread { zoom.reset() }
+        assertEquals(1f to 0f, zoom.scale to zoom.offset.getDistance())
+        compose.runOnUiThread { zoom.zoomTo(1.04f) }
+        assertTrue("Nobody sees that it is zoomed", scrolledBy { swipe() } < -50f)
+        image.performTouchInput { doubleClick(center) }
+        compose.waitForIdle()
+        assertEquals(2.5f, zoom.scale)
+    }
+
+    @Test
+    fun talkBackOffersWhatTheAppAdds() {
+        var turned = 0
+        compose.setContent {
+            ZoomableImage(Picture(Size(200f, 100f)), "trip.jpg", "Zoom in", "Zoom out", actions = listOf(CustomAccessibilityAction("Next") { turned++ >= 0 }))
+        }
+        assertEquals(listOf("Next", "Zoom in", "Zoom out"), image.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+        talkBack("Next")
+        assertEquals(1, turned)
     }
 
     /** The app drops the picture when it leaves the screen, and decodes it again when it is back. */
