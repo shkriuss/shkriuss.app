@@ -332,9 +332,11 @@ drawn in the app's own process.
    ([Staging](backup-format.md#staging)), then moves the files in without
    a copy. So it needs free room for the whole backup, also when the files
    are on the phone already. Before anything is put aside, the app compares
-   the backup's length with the free room, and keeps the 500 MB. If the
-   place does not tell the length, the restore stops when the room ends.
-   Nothing in the app has changed then.
+   the backup's length with the free room, and keeps the 500 MB. It does
+   so once the backup was read and is good, and again when the restore
+   begins. So a damaged backup is called damaged on a full phone too. If
+   the place does not tell the length, the restore stops when the room
+   ends. Nothing in the app has changed then.
 
 ## Long work
 
@@ -362,10 +364,13 @@ many minutes.
      ([backup-format.md](backup-format.md#changing-the-app)). The app
      says at the next start that the restore was not finished.
 4. Every such work can be stopped by the user, but for the last step of
-   a restore, once it writes. While a file is added, **Stop** does not
-   wait until the app is unlocked, nor for the storage app that gives the
-   file. The app asks that one on a thread of its own, and leaves the
-   thread to close the file once an answer comes.
+   a restore, once it writes, and two short ones of a backup: what the app
+   does before it writes, and the very end
+   ([Work that goes on](backup-format.md#work-that-goes-on), point 5).
+   While a file is added, **Stop** does not wait until the app is
+   unlocked, nor for the storage app that gives the file. The app asks
+   that one on a thread of its own, and leaves the thread to close the
+   file once an answer comes.
 5. A backup or a restore starts only when no file is being added or saved
    as a copy, and none of these starts while it runs.
 

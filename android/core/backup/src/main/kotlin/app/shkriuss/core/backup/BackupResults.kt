@@ -129,5 +129,13 @@ sealed class RestoreResult {
 class BackupStagingException internal constructor(cause: IOException) :
     IOException("The backup could not be put aside in the app's storage", cause)
 
+/**
+ * In an app with large files ([LargeFiles]), the phone has not enough room
+ * for a restore: [missing] bytes more must be free. Nothing was put aside,
+ * and nothing in the app changed. Like a [BackupStagingException] it is an
+ * [IOException], so catch it first.
+ */
+class NotEnoughRoomException internal constructor(val missing: Long) : IOException("The phone has not enough room for the backup")
+
 /** Stops the reading of a backup with the [answer] to give. Never leaves `core/backup`. */
 internal class BackupRefused(val answer: BackupAnswer) : Exception()

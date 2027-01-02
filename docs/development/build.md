@@ -519,7 +519,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 20 test classes with 228 tests. They are the items of
+- `core/backup` has 21 test classes with 259 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -594,6 +594,17 @@ second build must write the same mapping file, or the release stops. See
     checks what it says then, and that it says nothing once the dialog
     was closed. The test notes what the app grants itself and gives
     back.
+  - `RoomAndStopTest` is about an app with large files. A backup that is
+    one byte too large for the phone is refused before the question, also
+    when the phone fills up after it, and one without a length is read. A
+    backup that is cut or changed is damaged, also on a full phone. What a
+    stopped restore left does not count against the room.
+    It stops a backup, its check, a look and a restore at each step, also
+    while the storage app hangs or fails, and checks what the dialog says
+    at once, what is left, and that an older backup stays whole until the
+    document is opened. Two moments cannot be stopped: the last one of a
+    backup, and a restore that writes. An app with small files has none of
+    it.
   - `BackupMarkTest` checks the file behind that: every line it writes
     and reads, that it says nothing for a line it does not know, and
     that storage that takes no file stops nothing.

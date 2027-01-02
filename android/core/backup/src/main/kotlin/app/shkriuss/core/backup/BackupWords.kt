@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import app.shkriuss.core.design.ShkSizeFormat
 import app.shkriuss.core.design.shkDateTimeFormatter
 import java.text.NumberFormat
 import java.time.LocalDateTime
@@ -77,6 +78,11 @@ class BackupFileWords(
      * ended.
      */
     @param:StringRes val notMovedIn: Int,
+    /**
+     * True to name the files before the records: "It holds 1,204 files and
+     * 37 folders.", in an app whose files are what the user counts.
+     */
+    val first: Boolean = false,
 )
 
 /**
@@ -88,8 +94,22 @@ class BackupFileWords(
  */
 internal class BackupWordsFormat(private val resources: Resources, locale: Locale, is24Hour: Boolean) {
     private val numbers = NumberFormat.getIntegerInstance(locale)
+    private val percents = NumberFormat.getPercentInstance(locale)
+    private val sizes = ShkSizeFormat(resources, locale)
     private val clock = shkDateTimeFormatter(locale, if (is24Hour) "Hm" else "hm")
     private val longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+
+    /** [fraction], from 0 to 1, as TalkBack reads a bar: "40%". */
+    fun percent(fraction: Float): String = percents.format(fraction.toDouble())
+
+    /** How much room the user must make for [missing] bytes: "13 GB". Never less than that, and at most a tenth more. */
+    fun toFree(missing: Long): String {
+        // A storage app can name any length, and half of the longest one is as impossible.
+        val bytes = missing.coerceAtMost(Long.MAX_VALUE / 2)
+        var step = 1L
+        while (bytes / step >= TWO_DIGITS) step *= 10
+        return sizes.shown((bytes + step - 1) / step * step)
+    }
 
     /** When a backup was made, as the question before a restore says it: "13 November 2026, 14:05". */
     fun madeAt(at: LocalDateTime): String = resources.getString(R.string.backup_made_at, longDate.format(at), clock.format(at.toLocalTime()))
@@ -102,7 +122,9 @@ internal class BackupWordsFormat(private val resources: Resources, locale: Local
     fun holds(words: BackupWords, count: Long, files: Long): String {
         val records = counted(words.counted, count)
         val ofFiles = words.files ?: return records
-        return resources.getString(R.string.backup_records_and_files, records, counted(ofFiles.counted, files))
+        val stored = counted(ofFiles.counted, files)
+        val (first, second) = if (ofFiles.first) stored to records else records to stored
+        return resources.getString(R.string.backup_records_and_files, first, second)
     }
 
     /** [text], and after it, if [leftOut] files are not in the backup, that sentence of the app, [words]. */
@@ -110,6 +132,11 @@ internal class BackupWordsFormat(private val resources: Resources, locale: Local
         val ofFiles = words.files
         if (ofFiles == null || leftOut <= 0) return text
         return resources.getString(R.string.backup_two_sentences, text, counted(ofFiles.leftOut, leftOut))
+    }
+
+    private companion object {
+        /** A number below it has at most two digits. */
+        const val TWO_DIGITS = 100L
     }
 }
 

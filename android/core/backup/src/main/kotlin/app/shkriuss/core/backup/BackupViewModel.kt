@@ -140,6 +140,16 @@ class BackupViewModel(
      */
     fun restore() = running.restore()
 
+    /** True in an app with large files ([LargeFiles]), whose dialogs say a little more. */
+    internal val hasLargeFiles: Boolean get() = backups.hasLargeFiles
+
+    /**
+     * **Stop** in the dialog of a backup or a restore. The dialog says at
+     * once how it ended, also while the storage app does not answer. If it
+     * cannot be stopped any more, nothing happens.
+     */
+    fun stop() = running.stop()
+
     /** **OK** in a dialog that ended, or **Cancel** at the question: the dialog closes. Nothing else changes. */
     fun close() = running.close()
 

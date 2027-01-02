@@ -73,7 +73,30 @@ sealed interface BackupFiles {
          * throws the [SQLException], and no backup is made.
          */
         val lookAtFiles: suspend (looked: (done: Long, total: Long) -> Unit) -> Unit,
+        /**
+         * For an app whose files can be gigabytes: a backup, its check and
+         * the reading of a restore then have **Stop**, and a restore looks
+         * at the free room first. Null, for an app with small files, loses
+         * nothing but these two.
+         */
+        val large: LargeFiles? = null,
     ) : BackupFiles
+}
+
+/** The room of the phone, as the restore of an app with large files needs to know it ([BackupFiles.Stored.large]). */
+class LargeFiles(
+    /** How many bytes are free on the phone now. */
+    val freeBytes: () -> Long,
+    /** How many of them the app always leaves free. */
+    val keepFree: Long,
+) {
+    /** How many bytes the user must free before [bytes] more fit on the phone. 0 if they do. */
+    internal fun missingFor(bytes: Long): Long {
+        val room = freeBytes() - keepFree
+        if (bytes <= room) return 0
+        // A storage app can name any length.
+        return (bytes - room).takeIf { it > 0 } ?: Long.MAX_VALUE
+    }
 }
 
 /**

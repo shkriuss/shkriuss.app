@@ -360,6 +360,12 @@ document read so far, out of the document's length when its provider
 tells it. A restore then still writes the records and moves the files
 in. None of this is in the file.
 
+Whatever is told this can end the work, by throwing a
+`CancellationException`. It is told once more right before the End of a
+backup, and right before a restore calls the app: that is the last
+moment (`BackupProgress.canStop`). So what was stopped never has an End,
+or has changed nothing in the app.
+
 A backup that was written gives back three numbers: the records in it,
 the files in it, and the files that were left out. It also gives back,
 for each type name, how many of its records are not deleted, so that a
@@ -553,7 +559,17 @@ from the answers and from each other:
    was, as in crypto-design.md. It is not turned into "damaged or
    changed".
 2. Staging that cannot be written, for example because the phone has no
-   room.
+   room. An app with [large files](large-files.md#room) learns that
+   before anything is put aside: it says how much room is free and how
+   much stays free (`LargeFiles`), and that is compared with the length
+   of the document. A restore does so right after the header and its key
+   ID are known to be the app's. The check before the question of a
+   restore does so too, once the whole document was read and found good,
+   and what a stopped restore left in the staging folder is deleted. So a
+   backup that is cut or damaged is called so on a phone without room
+   too. The check of a backup that was just written does not look at the
+   room: it puts nothing aside. A document whose provider tells no length
+   is read until the room ends.
 3. The app's own code that fails while it takes the records. A check
    runs the app's own checks of the records too. What they refuse comes
    out only once the whole file was read and found good.
@@ -607,6 +623,9 @@ it was made, the counts, every record, and every staged file.
 2. After the transaction, the app moves the staged files it needs into
    its own file store. A move is a rename. Nothing is copied.
 3. An app with no files stops after step 1.
+4. An app with large files then flushes what it wrote. If the phone does
+   not confirm that, the restore is done all the same, and its dialog
+   asks the user to keep the backup (`NotStoredForGoodException`).
 
 The database and the file store cannot change in one step. So the order
 is fixed, and a restore can always be done again:
@@ -682,10 +701,34 @@ nobody would be told.
      rest ([Changing the app](#changing-the-app)). The next start says
      "The restore was not finished".
 
-   The app does not flush the document or its database at the end. If the
-   phone loses power in the seconds after the end, the mark can say more
-   than reached the storage.
-5. **Keys** are used as if the screen were still there: the work takes
+   The app does not flush the document at the end, nor its database, but
+   for a restore in an app with large files
+   ([Changing the app](#changing-the-app)). If the phone loses power in
+   the seconds after the end, the mark can say more than reached the
+   storage.
+5. **Stop.** In an app with large files (`BackupFiles.Stored.large`) the
+   dialog has a button, **Stop**, while the backup is written, while a
+   file is checked, and while a restore reads. Nothing else closes the
+   dialog. While the app looks at its files, and once a restore changes
+   the app, there is none. At the very end of a backup the button does
+   nothing.
+
+   - The dialog says at once how it ended, also while a storage app does
+     not answer: the backup was stopped and none was made; the backup is
+     written and not checked; or the restore was stopped and nothing has
+     changed.
+   - The work itself ends the next time it tells how far it is. It then
+     gives back the access to the document. The next work waits for that,
+     so two never run side by side, and the mark of the next one is never
+     removed by the one before. It can have the same document: then the
+     access stays.
+   - The mark stays until the user closes the dialog, as after every end,
+     and goes then, also while the work still ends.
+   - After a **Stop** before the document is opened, it is never opened.
+     A storage app can also fail to open it after **Stop**. An older
+     backup in it is then whole. So the dialog says to check that file,
+     as after every backup that was not written.
+6. **Keys** are used as if the screen were still there: the work takes
    each key when it needs it, and keeps none after its end
    ([crypto-design.md](../security/crypto-design.md#keys-in-memory)).
    The look of an app at its own files still runs only while a screen of
@@ -779,13 +822,13 @@ For sync:
 | `BackupSink` | `core/backup` | Where an app lists: `record(...)`, `file(id, length, content)`, `filesLeftOut(count)`, and `fileBytes(total)`, the bytes of all its files, for the progress |
 | `BackupRecord` | `core/backup` | One record on its way: type name, the four fields (`RecordFields` of `core/data`), content |
 | `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check of `core/backup`, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
-| `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
+| `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI, says when it is about to open it, and then how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. With the app's `LargeFiles` it looks at the free room before a restore. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
 | `BackupRunner` | `core/backup` | `Backups` as the dialogs of an app show it: writes a backup and checks it, looks at one that was picked, restores it, and turns each result and each failure into the step to show (`BackupStep`). It holds the name of the staging folder, and empties it at app start off the main thread, which a restore waits for. It owns the one backup or restore of the app ([Work that goes on](#work-that-goes-on)). It ends a pending move of the file keys in an app that stores no files, and lets an app that wipes do so before each backup. In an app that stores files, the app's own move of the file keys and its look at every file come before each backup, and each step tells its percent. Every app that makes backups uses it ([ADR 0054](../adr/0054-repeated-app-code-moves-into-core.md#backup-and-restore-with-their-screens)). |
 | `BackupViewModel` | `core/backup` | The ViewModel of the app's dialogs, one for each screen, on `BackupRunner`: which step of the app's one backup or restore shows, when none does, and which screen opens once the recovery key is there. Before that screen opens, it runs the app's read of its keys, which first lets a pending move of the file keys end or go on. |
-| `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its two rows and, while the app has no recovery key or its setup stopped half way, a note (`RecoveryKeyLine` of `core/security`); and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. In an app that stores files, the screen stays on while a backup or a restore works. The way on to sync is a function that the app gives, with no default. |
-| `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". An app that wipes also gives the text that says that it could not finish deleting. An app that stores files gives its words about them (`BackupFileWords`), such as "12 files" and "Checking your files". Every other word is in `core/backup`. |
-| `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. An app that stores files (`BackupFiles.Stored`) gives its own move of the file keys and its look at every file. `BackupRunner` compares the answer with the app's `DatabaseFile`, and refuses to start if only one of the two knows of files. An app that wipes (`BackupWipe.BeforeEach`) gives the wipe, which runs before each backup and says whether the backup may go on. Budget goes on when only its write-ahead file could not be cut. |
+| `BackupSectionContent`, `BackupFlow` | `core/backup` | What an app draws: the section "Backup" of its Settings, with its two rows and, while the app has no recovery key or its setup stopped half way, a note (`RecoveryKeyLine` of `core/security`); and the first-need dialog, the file picker and every dialog of a backup and a restore, on `BackupViewModel`. In an app that stores files, the screen stays on while a backup or a restore works. The way on to sync is a function that the app gives, with no default. An app that can be busy with its files answers a tap on a row itself. |
+| `BackupWords` | Each app that uses `BackupFlow`, once | The app's own words in those dialogs: its name, and how many records a backup holds, such as "2 drinks". An app that wipes also gives the text that says that it could not finish deleting. An app that stores files gives its words about them (`BackupFileWords`), such as "12 files" and "Checking your files", and whether the files are named before the records. Every other word is in `core/backup`. |
+| `AppBackup` | Each app that uses `BackupRunner`, once | What only the app knows: which records the dialogs count, whether it stores files, and whether it wipes. None has a default. An app that stores files (`BackupFiles.Stored`) gives its own move of the file keys and its look at every file. One whose files can be gigabytes also says how much room is free and how much stays free (`LargeFiles`): its dialogs then have **Stop**, and a restore looks at the room first. `BackupRunner` compares the answer with the app's `DatabaseFile`, and refuses to start if only one of the two knows of files. An app that wipes (`BackupWipe.BeforeEach`) gives the wipe, which runs before each backup and says whether the backup may go on. Budget goes on when only its write-ahead file could not be cut. |
 | `UnreadableBackupException` | `core/backup` | What the app's `restore` and `BackupChecker` throw for a backup that this version cannot read, in an app that uses `BackupRunner` |
 | `NotWipedException` | `core/backup` | What the app's `list` throws when it comes to a deleted record that is not wiped yet, in an app that uses `BackupRunner` |
 | `FilesNotMovedInException` | `core/backup` | What the app's `restore` throws at its very end when some files did not come in, in an app that uses `BackupRunner`. The records are restored then. |
@@ -1014,7 +1057,9 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     their records are in the backup, and their streams are not.
 14. Progress: writing tells the bytes of the files out of the total the
     app gave, or no total without one; a check and a restore tell the
-    bytes of the document read, out of its length, up to all of it.
+    bytes of the document read, out of its length, up to all of it. The
+    last one before the End, and before a restore calls the app, says
+    that it is the last.
 15. Every word of the section and the dialogs, and the way from a tap
     through a backup and a restore.
 16. Work that goes on: a backup and a restore end after their screen is
@@ -1023,6 +1068,15 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     The next start says what the user was not told, for a stop at every
     step, and says nothing once the dialog was closed. The access to the
     document is kept until the end, and then given back.
+17. An app with large files: a good backup that does not fit is refused
+    before the question, by one byte, and again before a restore puts
+    anything aside. One that is cut or changed is damaged, also without
+    room. A document without a length is read. What a stopped restore
+    left goes before the look at the room.
+    **Stop** at each step, with a storage app that hangs, with one that
+    fails, and with a next work on the same document and on another; that
+    an older backup stays whole until the document is opened; the very
+    end of a backup; and nothing of it in an app with small files.
 
 In `core/data`: `takeFromBackup` gives each of its three answers, keeps
 the four fields, takes a change number only when it writes, and several
@@ -1143,7 +1197,8 @@ What is left, with the work that decides it.
    backup, its check or a restore runs, and no service and no
    permission for one. A backup that Android stops is not made. For
    files of several gigabytes the answer is the same, with a button to
-   stop ([large-files.md](large-files.md#long-work)).
+   stop ([large-files.md](large-files.md#long-work);
+   [Work that goes on](#work-that-goes-on), point 5).
 4. **One snapshot of records and files.** How an app with files makes
    sure that a file in a backup is the content its record describes,
    when a file can change while a backup runs. Answered for Notes in its

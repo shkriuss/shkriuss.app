@@ -27,9 +27,16 @@ import app.shkriuss.core.security.RecoveryKeyNeed
  *
  * The app draws the section only once it has read its keys. Otherwise the
  * note could show for a moment in an app that has its recovery key.
+ *
+ * [start] is what a tap on a row does. An app that can be busy with its
+ * files then says so instead of starting [firstNeed].
  */
 @Composable
-fun ColumnScope.BackupSectionContent(recoveryKey: RecoveryKeyLine, firstNeed: RecoveryKeyFirstNeedState) {
+fun ColumnScope.BackupSectionContent(
+    recoveryKey: RecoveryKeyLine,
+    firstNeed: RecoveryKeyFirstNeedState,
+    start: (RecoveryKeyNeed) -> Unit = firstNeed::start,
+) {
     ShkSectionHeader(stringResource(R.string.backup_section))
     val note = when (recoveryKey) {
         RecoveryKeyLine.NOT_SET_UP -> R.string.backup_note_no_key
@@ -44,6 +51,6 @@ fun ColumnScope.BackupSectionContent(recoveryKey: RecoveryKeyLine, firstNeed: Re
             modifier = Modifier.padding(bottom = ShkSpacing.Small),
         )
     }
-    ShkListItem(headline = stringResource(R.string.backup_make_backup), onClick = { firstNeed.start(RecoveryKeyNeed.BACKUP) })
-    ShkListItem(headline = stringResource(R.string.backup_restore_backup), onClick = { firstNeed.start(RecoveryKeyNeed.RESTORE) })
+    ShkListItem(headline = stringResource(R.string.backup_make_backup), onClick = { start(RecoveryKeyNeed.BACKUP) })
+    ShkListItem(headline = stringResource(R.string.backup_restore_backup), onClick = { start(RecoveryKeyNeed.RESTORE) })
 }

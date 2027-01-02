@@ -248,6 +248,7 @@ class BackupRunnerFilesTest {
         val kinds = steps.map { it::class }
         assertEquals("one after the other", kinds.distinct(), kinds.fold(emptyList<Any>()) { all, next -> if (all.lastOrNull() == next) all else all + next })
         assertTrue("each starts with the circle", BackupStep.Writing() in steps && BackupStep.Checking() in steps)
+        assertTrue("files of this app are small: nothing has Stop", steps.none { it is BackupStep.Working && it.canStop })
     }
 
     @Test
@@ -264,6 +265,7 @@ class BackupRunnerFilesTest {
 
         assertGoesTo100<BackupStep.Restoring>(steps)
         assertEquals("nothing else", steps.filterIsInstance<BackupStep.Restoring>(), steps)
+        assertTrue("files of this app are small: nothing has Stop", steps.none { it is BackupStep.Working && it.canStop })
     }
 
     @Test
