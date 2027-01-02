@@ -2653,7 +2653,7 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has 17 test classes with 190 tests: the schema,
+- `feature/drive` has 18 test classes with 191 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the numbers
@@ -2676,17 +2676,17 @@ second build must write the same mapping file, or the release stops. See
   trash** (`ActionsViewModelTest`), the sheet of **Move**
   (`MoveSheetTest`), the trash (`TrashViewModelTest`) and the lines of
   Settings (`SettingsViewModelTest`), each also when the database cannot be
-  read, when a write is refused and when what shows goes away; and what the
-  screens write and TalkBack reads, also in other languages, zones and
-  clocks (`DriveFormatTest`). The tests use a database in memory,
+  read, when a write is refused and when what shows goes away; the licences
+  (`LicencesTest`); and what the screens write and TalkBack reads, also in
+  other languages, zones and clocks (`DriveFormatTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
 - `app/drive` has ten test classes:
   - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
     screen while the app is locked. It also locks the app over an open
     folder and an open file, every menu, dialog and sheet, the line of
     adding, the trash, the progress dialog of **Save a copy**, held open by
-    the test, and the questions about a damaged file. A name that was typed
-    goes on after the unlock.
+    the test, Licences with the notice of a part, and the questions about a
+    damaged file. A name that was typed goes on after the unlock.
   - `DamagedFileTest`, as in Notes, with the stream of a file.
   - `DriveActivityTest`: the Undo of the snackbar ends when Drive leaves
     the screen, but a turn of the phone keeps it; the file keys may be
@@ -2704,12 +2704,14 @@ second build must write the same mapping file, or the release stops. See
     into, also after a stop, **Stop**, **Show** and **Close**, a full phone,
     a damaged file, and a phone with no app for files.
   - `DriveTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
-    days left, and the lines of Settings.
+    days left, the lines of Settings, and Licences with every part, whose
+    Back closes the notice first, and which stays when the phone is turned.
   - `DriveScreenshotTest`: every screen, sheet, dialog and menu in the four
     standard configurations, also with nothing yet, when the database cannot
     be read, with files that cannot be opened, while files are added and
-    after some were not, with the snackbars, and with the questions about a
-    damaged, a lost and an empty file. Each screen is captured to its end.
+    after some were not, with the snackbars, with the questions about a
+    damaged, a lost and an empty file, and with the Licences list and a
+    notice. Each screen is captured to its end.
   - `DriveManifestTest` names everything Drive's merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Drive's screen, with the launcher's intent filter and no

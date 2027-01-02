@@ -517,6 +517,19 @@ class DriveScreenshotTest(private val config: ScreenshotConfig) {
         }
     }
 
+    @Test
+    fun licences() = drive {
+        compose.openLicences()
+        captureScreen("Licences")
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() = drive {
+        compose.openTheNoticeOfTheWordList()
+        captureScreen("LicenceNotice")
+    }
+
     // The damaged or lost database file. Its words are Drive's own.
 
     @Test

@@ -33,7 +33,8 @@ Pages:
   on emulators in CI, how a module gets them, the tests of the hardware
   keys and what they showed, the tests of Notes at its limits, the
   tests of the stored photo of Meals, and what an emulator cannot check.
-- [Third-party material](third-party.md), Shelf's too: what others made
+- [Third-party material](third-party.md), Shelf's and Drive's too: what
+  others made
   and the apps
   contain, with the source, the licence and the notice of each:
   everything that ships in Calendar, which is not released yet, and

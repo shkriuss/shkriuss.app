@@ -248,6 +248,14 @@ class EveryScreenIsBehindTheAppLockTest {
 
     @Test
     @Config(application = AppLockOnDriveApp::class)
+    fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) { compose.openLicences() }
+
+    @Test
+    @Config(application = AppLockOnDriveApp::class)
+    fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) { compose.openTheNoticeOfTheWordList() }
+
+    @Test
+    @Config(application = AppLockOnDriveApp::class)
     fun theQuestionAboutADamagedFileGoesWhenTheAppLocks() = openThenLock {
         findDamaged(testApp.test.services.databaseFile)
         compose.tap(SecurityR.string.sec_damaged_start_empty)

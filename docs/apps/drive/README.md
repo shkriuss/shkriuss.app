@@ -22,8 +22,8 @@ Code:
 
 - `android/feature/drive`: the data, the logic and the screens, with the
   adding of files and the trash. The thumbnails, the player, the PDF
-  process, the recovery key and the app lock in Settings, Licences, and
-  backup and restore are not built yet.
+  process, the recovery key and the app lock in Settings, and backup and
+  restore are not built yet.
 - `android/app/drive`: the app, which shows the screens.
 - `android/core/photos`: the code for encrypted files, shared with other
   apps.

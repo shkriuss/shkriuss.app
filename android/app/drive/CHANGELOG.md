@@ -33,7 +33,9 @@ Not released yet.
   record and removes the file. A wrong clock does not empty the trash.
 - **Undo** brings back what you just moved to the trash.
 - **Settings** says how many files there are, how much room they take, how
-  much is in the trash and how much room is free on the phone.
+  much is in the trash and how much room is free on the phone. It has the
+  version and **Licences**: the parts made by others that Drive contains,
+  each with its notice and its licence.
 - If the file with your files and folders is damaged or gone, Drive says
   so, and asks before it starts empty.
 - TalkBack reads each item as one: "ticket.jpg, picture, 2.4 megabytes,
@@ -42,8 +44,8 @@ Not released yet.
   in one database, and each file in a file of its own, encrypted with its
   own key.
 - Every screen, sheet, dialog and menu of Drive is behind the app lock, and
-  a test checks it for each. The recovery key, the app lock, Licences and
-  backup have no place in Settings yet.
+  a test checks it for each. The recovery key, the app lock and backup have
+  no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#drive-appshkriussdrive)).
   No network, no storage, no camera, no notifications.
