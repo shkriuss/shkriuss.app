@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.media.MediaDataSource
+import android.os.CancellationSignal
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import app.shkriuss.core.crypto.AppName
@@ -82,13 +83,13 @@ class ThumbnailsTest {
         look: ThumbnailLook = WHOLE,
         mostMillis: Long = 60_000,
         fileKeysUsable: Flow<Boolean> = usable,
+        decoder: PicturesInTurn = PicturesInTurn(tries, mostMillis),
         ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
     ): Thumbnails {
         val firstImage = { video: MediaDataSource, _: ThumbnailLook ->
             asked.incrementAndGet()
             image(video)
         }
-        val decoder = PicturesInTurn(tries, mostMillis)
         return Thumbnails(reader, records.store, keys.crypto.files, fileKeysUsable, look, decoder, Dispatchers.IO, mostMillis, firstImage, ofPicture)
     }
 
@@ -535,6 +536,29 @@ class ThumbnailsTest {
         endsTheApp(file.id, times = 1)
         assertEquals(50 to 50, thumbnails.ofPicture(file).size())
         assertFalse("It is forgotten", file.id in testPreferences().all.keys.joinToString())
+    }
+
+    /** A view that closes too early leaves its decoder behind, and that one counts as a second end while it works. */
+    @Test
+    fun aRowWaitsForItsOwnPictureThatWasJustClosed() = runBlocking {
+        val file = stored(jpeg(50, 50))
+        endsTheApp(file.id, times = 1)
+        val goesOn = CountDownLatch(1)
+        val closed = CancellationSignal()
+        val decoder = PicturesInTurn(tries)
+        val view = async(Dispatchers.IO) {
+            decoder.ask(file.id, closed, CancellationSignal()) {
+                closed.cancel()
+                goesOn.await()
+                null
+            }
+        }
+        assertNull(view.await())
+        val row = async(Dispatchers.IO) { thumbnails(decoder = decoder).ofPicture(file) }
+        delay(700)
+        assertFalse(row.isCompleted)
+        goesOn.countDown()
+        assertEquals(50 to 50, withTimeout(30_000) { row.await() }.size())
     }
 
     /** A video that hangs takes no memory of the app. */

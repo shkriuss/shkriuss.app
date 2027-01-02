@@ -98,7 +98,11 @@ class OpenPictures(
         else -> fileKeysUsable.transformLatest { usable ->
             emit(null)
             if (!usable) return@transformLatest
-            val open = withContext(work) { decoder.inTurn { openInTurn(id, size, place, anyway) } }
+            val open = withContext(work) {
+                // Outside its turn: if it hangs, the other pictures go on.
+                decoder.awaitEndOf(id)
+                decoder.inTurn { openInTurn(id, size, place, anyway) }
+            }
             try {
                 emit(open)
                 awaitCancellation()
@@ -109,8 +113,9 @@ class OpenPictures(
     }
 
     private suspend fun openInTurn(id: String, size: Long, place: IntSize, anyway: Boolean): OpenPicture {
-        // Before the question whether it may be tried: while it is decoded, it counts as one that ended the app.
-        decoder.awaitEndOf(id)
+        // The views that the user swipes past give their pictures up, and each can hold hundreds of megabytes.
+        decoder.awaitLeftBehind()
+        // Only now: while its own decoder of before still worked, it counted as one that ended the app.
         return if (anyway || decoder.mayTry(id)) opened(id, size, place) else OpenPicture.ClosedTheApp
     }
 

@@ -6,6 +6,12 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.measureTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -67,6 +73,53 @@ class ReaderThreadTest {
         hanging.get(30, TimeUnit.SECONDS)
         stop.cancel()
         assertTrue(answer.get(30, TimeUnit.SECONDS))
+        assertLeftBehind(readers)
+    }
+
+    /** Two pictures were closed while they opened: the first one counts also once the second has ended. */
+    @Test
+    fun eachReaderThatWasGivenUpCountsUntilItEnds() {
+        val readers = ReaderThread(mostMillis = 100)
+        val ends = List(2) { CountDownLatch(1) }
+        val threads = ends.map { end ->
+            val reader = CompletableFuture<Thread>()
+            assertNull(
+                readers.ask<String>(CancellationSignal(), CancellationSignal()) {
+                    reader.complete(Thread.currentThread())
+                    end.await()
+                    null
+                },
+            )
+            reader.get(30, TimeUnit.SECONDS)
+        }
+        ends[1].countDown()
+        threads[1].join(30_000)
+        assertTrue(readers.isOneLeftBehind)
+        ends[0].countDown()
+        threads[0].join(30_000)
+        assertFalse(readers.isOneLeftBehind)
+    }
+
+    @Test
+    fun theWaitForAReaderThatWasGivenUpEndsWithIt() = runBlocking {
+        val readers = ReaderThread(mostMillis = 100)
+        assertNull(readers.ask(stop, givenUp, hang))
+        val wait = async(Dispatchers.Default) { readers.awaitLeftBehind(mostMillis = 3_600_000) }
+        delay(300)
+        assertFalse(wait.isCompleted)
+        goesOn.countDown()
+        withTimeout(30_000) { wait.await() }
+    }
+
+    /** One can hang for hours. It must not hold up each picture that the user opens after it. */
+    @Test
+    fun aReaderThatHangsIsWaitedForOnce() = runBlocking {
+        val readers = ReaderThread(mostMillis = 100)
+        assertNull(readers.ask(stop, givenUp, hang))
+        suspend fun waited(mostMillis: Long): Long = measureTime { withTimeout(30_000) { readers.awaitLeftBehind(mostMillis) } }.inWholeMilliseconds
+        assertTrue(waited(mostMillis = 1_000) >= 1_000)
+        assertTrue("Not again", waited(mostMillis = 1_000) < 1_000)
+        assertTrue("The rest of a longer wait", waited(mostMillis = 1_200) >= 200)
         assertLeftBehind(readers)
     }
 

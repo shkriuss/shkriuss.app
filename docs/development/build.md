@@ -856,7 +856,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 35 test classes with 392 tests. The file part: the
+- `core/photos` has 35 test classes with 398 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -889,8 +889,9 @@ second build must write the same mapping file, or the release stops. See
   crypto-design.md, a new key each time, one in the place of another or of
   a file, each changed byte, a file erased while its thumbnail is written,
   a full phone, and keys that are not there now (`ThumbnailStoreTest`); a
-  reader that hangs, which **Stop** and a limit of time leave behind, and
-  what it still answers, which is forgotten (`ReaderThreadTest`);
+  reader that hangs, which **Stop** and a limit of time leave behind, that
+  each one counts until it ends and is waited for once, and what it still
+  answers, which is forgotten (`ReaderThreadTest`);
   the new files until their records are written,
   and which streams go, also while a Save writes, while a backup reads,
   and when the database refuses the look (`StreamKeeperTest`); the look
@@ -923,8 +924,9 @@ second build must write the same mapping file, or the release stops. See
   gives none, a service that never answers, and a picture that was given
   up and still works (`ThumbnailsTest`), and how an image is made smaller
   and cut (`ImageFitTest`); the picture of a file: its size, what shows in
-  its place, when it is dropped, and that it waits for no decoder that
-  hangs (`OpenPicturesTest`); the capture files, one for each camera, and
+  its place, when it is dropped, that a swipe past many decodes one at a
+  time, and that it waits for no decoder that hangs
+  (`OpenPicturesTest`); the capture files, one for each camera, and
   which of them go (`PhotoCameraTest`); the camera
   provider in an app that has no camera, and with another authority
   (`CameraProviderTest`); what an app starts of Android's camera, photo

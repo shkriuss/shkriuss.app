@@ -24,6 +24,8 @@ class PicturesInTurn(
     private val tries: PictureTries,
     /** How long one may take. Long enough for the largest picture on a slow phone. */
     private val mostMillis: Long = 20_000,
+    /** How long an opened picture waits for one that was given up. Long enough for most photos, and short if that one hangs. */
+    private val mostMillisLeftBehind: Long = 5_000,
 ) {
     private val reader = ReaderThread(mostMillis)
     private val turn = Mutex()
@@ -34,8 +36,20 @@ class PicturesInTurn(
     /** False if the picture [id] ended the app, so that only the user may ask for it again ([PictureTries.mayTry]). */
     internal fun mayTry(id: String): Boolean = tries.mayTry(id)
 
-    /** Runs [read], which reads and decodes one picture, once no other one does: two large ones are never in memory at once. */
+    /**
+     * Runs [read], which reads and decodes one picture, once no other one
+     * does: two large ones together can fill the memory. One that was given
+     * up has left its turn and can still work: ask [isOneLeftBehind], or
+     * wait with [awaitLeftBehind].
+     */
     internal suspend fun <T> inTurn(read: suspend () -> T): T = turn.withLock { read() }
+
+    /**
+     * Waits until no picture that was given up works any more, but for each
+     * only a short time in all: one that hangs holds up the next picture
+     * once, and not every one.
+     */
+    internal suspend fun awaitLeftBehind() = reader.awaitLeftBehind(mostMillisLeftBehind)
 
     /**
      * Waits until the picture [id] is not decoded any more, but not longer

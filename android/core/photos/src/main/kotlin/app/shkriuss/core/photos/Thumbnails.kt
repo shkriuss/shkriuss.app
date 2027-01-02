@@ -155,9 +155,10 @@ class Thumbnails(
         if (!source.isPicture) return make(source, stream)
         return pictures.inTurn {
             when {
+                // First: it can be this picture, and while it is decoded it counts as one that ended the app.
+                pictures.isOneLeftBehind -> Made.Busy
                 // The user can still open it, and once it showed it gets its thumbnail.
                 !pictures.mayTry(source.id) -> Made.None
-                pictures.isOneLeftBehind -> Made.Busy
                 else -> make(source, stream)
             }
         }

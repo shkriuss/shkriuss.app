@@ -31,6 +31,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.CRC32
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,11 +75,13 @@ class OpenPicturesTest {
     private fun pictures(decoder: PicturesInTurn = this.decoder, mostBytes: Long = 50_000_000) =
         OpenPictures(reader, usable, decoder, mostBytes, Dispatchers.IO)
 
-    /** Decodes a picture once [goesOn], and says when it began. */
+    /** Decodes a picture once [goesOn], and says when it began and how many it decoded. */
     private inner class Slow(decoder: PicturesInTurn = this@OpenPicturesTest.decoder) {
         val goesOn = CountDownLatch(1)
         val began = CountDownLatch(1)
+        val decoded = AtomicInteger()
         val pictures = OpenPictures(reader, usable, decoder, mostBytes = 1_000_000, Dispatchers.IO) { _, _ ->
+            decoded.incrementAndGet()
             began.countDown()
             goesOn.await()
             createBitmap(10, 10)
@@ -217,33 +220,70 @@ class OpenPicturesTest {
     /** A picture can be made so that Android decodes it for hours. */
     @Test
     fun aPictureThatTakesTooLongDoesNotShowAndKeepsNoOtherWaiting() = runBlocking {
-        val hasty = PicturesInTurn(tries, mostMillis = 300)
+        val hasty = PicturesInTurn(tries, mostMillis = 300, mostMillisLeftBehind = 300)
         val slow = Slow(hasty)
         val file = stored(jpeg())
         assertEquals(OpenPicture.CannotShow, slow.pictures.shows(file))
         assertEquals("It still works, so it counts", mapOf("picture-${file.id}" to 1), testPreferences().all)
         assertEquals("A second tap does not decode it twice", OpenPicture.CannotShow, slow.pictures.shows(file))
-        assertTrue(pictures(decoder).shows(stored(jpeg())) is OpenPicture.Shown)
+        assertTrue(pictures(hasty).shows(stored(jpeg())) is OpenPicture.Shown)
 
         slow.goesOn.countDown()
         until { testPreferences().all.isEmpty() }
     }
 
+    /** Nothing ends a decoder, and some large photos at once fill the memory: a swipe must not leave one of each photo behind. */
     @Test
-    fun aFileThatClosesWhileItOpensKeepsNoOtherWaiting() = runBlocking {
-        val slow = Slow()
-        val (_, screen) = seen(slow.pictures, stored(jpeg()))
-        slow.awaitBegin()
-        withTimeout(20_000) { screen.cancelAndJoin() }
-        assertTrue(pictures.shows(stored(jpeg())) is OpenPicture.Shown)
+    fun aSwipePastManyPicturesDecodesOneAtATime() = runBlocking {
+        val patient = PicturesInTurn(tries, mostMillisLeftBehind = 60_000)
+        val slow = Slow(patient)
+        repeat(4) {
+            val (_, screen) = seen(slow.pictures, stored(jpeg()))
+            slow.awaitBegin()
+            delay(200)
+            withTimeout(20_000) { screen.cancelAndJoin() }
+        }
+        val last = stored(jpeg())
+        val stays = async(Dispatchers.IO) { pictures(patient).shows(last) }
+        delay(300)
+        assertFalse(stays.isCompleted)
+        assertEquals(1, slow.decoded.get())
         slow.goesOn.countDown()
+        assertTrue(stays.await() is OpenPicture.Shown)
+        assertEquals("What closed while it waited was never decoded", 1, slow.decoded.get())
+    }
+
+    /** Photos opens the neighbours of a photo too. */
+    @Test
+    fun aPictureThatHangsAndOpensAgainKeepsNoOtherWaiting() = runBlocking {
+        val decoder = PicturesInTurn(tries, mostMillis = 60_000, mostMillisLeftBehind = 300)
+        val slow = Slow(decoder)
+        val hangs = stored(jpeg())
+        val (_, screen) = seen(slow.pictures, hangs)
+        slow.awaitBegin()
+        screen.cancelAndJoin()
+        val (seen, again) = seen(slow.pictures, hangs)
+        delay(300)
+        val other = stored(jpeg())
+        assertTrue(withTimeout(30_000) { pictures(decoder).shows(other) } is OpenPicture.Shown)
+        assertEquals("It still waits", listOf<OpenPicture?>(null), seen)
+        slow.goesOn.countDown()
+        until { seen.size == 2 }
+        again.cancelAndJoin()
     }
 
     /** A tap on another file and back, a lock and an unlock, or a window of another size. */
     @Test
-    fun aPictureThatOpensAgainWhileItsDecoderStillWorksShows() = runBlocking {
+    fun aPictureThatOpensAgainWhileItsDecoderStillWorksShows() = opensAgainWhileItsDecoderStillWorks(ends = 0)
+
+    /** While it is decoded, it counts as one that ended the app a second time. */
+    @Test
+    fun aPictureThatEndedTheAppOnceAndOpensAgainShowsToo() = opensAgainWhileItsDecoderStillWorks(ends = 1)
+
+    private fun opensAgainWhileItsDecoderStillWorks(ends: Int) = runBlocking {
         val slow = Slow()
         val file = stored(jpeg())
+        endsTheApp(file.id, times = ends)
         val (_, screen) = seen(slow.pictures, file)
         slow.awaitBegin()
         screen.cancelAndJoin()
