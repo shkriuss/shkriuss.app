@@ -1,33 +1,18 @@
 package app.shkriuss.core.photos
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkLoadingState
 import app.shkriuss.core.design.ShkMenuItem
@@ -138,89 +123,15 @@ fun PhotoView(
             when {
                 why != null -> ShkErrorState(title = why)
                 !ready && failed -> ShkErrorState(title = words.databaseFailed)
-                image is PhotoImage.Shown -> ZoomableImage(remember(image) { image.bitmap.asImageBitmap() }, words)
+                image is PhotoImage.Shown -> ZoomableImage(
+                    picture = remember(image) { BitmapPainter(image.bitmap.asImageBitmap()) },
+                    name = words.name,
+                    zoomIn = words.zoomIn,
+                    zoomOut = words.zoomOut,
+                )
                 image == PhotoImage.NotNow -> ShkErrorState(title = words.notOpened, action = ShkStateAction(words.tryAgain) { tries++ })
                 else -> ShkLoadingState(text = words.opening)
             }
         }
     }
 }
-
-/**
- * The photo, fitted to the space, that zooms from 1× to 5× with a pinch,
- * moves while zoomed with a drag, and switches between 1× and 2.5× with a
- * double tap. It never moves past its edges. TalkBack reads its name and
- * offers to zoom in and out.
- */
-@Composable
-private fun ZoomableImage(bitmap: ImageBitmap, words: PhotoViewWords) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var space by remember { mutableStateOf(IntSize.Zero) }
-    val image = IntSize(bitmap.width, bitmap.height)
-    val centre = { Offset(space.width / 2f, space.height / 2f) }
-    val zoomTo = { next: Float, around: Offset ->
-        val clamped = next.coerceIn(MIN_ZOOM, MAX_ZOOM)
-        // The point of the photo under the fingers stays under them.
-        val ratio = clamped / scale
-        val moved = offset * ratio + (around - centre()) * (1f - ratio)
-        scale = clamped
-        offset = limited(moved, clamped, space, image)
-    }
-    Image(
-        bitmap = bitmap,
-        contentDescription = words.name,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { space = it }
-            .pointerInput(Unit) {
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    zoomTo(scale * zoom, centroid)
-                    offset = limited(offset + pan, scale, space, image)
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { at -> zoomTo(if (scale > MIN_ZOOM) MIN_ZOOM else DOUBLE_TAP_ZOOM, at) })
-            }
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(words.zoomIn) {
-                        zoomTo(scale * ZOOM_STEP, centre())
-                        true
-                    },
-                    CustomAccessibilityAction(words.zoomOut) {
-                        zoomTo(scale / ZOOM_STEP, centre())
-                        true
-                    },
-                )
-            }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
-            },
-    )
-}
-
-/**
- * [offset] kept so that a photo of [image] pixels, fitted into a space of
- * [space] and zoomed by [scale], never moves past its edges: it moves only
- * as far as it is larger than the space, each way, and not at all where it
- * is smaller.
- */
-internal fun limited(offset: Offset, scale: Float, space: IntSize, image: IntSize): Offset {
-    if (image.width <= 0 || image.height <= 0) return Offset.Zero
-    val fit = minOf(space.width.toFloat() / image.width, space.height.toFloat() / image.height)
-    val reachX = ((image.width * fit * scale - space.width) / 2f).coerceAtLeast(0f)
-    val reachY = ((image.height * fit * scale - space.height) / 2f).coerceAtLeast(0f)
-    return Offset(offset.x.coerceIn(-reachX, reachX), offset.y.coerceIn(-reachY, reachY))
-}
-
-private const val MIN_ZOOM = 1f
-private const val MAX_ZOOM = 5f
-private const val DOUBLE_TAP_ZOOM = 2.5f
-
-/** How much one zoom in or out of TalkBack changes the zoom. */
-private const val ZOOM_STEP = 1.5f

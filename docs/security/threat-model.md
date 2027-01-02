@@ -1922,9 +1922,10 @@ Status: **Met for what is built.**
     Android's image decoder, and refused before it is decoded if it has more than
     210 million pixels
     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). The gain
-    map of an "Ultra HDR" photo is not decoded. A raw picture or an icon
-    file that is made for it can still use up the memory, and Android
-    then ends the app, once, when the user adds it. Nothing that is
+    map of an "Ultra HDR" photo is not decoded. A picture that is made for
+    it, such as a raw picture or an icon file, can still use up the
+    memory, and Android then ends the app, once, when the user adds it. A
+    JPEG or a PNG within the limit can take about 1.6 GB. Nothing that is
     stored is lost by that, and the app does not decode it again.
   - Drive takes a picked file from, and writes a copy to, only a
     `content:` address of another app's provider, with the same check. Of
@@ -1949,8 +1950,12 @@ Status: **Met for what is built.**
     decoder gives no thumbnail. One made to use up memory can make Android
     end Photos, and nothing that is stored is lost by that. A raw picture
     or an icon file can do it within these limits, because it can hold much
-    more than the size that Android says. Of a video, Android's own media
-    process gives the first image
+    more than the size that Android says, and a JPEG or a PNG within them
+    can take about 1.6 GB. So that no picture can end Photos at each start,
+    Photos remembers which one was being decoded, and after two times
+    decodes it only if the user asks
+    ([large-files.md](../architecture/large-files.md#a-picture-that-fills-the-memory)).
+    Of a video, Android's own media process gives the first image
     ([large-files.md](../architecture/large-files.md#thumbnails)).
   - The receivers ignore every action they do not expect.
   - No input is read as serialized Java objects.

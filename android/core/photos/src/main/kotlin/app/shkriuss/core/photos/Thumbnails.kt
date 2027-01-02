@@ -43,8 +43,10 @@ class Thumbnails(
     private val files: FileCrypto,
     private val fileKeysUsable: Flow<Boolean>,
     private val look: ThumbnailLook,
+    /** Decodes the pictures. The app shares it with what opens them. */
+    private val pictures: PicturesInTurn,
     private val work: CoroutineContext,
-    /** How long one may take. Long enough for the largest picture on a slow phone. */
+    /** How long a video may take. */
     mostMillis: Long = 20_000,
     /** The first image of a video, or null if it has none. Tests have no media service and pass their own. */
     private val firstImage: (MediaDataSource, ThumbnailLook) -> Bitmap? = ThumbnailMaker::firstImage,
@@ -52,11 +54,10 @@ class Thumbnails(
     private val ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
 ) {
     /**
-     * A file can be made to keep Android busy for hours. A picture is decoded
-     * in the app itself, a video outside it: one that hangs there must not
-     * keep the pictures waiting.
+     * A file can be made to keep Android busy for hours. A video is decoded
+     * outside the app: one that hangs there must not keep the pictures
+     * waiting.
      */
-    private val pictures = ReaderThread(mostMillis)
     private val videos = ReaderThread(mostMillis)
 
     /** Held while one is made: a list full of large pictures never holds several of them in memory. */
@@ -147,11 +148,23 @@ class Thumbnails(
         return store.thumbnails.open(source.id, stored, files)?.let(Made::Thumbnail)
     }
 
-    /** Makes the thumbnail of [source] and stores it. Once begun it is finished also if its row goes, but not if the app locks. */
+    /** Makes the thumbnail of [source], a picture once no other picture is decoded. */
     private suspend fun makeNow(source: Source): Made {
         val stream = source.id to reader.streamOf(source.id)
         if (stream in givingNone || reader.isFoundDamaged(source.id)) return Made.None
-        if (source.isPicture && pictures.isOneLeftBehind) return Made.Busy
+        if (!source.isPicture) return make(source, stream)
+        return pictures.inTurn {
+            when {
+                // The user can still open it, and once it showed it gets its thumbnail.
+                !pictures.mayTry(source.id) -> Made.None
+                pictures.isOneLeftBehind -> Made.Busy
+                else -> make(source, stream)
+            }
+        }
+    }
+
+    /** Makes the thumbnail of [source] and stores it. Once begun it is finished also if its row goes, but not if the app locks. */
+    private suspend fun make(source: Source, stream: Pair<String, Int>): Made {
         return withContext(NonCancellable) {
             untilLocked { stop ->
                 val webp = reader.openAtAnyPlace(source.id, source.size).use { webpOf(source, it, stop) }
@@ -179,7 +192,7 @@ class Thumbnails(
         val webp = if (source.isVideo) {
             videos.ask(stop, givenUp) { ThumbnailMaker.ofImage(look) { firstImage(bytes.asMedia(), look) } }
         } else {
-            pictures.ask(stop, givenUp) { ThumbnailMaker.allOf(bytes, source.size)?.let { ofPicture(it, look) } }
+            pictures.ask(source.id, stop, givenUp) { ThumbnailMaker.allOf(bytes, source.size)?.let { ofPicture(it, look) } }
         }
         bytes.throwWhatFailed()
         return webp

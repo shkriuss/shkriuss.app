@@ -10,6 +10,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.UndoSnackbars
+import app.shkriuss.core.photos.PictureTries
+import app.shkriuss.core.photos.PicturesInTurn
 import app.shkriuss.core.photos.Thumbnails
 import app.shkriuss.core.photos.files.FileAdds
 import app.shkriuss.core.photos.files.FileKeyMove
@@ -95,6 +97,9 @@ class PhotosServices(
     /** What stays on this phone only: the numbers of the trash and of the adding, and whether the dialog about the originals was shown. */
     val phone: FilesOnPhone = FilesOnPhone(context.getSharedPreferences(PHONE_FILE, Context.MODE_PRIVATE))
 
+    /** Which pictures ended the app while they were decoded. */
+    private val pictureTries = PictureTries(context.getSharedPreferences(PHONE_FILE, Context.MODE_PRIVATE))
+
     private val store = StreamStore(databaseFile)
 
     /** The photos and the albums. */
@@ -110,7 +115,7 @@ class PhotosServices(
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
 
     /** The thumbnails of the photos and videos. Each is made right after its photo is added, or when its square first shows. */
-    val thumbnails: Thumbnails = Thumbnails(reader, store, crypto.files, fileKeysUsable, PhotosLimits.THUMBNAIL, work)
+    val thumbnails: Thumbnails = Thumbnails(reader, store, crypto.files, fileKeysUsable, PhotosLimits.THUMBNAIL, PicturesInTurn(pictureTries), work)
 
     /** What each square that shows a photo shows of it. */
     val looks: SquareLooks = SquareLooks(reader, thumbnails)
@@ -160,8 +165,9 @@ class PhotosServices(
     /**
      * Call once in the app class's `onCreate`. Off the main thread it tells
      * the user if Photos stopped while it added photos, and removes every
-     * stream that no photo needs. What the database refuses is tried again at
-     * the next start ([UndoSnackbars.sweep]). Then the old keys of a damaged
+     * stream that no photo needs, and the note of a picture that is gone. What
+     * the database refuses is tried again at the next start
+     * ([UndoSnackbars.sweep]). Then the old keys of a damaged
      * database go that is there no more, what is too old in the trash is
      * erased, and the move of the file keys goes on. While Photos shows, it
      * looks at the trash each hour.
@@ -170,6 +176,7 @@ class PhotosServices(
         workOfTheStart = scope.launch {
             adds.lookForInterrupted()
             snackbars.sweep { repository.sweep() }
+            pictureTries.forgetMissing(store::has)
             deleteUnneededFileKeys(databaseFile, crypto)
             trash.look()
             keyMove.run()

@@ -140,7 +140,11 @@ Under it, by its type:
 2. When Android cannot show it, as a video of an unknown kind, or a PDF
    with a password: "Drive cannot show this file.", with **Save a copy**.
    A picture, a text or a PDF past its limit: "This file is too large to
-   show in Drive.", with **Save a copy**.
+   show in Drive.", with **Save a copy**. If Drive ended twice while it
+   decoded the picture: "Drive closed while it opened this picture.", with
+   **Save a copy** and **Open anyway**
+   ([large-files.md](../../architecture/large-files.md#a-picture-that-fills-the-memory)).
+   Until the picture showed, its row has the icon.
 3. Video and sound stop when Drive leaves the screen, when it locks, and
    when another file opens. They pause when another app starts to play,
    and when headphones are pulled out.
@@ -432,7 +436,7 @@ never in it, and a deleted one always is.
 |---|---|
 | The streams, named by the file's `id`, and `<id>.part` while one is written | The folder `files/` in Drive's no-backup files folder |
 | The thumbnails, named the same way | The folder `thumbnails/` beside it |
-| The order of the lists (`order`, 0 for the name, 1 for the newest first), when Drive last looked at the trash (`trashSeen`) and from when it may erase by age (`trashFrom`), in milliseconds since 1970 UTC, 0 to 253,402,300,799,999, whether the dialog about originals was shown (`originals`, 0 or 1), and how many files Drive was asked to add and has not told the end of (`adding`, 0 to 1,000,000) | One preferences file, `app.shkriuss.drive`, in Drive's private storage. No name of a file. A value that cannot be read or is outside its limits counts as missing: the order is by name, the trash waits 24 hours, the dialog shows once more, and no line speaks of files that were being added. |
+| The order of the lists (`order`, 0 for the name, 1 for the newest first), when Drive last looked at the trash (`trashSeen`) and from when it may erase by age (`trashFrom`), in milliseconds since 1970 UTC, 0 to 253,402,300,799,999, whether the dialog about originals was shown (`originals`, 0 or 1), how many files Drive was asked to add and has not told the end of (`adding`, 0 to 1,000,000), and for a picture that is being decoded, or was when Drive ended, how often that began and did not end (`picture-` and the file's `id`, from 1) | One preferences file, `app.shkriuss.drive`, in Drive's private storage. No name of a file. A value that cannot be read or is outside its limits counts as missing: the order is by name, the trash waits 24 hours, the dialog shows once more, no line speaks of files that were being added, and the picture is tried again. |
 
 The files of `core/security`, `core/crypto` and `core/backup` are as in
 Water.
@@ -502,6 +506,7 @@ waits its 24 hours also after a stop.
 | Erasing by age | Tried again at the next look. |
 | Removing a stream or a thumbnail, or the cut of the write-ahead file | Tried again at the next start. Before a backup, a failed cut stops the backup. |
 | A thumbnail | None is kept. The picture shows, and is made again the next time. |
+| The note of a picture that is being decoded | It is decoded all the same. |
 | The phone-only file | No file is added. A new order holds until Drive stops. The trash erases nothing by age at that look. |
 | Reading a stream | The file's [state](#files-that-cannot-be-opened). |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails). |

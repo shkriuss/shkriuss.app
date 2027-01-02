@@ -26,6 +26,8 @@ Not released yet.
 - A photo that is in Photos already, byte for byte, is not added again.
 - Each photo and video gets a small square picture for the grid, encrypted
   with a key of its own. It is made on the phone, and goes with its photo.
+  A picture that was made to fill the memory of the phone, and ended
+  Photos twice, is not tried again by itself.
 - A long press chooses photos, one by one or a whole day with the check at
   its heading, to move them to the trash at once. **Undo** brings them
   back.

@@ -130,7 +130,12 @@ It covers the window, on every size of screen.
 5. While it loads: `ShkLoadingState`. When Android cannot show it: "Photos
    cannot show this photo." or "Photos cannot show this video." A picture
    past the limits: "This photo is too large to show in Photos." Each with
-   **Save a copy**.
+   **Save a copy**. If Photos ended twice while it decoded the picture:
+   "Photos closed while it opened this photo.", with **Save a copy** and
+   **Open anyway**
+   ([large-files.md](../../architecture/large-files.md#a-picture-that-fills-the-memory)).
+   Until the picture showed, its square has the sign of one that gives no
+   thumbnail.
 6. A photo that is found damaged while it is read: "This photo is
    damaged."
 7. After **Move to trash**, the next older photo shows, or else the next
@@ -596,7 +601,7 @@ in it, and a deleted one always is.
 | The streams, named by the photo's `id`, and `<id>.part` while one is written | The folder `files/` in Photos' no-backup files folder |
 | The thumbnails, named the same way | The folder `thumbnails/` beside it |
 | The capture file. **Not encrypted by Photos.** | One at a time, in the folder `camera/` of the same no-backup files folder, with a new random name for each start of the camera. So a camera that was started before cannot write into the file of a later one. |
-| When Photos last looked at the trash (`trashSeen`), from when it may erase by age (`trashFrom`), whether the dialog about originals was shown (`originals`), and how many photos it was asked to add (`adding`), all as in [Drive](../drive/spec.md#on-this-phone-only); how many copies it was asked to save (`saving`, 0 to 1,000,000); and where a photo from the camera stands (`camera`: 0 none, 1 it waits for the camera, 2 the photo is added or discarded, and the capture file can go) | One preferences file, `app.shkriuss.photos`, in Photos' private storage. No name of a file or an album. A value that cannot be read or is outside its limits counts as missing: as in Drive, and no line speaks of copies. A missing `camera` counts as 0, but a capture file that holds something is still added. |
+| When Photos last looked at the trash (`trashSeen`), from when it may erase by age (`trashFrom`), whether the dialog about originals was shown (`originals`), and how many photos it was asked to add (`adding`), all as in [Drive](../drive/spec.md#on-this-phone-only); how many copies it was asked to save (`saving`, 0 to 1,000,000); the pictures that were being decoded (`picture-` and the photo's `id`), as in Drive; and where a photo from the camera stands (`camera`: 0 none, 1 it waits for the camera, 2 the photo is added or discarded, and the capture file can go) | One preferences file, `app.shkriuss.photos`, in Photos' private storage. No name of a file or an album. A value that cannot be read or is outside its limits counts as missing: as in Drive, and no line speaks of copies. A missing `camera` counts as 0, but a capture file that holds something is still added. |
 
 The files of `core/security`, `core/crypto` and `core/backup` are as in
 Water.
@@ -611,7 +616,8 @@ Water.
 | Albums | At most 1,000: "Photos keeps 1,000 albums." |
 | Photos in an album, albums of a photo | No limit |
 | Photos of one pick | At most 1,000, as in Drive |
-| A picture that shows, and whose time is read | At most 100,000,000 bytes and 210 million pixels |
+| A picture that shows | At most 100,000,000 bytes and 210 million pixels |
+| A picture whose time is read | At most 100,000,000 bytes |
 | Name of an album | 1 to 100 characters |
 | Trash | 30 days, of 24 hours each. Fixed. |
 

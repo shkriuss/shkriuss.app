@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos.files
 
 import android.os.CancellationSignal
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -15,14 +16,13 @@ import kotlin.concurrent.thread
  * after [mostMillis], and the thread is left behind.
  */
 class ReaderThread(private val mostMillis: Long) {
-    @Volatile
-    private var leftBehind: Thread? = null
+    private val leftBehind = CopyOnWriteArrayList<Thread>()
 
     /**
-     * True while the reader that was given up last still works, with all that
-     * it holds in memory. Ask before the next one, if that can be much.
+     * True while a reader that was given up still works, with all that it
+     * holds in memory. Ask before the next one, if that can be much.
      */
-    val isOneLeftBehind: Boolean get() = leftBehind?.isAlive == true
+    val isOneLeftBehind: Boolean get() = leftBehind.any { it.isAlive }
 
     /**
      * The answer of [read], or null if it takes too long or [stop] is
@@ -48,7 +48,10 @@ class ReaderThread(private val mostMillis: Long) {
         reader.priority = Thread.MIN_PRIORITY
         // What it still answers is kept nowhere: it can be a decrypted picture, and the app can be locked by now.
         // If that comes too late, the reader has just ended, and none is left behind.
-        if (answer.cancel(false)) leftBehind = reader
+        if (answer.cancel(false)) {
+            leftBehind.removeIf { !it.isAlive }
+            leftBehind += reader
+        }
         return null
     }
 

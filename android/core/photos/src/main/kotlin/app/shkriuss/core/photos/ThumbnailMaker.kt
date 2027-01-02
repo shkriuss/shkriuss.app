@@ -1,7 +1,6 @@
 package app.shkriuss.core.photos
 
 import android.graphics.Bitmap
-import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
@@ -42,12 +41,8 @@ internal object ThumbnailMaker {
     /** The thumbnail of the picture in [bytes], or null if Android cannot decode it. Of an animation it is the first image. */
     fun ofPicture(bytes: ByteArray, look: ThumbnailLook): ByteArray? = ofImage(look) { decoded(bytes, look) }
 
-    /** The picture in [bytes], as large as its thumbnail. Throws if it is too large, and what Android's decoder throws. */
-    fun decoded(bytes: ByteArray, look: ThumbnailLook): Bitmap =
-        decodePicture(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, width, height ->
-            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-            look.fit(width, height).applyTo(decoder)
-        }
+    /** The picture in [bytes], as large as its thumbnail. Throws what [PicturesInTurn.decoded] throws. */
+    fun decoded(bytes: ByteArray, look: ThumbnailLook): Bitmap = PicturesInTurn.decoded(bytes, look::fit)
 
     /** The thumbnail of the image that [decode] gives, or null if it gives none or cannot be decoded. */
     fun ofImage(look: ThumbnailLook, decode: () -> Bitmap?): ByteArray? = try {
