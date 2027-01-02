@@ -307,14 +307,14 @@ class ShkTextEditorTest(private val fontScale: Float) {
     @Test
     fun theEditorThatKeepsItsOwnSelectionLosesNoChangeWithinOneFrame() {
         var title by mutableStateOf("ab")
-        val told = mutableListOf<String>()
+        val told = mutableListOf<Pair<String, String>>()
         compose.setContent {
             ShkTheme {
                 ShkTextEditor(
                     text = title,
-                    onTextChange = {
-                        told += it
-                        title = it
+                    onTextChange = { changed, madeOn ->
+                        told += changed to madeOn
+                        title = changed
                     },
                     hint = HINT,
                     singleLine = true,
@@ -331,12 +331,12 @@ class ShkTextEditorTest(private val fontScale: Float) {
 
         repeat(2) {
             inOneFrame({ commitText("c", 1) }, { deleteSurroundingText(1, 0) })
-            assertEquals(listOf("abc", "ab"), told)
+            assertEquals(listOf("abc" to "ab", "ab" to "abc"), told)
         }
         inOneFrame({ deleteSurroundingText(1, 0) }, { commitText("b", 1) })
-        assertEquals(listOf("a", "ab"), told)
+        assertEquals(listOf("a" to "ab", "ab" to "a"), told)
         inOneFrame({ setSelection(0, 0) }, { setSelection(2, 2) })
-        assertEquals("A cursor that moves is no new text", emptyList<String>(), told)
+        assertEquals("A cursor that moves is no new text", emptyList<Pair<String, String>>(), told)
     }
 
     /** An arrow key moves the cursor of the text that was drawn, and brings that text along. */
@@ -447,7 +447,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
     @Test
     fun askedToTheEditorTellsTheKeyboardNotToLearn() {
         compose.setContent {
-            ShkTheme { ShkTextEditor(text = "", onTextChange = {}, hint = HINT, singleLine = true, keyboardLearns = false) }
+            ShkTheme { ShkTextEditor(text = "", onTextChange = { _, _ -> }, hint = HINT, singleLine = true, keyboardLearns = false) }
         }
 
         val info = keyboardRequest()
@@ -457,7 +457,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
 
     @Test
     fun byDefaultTheEditorDoesNotAskTheKeyboardNotToLearn() {
-        compose.setContent { ShkTheme { ShkTextEditor(text = "", onTextChange = {}, hint = HINT) } }
+        compose.setContent { ShkTheme { ShkTextEditor(text = "", onTextChange = { _, _ -> }, hint = HINT) } }
 
         assertEquals(0, keyboardRequest().imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
     }

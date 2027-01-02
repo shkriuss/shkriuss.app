@@ -146,6 +146,51 @@ class BodyEditorTest {
         assertTrue("no save waits", pauses.isEmpty())
     }
 
+    /** What a full note refuses was never in it. Deleted again, it does not bring the old text back over a version from sync. */
+    @Test
+    fun lettersRefusedAndDeletedWithinTheFrameOfAVersionFromSyncKeepThatVersion() {
+        val id = phone.note("Trip", "x".repeat(NoteLimits.MOST_BODY))
+        val note = opened(id)
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            keyboard.commitText("y", 1)
+            keyboard.commitText("z", 1)
+        }
+        fromSync(id, "Trip", "Passport")
+        note.state.await { it.body.text == "Passport" }
+        compose.runOnUiThread {
+            keyboard.deleteSurroundingText(1, 0)
+            keyboard.deleteSurroundingText(1, 0)
+        }
+
+        assertEquals(TextEdit("Passport", 8), note.state.value.body)
+        assertTrue("no save waits", pauses.isEmpty())
+    }
+
+    /** A full note refuses the letter. The cursor moves all the same, and the letter is no less refused for it. */
+    @Test
+    fun theCursorMovesAfterARefusedLetterWithinOneFrame() {
+        val id = phone.note("Trip", "x".repeat(NoteLimits.MOST_BODY))
+        val note = opened(id)
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            keyboard.commitText("y", 1)
+            keyboard.setSelection(3, 3)
+        }
+        assertEquals(TextEdit("x".repeat(NoteLimits.MOST_BODY), 3), note.state.value.body)
+
+        fromSync(id, "Trip", "Passport")
+        note.state.await { it.body.text == "Passport" }
+        compose.runOnUiThread {
+            keyboard.setSelection(NoteLimits.MOST_BODY + 1, NoteLimits.MOST_BODY + 1)
+            keyboard.deleteSurroundingText(1, 0)
+        }
+        assertEquals(TextEdit("Passport", 8), note.state.value.body)
+        assertTrue("no save waits", pauses.isEmpty())
+    }
+
     /** Typing on the old text wins over the version from sync, and what is typed next within the frame is no cursor move either. */
     @Test
     fun whatIsTypedAndDeletedOnTheOldTextBeforeTheFrameOfAVersionFromSyncIsTyped() {

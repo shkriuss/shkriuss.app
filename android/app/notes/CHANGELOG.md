@@ -28,8 +28,11 @@ again with search. Its specification is
   know of no such case.
 - If your keyboard typed a letter and deleted it again in the same
   instant, the letter came back, and one that it deleted and typed again
-  could be missing. Enter in a list could miss the mark of the next item
-  in the same way. Notes now keeps every change of the keyboard.
+  could be missing. Notes now keeps both as the keyboard left them.
+- After Enter in a list, the mark of the next item could be missing when
+  the keyboard ended its word in the same instant. Now it is missing only
+  if the keyboard types more in that instant too. Nothing you type is
+  lost.
 
 ## 1.1.3 (2027-01-01)
 

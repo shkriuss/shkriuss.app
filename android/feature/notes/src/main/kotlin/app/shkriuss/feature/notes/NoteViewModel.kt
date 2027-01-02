@@ -83,6 +83,15 @@ data class NoteState(
 }
 
 /**
+ * A change to [text] that was refused, and the text it was made on. The
+ * keyboard goes on with [text] until the field shows the next frame.
+ */
+private class Refused(val text: String, val madeOn: String?)
+
+/** What a change made on [madeOn] was made on in truth: a text that was refused was never in the note, so what came before it. */
+private fun Refused?.baseOf(madeOn: String?): String? = if (this != null && madeOn == text) this.madeOn else madeOn
+
+/**
  * One open note: its title and text, saved by themselves, its formatting,
  * its files, **Pin**, **Delete note** and closing (docs/apps/notes/spec.md,
  * "A note", "Saving", "Formatting" and "Files"). [noteId] is a stored note,
@@ -180,6 +189,10 @@ class NoteViewModel(
 
     @Volatile
     private var closing = false
+
+    /** The last change of the title, and of the text, if it was refused. Changes come on the main thread. */
+    private var refusedTitle: Refused? = null
+    private var refusedBody: Refused? = null
 
     init {
         viewModelScope.launch(work) { read() }
@@ -313,12 +326,18 @@ class NoteViewModel(
      * The title field changed to [typed]. A change past 200 characters is
      * refused, and the field keeps what it had. So is a change once the
      * note began to close: its last save has taken in what it shows.
+     * [madeOn] is the text that the change was made on, as in
+     * [onBodyChange].
      */
-    fun onTitleChange(typed: String) {
+    fun onTitleChange(typed: String, madeOn: String? = null) {
+        val base = refusedTitle.baseOf(madeOn)
+        refusedTitle = null
+        if (typed == base) return
         synchronized(edits) {
             if (closing) return
             val kept = NoteText.title(typed)
             if (NoteText.length(kept) > NoteLimits.MOST_TITLE) {
+                refusedTitle = Refused(typed, base)
                 shown.update { it.copy(problem = FieldProblem.TITLE_TOO_LONG) }
                 return
             }
@@ -341,10 +360,12 @@ class NoteViewModel(
      * back a text that sync replaced (docs/apps/notes/spec.md, "Sync", an
      * open note). The text that the field showed would not do: a letter
      * that is typed and deleted before the next frame brings it back too,
-     * and that is no cursor move.
+     * and that is no cursor move. A text that was refused was never in the
+     * note: a letter that is refused and deleted again changes nothing.
      */
     fun onBodyChange(edit: TextEdit, madeOn: String? = null) {
-        if (edit.text == madeOn) {
+        val base = refusedBody.baseOf(madeOn)
+        if (edit.text == madeOn || edit.text == base) {
             moveSelection(edit.start, edit.end)
             return
         }
@@ -354,7 +375,8 @@ class NoteViewModel(
             NoteText.body(edit.text.substring(0, edit.end.coerceIn(0, edit.text.length))).length,
         )
         val before = shown.value.body
-        apply(NoteFormatting.afterEnter(before, cleaned) ?: cleaned)
+        val taken = take(NoteFormatting.afterEnter(before, cleaned) ?: cleaned)
+        refusedBody = if (taken) null else Refused(edit.text, base)
     }
 
     /** **Heading** on the bar. */
@@ -394,16 +416,22 @@ class NoteViewModel(
     }
 
     private fun apply(edit: TextEdit) {
+        take(edit)
+    }
+
+    /** The note's text and selection become [edit]. False if it is refused, because it is too long. */
+    private fun take(edit: TextEdit): Boolean {
         synchronized(edits) {
             // The note began to close, and its last save has taken in what it shows: a later change would be lost.
-            if (closing) return
+            if (closing) return true
             if (NoteText.length(edit.text) > NoteLimits.MOST_BODY) {
                 shown.update { it.copy(problem = FieldProblem.TEXT_TOO_LONG) }
-                return
+                return false
             }
             val textChanged = edit.text != shown.value.body.text
             shown.update { it.copy(body = edit, problem = if (textChanged) null else it.problem) }
             if (textChanged) changed()
+            return true
         }
     }
 

@@ -681,10 +681,13 @@ Other:
     file.
 25. If a letter is typed and deleted again within about a hundredth of a
     second, it can come back. One that is deleted and typed again so fast
-    can be missing, and after Enter in a list the mark of the next item
     can be missing. A keyboard can be that fast when it corrects a word
     by itself. You see it in the note at once, and can correct it. From
-    its next version on, Notes keeps every change of the keyboard.
+    its next version on, Notes keeps both as the keyboard left them.
+26. After Enter in a list, the mark of the next item can be missing when
+    the keyboard ends its word, or types more, within about a hundredth
+    of a second. Nothing you type is lost. From its next version on, the
+    mark is missing only when the keyboard types more that fast.
 
 Not in version 1.1.3:
 

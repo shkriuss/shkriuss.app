@@ -150,14 +150,14 @@ fun ShkTextEditor(
 
 /**
  * A [ShkTextEditor] that keeps its own selection, for text whose cursor
- * the caller does not need, such as a title. Every change goes to
- * [onTextChange]. The caller may keep the text it had: the editor then
- * shows that.
+ * the caller does not need, such as a title. Every new text goes to
+ * [onTextChange], with the text it was made on, as above. The caller may
+ * keep the text it had: the editor then shows that.
  */
 @Composable
 fun ShkTextEditor(
     text: String,
-    onTextChange: (String) -> Unit,
+    onTextChange: (text: String, madeOn: String) -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
     style: ShkTextStyle = ShkTextStyle.Body,
@@ -174,7 +174,7 @@ fun ShkTextEditor(
         selectionEnd = selection.end,
         onChange = { changed, start, end, madeOn ->
             selection = TextRange(start, end)
-            if (changed != madeOn) onTextChange(changed)
+            if (changed != madeOn) onTextChange(changed, madeOn)
         },
         hint = hint,
         modifier = modifier,
