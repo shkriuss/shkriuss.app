@@ -1,11 +1,7 @@
 package app.shkriuss.core.photos.files
 
-import android.database.SQLException
 import android.os.CancellationSignal
-import android.os.OperationCanceledException
-import java.io.IOException
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -42,10 +39,12 @@ class FileAdds<P, R : Any>(
     private val allAdded: (added: Int, hereAlready: Int) -> Unit,
     /** Called each time the adding ended, in whatever way: what had to wait for it goes on, as the trash and the move of the file keys. */
     private val ended: suspend () -> Unit,
-    private val wait: suspend (Long) -> Unit = { delay(it) },
+    wait: suspend (Long) -> Unit = { delay(it) },
 ) {
     /** One picked file that waits, and what was open. */
     private class Waiting<P>(val file: PickedFile, val place: P)
+
+    private val oneFile = OneFileAdd(app, writer, scope, work, wait)
 
     /** Held for each change of [waiting] with the line, never while anything is read or written. */
     private val lock = Any()
@@ -128,7 +127,7 @@ class FileAdds<P, R : Any>(
         var last: Adding?
         do {
             addWaiting()
-            val isFlushed = flush()
+            val isFlushed = line.value?.isHere == 0 || oneFile.flush()
             // Another pick may have come while the database was flushed.
             last = synchronized(lock) { if (waiting.isEmpty()) endLine(isFlushed) else null }
         } while (last == null)
@@ -159,140 +158,32 @@ class FileAdds<P, R : Any>(
                 next to stopSignal.value
             }
             // Why a file is not added is no news once the user stopped it: a provider that was stopped gave no facts to judge.
-            val end = addOne(next, signal).let { if (it is End.Refused && isStopped(signal)) End.Stopped else it }
+            val end = addOne(next, signal).let { if (it is FileAdded.Refused && isStopped(signal)) FileAdded.Stopped else it }
             line.update { line ->
                 when (end) {
-                    End.Added -> line?.copy(added = line.added + 1)
-                    End.HereAlready -> line?.copy(hereAlready = line.hereAlready + 1)
-                    is End.Refused -> line?.copy(notAdded = line.notAdded + NotAdded(line.now?.name.orEmpty(), end.why))
-                    End.Stopped -> line
+                    FileAdded.Added -> line?.copy(added = line.added + 1)
+                    FileAdded.HereAlready -> line?.copy(hereAlready = line.hereAlready + 1)
+                    is FileAdded.Refused -> line?.copy(notAdded = line.notAdded + NotAdded(line.now?.name.orEmpty(), end.why))
+                    FileAdded.Stopped -> line
                 }
             }
         }
     }
 
-    /** How the adding of one file ended. */
-    private sealed interface End {
-        data object Added : End
-
-        data object HereAlready : End
-
-        data object Stopped : End
-
-        class Refused(val why: AddProblem) : End
-    }
-
-    /** Ends the writing of a file that the look of the app does not want, so that nothing of it is kept. */
-    private class NotWanted(val end: End) : RuntimeException()
-
     /** True once **Stop** was pressed for the file that got [signal]. It is true a moment before the signal itself says so. */
     private fun isStopped(signal: CancellationSignal): Boolean = stopSignal.value !== signal
 
-    private suspend fun addOne(next: Waiting<P>, signal: CancellationSignal): End {
+    private suspend fun addOne(next: Waiting<P>, signal: CancellationSignal): FileAdded {
+        val isStopped = stopSignal.map { it !== signal }
         // The next file starts only while the app is on the screen and not locked. A Stop ends the wait too.
-        combine(fileKeysUsable, stopSignal) { usable, current -> usable || current !== signal }.first { it }
-        if (isStopped(signal)) return End.Stopped
+        combine(fileKeysUsable, isStopped) { usable, stopped -> usable || stopped }.first { it }
+        if (isStopped(signal)) return FileAdded.Stopped
         val facts = writer.facts(next.file, signal)
-        if (isStopped(signal)) return End.Stopped
+        if (isStopped(signal)) return FileAdded.Stopped
         val record = app.recordOf(facts, next.place)
         line.update { it?.copy(now = it.now?.copy(name = app.nameOf(record), size = facts.size)) }
         // The phone may have refused the number when the file was picked. Without it nobody would hear of a stop of the app.
-        if (!keepAsked()) return End.Refused(AddProblem.NOT_STORED)
-        return try {
-            app.problemOf(record)?.let { return End.Refused(it) }
-            write(next.file, facts.size, record, signal)
-        } catch (_: SQLException) {
-            End.Refused(AddProblem.NOT_STORED)
-        }
-    }
-
-    private suspend fun write(file: PickedFile, saidSize: Long?, record: R, signal: CancellationSignal): End {
-        var found = record
-        val written = try {
-            writer.write(file, saidSize, signal, look = { found = look(record, it, signal) }) { bytes ->
-                line.update { it?.copy(now = it.now?.copy(written = bytes)) }
-            }
-        } catch (ended: NotWanted) {
-            return ended.end
-        }
-        return when (written) {
-            PickedFileWritten.Stopped -> End.Stopped
-            is PickedFileWritten.Refused -> End.Refused(problemOf(written.problem))
-            is PickedFileWritten.Kept -> writeRecord(written.file, found, signal)
-        }
-    }
-
-    /** The record of a file that is to be added. Else it throws [NotWanted]. */
-    private suspend fun look(record: R, content: NewContent, signal: CancellationSignal): R =
-        when (val looked = lookOf(record, content, signal)) {
-            is Looked.Add -> looked.record
-            // Also after a Stop: what the app wrote about the file that is here stays.
-            Looked.HereAlready -> throw NotWanted(End.HereAlready)
-            is Looked.Refuse -> throw NotWanted(End.Refused(looked.problem))
-        }
-
-    /**
-     * What the app finds. A read that ended early must not leave this as
-     * what it is, such as one that the app itself cancelled at a lock: it
-     * would end the adding of all files without a word. Here it says that
-     * the file could not be stored. After a **Stop** that is no news.
-     */
-    private suspend fun lookOf(record: R, content: NewContent, signal: CancellationSignal): Looked<R> = try {
-        app.look(record, content, signal)
-    } catch (ended: OperationCanceledException) {
-        throw IOException(ended)
-    } catch (ended: CancellationException) {
-        // It is never the end of this adding: that waits for the file (NewFileWriter.write).
-        throw IOException(ended)
-    }
-
-    /** The last step. Once the record is being written, the file is added, also if a **Stop** comes. */
-    private suspend fun writeRecord(file: NewFile, record: R, signal: CancellationSignal): End {
-        var isAdded = false
-        try {
-            if (isStopped(signal)) return End.Stopped
-            isAdded = app.write(file, record)
-        } finally {
-            if (!isAdded) app.drop(file)
-        }
-        if (!isAdded) return End.Refused(AddProblem.TOO_MANY)
-        finish(file, record, signal)
-        return End.Added
-    }
-
-    /** Waits for [FilesToAdd.added], in a job of its own: nothing that happens there changes that the file is added. A **Stop** ends the wait. */
-    private suspend fun finish(file: NewFile, record: R, signal: CancellationSignal) {
-        val isOver = MutableStateFlow(false)
-        scope.launch(work) { app.added(file, record) }.invokeOnCompletion { isOver.value = true }
-        combine(isOver, stopSignal) { over, current -> over || current !== signal }.first { it }
-    }
-
-    /** Flushes what was written of the files. It is tried again twice, and not in the background: the line waits for it. */
-    private suspend fun flush(): Boolean {
-        if (line.value?.isHere == 0) return true
-        for (pause in FLUSH_PAUSES) {
-            if (tryFlush()) return true
-            wait(pause)
-        }
-        return tryFlush()
-    }
-
-    private suspend fun tryFlush(): Boolean = try {
-        app.flush()
-    } catch (_: SQLException) {
-        false
-    }
-
-    private companion object {
-        val FLUSH_PAUSES = listOf(1_000L, 5_000L)
-
-        fun problemOf(problem: PickedFileProblem): AddProblem = when (problem) {
-            PickedFileProblem.TOO_LARGE -> AddProblem.TOO_LARGE
-            PickedFileProblem.NO_ROOM -> AddProblem.NO_ROOM
-            PickedFileProblem.INCOMPLETE -> AddProblem.INCOMPLETE
-            PickedFileProblem.NOT_READ -> AddProblem.NOT_READ
-            PickedFileProblem.NOT_STORED -> AddProblem.NOT_STORED
-            PickedFileProblem.KEYS_NOT_USABLE -> AddProblem.KEYS_NOT_USABLE
-        }
+        if (!keepAsked()) return FileAdded.Refused(AddProblem.NOT_STORED)
+        return oneFile.add(next.file, facts.size, record, signal, isStopped) { bytes -> line.update { it?.copy(now = it.now?.copy(written = bytes)) } }
     }
 }

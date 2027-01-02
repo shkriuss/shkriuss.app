@@ -36,7 +36,7 @@ interface PhotoSource {
 class CapturedPhoto(val capture: CaptureFile) : PhotoSource {
     override val fromCamera: Boolean = true
 
-    override fun isEmpty(): Boolean = !capture.file.isFile || capture.file.length() == 0L
+    override fun isEmpty(): Boolean = capture.isEmpty
 
     override fun decoderSource(): ImageDecoder.Source = ImageDecoder.createSource(capture.file)
 }

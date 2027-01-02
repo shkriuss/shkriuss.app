@@ -293,8 +293,11 @@ class TrashByAgeTest {
         phone.keepTrash(TrashTimes(1, 2))
         phone.keepAdding(5)
         phone.keepOriginalsShown()
-        assertEquals(mapOf<String, Any>("trashSeen" to 1L, "trashFrom" to 2L, "adding" to 5, "originals" to 1), preferences.all)
-        FilesOnPhone(preferences).let { assertEquals(listOf(TrashTimes(1, 2), 5, true), listOf(it.trash(), it.adding(), it.originalsWereShown())) }
+        phone.keepPlacesRefused()
+        val stored = mapOf<String, Any>("trashSeen" to 1L, "trashFrom" to 2L, "adding" to 5, "originals" to 1, "placesRefused" to 1)
+        assertEquals(stored, preferences.all)
+        val again = FilesOnPhone(preferences)
+        assertEquals(listOf(TrashTimes(1, 2), 5, true, true), listOf(again.trash(), again.adding(), again.originalsWereShown(), again.placesWereRefused()))
     }
 
     @Test

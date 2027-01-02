@@ -92,16 +92,7 @@ class PhotoActions internal constructor(
 fun rememberPhotoActions(form: PhotoForm, mostPhotos: Int): PhotoActions {
     val context = LocalContext.current
     val resolver = context.contentResolver
-    // What the camera may write into. It is saved: a camera can return after a stop of the app, and its grant ends then too.
-    var granted by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val endGrant = {
-        granted?.let { PhotoIntents.revokeCapture(context, it) }
-        granted = null
-    }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        endGrant()
-        form.cameraReturned(tookPhoto = result.resultCode == Activity.RESULT_OK)
-    }
+    val startCamera = rememberCamera(form::cameraReturned, form::noCameraApp)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         form.photosPicked(PhotoIntents.pickedOf(result.resultCode, result.data, context, mostPhotos).map { PickedPhoto(resolver, it) })
     }
@@ -115,16 +106,7 @@ fun rememberPhotoActions(form: PhotoForm, mostPhotos: Int): PhotoActions {
     return PhotoActions(
         takePhoto = {
             // False while a photo is being made, the camera or the picker is open, or the form is full: one at a time.
-            val capture = if (form.takePhoto()) form.captureUri else null
-            if (capture != null) {
-                granted = capture
-                try {
-                    camera.launch(PhotoIntents.takeIntent(capture))
-                } catch (_: ActivityNotFoundException) {
-                    endGrant()
-                    form.noCameraApp()
-                }
-            }
+            if (form.takePhoto()) form.captureUri?.let(startCamera)
         },
         choosePhotos = {
             form.choosePhotos()?.let { places ->
@@ -149,4 +131,38 @@ fun rememberPhotoActions(form: PhotoForm, mostPhotos: Int): PhotoActions {
             }
         },
     )
+}
+
+/**
+ * Starts Android's camera, which writes its photo into the capture file with
+ * the given address ([PhotoCamera]). It gets the grant of that one address.
+ * When it returns, the grant ends, and [returned] gets whether the camera
+ * says that it took a photo. Without a camera app, [noCameraApp] is called.
+ *
+ * Call it once, where it stays while other parts of the app show, as
+ * [rememberPhotoActions]: the answer also comes after the app lock, and
+ * after a stop of the app.
+ */
+@Composable
+fun rememberCamera(returned: (tookPhoto: Boolean) -> Unit, noCameraApp: () -> Unit): (capture: Uri) -> Unit {
+    val context = LocalContext.current
+    // What the camera may write into. It is saved: a camera can return after a stop of the app, and its grant ends then too.
+    var granted by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val endGrant = {
+        granted?.let { PhotoIntents.revokeCapture(context, it) }
+        granted = null
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        endGrant()
+        returned(result.resultCode == Activity.RESULT_OK)
+    }
+    return { capture ->
+        granted = capture
+        try {
+            camera.launch(PhotoIntents.takeIntent(capture))
+        } catch (_: ActivityNotFoundException) {
+            endGrant()
+            noCameraApp()
+        }
+    }
 }

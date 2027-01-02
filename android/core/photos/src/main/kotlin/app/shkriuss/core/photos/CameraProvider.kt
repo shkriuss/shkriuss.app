@@ -15,8 +15,8 @@ import java.io.FileNotFoundException
  * app that the form started reaches it, through the grant of that one
  * address for that one start. This module declares nothing.
  *
- * It opens nothing but a capture file, and only while this run of the app
- * waits for the camera of that file ([CaptureFile.isWaiting]): for writing,
+ * It opens nothing but a capture file, and only while the app waits for the
+ * camera of that file ([CaptureFile.isWaiting]): for writing,
  * or for reading and writing ("rw"), which some camera apps use to add
  * details after the photo. It never makes the file: the form made it empty
  * before the camera started. It answers no query, no read alone, and no

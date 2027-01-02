@@ -43,6 +43,14 @@ class FilesOnPhone(private val file: SharedPreferences) {
         file.edit { putInt(ORIGINALS, 1) }
     }
 
+    /** True once the user said no to Android's permission for places ([PlacesInPictures]). */
+    fun placesWereRefused(): Boolean = number(PLACES_REFUSED) == 1
+
+    /** The user said no to it. If this cannot be stored, the app asks once more. */
+    fun keepPlacesRefused() {
+        file.edit { putInt(PLACES_REFUSED, 1) }
+    }
+
     /** How many files the app was asked to add and has not told the end of. */
     fun adding(): Int = number(ADDING)?.takeIf { it in 0..MOST_ADDING } ?: 0
 
@@ -71,6 +79,7 @@ class FilesOnPhone(private val file: SharedPreferences) {
         const val TRASH_SEEN = "trashSeen"
         const val TRASH_FROM = "trashFrom"
         const val ORIGINALS = "originals"
+        const val PLACES_REFUSED = "placesRefused"
         const val ADDING = "adding"
         const val MOST_ADDING = 1_000_000
     }
