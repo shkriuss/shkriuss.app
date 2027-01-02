@@ -179,6 +179,8 @@ fun ComposeTestRule.waitForTheWork() {
         if (idle()) {
             // A picture is decoded on a thread of its own, which [idle] does not see.
             everyThumbnailIsThere()
+            // That reads the database itself. On a busy machine the end of its own reads would count as work in every round.
+            waitUntil(WAIT_MILLIS) { idle() }
             waitForIdle()
             if (idle()) {
                 waitForIdle()

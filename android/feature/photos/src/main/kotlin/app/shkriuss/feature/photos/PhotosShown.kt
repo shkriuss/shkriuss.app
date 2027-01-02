@@ -56,6 +56,9 @@ data class PhotosShown(
     /** Nothing is chosen. */
     internal fun choosingNone(): PhotosShown = copy(chosen = emptySet())
 
+    /** Nothing is chosen, if [done] was: what was chosen since stays. */
+    internal fun choosingNoneAfter(done: Set<String>): PhotosShown = if (chosen == done) choosingNone() else this
+
     private fun PhotoDays.ids(): Sequence<String> = days.asSequence().flatMap { it.photos }.map { it.id }
 }
 
@@ -70,6 +73,13 @@ interface PhotosChooser {
     /** **Choose all**. */
     fun chooseAll()
 
-    /** **Cancel** of the choosing, Back, and the end of it after what was done with the chosen photos. */
+    /** **Cancel** of the choosing, Back, and the end of it when something is done with the chosen photos. */
     fun endChoosing()
+
+    /**
+     * The end of it once something was done with the photos [done], which can
+     * take seconds with thousands of them. If others are chosen by then, they
+     * stay chosen.
+     */
+    fun endChoosingAfter(done: Set<String>)
 }

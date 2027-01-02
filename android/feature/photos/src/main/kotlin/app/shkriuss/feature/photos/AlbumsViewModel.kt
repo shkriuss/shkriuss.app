@@ -117,6 +117,8 @@ class AlbumsViewModel(
 
     override fun endChoosing() = changeShown { it.choosingNone() }
 
+    override fun endChoosingAfter(done: Set<String>) = changeShown { it.choosingNoneAfter(done) }
+
     private companion object {
         const val OPEN = "openAlbum"
     }

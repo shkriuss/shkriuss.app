@@ -195,7 +195,7 @@ internal fun PhotosBar(
     )
     val addToAlbum = ShkMenuItem(
         text = stringResource(R.string.photos_add_to_album),
-        onClick = { models.actions.toAlbum.open(shown.chosen, onAdded = chooser::endChoosing) },
+        onClick = { models.actions.toAlbum.open(shown.chosen, onAdded = { chooser.endChoosingAfter(shown.chosen) }) },
     )
     val goToDate = ShkMenuItem(text = stringResource(R.string.photos_go_to_a_date), onClick = onGoToDate)
     ShkTopBar(

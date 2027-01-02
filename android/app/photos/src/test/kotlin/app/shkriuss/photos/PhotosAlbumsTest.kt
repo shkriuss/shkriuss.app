@@ -332,6 +332,27 @@ class PhotosAlbumsTest : PhotosScreenTest() {
         compose.waitFor(title("1 chosen"))
     }
 
+    /** Thousands of photos take seconds to add. */
+    @Test
+    fun whatIsChosenWhilePhotosAreAddedStaysChosen() {
+        val photos = aFewPhotos()
+        newAlbum("Trips", photos.old)
+        start()
+        compose.longPress("Video, ")
+        inTheMenu(R.string.photos_add_to_album)
+        compose.waitFor(inTheSheet(hasText("Trips")))
+        testApp.test.databaseWork.close()
+        compose.tap(inTheSheet(hasText("Trips") and hasClickAction()))
+        isGone(SHEET)
+        compose.tap(rowMatcher("Photo, July 2"))
+        compose.waitFor(title("2 chosen"))
+        testApp.test.databaseWork.open()
+        compose.waitForText("1 added to Trips")
+        compose.waitForTheWork()
+        compose.onNode(title("2 chosen")).assertExists()
+        assertEquals(mapOf("Trips" to listOf(photos.video, photos.old)), storedAlbums())
+    }
+
     // A turn and a stop.
 
     @Test

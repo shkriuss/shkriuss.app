@@ -90,6 +90,20 @@ class TimelineViewModelTest {
         assertFalse(timeline.state.value.isChoosing)
     }
 
+    /** A write of thousands of photos takes seconds, and the user can choose others meanwhile. */
+    @Test
+    fun whatWasDoneEndsOnlyItsOwnChoosing() {
+        val timeline = shown()
+        timeline.choose(late)
+        val done = timeline.chosen
+        timeline.choose(early)
+        timeline.endChoosingAfter(done)
+        assertEquals(setOf(late, early), timeline.chosen)
+        timeline.choose(early)
+        timeline.endChoosingAfter(done)
+        assertFalse(timeline.state.value.isChoosing)
+    }
+
     /** What is trashed from elsewhere, such as an open photo, and comes back with its Undo. */
     @Test
     fun whatGoesAwayIsChosenNoMoreAndNewPhotosAreNotChosen() {

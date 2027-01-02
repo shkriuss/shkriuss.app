@@ -29,4 +29,6 @@ class TimelineViewModel(repository: PhotosRepository, work: CoroutineContext) : 
     override fun chooseAll() = screen.update { it.choosingAll() }
 
     override fun endChoosing() = screen.update { it.choosingNone() }
+
+    override fun endChoosingAfter(done: Set<String>) = screen.update { it.choosingNoneAfter(done) }
 }
