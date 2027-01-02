@@ -562,14 +562,16 @@ from the answers and from each other:
    room. An app with [large files](large-files.md#room) learns that
    before anything is put aside: it says how much room is free and how
    much stays free (`LargeFiles`), and that is compared with the length
-   of the document. A restore does so right after the header and its key
-   ID are known to be the app's. The check before the question of a
-   restore does so too, once the whole document was read and found good,
-   and what a stopped restore left in the staging folder is deleted. So a
-   backup that is cut or damaged is called so on a phone without room
-   too. The check of a backup that was just written does not look at the
-   room: it puts nothing aside. A document whose provider tells no length
-   is read until the room ends.
+   of the document. The check before the question of a restore does so
+   once the whole document was read and found good, and what a stopped
+   restore left in the staging folder is deleted. So a backup that is cut
+   or damaged is called so on a phone without room too, and the answer for
+   a good one holds what the question would show: when it was made and what
+   it holds. A restore compares again before it reads. If there is no room
+   then, the app checks the document once more, as before the question: it
+   can hold another backup by now. The check of a backup that was just
+   written does not look at the room: it puts nothing aside. A document
+   whose provider tells no length is read until the room ends.
 3. The app's own code that fails while it takes the records. A check
    runs the app's own checks of the records too. What they refuse comes
    out only once the whole file was read and found good.
@@ -1070,9 +1072,10 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     document is kept until the end, and then given back.
 17. An app with large files: a good backup that does not fit is refused
     before the question, by one byte, and again before a restore puts
-    anything aside. One that is cut or changed is damaged, also without
-    room. A document without a length is read. What a stopped restore
-    left goes before the look at the room.
+    anything aside, both with what the question shows of it. So is another
+    backup that took its place after the question. One that is cut or
+    changed is damaged, also without room. A document without a length is
+    read. What a stopped restore left goes before the look at the room.
     **Stop** at each step, with a storage app that hangs, with one that
     fails, and with a next work on the same document and on another; that
     an older backup stays whole until the document is opened; the very

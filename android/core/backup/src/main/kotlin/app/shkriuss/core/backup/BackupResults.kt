@@ -117,6 +117,14 @@ sealed class RestoreResult {
      * says.
      */
     data class Changed(val backup: BackupSummary) : RestoreResult()
+
+    /**
+     * In an app with large files ([LargeFiles]): the document is longer
+     * than what fits on the phone now. It was not read, and may hold
+     * another backup than the one the app asked about, so the app checks it
+     * again before it says anything about it. Nothing in the app changed.
+     */
+    data object NotEnoughRoom : RestoreResult()
 }
 
 /**
@@ -131,11 +139,12 @@ class BackupStagingException internal constructor(cause: IOException) :
 
 /**
  * In an app with large files ([LargeFiles]), the phone has not enough room
- * for a restore: [missing] bytes more must be free. Nothing was put aside,
- * and nothing in the app changed. Like a [BackupStagingException] it is an
- * [IOException], so catch it first.
+ * for a restore of [backup], which is good: [missing] bytes more must be
+ * free. Nothing was put aside, and nothing in the app changed. Like a
+ * [BackupStagingException] it is an [IOException], so catch it first.
  */
-class NotEnoughRoomException internal constructor(val missing: Long) : IOException("The phone has not enough room for the backup")
+class NotEnoughRoomException internal constructor(val missing: Long, val backup: BackupSummary) :
+    IOException("The phone has not enough room for the backup")
 
 /** Stops the reading of a backup with the [answer] to give. Never leaves `core/backup`. */
 internal class BackupRefused(val answer: BackupAnswer) : Exception()

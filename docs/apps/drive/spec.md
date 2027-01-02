@@ -655,9 +655,10 @@ refuse: [Where an item shows](#where-an-item-shows) has a place for it.
 
 1. Before anything is put aside, Drive compares the backup's length with
    the free room ([Room](../../architecture/large-files.md#room), point
-   4): "Not enough room on the phone", "The backup is whole. A restore needs
-   free room for about the size of the backup. Free 13 GB more, then try
-   again. Nothing in Drive has changed."
+   4): "Not enough room on the phone", "The backup is whole. It was made on
+   26 December 2026, 14:05, and holds 1,204 files and 37 folders. A restore
+   needs free room for about the size of the backup. Free 13 GB more, then
+   try again. Nothing in Drive has changed."
 2. A stream moves in for every file that is not deleted now and has no
    whole stream here, whichever of the two records is the newer one
    ([Backup](../../architecture/large-files.md#backup), points 4 and 5).
