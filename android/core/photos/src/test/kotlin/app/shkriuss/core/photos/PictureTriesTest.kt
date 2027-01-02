@@ -1,5 +1,6 @@
 package app.shkriuss.core.photos
 
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.testPreferences
@@ -23,6 +24,13 @@ class PictureTriesTest {
 
     private fun kept() = testPreferences().all
 
+    /** The preferences file as an app that is ended knows it: what is written later (`apply`) is lost. */
+    private class WrittenAtOnce(private val file: SharedPreferences) : SharedPreferences by file {
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by file.edit() {
+            override fun apply() = Unit
+        }
+    }
+
     @Test
     fun aPictureIsKeptOnlyWhileItIsDecoded() {
         val tries = tries()
@@ -32,6 +40,14 @@ class PictureTriesTest {
         assertThrows(OutOfMemoryError::class.java) { tries.decode<String>(ONE) { throw OutOfMemoryError() } }
         assertEquals(emptyMap<String, Any>(), kept())
         assertTrue(tries.mayTry(ONE))
+    }
+
+    /** The app can end in the very next moment. Under Robolectric, a later write would come at once too, so it goes nowhere here. */
+    @Test
+    fun thatAPictureIsDecodedIsOnTheStorageBeforeItBegins() {
+        val tries = PictureTries(WrittenAtOnce(testPreferences()))
+        tries.decode(ONE) { assertEquals(mapOf("picture-$ONE" to 1), kept()) }
+        assertEquals(emptyMap<String, Any>(), kept())
     }
 
     @Test
