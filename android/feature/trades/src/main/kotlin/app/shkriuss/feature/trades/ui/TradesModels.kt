@@ -9,6 +9,7 @@ import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.money.CurrencyDialogViewModel
 import app.shkriuss.core.security.KeysViewModel
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.trades.CurrencyOpener
 import app.shkriuss.feature.trades.FillFormViewModel
 import app.shkriuss.feature.trades.NewTradeFormViewModel
@@ -53,6 +54,7 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
                 initializer { FillFormViewModel(repository, snackbars, now, createSavedStateHandle(), scope, work) }
                 initializer { CurrencyDialogViewModel(repository::currenciesInUse, now.reading) }
                 initializer { KeysViewModel(keys) }
+                initializer { SyncSectionViewModel(sync) }
             },
         )
     }
@@ -80,6 +82,9 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
     val backup: BackupViewModel =
         ViewModelProvider(owner, viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } })[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /** The form "New trade". */
     val newTradeForm: NewTradeFormViewModel = provider[NewTradeFormViewModel::class.java]
 
@@ -102,14 +107,17 @@ class TradesModels(owner: ViewModelStoreOwner, services: TradesServices) {
      * The clock and the phone's region are read again, so today, this
      * year, and the settings currency while none was chosen are right at
      * once, also if the clock, the time zone or the region changed while
-     * Trades was away. Settings reads the keys again: on the way back from
-     * a screen of `core/security` the recovery key or the app lock may have
-     * changed. The activity calls it each time it comes to the front.
+     * Trades was away. Settings reads the keys again, and the section "Sync"
+     * asks the Sync app again: this is also the way back from a screen of
+     * `core/security`, where the recovery key or the app lock may have
+     * changed, and from the Sync app. The activity calls it each time it
+     * comes to the front.
      */
     fun check() {
         now.check()
         repository.checkRegion()
         keys.refresh()
+        sync.refresh()
     }
 
     /**

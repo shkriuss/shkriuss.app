@@ -9,8 +9,8 @@ follows.
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
   every data app has. The Sync app is built, with its screens. Water,
-  Reminders, Tasks, Notes, Budget and Meals sync. The points the owner decided
-  are in [Decided by the owner](#decided-by-the-owner).
+  Reminders, Tasks, Notes, Budget, Meals and Trades sync. The points the
+  owner decided are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
   courier interface share), `android/feature/sync` and

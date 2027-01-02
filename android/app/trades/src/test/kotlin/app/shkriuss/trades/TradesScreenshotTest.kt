@@ -19,6 +19,10 @@ import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.money.R as MoneyR
 import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.hasError
@@ -38,6 +42,8 @@ import app.shkriuss.feature.trades.data.TradesDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
+import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -424,6 +430,44 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FirstNeedAppLock")
     }
 
+    // Sync.
+
+    /** With a trade that waits for the next sync. */
+    @Test
+    fun settingsWithSyncOn() {
+        seed { newAapl() }
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, TWO_HOURS_AGO, SyncStop.NONE, 0, filesWaitForUnmetered = false)))
+        openSettings(ready = "AAPL")
+        compose.waitForText(words(SyncR.string.appsync_has_changes))
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, words(R.string.trades_app_name)))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Trades, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
+    // Licences.
+
     @Test
     fun licences() {
         openLicences()
@@ -559,8 +603,8 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
         start(words(R.string.trades_lost_title))
     }
 
-    private fun openSettings() {
-        start()
+    private fun openSettings(ready: String = words(R.string.trades_empty_title)) {
+        start(ready)
         compose.openSettings()
     }
 
@@ -613,6 +657,9 @@ class TradesScreenshotTest(private val config: ScreenshotConfig) {
 
     companion object {
         private const val THREE_DAYS = 3 * 86_400_000L
+
+        /** Two hours before the time of the tests. */
+        private val TWO_HOURS_AGO = NEW_YEARS_EVE.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli()
         private const val NINE_HOURS = 9 * 3_600_000L
 
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */

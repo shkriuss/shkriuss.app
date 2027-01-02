@@ -57,7 +57,7 @@ enum class TradeText(
         }
 
     /** [typed] as it is stored: without the spaces and line breaks at both ends. */
-    fun toStore(typed: String): String = inField(typed).trim()
+    fun toStore(typed: String): String = inField(typed).trim { it in SPACES }
 
     /** Why [typed] cannot be stored, or null if it can. */
     fun problemOf(typed: String): TextProblem? {
@@ -76,6 +76,13 @@ enum class TradeText(
         /** `\r\n` is one line break. The last two are Unicode's own line breaks. */
         val BREAK_OR_CONTROL = Regex("\\r\\n|[\\p{Cc}\\u2028\\u2029]")
         val CARRIAGE_RETURN = Regex("\\r\\n?")
+
+        /**
+         * Unicode's space separators and line breaks. Android's own answer
+         * changed between 16 and 17, for U+180E: then one phone would refuse
+         * the text that another one stored, in a backup and in sync.
+         */
+        val SPACES = (listOf('\n', ' ', '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000') + ('\u2000'..'\u200A')).toSet()
     }
 }
 

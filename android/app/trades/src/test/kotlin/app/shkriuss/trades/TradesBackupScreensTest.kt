@@ -12,6 +12,7 @@ import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityActivity
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.giveTheAppARecoveryKey
@@ -25,6 +26,7 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.trades.R
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -106,7 +108,7 @@ class TradesBackupScreensTest {
 
     /** Else a row would say "Not set up" for a moment, in an app that has its recovery key. */
     @Test
-    fun backupAndSecurityShowOnlyOnceTheKeysWereRead() {
+    fun backupSyncAndSecurityShowOnlyOnceTheKeysWereRead() {
         testApp.test.work.close()
         // The title of the list: its rows are read in the same place as the keys.
         start(ready = words(R.string.trades_trades))
@@ -114,6 +116,7 @@ class TradesBackupScreensTest {
         compose.waitForText(words(R.string.trades_version))
         assertNotShown(words(BackupR.string.backup_section))
         assertNotShown(words(SecurityR.string.sec_settings_section))
+        assertNotShown(words(SyncR.string.appsync_switch))
 
         testApp.test.work.open()
 
@@ -176,6 +179,8 @@ class TradesBackupScreensTest {
             newAapl()
             newTrade("BTC", buy("0.5", "61250.75"))
         }
+        // Sync is on: a restore pokes the Sync app, which sends what was restored. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
         openSettings(ready = "MSFT")
 
         compose.pickABackup(scenario, backup)
@@ -190,6 +195,7 @@ class TradesBackupScreensTest {
         compose.tap(BackupR.string.backup_ok)
 
         assertEquals(setOf("AAPL", "BTC", "MSFT"), assets().toSet())
+        compose.waitUntil(30_000) { testApp.test.syncApp.pokes.get() == 2 }
         compose.destination(R.string.trades_trades)
         listOf("AAPL", "BTC", "MSFT").forEach { compose.waitFor(rowMatcher("$it, ")) }
     }

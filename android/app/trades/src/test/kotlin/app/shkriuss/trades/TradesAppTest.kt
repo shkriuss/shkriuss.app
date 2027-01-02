@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.trades.Dealing
 import app.shkriuss.feature.trades.FillContent
 import app.shkriuss.feature.trades.NewTrade
@@ -15,6 +16,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,6 +52,7 @@ class TradesAppTest {
             Thread.sleep(10)
         }
         assertEquals("AAPL", trades.find(kept)?.asset)
+        assertSame("the Sync app reaches the sync of the same services", app.trades.courier, (app as CourierHost).courier)
         app.trades.scope.coroutineContext.job.cancelAndJoin()
         app.trades.database.close()
     }

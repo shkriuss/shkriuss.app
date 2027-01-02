@@ -17,6 +17,10 @@ import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityActivity
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.giveTheAppARecoveryKey
 import app.shkriuss.core.testing.openedForResult
 import app.shkriuss.core.testing.tap
@@ -25,6 +29,7 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.trades.R
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -37,10 +42,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The order of the sections of Settings, Security and About, the moment the
- * recovery key is first needed for the app lock, and Licences (docs/apps/trades/spec.md, "Settings" and
- * "The recovery key", and docs/apps/water/spec.md, "Licences"), with the
- * real activity on a phone. The screens of `core/security` do not open in
+ * The order of the sections of Settings, Sync, Security and About, the
+ * moment the recovery key is first needed for sync or the app lock, and
+ * Licences (docs/apps/trades/spec.md, "Settings", "In Settings" and "The
+ * recovery key", and docs/apps/water/spec.md, "Licences"), with the real
+ * activity on a phone. The screens of `core/security` do not open in
  * a test: it reads which one Trades opened, and closes it. The section
  * Backup is in [TradesBackupScreensTest].
  */
@@ -58,10 +64,10 @@ class TradesSettingsTest {
         if (::scenario.isInitialized) scenario.close()
     }
 
-    private fun openSettings() {
+    private fun openSettings(ready: String = words(R.string.trades_empty_title)) {
         use24HourClock()
         scenario = ActivityScenario.launch(TradesActivity::class.java)
-        compose.waitForText(words(R.string.trades_empty_title))
+        compose.waitForText(ready)
         compose.openSettings()
     }
 
@@ -73,14 +79,16 @@ class TradesSettingsTest {
     private fun openedForAResult(): String? = scenario.openedForResult()?.component?.className
 
     /** Waits until Trades has opened a screen that gives no result, and gives its class. */
-    private fun opened(): String? {
+    private fun opened(): String? = openedIntent()?.component?.className
+
+    private fun openedIntent(): Intent? {
         var opened: Intent? = null
         compose.waitUntil(30_000) {
             scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
             opened != null
         }
         scenario.onActivity { shadowOf(it).nextStartedActivity }
-        return opened?.component?.className
+        return opened
     }
 
     /** The screen that Trades opened for a result closes. It gives none. */
@@ -102,8 +110,13 @@ class TradesSettingsTest {
     fun theSectionsComeInTheOrderOfTheSpecAndTheRowsSayTheirState() {
         openSettings()
 
-        val tops = listOf(R.string.trades_section_money, BackupR.string.backup_section, SecurityR.string.sec_settings_section, R.string.trades_section_about)
-            .map { compose.onNode(hasText(words(it)) and isHeading()).fetchSemanticsNode().boundsInRoot.top }
+        val tops = listOf(
+            R.string.trades_section_money,
+            BackupR.string.backup_section,
+            SyncR.string.appsync_section,
+            SecurityR.string.sec_settings_section,
+            R.string.trades_section_about,
+        ).map { compose.onNode(hasText(words(it)) and isHeading()).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
         assertRow("Recovery key, Set up")
         assertRow("App lock, Off")
@@ -203,6 +216,57 @@ class TradesSettingsTest {
         assertRow("App lock, Off")
         compose.tap(SecurityR.string.sec_settings_recovery_key)
         assertEquals(SecurityActivity::class.java.name, opened())
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnSaysWhatWaitsAndTurnsItOffAgain() {
+        seed { newAapl() }
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        openSettings(ready = "AAPL")
+
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SyncR.string.appsync_has_changes))
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+        seed { newTrade("BTC", buy("0.5", "61250.75")) }
+        compose.waitUntil(30_000) { sync.pokes.get() == 2 }
+
+        // That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(30_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        openSettings()
+        assertNotShown(words(SyncR.string.appsync_open_sync))
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(SyncR.string.appsync_open_sync)
+
+        assertEquals(testApp.test.syncApp.opens.action, openedIntent()?.action)
+    }
+
+    @Test
+    @Config(application = NewTradesApp::class)
+    fun syncWithNoRecoveryKeyAsksForItFirstAndThenTurnsOn() {
+        openSettings()
+
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        compose.tap(words(SecurityR.string.sec_first_need_create))
+        assertEquals(CreateRecoveryKeyActivity::class.java.name, openedForAResult())
+        assertEquals("not before the key is there", false, runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn })
+        giveTheAppARecoveryKey()
+        theScreenCloses()
+
+        compose.waitUntil(30_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == true } }
+        compose.waitForText(words(SyncR.string.appsync_install, "Trades"))
     }
 
     // Licences.

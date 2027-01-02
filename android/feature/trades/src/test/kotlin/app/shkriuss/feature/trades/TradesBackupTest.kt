@@ -57,7 +57,7 @@ class TradesBackupTest {
 
     /** Where Trades does its work. */
     private val work = HeldWork()
-    private val services = TradesServices(context, TradesDatabase.file(context), database, clock, TestIdSource(), crypto, work) { TBILISI }
+    private val services = TradesServices(context, TradesDatabase.file(context), database, clock, TestIdSource(), crypto, work, zone = { TBILISI })
     private val repository get() = services.repository
     private val snackbars get() = services.snackbars
 

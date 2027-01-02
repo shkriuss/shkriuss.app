@@ -35,8 +35,9 @@ dependencies {
     // comes after core/design, as in the build files of the apps.
     implementation(project(":core:security"))
 
-    // The seven sync_ tables of trades.db, there from the first version
-    // (ADR 0044).
+    // Sync: the seven sync_ tables of trades.db, there from the first
+    // version (ADR 0044), what TradesSyncContent gives and takes, and the
+    // section "Sync" of Settings.
     implementation(project(":core:sync-client"))
     // SavedStateHandle, in which Android keeps an open form and the open
     // trade, and BackHandler, for Back from Results and Settings to Trades.

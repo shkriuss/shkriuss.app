@@ -18,6 +18,7 @@ import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
@@ -163,8 +164,9 @@ fun use24HourClock() {
 
 /**
  * Opens Settings, and waits until it shows all of its sections. The
- * currency comes once the database was read, and Backup and Security once
- * the keys were, on threads Compose does not wait for.
+ * currency comes once the database was read, and Backup, Sync and Security
+ * once the keys and the state of sync were, on threads Compose does not
+ * wait for.
  */
 fun ComposeTestRule.openSettings() {
     destination(R.string.trades_settings)
@@ -172,8 +174,11 @@ fun ComposeTestRule.openSettings() {
     waitForTheKeys()
 }
 
-/** Waits until Settings shows Backup and Security, which come once the keys were read. */
-fun ComposeTestRule.waitForTheKeys() = waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+/** Waits until Settings shows Backup, Sync and Security, which come together once the keys and the state of sync were read. */
+fun ComposeTestRule.waitForTheKeys() {
+    waitFor(rowMatcher("${words(SecurityR.string.sec_settings_app_lock)}, "))
+    waitForText(words(SyncR.string.appsync_switch))
+}
 
 /** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
 fun keyFileCannotBeRead(name: String) {

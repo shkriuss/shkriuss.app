@@ -94,8 +94,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
-  quantities and results, its backup, its ViewModels, and its screens, in
-  the package `ui`. See [apps/trades/spec.md](../apps/trades/spec.md).
+  quantities and results, its backup, its records for sync, its
+  ViewModels, and its screens, in the package `ui`. See
+  [apps/trades/spec.md](../apps/trades/spec.md).
 - `android/feature/shelf/`: the data and logic of Shelf: its database,
   with the committed schemas in `schemas/`, the records of its photos,
   its rules, its lists and search, its backup, its ViewModels, and its
@@ -2241,31 +2242,32 @@ second build must write the same mapping file, or the release stops. See
     recovery key that is set up, not set up, not finished or not readable
     and with an app lock that needs a repair. Material's date picker
     marks the real today, which that month never holds again.
-- `feature/trades` has 19 test classes with 237 tests: the schema,
+- `feature/trades` has 20 test classes with 258 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every
   language of Android (`NumbersTest`); the value of a buy or sell and the
   result of a trade, also past 64 bits (`TradeSumsTest`); the rows of the
   list and of Results, and their order (`TradesListTest`); the limits of
-  every column, the texts and the wiped forms (`TradesRulesTest`); the
-  clock and the year that Results shows (`TradesTimeTest`); the
-  repository, with the time that a buy or sell shares with its trade,
-  Undo, the wipe, the sweep, and writes that the database refuses
-  (`TradesRepositoryTest`); what every start does, and the one snackbar
-  with its Undo (`TradesServicesTest`); the form for a buy or sell, with
-  what the three forms share, also while a Save still writes
-  (`FillFormViewModelTest`), and the two forms of a trade
-  (`TradeFormsTest`); the list, an open trade, Results and Settings, also
-  while the database cannot be read for a moment (`TradesScreensTest`);
-  the licences (`LicencesTest`); what the screens write and TalkBack
-  reads, also with the marks of another region and in languages with
-  another calendar (`TradesFormatTest`), and the words under each wrong
-  field (`FormWordsTest`); the table of currencies of `core/money` against
-  the one of each data version (`TradesCurrenciesTest`); and what Trades
-  gives the shared rows about the keys (`TradesKeysTest`). They use a
-  database in memory, but for `TradesDatabaseTest`. Each waits for the
-  state it expects.
+  every column, the texts, with the characters that count as spaces on
+  every Android, and the wiped forms (`TradesRulesTest`); the clock and
+  the year that Results shows (`TradesTimeTest`); the repository, with
+  the time that a buy or sell shares with its trade, Undo, the wipe, the
+  sweep, and writes that the database refuses (`TradesRepositoryTest`);
+  what every start does, the one snackbar with its Undo, and the poke
+  after each write while sync is on (`TradesServicesTest`); the form for
+  a buy or sell, with what the three forms share, also while a Save
+  still writes (`FillFormViewModelTest`), and the two forms of a trade
+  (`TradeFormsTest`); the list, an open trade, Results and Settings,
+  also while the database cannot be read for a moment
+  (`TradesScreensTest`); the licences (`LicencesTest`); what the screens
+  write and TalkBack reads, also with the marks of another region and in
+  languages with another calendar (`TradesFormatTest`), and the words
+  under each wrong field (`FormWordsTest`); the table of currencies of
+  `core/money` against the one of each data version
+  (`TradesCurrenciesTest`); and what Trades gives the shared rows about
+  the keys (`TradesKeysTest`). They use a database in memory, but for
+  `TradesDatabaseTest`. Each waits for the state it expects.
   - `TradesBackupContentTest` checks the bytes of the spec's example and
     of the wiped forms, texts and numbers at their limits, the list of
     every record a page at a time, a deleted record that is not wiped,
@@ -2284,6 +2286,20 @@ second build must write the same mapping file, or the release stops. See
     a restore, also refused, the files that Trades does not take, what a
     start finds of a stopped restore, and the file picker, which opens
     only once the keys were read.
+  - `TradesSyncContentTest` sends the trades, buys and sells and settings
+    of two and three phones with the same recovery key through
+    `core/sync-client`, with the phones of `SyncTestSupport.kt`: each
+    comes as it was, and a buy before its trade shows once the trade
+    comes. Two buys typed on two phones both stay. A deleted trade waits
+    while its Undo is open and goes only wiped, an Undo brings it back on
+    both, and a buy that was added elsewhere before the deletion goes with
+    it on every phone, whichever comes first. A trade that another phone
+    changed after its deletion comes back with only what changed later. A
+    cut of the write-ahead file that fails stops no page and is tried
+    again. A record that a restore would refuse is not valid. In the end
+    three phones change, delete, undo, sync by twos and restore each
+    other's backups in a random order: every phone holds the latest write
+    of each record.
 - `app/trades` has ten test classes:
   - `EveryScreenIsBehindTheAppLockTest`, as Budget's. It also locks the
     app over the form of a new trade, its date and time pickers and its
@@ -2306,7 +2322,8 @@ second build must write the same mapping file, or the release stops. See
     parts Trades' screen, the two parts of the handover and the courier
     provider, with the queries for the Sync app's courier.
   - `TradesAppTest`: the start of the real app class wipes a trade that a
-    stop left deleted, and nothing else.
+    stop left deleted, and nothing else, and its courier provider gets the
+    sync of the same services.
   - `TradesScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet: the list, an open trade in place of it or
     beside it, Delete trade and Delete of a buy with **Undo**, the wipe
@@ -2325,15 +2342,17 @@ second build must write the same mapping file, or the release stops. See
     also checks that the keyboard is asked not to learn any field.
   - `TradesSettingsTest`: the order of the sections; the rows "Recovery
     key" and "App lock", what each says and opens, and the dialog for the
-    moment the recovery key is first needed for the app lock; Licences
+    moment the recovery key is first needed for the app lock or for sync,
+    which then turns on; the switch of sync, the line under it and **Open
+    Sync**; Licences
     lists every part, a tap shows its notice and its licence, the notice
     of AndroidX names Trades, an open notice stays when the phone is
     turned, and Back closes the notice, then Licences, then Settings.
   - `TradesBackupScreensTest`: the section "Backup", which shows only once
     the keys were read, a backup and a restore through the file picker,
     with the words that count the trades, the trades in the list after a
-    restore, and the dialog for the moment the recovery key is first
-    needed, which goes on to the file picker.
+    restore, which pokes the Sync app, and the dialog for the moment the
+    recovery key is first needed, which goes on to the file picker.
   - `BackupScreenshotTest`: the screenshots of every dialog of a backup
     and a restore.
   - `TradesScreenshotTest`: the screenshots of every screen, sheet,
@@ -2341,8 +2360,9 @@ second build must write the same mapping file, or the release stops. See
     the sheet of a form, also when the database cannot be read or refuses
     a Save, with every wrong field, with the questions about a damaged, a
     lost and an empty file, in Settings with a recovery key that is set
-    up, not set up, not finished or not readable and with an app lock that
-    needs a repair, and with the Licences list and a notice.
+    up, not set up, not finished or not readable, with an app lock that
+    needs a repair and with sync on, also without the Sync app, and with
+    the Licences list and a notice.
     Each screen and form is captured to its end. The date picker shows a
     month that is over, because Material's picker marks the real today in
     the month it shows.

@@ -247,7 +247,7 @@ class TradesRepository(
             var count = undo.fillChanges.count { (id, change) -> fills.find(id)?.changeNumber == change && wipeFill(id) }
             if (undo.tradeChange != null) {
                 if (trades.find(undo.tradeId)?.changeNumber == undo.tradeChange && wipeTrade(undo.tradeId)) count++
-                count += deleteWithTheirTrade(fills.olderThanTheirWipedTrade(undo.tradeId))
+                count += deleteFillsOfWiped(undo.tradeId)
             }
             whenWiped()
             count
@@ -281,6 +281,14 @@ class TradesRepository(
         }
         return cutWriteAheadFile()
     }
+
+    /**
+     * Deletes and wipes each buy or sell that is older than its trade
+     * [tradeId], if that is deleted and wiped, with the time of the trade
+     * (docs/apps/trades/spec.md, "What syncs", point 5). Call it in the
+     * transaction that makes it so. Returns how many it deleted.
+     */
+    internal suspend fun deleteFillsOfWiped(tradeId: String): Int = deleteWithTheirTrade(fills.olderThanTheirWipedTrade(tradeId))
 
     /** Settings chose [currency]. The first choice makes the settings record, and the currency in use writes nothing. */
     suspend fun setCurrency(currency: String) {
@@ -334,7 +342,8 @@ class TradesRepository(
     private suspend fun deleteWithTheirTrade(older: List<FillOfWipedTrade>): Int =
         older.count { fillWriter.deleteAndWipeAt(it.id, it.tradeUpdatedAt, TradesRules::wiped) != null }
 
-    private suspend fun cutWriteAheadFile(): Boolean = withContext(NonCancellable) { writeAhead.checkpointOrRetry() }
+    /** Cuts the write-ahead file, which still holds what a wipe or a page of sync took out of the records. False if it could not be cut now. */
+    internal suspend fun cutWriteAheadFile(): Boolean = withContext(NonCancellable) { writeAhead.checkpointOrRetry() }
 
     private suspend fun <T> writing(write: suspend () -> T): T = withContext(NonCancellable) { database.withWriteTransaction<T> { write() } }
 
