@@ -451,6 +451,19 @@ class PhotosScreenshotTest(private val config: ScreenshotConfig) {
         }
     }
 
+    @Test
+    fun licences() = photos {
+        compose.openLicences()
+        captureScreen("Licences")
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() = photos {
+        compose.openTheNoticeOfTheWordList()
+        captureScreen("LicenceNotice")
+    }
+
     // The damaged or lost database file. Its words are Photos' own.
 
     @Test

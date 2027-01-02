@@ -187,6 +187,25 @@ Water's does. As for Shelf, what the rest of this page says of the other
 apps holds for Drive too, and `drive` is one more `<app>` in
 [How to check again](#how-to-check-again).
 
+## What ships in Photos
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Photos has no release yet. Its release runtime class
+path has the same libraries as Meals', and one more, AndroidX
+ExifInterface, which reads the time in a picture
+([ADR 0062](../adr/0062-androidx-exifinterface-reads-the-time-in-a-picture.md)).
+It ships, and belongs to the [AndroidX libraries](#androidx-libraries):
+their notice in Photos names it. R8 removes the same seven libraries as
+in Meals ([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/photos`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app: `photos_notice_<part>.txt` and
+`photos_licence_<part>.txt`. `LicencesTest` of Photos checks the seven,
+as Water's does. As for Shelf, what the rest of this page says of the
+other apps holds for Photos too, and `photos` is one more `<app>` in
+[How to check again](#how-to-check-again).
+
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of
@@ -254,7 +273,7 @@ source. Each app's `LicencesTest` checks the SHA-256.
   `budget_notice_<part>.txt`, `meals_notice_<part>.txt`,
   `trades_notice_<part>.txt`, `repairs_notice_<part>.txt` and
   `sync_notice_<part>.txt`. They differ
-  only in the app they name. It says whose the part is, with the copyright
+  only in the app they name, and Photos' names ExifInterface too. It says whose the part is, with the copyright
   lines read at the source, and where the source is. The notices are
   written for this project; only the copyright lines and Kotlin's
   `NOTICE` lines are quoted.

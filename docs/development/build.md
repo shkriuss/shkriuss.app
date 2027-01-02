@@ -2771,6 +2771,7 @@ second build must write the same mapping file, or the release stops. See
     album**, each reason why a name is refused, and a second press.
   - `PhotosFormatTest`: what the screens write and TalkBack reads.
   - `PlacesInTheGridTest`: where **Go to a date** finds a day in the grid.
+  - `LicencesTest`: the licences, as in the other apps.
 
   They use a database in memory, but for `PhotosDatabaseTest`.
   `RealStreams` gives them photos encrypted with real keys. How the line
@@ -2778,8 +2779,8 @@ second build must write the same mapping file, or the release stops. See
 - `app/photos` has these test classes:
   - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
     screen while the app is locked. It also locks the app over every menu,
-    dialog and sheet, the line of adding, the albums, the trash, and the
-    questions about a damaged file.
+    dialog and sheet, the line of adding, the albums, the trash, Licences
+    with the notice of a part, and the questions about a damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `PhotosActivityTest`, `PhotosManifestTest`, `PhotosAppTest` and
     `OriginalVideosTest`, as in Drive.
@@ -2796,12 +2797,14 @@ second build must write the same mapping file, or the release stops. See
     that is here already, **Stop**, **Show** and **Close**, a full phone, a
     phone held sideways, and a phone with no app for files.
   - `PhotosTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
-    days left, and the lines of Settings.
+    days left, the lines of Settings, and Licences with every part, whose
+    Back closes the notice first, and which stays when the phone is turned.
   - `PhotosScreenshotTest`: every screen, dialog, sheet and menu in the
     four standard configurations, also with nothing yet, when the database
     cannot be read, while photos are added and after some were not, with the
-    snackbars, and with the questions about a damaged, a lost and an empty
-    file. Each screen is captured to its end.
+    snackbars, with the questions about a damaged, a lost and an empty
+    file, and with the Licences list and a notice. Each screen is captured
+    to its end.
 
 ### Instrumented tests
 
