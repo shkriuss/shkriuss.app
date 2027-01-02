@@ -141,9 +141,11 @@ sealed interface BackupStep {
     /**
      * In an app with large files ([LargeFiles]), a restore needs [missing]
      * more free bytes on the phone. The whole file was read before, and is
-     * good. Nothing in the app changed.
+     * good. Nothing in the app changed. [question] is what would show
+     * if there were room: whoever erases files to make some must see which
+     * backup holds them.
      */
-    data class NotEnoughRoom(val missing: Long) : BackupStep
+    data class NotEnoughRoom(val missing: Long, val question: Question) : BackupStep
 
     /** The backup holds something this version of the app cannot read. Nothing in the app changed. */
     data object Unreadable : BackupStep

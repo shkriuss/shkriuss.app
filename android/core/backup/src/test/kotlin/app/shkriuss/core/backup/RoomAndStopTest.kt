@@ -125,11 +125,12 @@ class RoomAndStopTest {
         free = KEEP_FREE + lengthOfTheBackup() - 1
         val steps = mutableListOf<BackupStep>()
 
-        assertEquals(BackupStep.NotEnoughRoom(missing = 1), runner().look(document) { steps += it })
+        val noRoom = runner().look(document) { steps += it } as BackupStep.NotEnoughRoom
 
+        assertEquals(1, noRoom.missing)
         assertEquals("the whole file was read", BackupStep.Checking(100, canStop = true), steps.last())
         free++
-        assertTrue("with one byte more it fits", runner().look(document) {} is BackupStep.Question)
+        assertEquals("with one byte more it fits, and the same backup shows", noRoom.question, runner().look(document) {})
         assertTheAppIsEmpty()
     }
 
@@ -173,12 +174,49 @@ class RoomAndStopTest {
         val question = runner.look(document) {} as BackupStep.Question
         free = 0
 
-        assertEquals(BackupStep.NotEnoughRoom(missing = KEEP_FREE + lengthOfTheBackup()), runner.restore(document, question) {})
+        val steps = mutableListOf<BackupStep>()
 
+        assertEquals(BackupStep.NotEnoughRoom(KEEP_FREE + lengthOfTheBackup(), question), runner.restore(document, question) { steps += it })
+
+        assertEquals("the file was read again", BackupStep.Checking(100, canStop = true), steps.last())
         assertTheAppIsEmpty()
         free = Long.MAX_VALUE
         assertEquals(BackupStep.Restored, runner.restore(document, question) {})
         assertEquals(1, app.fileIds().size)
+    }
+
+    /**
+     * While the question shows, a storage app that syncs can put an older
+     * and longer backup in the document, or a part of one. Whoever erases
+     * files to make room must not read the date and the contents of the
+     * backup that is not there any more.
+     */
+    @Test
+    fun withoutRoomARestoreSaysWhatTheFileHoldsNow() = runBlocking {
+        aBackupAndAnEmptyApp()
+        val older = PickerDocuments.file("drive.shkbackup").readBytes()
+        clock.nowMillis += 86_400_000
+        app.add(record(3))
+        assertEquals(BackupStep.Written(count = 1, files = 0), runner().write(document) {})
+        app.records.clear()
+        val runner = runner()
+        free = KEEP_FREE + lengthOfTheBackup()
+        val question = runner.look(document) {} as BackupStep.Question
+
+        PickerDocuments.file("drive.shkbackup").writeBytes(older)
+        val noRoom = runner.restore(document, question) {} as BackupStep.NotEnoughRoom
+        assertEquals(KEEP_FREE + older.size - free, noRoom.missing)
+        assertEquals(question.madeAt.minusDays(1), noRoom.question.madeAt)
+        assertEquals(1, noRoom.question.backup.files)
+
+        PickerDocuments.file("drive.shkbackup").writeBytes(older.copyOf(older.size - 1))
+        assertEquals(BackupStep.Refused(BackupAnswer.Damaged), runner.restore(document, question) {})
+
+        PickerDocuments.file("drive.shkbackup").writeBytes(older)
+        var opened = 0
+        whenOpened("r") { if (++opened == 2) free = Long.MAX_VALUE }
+        assertEquals("there is room again, so it asks about this one", noRoom.question, runner.restore(document, question) {})
+        assertTheAppIsEmpty()
     }
 
     /** Android stopped a restore of many gigabytes. What it put aside goes at the next start, and the same backup fits again. */

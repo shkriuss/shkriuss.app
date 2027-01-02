@@ -117,7 +117,7 @@ class Backups(
     suspend fun check(from: Uri, forRestore: Boolean = false, progress: (BackupProgress) -> Unit = {}): CheckResult = withContext(io) {
         requireFromPicker(from)
         open(from, progress).use { document ->
-            engine.check(document.buffered()).also { if (forRestore && it is CheckResult.Good) requireRoomFor(document.total) }
+            engine.check(document.buffered()).also { if (forRestore && it is CheckResult.Good) requireRoomFor(it.backup, document.total) }
         }
     }
 
@@ -132,12 +132,15 @@ class Backups(
      * backup has passed everything [check] checks, the app's own checks
      * ([BackupContent.checker]) too.
      *
+     * In an app with large files, a document that says its length and does
+     * not fit on the phone is not read at all: the answer is
+     * [RestoreResult.NotEnoughRoom], and only another [check] can say what
+     * the document holds now.
+     *
      * A read of the document that fails throws its [IOException]. Staging
-     * that cannot be written throws [BackupStagingException]. In an app
-     * with large files, a document that says its length and does not fit on
-     * the phone throws [NotEnoughRoomException] before anything is put
-     * aside. What the app's own [BackupContent.checker] and
-     * [BackupContent.restore] throw passes through.
+     * that cannot be written throws [BackupStagingException]. What the
+     * app's own [BackupContent.checker] and [BackupContent.restore] throw
+     * passes through.
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it. When all of it is read, the app's
@@ -146,15 +149,19 @@ class Backups(
     suspend fun restore(from: Uri, shown: BackupSummary, progress: (BackupProgress) -> Unit = {}): RestoreResult = withContext(io) {
         requireFromPicker(from)
         open(from, progress).use { document ->
-            engine.restore(document.buffered(), shown, isOurs = { requireRoomFor(document.total) }, changes = document::ends)
+            if (missingFor(document.total) > 0) RestoreResult.NotEnoughRoom
+            else engine.restore(document.buffered(), shown, changes = document::ends)
         }
     }
 
-    /** Throws if [length] bytes do not fit on the phone. A document that does not say its length is read until the room ends. */
-    private fun requireRoomFor(length: Long?) {
-        val missing = large?.missingFor(length ?: return) ?: return
-        if (missing > 0) throw NotEnoughRoomException(missing)
+    /** Throws if the [length] bytes of [backup], which is good, do not fit on the phone. */
+    private fun requireRoomFor(backup: BackupSummary, length: Long?) {
+        val missing = missingFor(length)
+        if (missing > 0) throw NotEnoughRoomException(missing, backup)
     }
+
+    /** How many bytes must still be freed for a document of [length] bytes. One that does not say its length is read until the room ends. */
+    private fun missingFor(length: Long?): Long = if (length == null || large == null) 0 else large.missingFor(length)
 
     /**
      * Opens [document] for reading, as `ContentResolver.openInputStream`
