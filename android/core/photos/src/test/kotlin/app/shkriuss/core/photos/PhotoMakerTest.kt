@@ -131,8 +131,8 @@ class PhotoMakerTest {
     }
 
     @Test
-    fun anImageOfMoreThan200MillionPixelsIsTooLargeFromItsHeaderAlone() {
-        assertSame(Made.TooLarge, PhotoMaker.make(TestSource(pngHeader(20_000, 10_001))))
+    fun anImageOfMoreThan210MillionPixelsIsTooLargeFromItsHeaderAlone() {
+        assertSame(Made.TooLarge, PhotoMaker.make(TestSource(pngHeader(21_000, 10_001))))
         assertSame("So many that an Int does not hold them", Made.TooLarge, PhotoMaker.make(TestSource(pngHeader(50_000, 50_000))))
     }
 

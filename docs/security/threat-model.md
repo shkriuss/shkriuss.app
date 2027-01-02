@@ -1904,7 +1904,7 @@ Status: **Met for what is built.**
     its note is open, with Android's image decoder. That is native code
     inside Notes, where the keys are. A fault in it could give an image
     what Notes can reach. Android's updates fix such faults, and Notes
-    has no internet permission. An image of more than 200 million pixels
+    has no internet permission. An image of more than 210 million pixels
     is not decoded, nor the gain map of an "Ultra HDR" photo, a second
     picture whose size Android does not say. An image that is made to use
     up memory can still make Android end Notes, and nothing that is
@@ -1919,7 +1919,7 @@ Status: **Met for what is built.**
     meal, an item and an entry hold no more, each provider looked up
     once. Every photo, picked or taken by the camera, is read through
     Android's image decoder, and refused before it is decoded if it has more than
-    200 million pixels
+    210 million pixels
     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). The gain
     map of an "Ultra HDR" photo is not decoded. A raw picture or an icon
     file that is made for it can still use up the memory, and Android
@@ -1938,7 +1938,7 @@ Status: **Met for what is built.**
     knows. A fault in it could give a picture what Photos can reach.
     Android's updates fix such faults, and Photos has no internet
     permission. A picture of more than 100 MB is not decoded, nor one that
-    Android says has more than 200 million pixels, nor the gain map of an
+    Android says has more than 210 million pixels, nor the gain map of an
     "Ultra HDR" photo, a second picture whose size Android does not say.
     Photos waits at most 20 seconds for a picture. One that breaks the
     decoder gives no thumbnail. One made to use up memory can make Android

@@ -677,7 +677,7 @@ Other:
     the note. From its next version on, Notes no longer opens such an
     image by itself after it was closed twice: its row shows the icon of
     a file, and a tap on it offers **Save a copy** and **Open anyway**.
-    That version also shows an image of more than 200 million pixels as a
+    That version also shows an image of more than 210 million pixels as a
     file.
 
 Not in version 1.1.3:

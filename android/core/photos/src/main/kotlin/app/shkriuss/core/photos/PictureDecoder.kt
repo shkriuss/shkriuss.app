@@ -13,7 +13,7 @@ import android.graphics.PixelFormat
  * Android decodes the gain map too.
  *
  * It throws [TooManyPixels] for a picture that Android says has more than
- * 200 million pixels, and what `ImageDecoder` throws: also unchecked
+ * 210 million pixels, and what `ImageDecoder` throws: also unchecked
  * exceptions of its own, for some broken pictures, and an `OutOfMemoryError`.
  *
  * It does not find every picture that is made to fill the memory. A raw
@@ -33,5 +33,5 @@ fun decodePicture(source: ImageDecoder.Source, fit: (decoder: ImageDecoder, widt
         fit(decoder, width, height)
     }
 
-/** A picture has more than 200 million pixels, as its header says: it is not decoded. */
-class TooManyPixels : RuntimeException("More than 200 million pixels")
+/** A picture has more than 210 million pixels, as its header says: it is not decoded. */
+class TooManyPixels : RuntimeException("More than 210 million pixels")

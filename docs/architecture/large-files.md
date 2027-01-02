@@ -171,7 +171,7 @@ A small picture can be made so that it takes gigabytes of memory to
 decode. Android then ends the app. Nothing stored is lost by that.
 
 1. Every picture is decoded in one place, `decodePicture` of
-   `core/photos`. It refuses a picture that Android says has more than 200
+   `core/photos`. It refuses a picture that Android says has more than 210
    million pixels. It does not decode the gain map of an "Ultra HDR"
    photo, a second picture inside it: that can be huge in a small photo,
    and Android does not say how large it is.
@@ -245,7 +245,7 @@ drawn in the app's own process.
    given up, and made when a row needs it. It is not flushed to the
    storage, because a lost one is made again.
    - A picture is read into memory for it, up to the limit in the app's
-     specification. One that Android says has more than 200 million pixels
+     specification. One that Android says has more than 210 million pixels
      gives none, and neither does a file that Android cannot decode. The
      gain map of an "Ultra HDR" photo, a second picture inside it, is not
      decoded: it can be huge in a small photo, and Android does not say how

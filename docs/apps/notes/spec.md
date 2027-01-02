@@ -310,7 +310,7 @@ A deleted record keeps its content only until it is
 | The stream of each file, named by the file's `id`, and `<id>.part` while one is written | The folder `attachments/` in Notes' no-backup files folder |
 | A stream while the Sync app fetches it | The folder `shk-sync-fetch/` in Notes' no-backup files folder ([Streams](#streams)) |
 | The state of sync on this phone | The seven `sync_` tables in `notes.db` ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)) |
-| For an image that is being decoded, or was when Notes ended: how often that began and did not end, 1 or 2 ([An image that ends Notes](#an-image-that-ends-notes)). A value that cannot be read counts as missing: the image is tried again. | The preferences file `app.shkriuss.notes`, `picture-` and the file's `id` |
+| For an image that is being decoded, or was when Notes ended: how often that began and did not end ([An image that ends Notes](#an-image-that-ends-notes)). A value that cannot be read counts as missing: the image is tried again. | The preferences file `app.shkriuss.notes`, `picture-` and the file's `id` |
 
 The files of `core/security` and `core/crypto` are as in Water.
 
@@ -325,7 +325,7 @@ The files of `core/security` and `core/crypto` are as in Water.
 | One file | At most 25 MB: 25,000,000 bytes |
 | All files | At most 1 GB: 1,000,000,000 bytes, of shown files |
 | File name | 1 to 255 characters. A longer one keeps its first 255. |
-| An image that shows | At most 200 million pixels. A larger one is a file like any other. |
+| An image that shows | At most 210 million pixels. A larger one is a file like any other. |
 | A row of the list | Keeps the first 1,000 characters of its note's text |
 | Pinned | Off for a new note |
 | Saving | One second after the last change, and at least every 10 seconds while typing goes on |
@@ -398,7 +398,7 @@ phone's time zone and format.
 ### Showing an image, and saving a copy
 
 1. A file is an image when its type starts with `image/`, Android's
-   `ImageDecoder` reads it, and it has at most 200 million pixels. It is
+   `ImageDecoder` reads it, and it has at most 210 million pixels. It is
    decoded from the stream in memory, at
    the size it shows at, when its row or the image view shows. Decoded
    images are dropped when their note closes and when Notes locks.
@@ -1265,7 +1265,7 @@ For images that fill the memory, one more:
 27. **An image that ended Notes twice** while it was decoded is not
     decoded by itself again. Its row shows the file icon, and its image
     view offers **Save a copy** and **Open anyway**. An image of more than
-    200 million pixels shows as a file
+    210 million pixels shows as a file
     ([An image that ends Notes](#an-image-that-ends-notes)).
 
 ## Assumptions

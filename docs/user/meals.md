@@ -114,7 +114,8 @@ In the form, tap **Take a photo** or **Choose photos**.
   long side, and encrypts it with a key of its own. It keeps nothing of
   the original but its pixels: no place, time or camera details. The
   original stays where it was. An image of more than 200 million pixels
-  is refused: "This photo is too large."
+  is refused: "This photo is too large." From its next version on, Meals
+  takes up to 210 million, so that the largest photos of some phones fit.
 - A new photo is stored only when you tap **Save**. **Cancel** or
   **Delete** drops it.
 - The **Remove** button at the corner of a photo takes it out of the

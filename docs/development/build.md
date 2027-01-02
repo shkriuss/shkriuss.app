@@ -843,7 +843,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 33 test classes with 371 tests. The file part: the
+- `core/photos` has 33 test classes with 372 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -894,13 +894,13 @@ second build must write the same mapping file, or the release stops. See
   names no photo (`FilesBoundaryTest`). They keep the records of an app
   in memory (`TestRecords`), with real keys from `SoftwareKeysApp`. The
   photo part: that a picture is decoded in one place only, with its limit
-  of 200 million pixels (`PictureDecoderTest`); the number of a picture
+  of 210 million pixels (`PictureDecoderTest`); the number of a picture
   that is being decoded, with an app that ends in it once or twice, a
   file that was erased and a number that cannot be read
   (`PictureTriesTest`); the making of the stored photo: a JPEG in sRGB of at most
   2048 pixels on its longer side, white for what is transparent, a photo
   stored sideways turned upright by its EXIF data, nothing of the
-  original but its pixels, an image of more than 200 million pixels
+  original but its pixels, an image of more than 210 million pixels
   refused from its header alone, and a picked photo whose grant has ended
   (`PhotoMakerTest`); the most bytes of an app (`PhotoAddsTest`); the
   image of a photo, and none of one that is no image or of another length
@@ -1278,7 +1278,7 @@ second build must write the same mapping file, or the release stops. See
   back, the limit of 1 GB, the first file on a full
   phone and the move of the file keys to the recovery key, with software
   keys on the real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
-  streams, scaled down, with one of more than 200 million pixels and one
+  streams, scaled down, with one of more than 210 million pixels and one
   that ended Notes, and the intents of the file picker
   (`NoteImagesTest`); the ViewModels and the one snackbar
   (`ViewModelsTest`), with an Undo that the database refuses, a

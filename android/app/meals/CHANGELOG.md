@@ -40,6 +40,8 @@ Its specification is
 - A small photo can hide a huge second picture, which filled the phone's
   memory when you added the photo, and Android closed Meals. Meals no
   longer opens that second picture. We know of no such case.
+- An image may now have up to 210 million pixels. Before, it was 200
+  million, and the largest photos of some phones have a little more.
 
 ## 1.0.2 (2027-01-01)
 

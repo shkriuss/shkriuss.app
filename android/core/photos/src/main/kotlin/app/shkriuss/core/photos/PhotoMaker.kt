@@ -56,8 +56,12 @@ class PickedPhoto(private val resolver: ContentResolver, private val uri: Uri) :
 
 /** What every stored photo is, in every app (docs/apps/meals/spec.md, "Limits, defaults and units"). */
 object StoredPhoto {
-    /** An image to add with more pixels than this is refused. */
-    const val MOST_PIXELS: Long = 200_000_000L
+    /**
+     * An image with more pixels than this is not decoded. It lets in what a
+     * phone of "200 megapixels" takes: up to 16,384 by 12,288, which is
+     * 201,326,592.
+     */
+    const val MOST_PIXELS: Long = 210_000_000L
 
     /** The longer side of a stored photo, in pixels, at most. */
     const val LONGER_SIDE: Int = 2_048
@@ -77,7 +81,7 @@ sealed interface Made {
     /** The source holds nothing, as a capture file that the camera left empty. */
     data object Nothing : Made
 
-    /** The image is too large: more than 200 million pixels, too large to hold, or a JPEG over 10,000,000 bytes. */
+    /** The image is too large: more than 210 million pixels, too large to hold, or a JPEG over 10,000,000 bytes. */
     data object TooLarge : Made
 
     /** Android cannot decode the image. */

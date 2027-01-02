@@ -116,7 +116,7 @@ It covers the window, on every size of screen.
 1. Top bar: Back; the day and the time, "24 December 2026, 14:05"; and a
    menu: **Save a copy**, **Add to album**, **Details** and **Move to
    trash**, and in an album also **Remove from album**.
-2. **A picture**, at most 100,000,000 bytes and 200 million pixels, shows
+2. **A picture**, at most 100,000,000 bytes and 210 million pixels, shows
    as in [Notes' image view](../notes/spec.md#the-image-view), point 2.
    When it is zoomed and rests, Photos decodes it again, at most 4,096
    pixels on its long side, so that it stays sharp. Of an animation, the
@@ -611,7 +611,7 @@ Water.
 | Albums | At most 1,000: "Photos keeps 1,000 albums." |
 | Photos in an album, albums of a photo | No limit |
 | Photos of one pick | At most 1,000, as in Drive |
-| A picture that shows, and whose time is read | At most 100,000,000 bytes and 200 million pixels |
+| A picture that shows, and whose time is read | At most 100,000,000 bytes and 210 million pixels |
 | Name of an album | 1 to 100 characters |
 | Trash | 30 days, of 24 hours each. Fixed. |
 
@@ -921,7 +921,7 @@ no camera permission; and what is left out.
 Choices this page made without a decision by the owner on that point.
 
 1. Limits: 100,000 photos, 1,000 albums, 1,000 photos of a pick, a name of
-   100 characters for an album, 100 MB and 200 million pixels for a
+   100 characters for an album, 100 MB and 210 million pixels for a
    picture that shows.
 2. The time has no time zone. Photos of a journey are in the order of the
    clocks where they were taken, not of the real moments.

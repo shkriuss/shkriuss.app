@@ -165,9 +165,9 @@ class NoteImagesTest {
 
     /** Android reads this one without much memory. Another kind of picture of that size would need gigabytes. */
     @Test
-    fun anImageOfMoreThan200MillionPixelsIsNotShown() {
-        val most = add(TestPick(name = "most.png", type = "image/png", bytes = blackPng(20_000, 10_000)))
-        val more = add(TestPick(name = "more.png", type = "image/png", bytes = blackPng(20_000, 10_001)))
+    fun anImageOfMoreThan210MillionPixelsIsNotShown() {
+        val most = add(TestPick(name = "most.png", type = "image/png", bytes = blackPng(21_000, 10_000)))
+        val more = add(TestPick(name = "more.png", type = "image/png", bytes = blackPng(21_000, 10_001)))
 
         assertEquals(100, shown(most, 100).width)
         assertEquals(NoteImage.CannotShow, imageOf(more))

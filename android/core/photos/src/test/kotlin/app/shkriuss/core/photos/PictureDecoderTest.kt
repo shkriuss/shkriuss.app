@@ -49,12 +49,14 @@ class PictureDecoderTest {
     }
 
     @Test
-    fun aPictureOfMoreThan200MillionPixelsIsRefusedFromItsHeaderAlone() {
-        for ((width, height) in listOf(20_000 to 10_001, 50_000 to 50_000)) {
+    fun aPictureOfMoreThan210MillionPixelsIsRefusedFromItsHeaderAlone() {
+        for ((width, height) in listOf(21_000 to 10_001, 50_000 to 50_000)) {
             assertThrows(TooManyPixels::class.java) { decodePicture(source(pngHeader(width, height))) { _, _, _ -> error("Nobody asks for its size") } }
         }
-        // One pixel row less is not too many: then Android finds no pixels in this one.
-        assertThrows(ImageDecoder.DecodeException::class.java) { decodePicture(source(pngHeader(20_000, 10_000))) { decoder, _, _ -> decoder.setTargetSize(20, 10) } }
+        // The most there may be, and the photos of a phone of "200 megapixels". Here Android only finds no pixels in them.
+        for ((width, height) in listOf(21_000 to 10_000, 16_384 to 12_288)) {
+            assertThrows(ImageDecoder.DecodeException::class.java) { decodePicture(source(pngHeader(width, height))) { decoder, _, _ -> decoder.setTargetSize(20, 10) } }
+        }
     }
 
     /** Android decodes the gain map of a photo only for an app that has no last step of its own. */
