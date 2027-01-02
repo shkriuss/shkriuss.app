@@ -150,11 +150,16 @@ class CalendarServicesTest {
         assertPokes("A save", 1) { repository.changeEvent(id, EventEdit(wasAllDay = false, title = "New", reminders = listOf(15))) }
         assertPokes("A save of nothing", 0) { repository.changeEvent(id, EventEdit(wasAllDay = false, title = "New")) }
         assertPokes("A tick of Show", 1) { repository.flipShown(ShownGroup.MINE) }
+        var work = ""
+        assertPokes("A new calendar", 1) { work = checkNotNull(repository.addCalendar("Work", CalendarColour.TEAL)).id }
+        assertPokes("Its new name", 1) { repository.changeCalendar(work, name = "Job") }
         assertPokes("A changed date", 1) { repository.changeDate(id, day("2026-11-19"), EventEdit(wasAllDay = false, title = "Changed")) }
         assertPokes("A delete", 1) { snackbars.offer(snackbars.leaveCount(), deleting = id) { repository.deleteEvent(id)?.let(CalendarMessage::Deleted) } }
         assertPokes("Its Undo", 1) { snackbars.undo() }
         assertPokes("Another delete", 1) { snackbars.offer(snackbars.leaveCount(), deleting = id) { repository.deleteEvent(id)?.let(CalendarMessage::Deleted) } }
         assertPokes("The wipe at the end of an Undo: now the deletion can go", 1) { snackbars.endUndo() }
+        assertPokes("A delete whose Undo never ends, as when Calendar stops", 1) { repository.deleteCalendar(work, emptySet()) }
+        assertPokes("A start that wipes it", 1) { services.start() }
         assertPokes("A start with nothing to sweep", 0) { services.start() }
     }
 

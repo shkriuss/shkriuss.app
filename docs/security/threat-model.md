@@ -598,7 +598,7 @@ What stops it:
    ([crypto-design.md](crypto-design.md#associated-data)).
 3. Conflicts are resolved on the devices, not on the server. The end
    does not depend on the order in which records arrive, but for one
-   case in Notes, Meals and Budget (below).
+   case each in Notes, Meals, Trades, Budget and Calendar (below).
 4. An older version that is handed out again loses on a device that
    has a newer one, but for one case in Notes and Meals (below). Deletion markers
    are never purged, so a deleted record does not come back on a device
@@ -628,7 +628,7 @@ What does not:
    local-first, so each device keeps its own copy. Backups are
    separate files.
 4. Keeping what it was asked to delete.
-5. Changing the order of records, in one rare case in Notes. A file is
+5. Changing the order of records, in rare cases. In Notes, a file is
    added on one phone while another phone deletes its note, and the
    first phone then edits the note before it sees the deletion. If the
    server hands out the file before that edit, the file goes on every
@@ -636,10 +636,15 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
-   The same holds for a photo of a meal in Meals. In Budget it can
+   The same holds for a photo of a meal in Meals, and for a buy or sell
+   of a trade in Trades. In Budget it can
    happen to a limit of a deleted category that is renamed on another
    phone, but only if the server holds the new name back until Budget
-   has started again.
+   has started again. In Calendar it can happen to a changed date of a
+   repeating event, when another phone changes the same date later and
+   then deletes the event: the older change is deleted if its phone gets
+   the later one first, and stays as an entry of its own if it gets only
+   the deletion.
 6. Handing out an old deletion of a file in Notes, or of a photo in
    Meals. A phone that does
    not hold the file's bytes takes the deletion over its own later

@@ -305,6 +305,8 @@ class RemindersAfterSyncTest {
         val id = phone.addDentist(reminders = listOf(15, 60))
         phone.passTo("2026-11-16T13:01")
         snooze(id)
+        // So the press of Snooze is older than the page, and does not keep the reminder by itself.
+        phone.clock.advanceBy(1_000)
         val before = event(id)
         val failed = runCatching {
             runBlocking {
