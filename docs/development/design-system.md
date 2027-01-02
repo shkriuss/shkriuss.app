@@ -504,7 +504,7 @@ The top bar, the navigation and the list and detail:
 | Component | Fill | Text and icon | Line | Shape | Size |
 |---|---|---|---|---|---|
 | Top bar | None: it is part of the screen | Title `text` in `Headline`. Icons `text`. | None | None | Fills the width, at least 64 dp tall. Title at the screen margin; the icons of Back and of the last action on the margins. |
-| Navigation bar | `surface` | Label `textSecondary` in `Label`, centred under the icon. Icon `textSecondary`. | `divider`, 1 dp, along its top | None | Fills the width. Destinations side by side, each as wide as the others. 80 dp tall at font scale 1.0. |
+| Navigation bar | `surface` | Label `textSecondary` in `Label`, centred under the icon. Icon `textSecondary`. | `divider`, 1 dp, along its top | None | Fills the width. Destinations side by side, each as wide as the others, or wider if one of its words needs it ([Large text](#large-text)). 80 dp tall at font scale 1.0. |
 | Navigation rail | `surface` | As the bar | `divider`, 1 dp, along its end | None | Fills the height. 80 dp wide at font scale 1.0. Destinations from the top, 4 dp apart. |
 | Selected destination | Pill in `accent` behind the icon | Label `text`. Icon `textOnAccent`. | None | Pill, 56 by 32 dp at font scale 1.0 | As the others |
 | List and detail, two panes | None: each pane is a screen | None | `divider`, 1 dp, between the panes | None | List pane 360 dp wide, the detail the rest. |
@@ -1053,9 +1053,11 @@ wide and as tall as the heading, at least 56 dp.
 - A destination's label wraps under its icon, centred. Its icon grows
   like 24 sp text, to 36 dp at font scale 2.0, and its pill grows with
   it. Destinations in the bar stay side by side and as tall as the
-  tallest. Labels of one short word fit best: in a bar of four or five
-  on a phone, at font scale 2.0, a long word can be wider than its
-  destination and break onto the next line.
+  tallest. They are as wide as each other. If a word is wider than that,
+  each gets what its longest word needs, and the same part of the rest.
+  If the window has no room for that, they stay as wide as each other,
+  and the word breaks onto the next line. Labels of one short word fit
+  best.
 - The rail grows wider as 14 sp text grows, from 80 dp to about 149 dp at
   font scale 2.0. So a label keeps the room it has at the default size.
   If its destinations are taller than the window, as on a phone held
