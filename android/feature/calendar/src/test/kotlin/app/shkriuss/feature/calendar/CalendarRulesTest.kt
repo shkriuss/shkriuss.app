@@ -255,6 +255,19 @@ class CalendarRulesTest {
         assertNull("The spaces at the ends do not count", TextRules.NAME.problemOf("  " + "n".repeat(60) + "  "))
     }
 
+    /**
+     * Android 15 and 16 count U+180E as a space and later versions do not, so
+     * `trim()` would store on one phone what another refuses from sync and
+     * from a backup. The list is the category "space separator" of Unicode.
+     */
+    @Test
+    fun whichCharactersAreSpacesIsFixed() {
+        val cutOff = (Char.MIN_VALUE..Char.MAX_VALUE).filter { TextRules.NOTE.saved("$it") == "" && TextRules.NOTE.typed("$it") == "$it" }
+        assertEquals("\n\u0020\u00a0\u1680" + ('\u2000'..'\u200a').joinToString("") + "\u202f\u205f\u3000", cutOff.joinToString(""))
+        assertEquals("\u180ea\u180e", TextRules.TITLE.saved(" \u180ea\u180e\u3000"))
+        assertTrue(TextRules.TITLE.isStored("\u180ea\u180e"))
+    }
+
     @Test
     fun aNewCalendarTakesTheFirstFreeColourAfterTeal() {
         assertEquals(CalendarColour.BLUE, CalendarColour.forANew(emptyList()))

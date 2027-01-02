@@ -8,6 +8,7 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.calendar.CalendarRepository
 import app.shkriuss.feature.calendar.MY_CALENDAR
 import app.shkriuss.feature.calendar.NewEvent
@@ -24,6 +25,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -115,6 +117,11 @@ class CalendarAppTest {
         checkNotNull(runBlocking { unfollowed.deleteEvent(id) })
         app.notify.start()
         eventually("the end of the notification") { device.shown(id) == null }
+    }
+
+    @Test
+    fun theSyncAppReachesTheSyncOfTheSameServices() {
+        assertSame(app.calendar.courier, (app as CourierHost).courier)
     }
 
     @Test

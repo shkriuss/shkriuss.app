@@ -23,7 +23,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   yet. Neither syncs in its first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
-  Repairs also their reminders. None of the four syncs yet.
+  Repairs also their reminders. Calendar also syncs, the other three not
+  yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -312,9 +313,9 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app (today Water, Reminders, Tasks, Notes, Budget and Meals, and
-   Calendar, Trades, Shelf and Repairs, whose providers answer nothing
-   until they sync)
+   app (today Water, Reminders, Tasks, Notes, Budget, Meals and Calendar,
+   and Trades, Shelf and Repairs, whose providers answer nothing until
+   they sync)
    and, in the
    Sync app, its courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
@@ -423,7 +424,7 @@ What stops it:
    courier interface of sync
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)),
    built on both sides, in the Sync app and in Water, Reminders, Tasks,
-   Notes, Budget and Meals.
+   Notes, Budget, Meals and Calendar.
    The handover:
    - The suite defines no permission for it. Its screen and its status
      provider are exported to every app
@@ -1552,8 +1553,8 @@ Status: **Met for what is built.**
   except the launcher screen, the two parts of the handover and, in
   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf
   and Repairs, the courier provider of `core/sync-client`, which answers
-  only the Sync app, and in Calendar, Trades, Shelf and Repairs nothing
-  yet. The two parts
+  only the Sync app, and in Trades, Shelf and Repairs nothing yet. The
+  two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
   nothing. The Sync app exports its screen,
@@ -1656,8 +1657,8 @@ Status: **Met for what is built.**
   app and, in the Sync app, its job service are exported. Water,
   Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf and
   Repairs each have the courier provider of `core/sync-client`, which
-  answers only the Sync app, and in Calendar, Trades, Shelf and Repairs
-  nothing yet. The handover
+  answers only the Sync app, and in Trades, Shelf and Repairs nothing
+  yet. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
   asking app's name only from Android, and read the request only after
@@ -2187,8 +2188,8 @@ Sync:
 
 10. The protocol. The server, what each data app does
     (`core/sync-client`), the courier provider of each data app and the
-    Sync app are built, and Water, Reminders, Tasks, Notes, Budget and
-    Meals sync
+    Sync app are built, and Water, Reminders, Tasks, Notes, Budget,
+    Meals and Calendar sync
     ([sync-protocol.md](../architecture/sync-protocol.md),
     [ADR 0009](../adr/0009-sync-protocol-and-server.md)). Open there:
     a proof that the server held nothing back, and the other points

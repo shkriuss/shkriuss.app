@@ -9,6 +9,8 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.calendar.CalendarHost
 import app.shkriuss.feature.calendar.CalendarServices
 import app.shkriuss.feature.calendar.EventReminders
@@ -22,9 +24,10 @@ import app.shkriuss.feature.calendar.data.CalendarDatabase
  * does", and docs/architecture/notifications.md, "What an app does"). When
  * it starts, Calendar sweeps: it wipes what is still deleted
  * (docs/apps/calendar/spec.md, "Deleting and the wipe", point 4), and sets
- * its alarms again.
+ * its alarms again. The courier provider of `core/sync-client` reaches
+ * Calendar's answers to the Sync app through [courier].
  */
-class CalendarApp : Application(), SecurityHost, CalendarHost, NotifyHost {
+class CalendarApp : Application(), SecurityHost, CalendarHost, NotifyHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, CalendarServices.APP_NAME).also { it.start() } }
 
     // Once the app lock hides the text, the reminders on screen lose it too.
@@ -36,6 +39,8 @@ class CalendarApp : Application(), SecurityHost, CalendarHost, NotifyHost {
         val open = Intent(this, CalendarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         CalendarServices(this, file, CalendarDatabase.open(file), Clock.System, IdSource.RandomUuid, open, notify = { notify }, crypto)
     }
+
+    override val courier: CourierAnswers get() = calendar.courier
 
     override val notify: Notify by lazy {
         val reminders = calendar.reminders

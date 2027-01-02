@@ -17,8 +17,8 @@ Pages:
   app, every call of the server, the rules for conflicts, and the
   attacks that were considered. The server is built, and so is what
   each data app does (`core/sync-client`), with the courier provider of
-  Water, Reminders, Tasks, Notes, Budget and Meals. The Sync app is built and
-  released.
+  Water, Reminders, Tasks, Notes, Budget, Meals and Calendar. The Sync
+  app is built and released.
 - [Large files](large-files.md): how Drive and Photos keep files of up to
   several gigabytes and their thumbnails: adding, reading from the
   middle, showing without writing them out, room on the phone, and what

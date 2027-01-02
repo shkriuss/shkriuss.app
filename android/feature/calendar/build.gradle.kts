@@ -30,8 +30,10 @@ dependencies {
     // of the damaged file for the question in place of the screens. It
     // comes after core/design, as in the build files of the apps.
     implementation(project(":core:security"))
-    // The seven sync_ tables of calendar.db, there from the first version
-    // (ADR 0044).
+    // Sync: the seven sync_ tables of calendar.db, there from the first
+    // version (ADR 0044), Calendar's records for sync
+    // (CalendarSyncContent), and the section "Sync" of Settings, the same
+    // in every app that syncs.
     implementation(project(":core:sync-client"))
     // The alarms and the notifications of the events.
     implementation(project(":core:notify"))

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.R as BackupR
@@ -17,6 +18,10 @@ import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityActivity
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
@@ -42,6 +47,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -130,19 +136,22 @@ class CalendarBackupScreensTest {
 
     /** Else a row would say "Not set up" for a moment, in an app that has its recovery key. */
     @Test
-    fun backupAndSecurityShowOnlyOnceTheKeysWereRead() {
+    fun backupSyncAndSecurityShowOnlyOnceTheKeysWereRead() {
         testApp.test.work.close()
         start()
         compose.goTo(R.string.calendar_settings)
         compose.waitForText(words(R.string.calendar_orthodox_feasts))
         assertNotShown(words(BackupR.string.backup_section))
+        assertNotShown(words(SyncR.string.appsync_section))
         assertNotShown(words(SecurityR.string.sec_settings_section))
 
         testApp.test.work.open()
 
         compose.waitForTheKeys()
         compose.onNode(hasContentDescription("Recovery key, Set up")).assertExists()
-        compose.onNode(hasText(words(BackupR.string.backup_section))).assertExists()
+        val tops = listOf(BackupR.string.backup_section, SyncR.string.appsync_section, SecurityR.string.sec_settings_section)
+            .map { compose.onNode(hasText(words(it)) and isHeading()).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("in the order of the specification", tops.sorted(), tops)
     }
 
     // A backup.
@@ -233,7 +242,10 @@ class CalendarBackupScreensTest {
             addEvent(NewEvent(MY_CALENDAR, "Dentist", "", "", Timing(timed(TODAY, "14:00", "15:00"), repeat = null), reminders = listOf(15)))
             addEvent(NewEvent(MY_CALENDAR, "Standup", "", "", STANDUP, reminders = emptyList()))
         }
+        testApp.test.syncApp.passes = true
+        runBlocking { testApp.test.services.sync.setOn(true) }
         openSettings(ready = "Lunch")
+        val pokesBefore = testApp.test.syncApp.pokes.get()
 
         compose.pickABackup(scenario, backup)
 
@@ -247,6 +259,7 @@ class CalendarBackupScreensTest {
         compose.tap(BackupR.string.backup_ok)
 
         assertEquals(setOf("Lunch", "Dentist", "Standup"), storedTitles().toSet())
+        compose.waitUntil(5_000) { testApp.test.syncApp.pokes.get() > pokesBefore }
         assertEquals(
             "a quarter of an hour before the dentist",
             listOf(LocalDateTime.of(2026, 11, 16, 13, 45)),
@@ -327,6 +340,34 @@ class CalendarBackupScreensTest {
         assertNotShown(words(BackupR.string.backup_refused_newer_title, "Calendar"))
     }
 
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndOff() {
+        testApp.test.syncApp.passes = true
+        testApp.test.syncApp.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SyncR.string.appsync_not_synced))
+        assertTrue(syncIsOn())
+        assertEquals("turning it on pokes", 1, testApp.test.syncApp.pokes.get())
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(5_000) { !syncIsOn() }
+    }
+
+    /** On the way back from the Sync app, and from Android's settings, Settings asks it again. */
+    @Test
+    fun theSectionAsksTheSyncAppAgainWhenCalendarComesBack() {
+        openSettings()
+        assertNotShown(words(SyncR.string.appsync_open_sync))
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForText(words(SyncR.string.appsync_open_sync))
+    }
+
+    private fun syncIsOn(): Boolean = runBlocking { testApp.test.services.sync.now(withLine = false) }?.isOn == true
+
     // The recovery key when first needed.
 
     @Test
@@ -361,6 +402,23 @@ class CalendarBackupScreensTest {
         compose.theOpenedScreenCloses(scenario)
 
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
+    }
+
+    @Test
+    @Config(application = NewCalendarApp::class)
+    fun syncWithoutARecoveryKeyAsksForItAndIsThenOn() {
+        openSettings()
+
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        compose.tap(words(SecurityR.string.sec_first_need_create))
+        assertEquals(CreateRecoveryKeyActivity::class.java.name, openedScreen())
+        assertEquals("not on before the key is there", 0, testApp.test.syncApp.pokes.get())
+        giveTheAppARecoveryKey()
+        compose.theOpenedScreenCloses(scenario)
+
+        compose.waitForText(words(SyncR.string.appsync_install, "Calendar"))
+        assertTrue(syncIsOn())
     }
 
     @Test

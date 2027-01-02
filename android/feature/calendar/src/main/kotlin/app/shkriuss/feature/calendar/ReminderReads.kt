@@ -46,6 +46,23 @@ internal class ReminderReads(private val database: CalendarDatabase) {
         }
     }
 
+    /**
+     * Those of [came] that are still items, stored as the version that came
+     * or as a newer one with the same timing and the same reminders. A page
+     * that the database took back left an older version.
+     */
+    suspend fun storedAsTheyCame(came: List<ItemFromSync>): List<ItemFromSync> = database.withReadTransaction {
+        came.filter { item ->
+            val updatedAt = (events.find(item.id) ?: occurrences.find(item.id))?.record?.updatedAt
+            updatedAt != null && updatedAt >= item.updatedAt && timingKeyOf(item.id) == item.timingKey
+        }
+    }
+
+    /** The timing key ([Item.timingKey]) of [id] while it is an item with a reminder, or null. Call it in a transaction. */
+    suspend fun timingKeyOf(id: String): String? =
+        (events.liveRemindingOf(listOf(id)).firstOrNull()?.toItem() ?: occurrences.changedRemindingOf(listOf(id)).firstOrNull()?.toItem(eventCalendarId = null))
+            ?.timingKey
+
     private companion object {
         /** How many `id`s one query names. SQLite takes 32,766. */
         const val MOST_AT_ONCE = 500

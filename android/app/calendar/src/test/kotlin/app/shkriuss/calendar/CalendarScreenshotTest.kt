@@ -18,6 +18,10 @@ import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.KeysViewModel
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.hasError
@@ -45,6 +49,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -412,6 +417,39 @@ class CalendarScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FirstNeedAppLock")
     }
 
+    /** The Sync app synced two hours ago, and nothing waits. */
+    @Test
+    fun settingsWithSyncOn() {
+        turnOnSync(SyncAppAnswer.Answered(SyncAppState(true, testApp.test.clock.nowMillis - TWO_HOURS, SyncStop.NONE, 0, filesWaitForUnmetered = false)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, words(SyncR.string.appsync_today_at, "07:30")))
+        compose.captureWholeScreen("SettingsSyncOn", config, scrollerWith(R.string.calendar_version))
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        turnOnSync(SyncAppAnswer.NotInstalled)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Calendar"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, scrollerWith(R.string.calendar_version))
+    }
+
+    @Test
+    @Config(application = NewCalendarApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Calendar, and the Sync app gives [answer]. */
+    private fun turnOnSync(answer: SyncAppAnswer) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = answer is SyncAppAnswer.Answered
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
     @Test
     fun licences() {
         start()
@@ -706,6 +744,7 @@ class CalendarScreenshotTest(private val config: ScreenshotConfig) {
 
     companion object {
         private const val THREE_DAYS = 3 * 86_400_000L
+        private const val TWO_HOURS = 2 * 3_600_000L
 
         /** The part that scrolls and holds the words of string [id]: not the navigation rail of a tablet, which has a scroll action too. */
         private fun scrollerWith(id: Int) = hasScrollAction() and hasAnyDescendant(hasText(words(id)))

@@ -12,6 +12,7 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
 import app.shkriuss.core.testing.StoppedSetupAppForTests
@@ -53,6 +54,8 @@ class TestCalendar(
     databaseFile: DatabaseFile = CalendarDatabase.file(app),
     /** Where the services do their work: as in the app, on a gate that a test can close. */
     val work: DatabaseGate = DatabaseGate(),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     /** The phone's time zone. */
     var zone: ZoneId = ZoneId.of("Asia/Tbilisi")
@@ -72,6 +75,7 @@ class TestCalendar(
         crypto = (app as SecurityHost).crypto,
         work = work,
         zone = { zone },
+        syncApp = syncApp,
     )
 
     /** Sets the phone's clock to [time], in the phone's time zone. */

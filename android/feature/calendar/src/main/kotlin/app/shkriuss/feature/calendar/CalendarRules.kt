@@ -69,7 +69,7 @@ class TextRules(private val mostCodePoints: Int, private val mayBeEmpty: Boolean
         if (lines) typed.replace(LINE_BREAK, "\n").replace(CONTROL_BUT_NEW_LINE, "") else typed.replace(LINE_BREAK, " ").replace(CONTROL, " ")
 
     /** The text as stored: [typed], without the spaces and line breaks at both ends. */
-    fun saved(typed: String): String = typed(typed).trim()
+    fun saved(typed: String): String = typed(typed).trim { it in SPACES || it == '\n' }
 
     /** Why [typed] is refused at Save, or null if it is not. */
     fun problemOf(typed: String): TextProblem? {
@@ -102,6 +102,14 @@ class TextRules(private val mostCodePoints: Int, private val mayBeEmpty: Boolean
         private val LINE_BREAK = Regex("\\r\\n|[\\n\\r\\u2028\\u2029]")
         private val CONTROL = Regex("\\p{Cc}")
         private val CONTROL_BUT_NEW_LINE = Regex("(?!\\n)\\p{Cc}")
+
+        /**
+         * The characters that are spaces: those of Unicode's category "space
+         * separator", written out. `trim()` asks Android, and Android 15 and
+         * 16 also count U+180E as one. A phone would then refuse in sync, or
+         * in a backup, what another phone stored.
+         */
+        private val SPACES = (listOf('\u0020', '\u00A0', '\u1680', '\u202F', '\u205F', '\u3000') + ('\u2000'..'\u200A')).toSet()
     }
 }
 
