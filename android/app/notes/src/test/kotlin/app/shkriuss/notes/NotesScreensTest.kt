@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -113,6 +114,31 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         closeTheNote()
         compose.waitFor(rowMatcher("Passport"))
+    }
+
+    /** Keyboards send more than one change before the next frame. What is stored is what the keyboard has in the end. */
+    @Test
+    fun aLetterDeletedOrTypedAgainWithinTheSameFrameIsStoredSo() {
+        seed { addNote("Trip", "Passport") }
+        start()
+        openNote("Trip")
+
+        for (field in listOf("Trip", "Passport")) {
+            compose.editor(field).performClick()
+            compose.waitForIdle()
+            val end = field.length
+            sendInOneFrame({ setSelection(end, end) }, { commitText("s", 1) }, { deleteSurroundingText(1, 0) })
+            compose.waitFor(IS_EDITABLE and hasText(field))
+            sendInOneFrame({ deleteSurroundingText(1, 0) }, { commitText(field.takeLast(1), 1) })
+            compose.waitFor(IS_EDITABLE and hasText(field))
+            sendInOneFrame({ commitText("x", 1) }, { deleteSurroundingText(1, 0) }, { commitText("s", 1) })
+            compose.waitFor(IS_EDITABLE and hasText(field + "s"))
+        }
+
+        compose.waitUntil(WAIT) { storedNotes().single().let { it.title == "Trips" && it.body == "Passports" } }
+        closeTheNote()
+        compose.waitFor(rowMatcher("Trips"))
+        assertEquals("Passports", storedNotes().single().body)
     }
 
     @Test
@@ -826,6 +852,16 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         val info = EditorInfo()
         compose.runOnUiThread { checkNotNull(textEditor(scenario)).onCreateInputConnection(info) }
         assertTrue("The $what does not ask the keyboard not to learn", info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+    }
+
+    /** The keyboard of the field that has the focus sends all of [changes] before the next frame. */
+    private fun sendInOneFrame(vararg changes: InputConnection.() -> Unit) {
+        val view = checkNotNull(textEditor(scenario))
+        compose.runOnUiThread {
+            val keyboard = checkNotNull(view.onCreateInputConnection(EditorInfo()))
+            changes.forEach { it(keyboard) }
+        }
+        compose.waitForIdle()
     }
 
     private fun textEditor(scenario: ActivityScenario<NotesActivity>): View? {

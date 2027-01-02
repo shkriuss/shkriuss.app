@@ -64,11 +64,12 @@ import androidx.compose.ui.unit.dp
  * from the caller, and every change goes to [onChange] with the new text
  * and selection. The caller may keep the text it had, or change it, as
  * when Enter continues a list: the editor shows what it is given.
- * A change goes to the [onChange] of the composition that showed the text
- * it was made on. So a caller can pass the [text] it gave along with it,
- * and tell a cursor move on a text it no longer holds from typing, as
- * Notes does. Keep it so: never hand [onChange] on through
- * `rememberUpdatedState`.
+ * Each change also brings the text it was made on, `madeOn`. That is the
+ * text the editor shows, or what the keyboard made of it since: a keyboard
+ * can send several changes before the next frame, and goes on with its own
+ * text until then. When both texts are the same, only the cursor or the
+ * selection moved. Keep the text you hold then, as Notes does: it can be
+ * newer than the one the change brings.
  *
  * [looks] style ranges of the text, such as the marks of formatting in
  * the secondary colour ([ShkTextLook]). Showing never changes the text,
@@ -95,7 +96,7 @@ fun ShkTextEditor(
     text: String,
     selectionStart: Int,
     selectionEnd: Int,
-    onChange: (text: String, selectionStart: Int, selectionEnd: Int) -> Unit,
+    onChange: (text: String, selectionStart: Int, selectionEnd: Int, madeOn: String) -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
     style: ShkTextStyle = ShkTextStyle.Body,
@@ -113,16 +114,22 @@ fun ShkTextEditor(
     // The value the field had last keeps the keyboard's composing region while it shows the same text and
     // selection, so a word being typed is not cut off at each key.
     var last by remember { mutableStateOf(TextFieldValue(text, given)) }
-    val shown = if (last.text == text && last.selection == given) last else TextFieldValue(text, given)
+    val kept = if (last.text == text && last.selection == given) last else TextFieldValue(text, given)
     // Once the caller changed the text, the composing region of before is gone: it never comes back with an older text.
-    SideEffect { if (last !== shown) last = shown }
+    SideEffect { if (last !== kept) last = kept }
+    val drawn = remember(text) { neverTheSame(text) }
+    val shown = kept.copy(annotatedString = drawn)
+    // Not remembered: with each composition, the keyboard too goes on with what is shown.
+    val keyboard = HeldByTheKeyboard(shown)
     val field = @Composable {
         EditorField(
             value = shown,
             onValueChange = { changed ->
                 last = changed
-                if (changed.text != text || changed.selection != given) {
-                    onChange(changed.text, changed.selection.start, changed.selection.end)
+                // An arrow key or a handle moves the cursor of what is drawn, also if the keyboard typed since.
+                val madeOn = if (changed.annotatedString.isAsDrawn()) shown else keyboard.value.also { keyboard.value = changed }
+                if (changed.text != madeOn.text || changed.selection != madeOn.selection) {
+                    onChange(changed.text, changed.selection.start, changed.selection.end, madeOn.text)
                 }
             },
             hint = hint,
@@ -165,9 +172,9 @@ fun ShkTextEditor(
         text = text,
         selectionStart = selection.start,
         selectionEnd = selection.end,
-        onChange = { changed, start, end ->
+        onChange = { changed, start, end, madeOn ->
             selection = TextRange(start, end)
-            if (changed != text) onTextChange(changed)
+            if (changed != madeOn) onTextChange(changed)
         },
         hint = hint,
         modifier = modifier,
@@ -179,6 +186,9 @@ fun ShkTextEditor(
         keyboardLearns = keyboardLearns,
     )
 }
+
+/** The [value] that the keyboard changes next. It follows the keyboard at once, while the field follows with the next frame. */
+private class HeldByTheKeyboard(var value: TextFieldValue)
 
 /** How a range of the text of a [ShkTextEditor] looks. Showing never changes the text. */
 enum class ShkTextLook {

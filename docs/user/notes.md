@@ -679,6 +679,12 @@ Other:
     a file, and a tap on it offers **Save a copy** and **Open anyway**.
     That version also shows an image of more than 210 million pixels as a
     file.
+25. If a letter is typed and deleted again within about a hundredth of a
+    second, it can come back. One that is deleted and typed again so fast
+    can be missing, and after Enter in a list the mark of the next item
+    can be missing. A keyboard can be that fast when it corrects a word
+    by itself. You see it in the note at once, and can correct it. From
+    its next version on, Notes keeps every change of the keyboard.
 
 Not in version 1.1.3:
 

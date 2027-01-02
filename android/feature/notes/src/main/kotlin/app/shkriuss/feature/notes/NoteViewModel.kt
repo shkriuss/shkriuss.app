@@ -333,15 +333,18 @@ class NoteViewModel(
      * control characters other than tab go. Enter at the end of an item
      * starts the next one. A change past 100,000 characters is refused.
      *
-     * [drawn] is the text that the field showed when it made the change.
-     * When [edit] holds that same text, only the cursor or the selection
-     * moved: it moves on the text the note holds now, which a version from
-     * sync may have replaced before the field showed it, and nothing is
-     * saved. So a cursor move never brings back a text that sync replaced
-     * (docs/apps/notes/spec.md, "Sync", an open note).
+     * [madeOn] is the text that the field or the keyboard made the change
+     * on. When [edit] holds that same text, only the cursor or the
+     * selection moved: it moves on the text the note holds now, which a
+     * version from sync, or Enter in a list, may have replaced before the
+     * field showed it, and nothing is saved. So a cursor move never brings
+     * back a text that sync replaced (docs/apps/notes/spec.md, "Sync", an
+     * open note). The text that the field showed would not do: a letter
+     * that is typed and deleted before the next frame brings it back too,
+     * and that is no cursor move.
      */
-    fun onBodyChange(edit: TextEdit, drawn: String? = null) {
-        if (edit.text == drawn) {
+    fun onBodyChange(edit: TextEdit, madeOn: String? = null) {
+        if (edit.text == madeOn) {
             moveSelection(edit.start, edit.end)
             return
         }
