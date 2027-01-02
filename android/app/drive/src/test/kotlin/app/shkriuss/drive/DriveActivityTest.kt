@@ -1,13 +1,23 @@
 package app.shkriuss.drive
 
+import android.content.Intent
+import android.os.Bundle
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.feature.drive.DriveMessage
 import app.shkriuss.feature.drive.FIRST_LEVEL
+import app.shkriuss.feature.drive.FileViewModel
+import app.shkriuss.feature.drive.FilesViewModel
 import java.util.Locale
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = UnlockedDriveApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DriveActivityTest {
-    private val test = ApplicationProvider.getApplicationContext<UnlockedDriveApp>().test
+    private val test: TestDrive = testApp.test
     private val snackbars = test.services.snackbars
     private val language: Locale = Locale.getDefault()
 
@@ -80,6 +90,42 @@ class DriveActivityTest {
         assertFalse(mayUseFileKeys())
     }
 
+    /** Drive, started by another app that sends [extras] along. */
+    private fun startedWith(extras: Bundle): ActivityScenario<DriveActivity> = ActivityScenario.launch(
+        Intent(ApplicationProvider.getApplicationContext(), DriveActivity::class.java).putExtras(extras),
+    )
+
+    @Test
+    fun whatAnotherAppSendsAlongDoesNotCloseDrive() {
+        val ofTheWrongKind = Bundle().apply { KEPT.forEach { putInt(it, 1) } }
+        startedWith(ofTheWrongKind).use { scenario -> assertEquals(Lifecycle.State.RESUMED, scenario.state) }
+    }
+
+    @Test
+    fun whatAnotherAppSendsAlongOpensNoFolderAndNoFile() {
+        val trips = newFolder("Trips")
+        val ticket = file("ticket.jpg", 5, place = trips)
+        val asDriveKeepsThem = Bundle().apply {
+            putString("openFolder", trips)
+            putString("openFile", ticket)
+        }
+        startedWith(asDriveKeepsThem).use { scenario ->
+            scenario.onActivity { activity ->
+                val models = ViewModelProvider(activity)
+                assertEquals("The open folder", FIRST_LEVEL, models[FilesViewModel::class.java].state.value.open)
+                assertEquals("The open file", null, models[FileViewModel::class.java].state.value)
+                assertTrue("No ViewModel gets any of it", activity.defaultViewModelCreationExtras[DEFAULT_ARGS_KEY]?.isEmpty != false)
+            }
+        }
+        // Without this, the names above could be some that Drive no longer reads.
+        val services = test.services
+        val files = FilesViewModel(services.repository, services.phone, services.language, SavedStateHandle(mapOf("openFolder" to trips)), services.work)
+        val file = FileViewModel(services.repository, SavedStateHandle(mapOf("openFile" to ticket)), services.work)
+        assertEquals(trips, files.state.value.open)
+        assertEquals(ticket, runBlocking { withTimeout(WAIT_MILLIS) { file.state.first { it != null } } }?.id)
+        listOf(files, file).forEach { it.viewModelScope.cancel() }
+    }
+
     @Test
     fun whenItComesBackItKnowsTheLanguageOfThePhone() {
         ActivityScenario.launch(DriveActivity::class.java).use { scenario ->
@@ -88,5 +134,10 @@ class DriveActivityTest {
             scenario.moveToState(Lifecycle.State.STARTED)
             assertEquals(Locale.FRANCE, test.services.language.current.value)
         }
+    }
+
+    private companion object {
+        /** What Android keeps of Drive's ViewModels. */
+        val KEPT = listOf("openFolder", "openFile")
     }
 }

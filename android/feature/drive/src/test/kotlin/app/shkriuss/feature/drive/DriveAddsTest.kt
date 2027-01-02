@@ -13,6 +13,7 @@ import app.shkriuss.core.photos.files.PickedFacts
 import app.shkriuss.core.photos.files.PickedFileWriter
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.feature.drive.data.FileHead
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -104,6 +105,19 @@ class DriveAddsTest {
         assertEquals(listOf(NotAdded("a.pdf", AddProblem.NOT_STORED)), add(Picked("a.pdf"))?.notAdded)
         assertFalse(files.hasNewFiles())
         assertEquals(emptySet<String>(), drive.streams())
+    }
+
+    /** Sync can fill Drive in that moment. */
+    @Test
+    fun aFileThatIsOneTooManyOnceItIsWrittenIsNotAdded() {
+        drive.file("first.pdf")
+        val picked = Picked(PickedFacts("a.pdf"), open = {
+            drive.database.sql(COPIES_OF_THE_FIRST_FILE.format(DriveLimits.MOST_FILES - 1))
+            ByteArrayInputStream(ByteArray(5))
+        })
+        assertEquals(listOf(NotAdded("a.pdf", AddProblem.TOO_MANY)), add(picked)?.notAdded)
+        assertFalse(files.hasNewFiles())
+        assertEquals("Only the stream of the first one", 1, drive.streams().size)
     }
 
     /** The user must keep the originals then. */

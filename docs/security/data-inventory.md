@@ -1806,9 +1806,8 @@ the usual copy and paste, so a text you copy goes to the clipboard.
 
 ## Drive (`app.shkriuss.drive`)
 
-Drive is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and no file can
-be added and no folder made yet. It makes no backup, does not sync and
+Drive is in development. On its screens you add files and make folders.
+It stores them on the phone. It makes no backup yet, does not sync and
 shows no notification. When it starts, it sweeps: it removes the streams
 that no file needs. Then it erases what was in the trash for 30 days.
 
@@ -1854,15 +1853,46 @@ Android Keystore holds.
   the names of the files that wait. Nothing of it is written anywhere but
   into the stream, encrypted.
 
-Android also keeps a picture of Drive's screen in the recent apps, as for
-Water.
+Drive shows nothing yet of what is in a file, so it decrypts one only to
+save a copy, a small piece at a time, in memory. Which files were added
+and which were not and why, and which files a copy found damaged, stay in
+memory until Drive stops. So do a search and a name that is typed.
+
+Android also keeps some things for Drive, outside Drive's folders:
+
+- A picture of Drive's screen in the recent apps, which can show the names
+  of files and folders, sizes and days. While the app lock is on, the
+  picture is blank.
+- The saved state of Drive's screen while it waits in the background: the
+  place that is open in the navigation, the random IDs of the open folder
+  and of the open file, whether the dialog "Sort by" or the one about
+  originals is open, how far each list is scrolled, for a folder by its
+  random ID, where the cursor is in a name that is typed, the random ID of
+  the folder for which the file picker is open, and the random ID and the
+  size of the file whose copy is being saved. Never a name, and never a
+  search. The addresses of picked files or
+  of the place chosen for a copy only when the picker answers while Drive
+  is locked, as in [Meals](#meals-appshkriussmeals).
+
+The keyboard app sees what is typed into the search and into a name, as in
+any app. Drive asks it not to learn them
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore the request
+([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 
-Nothing. Drive makes no backup and does not sync, and no screen of it
-saves a copy of a file yet. It has no courier provider, and the handover
-between apps gives nothing, since Drive keeps no recovery key
-([permissions.md](permissions.md#drive-appshkriussdrive)).
+**A copy of a file**, only when you tap **Save a copy**, decrypted, to the
+place you pick in Android's "create document" screen. The storage app you
+pick sees **the name of the file**, its type and its content. The copy is
+the file as you added it, byte for byte, with everything it holds, such as
+the place in a photo.
+
+Nothing else. Drive makes no backup yet and does not sync. It has no
+courier provider, and the handover between apps gives nothing, since Drive
+keeps no recovery key
+([permissions.md](permissions.md#drive-appshkriussdrive)). It puts nothing
+on the clipboard itself and writes no log. Its text fields allow the usual
+copy and paste, so a text you copy goes to the clipboard.
 
 ### How to delete it
 
@@ -1870,6 +1900,7 @@ between apps gives nothing, since Drive keeps no recovery key
   tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Drive does the same.
 - The originals of the files that you added stay where they were.
+- Copies that you saved stay where you put them. Delete them there.
 
 ## Photos (`app.shkriuss.photos`)
 

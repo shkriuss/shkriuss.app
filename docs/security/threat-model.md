@@ -19,8 +19,9 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth, Repairs the tenth, Drive
   the eleventh and Photos the twelfth. Drive and Photos are not released
-  yet. They have their data and their logic, and no screens. Neither syncs
-  in its first version.
+  yet. Drive has its data, its logic and its screens, but no backup yet.
+  Photos has its data and its logic, and no screens. Neither syncs in its
+  first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
   Repairs also their reminders. None of the four syncs yet.
@@ -1925,6 +1926,10 @@ Status: **Met for what is built.**
     file that is made for it can still use up the memory, and Android
     then ends the app, once, when the user adds it. Nothing that is
     stored is lost by that, and the app does not decode it again.
+  - Drive takes a picked file from, and writes a copy to, only a
+    `content:` address of another app's provider, with the same check. Of
+    a picker's answer, only the first 1,000 addresses are looked at
+    ([spec.md](../apps/drive/spec.md#adding-files)).
   - Photos keeps a picked photo as it is. When it adds one, it looks for
     its time: in a picture through AndroidX ExifInterface, which is Java
     only and runs inside Photos, and in a video through Android's own

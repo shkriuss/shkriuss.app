@@ -2,6 +2,7 @@ package app.shkriuss.feature.drive
 
 import app.shkriuss.core.data.AppUndo
 import app.shkriuss.core.data.UndoSnackbars
+import app.shkriuss.core.photos.files.CopyResult
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 
@@ -44,6 +45,12 @@ sealed interface DriveMessage {
 
     /** "12 files added". It shows only once the database is flushed: the user may delete the originals next. */
     data class FilesAdded(val files: Int) : DriveMessage
+
+    /** How **Save a copy** ended: "Copy saved", or why not. */
+    data class Copied(val result: CopyResult) : DriveMessage
+
+    /** "Stopped. Part of the copy may be in the place you chose. Delete it there." */
+    data object CopyStopped : DriveMessage
 }
 
 /** The one snackbar of Drive, which every screen shares. When its **Undo** ends, and what follows, is in [UndoSnackbars]. */

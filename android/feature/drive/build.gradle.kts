@@ -17,9 +17,6 @@ dependencies {
     // (DriveServices.APP_NAME). The app class makes its ShkCrypto with it,
     // and core/photos gets the keys of the files from that.
     implementation(project(":core:crypto"))
-    // No ViewModel is here yet: they come with the screens. Without this line
-    // Gradle reads the metadata of an old Lifecycle, which the verification
-    // file does not list, before it settles on the version of the catalog.
     implementation(libs.lifecycle.viewmodel)
     // The Compose runtime that the Compose compiler of this module needs, and
     // the Shk* components of the screens. It comes before core/photos, as in
@@ -30,9 +27,14 @@ dependencies {
     // The encrypted streams of the files, their keys, the adding of picked
     // files and Save a copy (docs/architecture/large-files.md).
     implementation(project(":core:photos"))
-    // The old file keys that were kept for a damaged database go at a start
-    // (deleteUnneededFileKeys).
+    // The section "Damaged file" of Settings, the words of the damaged file
+    // for the question in place of the screens, and the end of the old file
+    // keys that were kept for one (deleteUnneededFileKeys).
     implementation(project(":core:security"))
+    // SavedStateHandle, in which Android keeps the open folder and the open
+    // file, BackHandler, and the starts of the two system screens for files.
+    // The app has Activity Compose already.
+    implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
     // Real keys for the files, where no Android Keystore exists (ADR 0029).

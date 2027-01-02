@@ -26,6 +26,13 @@ class Search(typed: String) {
     /** True if [name] holds the words. */
     fun isIn(name: String): Boolean = wanted in NameText.keyOf(name)
 
+    /** Where [name] holds the words, for the bold part of a row. Nothing of a name whose length changes in lower case: the places would not be its own. */
+    fun matchesIn(name: String): List<IntRange> {
+        val key = NameText.keyOf(name)
+        if (isEmpty || key.length != name.length) return emptyList()
+        return generateSequence(key.indexOf(wanted)) { key.indexOf(wanted, it + wanted.length) }.takeWhile { it >= 0 }.map { it until it + wanted.length }.toList()
+    }
+
     override fun equals(other: Any?): Boolean = other is Search && words == other.words
 
     override fun hashCode(): Int = words.hashCode()

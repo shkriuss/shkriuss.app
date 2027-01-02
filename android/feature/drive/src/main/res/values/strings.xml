@@ -1,5 +1,279 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Drive's screens (docs/apps/drive/spec.md, "Screens",
+    "Files in Drive", "When things go wrong" and "TalkBack"). Sizes come
+    already in the phone's format, such as "160 MB", and counts in its number
+    format, such as "1,204", so the plurals take them as text and the number
+    as the quantity.
+-->
 <resources>
     <!-- The name that a file gets in Drive when the app it was picked from gave none. It is stored, and a number can follow: "File (2)". -->
     <string name="file_without_name">File</string>
+
+    <!-- The app's name, as its screens say it. -->
+    <string name="drive_app_name">Drive</string>
+
+    <!-- The three destinations. "Files" is also the first level, in "Files / Trips" and "Restored to Files". -->
+    <string name="drive_files">Files</string>
+    <string name="drive_trash">Trash</string>
+    <string name="drive_settings">Settings</string>
+
+    <!-- When the database cannot be read. -->
+    <string name="drive_could_not_open">Could not open your files.</string>
+
+    <!-- Files. -->
+    <string name="drive_search">Search files</string>
+    <!-- %1$s is what was typed in the search field. -->
+    <string name="drive_no_match">No files match “%1$s”.</string>
+    <string name="drive_no_files_yet">No files yet</string>
+    <string name="drive_no_files_yet_body">Tap Add to put files into Drive.</string>
+    <string name="drive_folder_is_empty">This folder is empty.</string>
+    <string name="drive_sort_by">Sort by</string>
+    <string name="drive_by_name">Name</string>
+    <string name="drive_newest_first">Newest first</string>
+    <!-- The floating button, and its menu. -->
+    <string name="drive_add">Add</string>
+    <string name="drive_add_files">Add files</string>
+    <string name="drive_new_folder">New folder</string>
+    <!-- Beside the list from 840dp, while no file is open. -->
+    <string name="drive_choose_file">Choose a file.</string>
+
+    <!-- The row of a folder: "12 items" or "Empty". -->
+    <plurals name="drive_item_count">
+        <item quantity="one">%s item</item>
+        <item quantity="other">%s items</item>
+    </plurals>
+    <string name="drive_empty">Empty</string>
+    <!-- The parts of a line: "2.4 MB · 16 Nov 2026". -->
+    <string name="drive_line_parts">%1$s · %2$s</string>
+    <!-- The place of an item: "Files / Trips / 2026". -->
+    <string name="drive_path_parts">%1$s / %2$s</string>
+
+    <!-- Two lines under each other: of an item that a search found its place, and its size and day. -->
+    <string name="drive_two_lines">%1$s\n%2$s</string>
+
+    <!-- The menu of an item. -->
+    <string name="drive_more">More options</string>
+    <string name="drive_save_copy">Save a copy</string>
+    <string name="drive_rename">Rename</string>
+    <string name="drive_move">Move</string>
+    <string name="drive_details">Details</string>
+    <string name="drive_move_to_trash">Move to trash</string>
+
+    <!-- While several items are chosen. -->
+    <plurals name="drive_chosen_count">
+        <item quantity="one">%s chosen</item>
+        <item quantity="other">%s chosen</item>
+    </plurals>
+    <string name="drive_choose_all">Choose all</string>
+    <!-- TalkBack: the action that chooses a row, the one that leaves it out, and how each row is. -->
+    <string name="drive_choose">Choose</string>
+    <string name="drive_leave_out">Leave out</string>
+    <string name="drive_is_chosen">chosen</string>
+    <string name="drive_is_not_chosen">not chosen</string>
+
+    <!-- TalkBack: the parts of a row, "ticket.jpg, picture, 2.4 megabytes, added 16 November 2026". -->
+    <string name="drive_spoken_parts">%1$s, %2$s</string>
+    <string name="drive_spoken_folder">folder</string>
+    <string name="drive_spoken_picture">picture</string>
+    <string name="drive_spoken_video">video</string>
+    <string name="drive_spoken_sound">sound</string>
+    <string name="drive_spoken_text">text</string>
+    <string name="drive_spoken_pdf">PDF document</string>
+    <string name="drive_spoken_file">file</string>
+    <string name="drive_spoken_added">added %1$s</string>
+
+    <!-- The kind of a file, in its own view and in Details. Another kind shows its type, such as "application/zip". -->
+    <string name="drive_kind_picture">Picture</string>
+    <string name="drive_kind_video">Video</string>
+    <string name="drive_kind_sound">Sound</string>
+    <string name="drive_kind_text">Text</string>
+    <string name="drive_kind_pdf">PDF document</string>
+    <string name="drive_kind_folder">Folder</string>
+
+    <!-- A file that is open. -->
+    <string name="drive_cannot_open_kind">Drive cannot open this kind of file.</string>
+
+    <!-- Files that cannot be opened. -->
+    <string name="drive_not_on_phone">Not on this phone</string>
+    <string name="drive_keys_not_usable">Drive cannot open its files now. Open Recovery key in Settings.</string>
+    <string name="drive_no_longer_opens">This file can no longer be opened</string>
+    <string name="drive_damaged">This file is damaged</string>
+
+    <!-- Details. %1$s is a date and a time. Of a folder it is when it was made, of a file when the original last changed. -->
+    <string name="drive_details_added">Added %1$s</string>
+    <string name="drive_details_made">Made %1$s</string>
+    <string name="drive_details_changed">Changed %1$s</string>
+    <!-- A date, and a time after it: "16 November 2026, 14:05". -->
+    <string name="drive_date_and_time">%1$s, %2$s</string>
+
+    <!-- New folder and Rename. -->
+    <string name="drive_name">Name</string>
+    <string name="drive_name_empty">Enter a name.</string>
+    <plurals name="drive_name_too_long">
+        <item quantity="one">Use at most %s character.</item>
+        <item quantity="other">Use at most %s characters.</item>
+    </plurals>
+    <string name="drive_name_slash">A name cannot hold “/”.</string>
+    <string name="drive_name_dots">Choose another name.</string>
+    <string name="drive_name_taken">This folder already has an item with this name.</string>
+    <plurals name="drive_too_many_folders">
+        <item quantity="one">Drive keeps %s folder.</item>
+        <item quantity="other">Drive keeps %s folders.</item>
+    </plurals>
+    <plurals name="drive_too_deep">
+        <item quantity="one">Folders go %s level deep. Choose another place.</item>
+        <item quantity="other">Folders go %s levels deep. Choose another place.</item>
+    </plurals>
+    <string name="drive_name_not_saved">Could not save the name. Try again.</string>
+
+    <!-- The sheet of Move. -->
+    <plurals name="drive_move_items">
+        <item quantity="one">Move %s item</item>
+        <item quantity="other">Move %s items</item>
+    </plurals>
+    <string name="drive_move_here">Move here</string>
+    <string name="drive_no_folders_here">No folders here.</string>
+    <!-- TalkBack: the button that opens the folder above in the sheet. -->
+    <string name="drive_folder_above">Folder above</string>
+
+    <!-- The snackbars. %2$s is the name of a folder, or "Files". -->
+    <plurals name="drive_trashed">
+        <item quantity="one">%s item moved to the trash</item>
+        <item quantity="other">%s items moved to the trash</item>
+    </plurals>
+    <plurals name="drive_moved">
+        <item quantity="one">%1$s item moved to %2$s</item>
+        <item quantity="other">%1$s items moved to %2$s</item>
+    </plurals>
+    <string name="drive_restored_to">Restored to %1$s</string>
+    <!-- When the items went to several folders. -->
+    <string name="drive_restored">Restored</string>
+    <plurals name="drive_files_added">
+        <item quantity="one">%s file added</item>
+        <item quantity="other">%s files added</item>
+    </plurals>
+    <string name="drive_could_not_change">Could not change your files. Try again.</string>
+
+    <!-- The dialog before the first pick. -->
+    <string name="drive_originals_title">Drive keeps an encrypted copy</string>
+    <string name="drive_originals_text">The original stays where it is. If you delete it there, Drive has the only copy until you make a backup.</string>
+    <string name="drive_continue">Continue</string>
+
+    <!-- The line of adding. -->
+    <string name="drive_adding">Adding %1$s of %2$s</string>
+    <string name="drive_stop">Stop</string>
+    <string name="drive_show">Show</string>
+    <string name="drive_close">Close</string>
+    <plurals name="drive_not_confirmed">
+        <item quantity="one">%s file was added, but the phone could not confirm it. Keep the original for now.</item>
+        <item quantity="other">%s files were added, but the phone could not confirm it. Keep the originals for now.</item>
+    </plurals>
+    <plurals name="drive_not_added">
+        <item quantity="one">%s file was not added</item>
+        <item quantity="other">%s files were not added</item>
+    </plurals>
+    <!-- Two sentences after each other. -->
+    <string name="drive_two_sentences">%1$s %2$s</string>
+    <plurals name="drive_files_at_a_time">
+        <item quantity="one">Drive takes %s file at a time.</item>
+        <item quantity="other">Drive takes %s files at a time.</item>
+    </plurals>
+    <plurals name="drive_too_many_picked">
+        <item quantity="one">%s file was not added.</item>
+        <item quantity="other">%s files were not added.</item>
+    </plurals>
+    <!-- %1$s is how many were added, %2$s how many were picked. -->
+    <plurals name="drive_stopped">
+        <item quantity="one">Stopped. %1$s of %2$s file was added.</item>
+        <item quantity="other">Stopped. %1$s of %2$s files were added.</item>
+    </plurals>
+    <plurals name="drive_interrupted">
+        <item quantity="one">Drive stopped while it added %s file. It may be missing. Look for it here before you delete the original.</item>
+        <item quantity="other">Drive stopped while it added %s files. Some may be missing. Look for them here before you delete the originals.</item>
+    </plurals>
+
+    <!-- Why a file was not added. Sizes are in the phone's format: "4 GB", "500 MB". -->
+    <string name="drive_too_large">Larger than %1$s.</string>
+    <string name="drive_no_room">Not enough room. Drive keeps %1$s of the phone free.</string>
+    <string name="drive_incomplete">It came incomplete. Try again.</string>
+    <string name="drive_not_read">Could not be read. Pick it again.</string>
+    <string name="drive_not_stored">Could not be saved. The phone may be full.</string>
+    <plurals name="drive_too_many_files">
+        <item quantity="one">Drive keeps %s file.</item>
+        <item quantity="other">Drive keeps %s files.</item>
+    </plurals>
+    <string name="drive_cannot_add_now">Drive cannot add files now. Open Recovery key in Settings.</string>
+
+    <!-- Save a copy. -->
+    <string name="drive_saving_copy">Saving a copy</string>
+    <string name="drive_copy_saved">Copy saved</string>
+    <string name="drive_copy_damaged">This file is damaged. No copy was saved.</string>
+    <string name="drive_copy_damaged_part">This file is damaged. Part of it may be in the place you chose. Delete it there.</string>
+    <string name="drive_copy_failed">Could not save the copy.</string>
+    <string name="drive_copy_failed_part">Could not save the copy. Part of it may be in the place you chose. Delete it there.</string>
+    <string name="drive_copy_stopped">Stopped. Part of the copy may be in the place you chose. Delete it there.</string>
+
+    <!-- Trash. -->
+    <plurals name="drive_trash_note">
+        <item quantity="one">Drive erases what is here after %s day.</item>
+        <item quantity="other">Drive erases what is here after %s days.</item>
+    </plurals>
+    <string name="drive_trash_is_empty">The trash is empty.</string>
+    <string name="drive_empty_trash">Empty trash</string>
+    <string name="drive_restore">Restore</string>
+    <string name="drive_erase_now">Erase now</string>
+    <plurals name="drive_days_left">
+        <item quantity="one">%s day left</item>
+        <item quantity="other">%s days left</item>
+    </plurals>
+    <string name="drive_less_than_a_day">Less than a day left</string>
+    <plurals name="drive_erase_question">
+        <item quantity="one">Erase %s item?</item>
+        <item quantity="other">Erase %s items?</item>
+    </plurals>
+    <!-- %1$s is how many files, %2$s their size. -->
+    <plurals name="drive_erase_files">
+        <item quantity="one">This erases %1$s file, %2$s.</item>
+        <item quantity="other">This erases %1$s files, %2$s.</item>
+    </plurals>
+    <plurals name="drive_erase_text">
+        <item quantity="one">You cannot undo this, and restoring a backup here does not bring it back. A backup you made before still holds it.</item>
+        <item quantity="other">You cannot undo this, and restoring a backup here does not bring them back. A backup you made before still holds them.</item>
+    </plurals>
+    <string name="drive_erase">Erase</string>
+
+    <!-- Settings. %1$s is a number of files, %2$s their size: "1,204 files, 12.4 GB". -->
+    <plurals name="drive_files_and_size">
+        <item quantity="one">%1$s file, %2$s</item>
+        <item quantity="other">%1$s files, %2$s</item>
+    </plurals>
+    <string name="drive_no_files">No files</string>
+    <!-- %1$s is such a line. -->
+    <string name="drive_in_the_trash">In the trash: %1$s</string>
+    <string name="drive_free">%1$s free on this phone</string>
+    <string name="drive_section_about">About</string>
+    <string name="drive_version">Version</string>
+
+    <string name="drive_ok">OK</string>
+    <string name="drive_save">Save</string>
+    <string name="drive_cancel">Cancel</string>
+
+    <!--
+        The damaged database file (docs/apps/drive/spec.md, "As in the other apps"). The words that every app shares are
+        in core/security.
+    -->
+    <string name="drive_damaged_title">The file with your files and folders is damaged</string>
+    <string name="drive_damaged_body">Drive cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Drive.</string>
+    <string name="drive_damaged_start_empty">Drive starts with no files and no folders. Then restore your latest backup in Settings.\n\nThe damaged file and your files stay on this phone until you delete them in Settings.</string>
+    <string name="drive_damaged_delete">It holds the files and folders you had until %1$s, and Drive cannot open it. Delete it once you have your files back. You cannot undo this.</string>
+    <string name="drive_lost_title">The file with your files and folders is empty or gone</string>
+    <string name="drive_lost_body">Your files are still on this phone. Drive deleted nothing.\n\nUntil you choose, you cannot use Drive.</string>
+    <string name="drive_lost_start_empty">Drive starts with no files and no folders. Then restore your latest backup in Settings.\n\nYour files stay on this phone until you delete them in Settings.</string>
+    <string name="drive_lost_delete">It holds the files you had until %1$s, and can also hold your latest changes. Drive cannot open them. Delete it once you have your files back. You cannot undo this.</string>
+    <string name="drive_lost_changes_body">Only a file with your latest changes is still on this phone, and Drive cannot open it alone. Drive deleted nothing.\n\nUntil you choose, you cannot use Drive.</string>
+    <string name="drive_lost_changes_start_empty">Drive starts with no files and no folders. Then restore your latest backup in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="drive_lost_changes_delete">It holds the latest changes to your files and folders until %1$s, and Drive cannot open it alone. Delete it once you have your files back. You cannot undo this.</string>
+    <string name="drive_lost_nothing_body">Nothing of it is left on this phone. Drive did not delete it.\n\nUntil you choose, you cannot use Drive.</string>
+    <string name="drive_lost_nothing_start_empty">Drive starts with no files and no folders. Then restore your latest backup in Settings.</string>
 </resources>

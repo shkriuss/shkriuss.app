@@ -20,6 +20,7 @@ import app.shkriuss.feature.drive.data.DriveDatabase
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,8 @@ class DriveServices(
     val databaseFile: DatabaseWithFiles,
     /** The app's one database. */
     val database: DriveDatabase,
-    clock: Clock,
+    /** The app's clock, which the days left in the trash follow. */
+    val clock: Clock,
     ids: IdSource,
     /** The app's one `ShkCrypto`, made with [APP_NAME]. Its file keys seal the key of each file. */
     private val crypto: ShkCrypto,
@@ -58,6 +60,10 @@ class DriveServices(
     val work: CoroutineContext = Dispatchers.IO,
     /** Opens the stream of a file. Tests pass one that fails. */
     openStream: (File) -> InputStream = ::FileInputStream,
+    /** The bytes that are free now where a folder is, or 0 if Android cannot tell. */
+    val freeBytes: (File) -> Long = File::getUsableSpace,
+    /** The phone's time zone, in which days and times show. */
+    val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /** The scope of what outlives a screen: the adding of files, a move, an erase and an Undo. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
@@ -105,6 +111,7 @@ class DriveServices(
             work,
             mostBytes = DriveLimits.MOST_BYTES,
             keepFree = DriveLimits.KEEP_FREE_BYTES,
+            freeBytes = freeBytes,
         ),
         phone.files,
         fileKeysUsable,
@@ -122,6 +129,12 @@ class DriveServices(
 
     /** Whether a file can be opened, its content, and **Save a copy**. */
     val reader: StreamReader = StreamReader(repository.files, crypto, fileKeysUsable, work, openStream)
+
+    /** Whether each file that shows can be opened. */
+    val states: FileStates = FileStates(reader)
+
+    /** **Save a copy**. */
+    val copies: DriveCopies = DriveCopies(reader, states, snackbars, scope, work)
 
     /** The language that orders the names. */
     val language: PhoneLanguage = PhoneLanguage()
