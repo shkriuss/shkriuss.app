@@ -2623,7 +2623,8 @@ Not decided here. Each says what decides it.
 4. **Each app's own sync points**, in its specification before it
    syncs: what it shows for a record whose parent is missing, and what
    follows for a record whose parent is deleted. Water, Reminders,
-   Tasks, Notes, Budget and Meals say it in their Sync sections.
+   Tasks, Notes, Budget, Meals and Trades say it in their Sync
+   sections.
 
    That a reminder comes on every device, and that Done on one does
    not clear the notification on another, is known and accepted for
@@ -2662,8 +2663,8 @@ Not decided here. Each says what decides it.
     known limit of this version by the owner. Refusing a record whose ID
     another type of the app holds, in a restore and in sync, is a format
     change with its own decision record. It touches Water, Tasks,
-    Notes, Budget and Meals, the apps with more than one record type
-    that sync.
+    Notes, Budget, Meals and Trades, the apps with more than one record
+    type that sync.
 14. **A newer data version across a new recovery key.** The comparison
     that follows the last fetch under the old key clears the stop
     that asks to update the app. So an app that met a newer data
