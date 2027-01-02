@@ -7,6 +7,9 @@ development.
 
 - **Bottom sheets**: the sheet that shows a snackbar makes room for it
   under its rows, so it covers none of them.
+- **Grids of squares**, a new page: photos under their days, the same
+  while some are chosen, albums, squares with a line under them, and one
+  to try.
 - **Month grids**, a new page: a month of days with today, a chosen day,
   dots, a "+" and lines, days that cannot be chosen, and one to try.
 - **Colours** shows the eight colours of the marks and their contrast.

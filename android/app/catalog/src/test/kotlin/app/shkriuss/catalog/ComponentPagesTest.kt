@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.toSize
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkSpacing
@@ -113,7 +115,7 @@ class ComponentPagesTest {
         // action. Destinations and the list and detail have none. Dialogs:
         // the confirm button turned off. Menus: one row. Date pickers: OK
         // while nothing is chosen. Month grids: the two days after the last
-        // one that can be chosen. Time pickers: OK while the time is
+        // one that can be chosen. Grids of squares have none. Time pickers: OK while the time is
         // impossible. Sheets and snackbars have no disabled state.
         val expected = mapOf(
             CatalogPage.Buttons to 4,
@@ -135,6 +137,7 @@ class ComponentPagesTest {
             CatalogPage.Menus to 1,
             CatalogPage.DatePickers to 1,
             CatalogPage.MonthGrids to 2,
+            CatalogPage.SquareGrids to 0,
             CatalogPage.TimePickers to 1,
         )
         assertEquals("every component page is checked", COMPONENT_PAGES.toSet(), expected.keys)
@@ -511,6 +514,24 @@ class ComponentPagesTest {
     }
 
     @Test
+    fun squareGridToTryChoosesPhotosAndWholeDays() {
+        open(CatalogPage.SquareGrids)
+        // The grid to try is the last on the page. The samples above it show the same photos.
+        fun photo(number: Int) = compose.onAllNodes(hasContentDescription(compose.activity.getString(R.string.sample_photo_spoken, number))).onLast()
+        fun day(words: Int) = compose.onAllNodes(hasContentDescription(text(words)) and hasClickAction()).onLast()
+        fun says(words: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words)
+        val silent = SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)
+
+        photo(1).scrollPageTo().assert(silent).performTouchInput { longClick() }
+        photo(1).assert(says("chosen"))
+        photo(3).assert(says("not chosen")).performClick().assert(says("chosen"))
+        day(R.string.sample_all_of_newest).assert(says("not chosen")).performClick().assert(says("chosen"))
+        photo(4).assert(says("chosen"))
+        day(R.string.sample_all_of_newest).performClick()
+        photo(4).assert(silent)
+    }
+
+    @Test
     @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun monthGridsStayInsideAMediumWindow() {
         open(CatalogPage.MonthGrids)
@@ -604,26 +625,29 @@ class ComponentPagesTest {
         return this
     }
 
-    /**
-     * The area a touch on [node] lands in: the component as drawn, grown
-     * to at least 48 by 48 dp around its centre, as Android does. Measured
-     * unclipped, so components below the window count too.
-     */
     /** True if [other] lies inside this, give or take half a pixel for rounding. */
     private fun Rect.holds(other: Rect): Boolean =
         other.left >= left - HALF_PIXEL && other.top >= top - HALF_PIXEL && other.right <= right + HALF_PIXEL && other.bottom <= bottom + HALF_PIXEL
 
+    /**
+     * The area a touch on [node] lands in: the component as drawn, grown
+     * to at least 48 by 48 dp around its centre, as Android does. Measured
+     * unclipped, so components below the window count too, but not past the
+     * end of a list that scrolls inside the page: there it takes no touch.
+     */
     private fun touchTarget(node: SemanticsNode): Rect {
         val drawn = Rect(node.positionInRoot, node.size.toSize())
         val minimum = with(compose.density) { ShkSpacing.MinTouchTarget.toPx() }
         val width = maxOf(drawn.width, minimum)
         val height = maxOf(drawn.height, minimum)
-        return Rect(
+        val target = Rect(
             left = drawn.center.x - width / 2,
             top = drawn.center.y - height / 2,
             right = drawn.center.x + width / 2,
             bottom = drawn.center.y + height / 2,
         )
+        val list = generateSequence(node.parent) { it.parent }.firstOrNull { SemanticsProperties.CollectionInfo in it.config }
+        return if (list == null) target else target.intersect(Rect(list.positionInRoot, list.size.toSize()))
     }
 
     private companion object {

@@ -62,6 +62,8 @@
     <string name="page_date_pickers_summary">Choosing a day, on a calendar or by typing it.</string>
     <string name="page_month_grids_title">Month grids</string>
     <string name="page_month_grids_summary">A month of days with one chosen, with marks for what they hold.</string>
+    <string name="page_square_grids_title">Grids of squares</string>
+    <string name="page_square_grids_summary">Many pictures as squares, under the days they are from.</string>
     <string name="page_time_pickers_title">Time pickers</string>
     <string name="page_time_pickers_summary">Choosing a time of day by typing the hour and the minute.</string>
     <string name="page_recovery_key_title">Recovery key screens</string>
@@ -311,6 +313,36 @@
     <string name="sample_standup">Standup</string>
     <string name="sample_standup_line">14:00 – 15:00 · Room 2 · Work</string>
     <string name="sample_calendar_work">Work</string>
+    <!-- Grid of squares. -->
+    <string name="square_grid_intro">Photos that are drawn by the Catalog, in frames that scroll. Only the grid under Try it changes when tapped.</string>
+    <string name="square_grid_title">Grid of squares</string>
+    <string name="square_grid_use">Many pictures, such as photos under the day they are from, or albums. For a few lines of text with a small picture, use a list. TalkBack reads the words of each square, not its sign or what is written under it.</string>
+    <string name="state_squares">Two days: a video, one that cannot be shown, and one still on its way</string>
+    <string name="state_squares_chosen">While some are chosen: a whole day, and two of another</string>
+    <string name="state_squares_albums">Larger squares with a name and a line, such as albums</string>
+    <string name="state_squares_line">With a line under each, such as the days left in a trash</string>
+    <string name="state_try_squares">Try it: touch and hold a square to choose it, then tap others or a whole day</string>
+    <string name="sample_day_newest">Today</string>
+    <string name="sample_day_older">Thursday 24 December</string>
+    <string name="sample_all_of_newest">All of today</string>
+    <string name="sample_all_of_older">All of 24 December</string>
+    <string name="sample_photo_spoken">Photo %1$d</string>
+    <string name="sample_video_spoken">Video %1$d</string>
+    <string name="sample_album_garden">Garden</string>
+    <string name="sample_album_new">New album</string>
+    <string name="sample_album_empty">Empty</string>
+    <!-- What TalkBack reads of an album: its name, and what is under it. -->
+    <string name="sample_album_spoken">%1$s, album, %2$s</string>
+    <plurals name="sample_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="sample_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <!-- What TalkBack reads of a photo with a line under it. -->
+    <string name="sample_photo_and_line">%1$s, %2$s</string>
     <!-- Month grid. -->
     <string name="month_grid_intro">March 2026 with made-up marks, and the last month that can be chosen. Only the grid under Try it changes when tapped.</string>
     <string name="month_grid_title">Month grid</string>
