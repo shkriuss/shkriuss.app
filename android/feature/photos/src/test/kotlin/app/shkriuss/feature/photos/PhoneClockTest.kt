@@ -4,6 +4,7 @@ import app.shkriuss.core.testing.TestClock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -31,7 +32,8 @@ class PhoneClockTest {
     /** One minute to midnight in Tbilisi, on 24 December 2026. */
     private val clock = TestClock(Instant.parse("2026-12-24T19:59:00Z").toEpochMilli())
     private val zone = AtomicReference(ZoneId.of("Asia/Tbilisi"))
-    private val phone = PhoneClock(clock, zone::get, is24Hour = { zone.get().id == "Asia/Tbilisi" }, scope) { millis ->
+    private val language = AtomicReference(Locale.UK)
+    private val phone = PhoneClock(clock, zone::get, is24Hour = { zone.get().id == "Asia/Tbilisi" }, scope, language::get) { millis ->
         counted.incrementAndGet()
         try {
             CompletableDeferred<Unit>().also { waits += millis to it }.await()
@@ -47,7 +49,7 @@ class PhoneClockTest {
 
     @Test
     fun whileAScreenShowsTheDateFollowsWithinTheHour() {
-        assertEquals(PhoneTime(clock.nowMillis, december(24), is24Hour = true), phone.time.value)
+        assertEquals(PhoneTime(clock.nowMillis, december(24), is24Hour = true, Locale.UK), phone.time.value)
         val screen = scope.launch { phone.time.collect {} }
         eventually { waits.size == 1 }
         assertEquals(60L * 60 * 1_000, waits.single().first)
@@ -66,8 +68,9 @@ class PhoneClockTest {
         scope.launch { phone.time.collect {} }
         eventually { waits.size == 1 }
         zone.set(ZoneId.of("Asia/Tokyo"))
+        language.set(Locale.JAPAN)
         phone.lookAgain()
-        assertEquals(PhoneTime(clock.nowMillis, december(25), is24Hour = false), phone.time.await { !it.is24Hour })
+        assertEquals(PhoneTime(clock.nowMillis, december(25), is24Hour = false, Locale.JAPAN), phone.time.await { !it.is24Hour })
         assertTrue("The hour begins again", waits.size in 1..2)
     }
 }

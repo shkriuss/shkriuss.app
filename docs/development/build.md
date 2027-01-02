@@ -2752,11 +2752,15 @@ second build must write the same mapping file, or the release stops. See
     the hour and when Photos comes back.
   - `SquareLooksTest`: what a square shows, with real keys: the picture, a
     photo without one, a photo that is missing or damaged, and locked keys.
-  - `TimelineViewModelTest`, `ActionsViewModelTest`, `TrashViewModelTest`
-    and `SettingsViewModelTest`: the choosing, **Move to trash** with its
-    **Undo**, the trash and the lines of Settings, each also when the
+  - `TimelineViewModelTest`, `AlbumsViewModelTest`,
+    `ActionsViewModelTest`, `TrashViewModelTest` and
+    `SettingsViewModelTest`: the choosing, the open album, **Move to
+    trash** and **Remove from album** with their **Undo**, **Delete
+    album**, the trash and the lines of Settings, each also when the
     database cannot be read, when a write is refused and when what shows
     goes away.
+  - `AlbumNamesAndSheetTest`: **New album**, **Rename** and **Add to
+    album**, each reason why a name is refused, and a second press.
   - `PhotosFormatTest`: what the screens write and TalkBack reads.
   - `PlacesInTheGridTest`: where **Go to a date** finds a day in the grid.
 
@@ -2765,9 +2769,9 @@ second build must write the same mapping file, or the release stops. See
   of adding goes on, and the trash by age, are tested in `core/photos`.
 - `app/photos` has these test classes:
   - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
-    screen while the app is locked. It also locks the app over every menu
-    and dialog, the line of adding, the trash, and the questions about a
-    damaged file.
+    screen while the app is locked. It also locks the app over every menu,
+    dialog and sheet, the line of adding, the albums, the trash, and the
+    questions about a damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `PhotosActivityTest`, `PhotosManifestTest`, `PhotosAppTest` and
     `OriginalVideosTest`, as in Drive.
@@ -2775,15 +2779,19 @@ second build must write the same mapping file, or the release stops. See
     the photos, a photo that cannot be opened, the choosing of photos and
     of a whole day, **Go to a date**, the end of **Undo**, and what a turn of
     the phone, a stop by Android and the next day change.
+  - `PhotosAlbumsTest`: the albums and an open one, each name, **Add
+    photos and videos** in an album, **Add to album**, **Remove from
+    album**, **Delete album**, Back, and what a turn of the phone and a
+    stop by Android change.
   - `PhotosAddingTest`: **Add photos and videos** with a storage app of the
     test: the dialog about originals, the picker, also after a stop, a photo
     that is here already, **Stop**, **Show** and **Close**, a full phone, a
     phone held sideways, and a phone with no app for files.
   - `PhotosTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
     days left, and the lines of Settings.
-  - `PhotosScreenshotTest`: every screen, dialog and menu in the four
-    standard configurations, also with nothing yet, when the database cannot
-    be read, while photos are added and after some were not, with the
+  - `PhotosScreenshotTest`: every screen, dialog, sheet and menu in the
+    four standard configurations, also with nothing yet, when the database
+    cannot be read, while photos are added and after some were not, with the
     snackbars, and with the questions about a damaged, a lost and an empty
     file. Each screen is captured to its end.
 

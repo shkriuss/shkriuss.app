@@ -3,6 +3,7 @@ package app.shkriuss.feature.photos
 import android.database.SQLException
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.photos.data.AlbumSquare
+import app.shkriuss.feature.photos.data.PhotoSquare
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,10 @@ class AlbumsTest {
 
     private fun squares(): List<AlbumSquare> = repository.albums().now().sortedBy { it.name }
 
+    /** An album that shows [count] photos, [newest] as the newest. */
+    private fun square(id: String, name: String, count: Int, newest: String?) =
+        AlbumSquare(id, name, count, newest?.let(photos::row)?.let { PhotoSquare(it.record.id, it.mimeType, it.size, it.takenAt) })
+
     private fun names(): List<String> = squares().map { it.name }
 
     /** The entries that are not deleted. */
@@ -72,7 +77,7 @@ class AlbumsTest {
         add(home, a)
         assertEquals(listOf(trips to a, trips to b, trips to c, home to a), entries())
         assertEquals(setOf("Trips", "Home"), repository.photo(a).now()?.albums?.map { it.name }?.toSet())
-        assertEquals(listOf(AlbumSquare(home, "Home", 1, a), AlbumSquare(trips, "Trips", 3, c)), squares())
+        assertEquals(listOf(square(home, "Home", 1, a), square(trips, "Trips", 3, c)), squares())
     }
 
     @Test
@@ -94,9 +99,9 @@ class AlbumsTest {
         val id = photos.photo(takenAt = 2, album = trips)
         photos.trash(id)
         assertEquals(listOf(old), photos.inAlbum(trips))
-        assertEquals(listOf(AlbumSquare(trips, "Trips", 1, old)), squares())
+        assertEquals(listOf(square(trips, "Trips", 1, old)), squares())
         photos.trash(old)
-        assertEquals(listOf(AlbumSquare(trips, "Trips", 0, null)), squares())
+        assertEquals(listOf(square(trips, "Trips", 0, null)), squares())
         runBlocking { repository.restore(listOf(id)) }
         assertEquals(listOf(id), photos.inAlbum(trips))
     }
@@ -110,7 +115,7 @@ class AlbumsTest {
         photos.takeEntry(idOf(2), trips, idOf(99))
         photos.takeEntry(idOf(3), idOf(98), id)
         assertEquals(listOf(id), photos.inAlbum(trips))
-        assertEquals(listOf(AlbumSquare(trips, "Trips", 1, id)), squares())
+        assertEquals(listOf(square(trips, "Trips", 1, id)), squares())
         assertEquals(listOf("Trips"), repository.photo(id).now()?.albums?.map { it.name })
         assertEquals("No third entry", AddedToAlbum("Trips", added = 0, wereThere = 1), add(trips, id))
         // The album and the photo that were missing come later.
@@ -126,7 +131,7 @@ class AlbumsTest {
         runBlocking { repository.deleteAlbum(idOf(98)) }
         photos.takeEntry(idOf(5), idOf(98), id)
         assertEquals(listOf(id), photos.inAlbum(trips))
-        assertEquals(listOf(AlbumSquare(trips, "Trips", 1, id)), squares())
+        assertEquals(listOf(square(trips, "Trips", 1, id)), squares())
         assertEquals(listOf("Trips"), repository.photo(id).now()?.albums?.map { it.name })
 
         assertEquals("Both entries go", 1, remove(trips, id)?.count)

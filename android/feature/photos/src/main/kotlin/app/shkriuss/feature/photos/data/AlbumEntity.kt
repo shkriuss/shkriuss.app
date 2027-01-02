@@ -48,8 +48,8 @@ data class AlbumSquare(
     val name: String,
     /** How many photos it shows: "214 photos", or "Empty". */
     val photos: Int,
-    /** The `id` of its newest shown photo, whose thumbnail it shows, or null. */
-    val newest: String?,
+    /** Its newest shown photo, whose thumbnail it shows, or null if it shows none. */
+    @Embedded(prefix = "newest_") val newest: PhotoSquare?,
 )
 
 /** The shown photos with an entry for the album of the query around it. SQLite looks up the photo of each entry, never the other way round. */
@@ -69,7 +69,9 @@ interface AlbumDao : RecordDao<AlbumEntity> {
     /** Every album that is not deleted, in no order. */
     @Query(
         "SELECT album.id, album.name, (SELECT COUNT(DISTINCT photo.id) " + SHOWN_IN_ALBUM + ") AS photos, " +
-            "(SELECT photo.id " + SHOWN_IN_ALBUM + LATEST_FIRST + "LIMIT 1) AS newest FROM album WHERE album.deletedAt IS NULL",
+            "newest.id AS newest_id, newest.mimeType AS newest_mimeType, newest.size AS newest_size, newest.takenAt AS newest_takenAt " +
+            "FROM album LEFT JOIN photo AS newest ON newest.id = (SELECT photo.id " + SHOWN_IN_ALBUM + LATEST_FIRST + "LIMIT 1) " +
+            "WHERE album.deletedAt IS NULL",
     )
     suspend fun squares(): List<AlbumSquare>
 

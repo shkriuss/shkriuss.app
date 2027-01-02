@@ -27,8 +27,15 @@ Not released yet.
 - Each photo and video gets a small square picture for the grid, encrypted
   with a key of its own. It is made on the phone, and goes with its photo.
 - A long press chooses photos, one by one or a whole day with the check at
-  its heading, to move them to the trash at once. **Undo** brings them
-  back.
+  its heading, to move them to the trash or add them to an album at once.
+  **Undo** brings back what went to the trash.
+- **Albums** shows your albums by name, each with its newest photo and how
+  many photos it has. **New album** makes one, with a name of up to 100
+  characters that no other album has. An open album shows its photos by
+  day, as **Photos** does. What you add there goes into the album too. A
+  photo can be in several albums, and adding it again changes nothing.
+- **Remove from album** takes photos out of an album, with **Undo**.
+  **Delete album** asks first. Both leave the photos in Photos.
 - **Trash** keeps what you move there for 30 days and then erases it. It
   says how long each photo still has. **Restore** brings a photo back.
   **Erase now** and **Empty trash** ask first. Erasing clears the record and
@@ -38,13 +45,13 @@ Not released yet.
   take, how much is in the trash and how much room is free on the phone.
 - If the file with your photos is damaged or gone, Photos says so, and asks
   before it starts empty.
-- TalkBack reads each photo as one: "Photo, 24 December 2026, 14:05".
+- TalkBack reads each photo as one, "Photo, 24 December 2026, 14:05", and
+  each album too: "Trips, album, 214 photos".
 - Everything Photos stores is on the phone: the records of the photos in one
   database, and each photo or video in a file of its own, encrypted with its
   own key.
-- Albums, and another time for a photo, are in place behind the screens that
-  come next.
-- Every screen, dialog and menu of Photos is behind the app lock, and a test
+- Another time for a photo is in place behind the screens that come next.
+- Every screen, dialog, sheet and menu of Photos is behind the app lock, and a test
   checks it for each. The recovery key, the app lock, Licences and backup
   have no place in Settings yet.
 - Permissions: the two of the app lock's screens

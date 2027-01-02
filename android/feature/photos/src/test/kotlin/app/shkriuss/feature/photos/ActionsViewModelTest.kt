@@ -2,11 +2,12 @@ package app.shkriuss.feature.photos
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** **Move to trash** (docs/apps/photos/spec.md, "The trash"). */
+/** **Move to trash**, **Remove from album** and **Delete album** (docs/apps/photos/spec.md, "The trash" and "Albums", points 5 and 7). */
 @RunWith(RobolectricTestRunner::class)
 class ActionsViewModelTest {
     private val models = TestModels()
@@ -55,5 +56,70 @@ class ActionsViewModelTest {
         }
         eventually { photos.inTrash() == listOf(id) }
         stays { message.value == null }
+    }
+
+    // Remove from album.
+
+    @Test
+    fun removeFromAlbumOffersUndoAndLeavesThePhotos() {
+        val trips = photos.album("Trips")
+        val (old, new) = List(2) { photos.photo(takenAt = it.toLong(), album = trips) }
+        actions.removeFromAlbum(trips, setOf(old))
+        val removed = (message.await { it != null } as PhotosMessage.Removed).undo
+        assertEquals(1 to "Trips", removed.count to removed.album)
+        assertEquals(listOf(new), photos.inAlbum(trips))
+        assertEquals(listOf(new, old), photos.timeline())
+        models.snackbars.undo()
+        eventually { photos.inAlbum(trips) == listOf(new, old) }
+    }
+
+    @Test
+    fun aRemoveThatIsRefusedSaysSo() {
+        val trips = photos.album("Trips")
+        val id = photos.photo(album = trips)
+        photos.database.refuseWrites("album_photo")
+        actions.removeFromAlbum(trips, setOf(id))
+        assertEquals(PhotosMessage.NotChanged, message.await { it != null })
+        assertEquals(listOf(id), photos.inAlbum(trips))
+    }
+
+    // Delete album.
+
+    private fun open(album: String, vararg ids: String): AlbumScreen = models.albums().run {
+        state.await { it.loading == Loading.DONE }.albums.single { it.id == album }.let(::open)
+        checkNotNull(state.await { screen -> screen.open?.shown?.photos?.count == ids.size }.open)
+    }
+
+    @Test
+    fun anAlbumIsDeletedAfterTheQuestionAndItsPhotosStay() {
+        val trips = photos.album("Trips")
+        val id = photos.photo(album = trips)
+        actions.askDelete(open(trips, id))
+        assertEquals(AlbumToDelete(trips, "Trips", photos = 1), actions.deleting.value)
+        actions.deleteAlbum()
+        assertNull("It closes at the press", actions.deleting.value)
+        eventually { photos.albumNames().isEmpty() }
+        assertEquals(listOf(id), photos.timeline())
+    }
+
+    @Test
+    fun anAlbumThatIsKeptStays() {
+        val trips = photos.album("Trips")
+        actions.askDelete(open(trips))
+        actions.keepAlbum()
+        assertNull(actions.deleting.value)
+        // A press that comes after it.
+        actions.deleteAlbum()
+        stays { photos.albumNames() == listOf("Trips") }
+    }
+
+    @Test
+    fun aDeleteThatIsRefusedSaysSo() {
+        val trips = photos.album("Trips")
+        photos.database.refuseWrites("album")
+        actions.askDelete(open(trips))
+        actions.deleteAlbum()
+        assertEquals(PhotosMessage.NotChanged, message.await { it != null })
+        assertEquals(listOf("Trips"), photos.albumNames())
     }
 }

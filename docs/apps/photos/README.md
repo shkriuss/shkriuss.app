@@ -26,7 +26,7 @@ Code:
 
 - `android/feature/photos`: the data and logic, with the adding of picked
   photos, their time, their thumbnails, the albums and the trash, and the
-  screens: the timeline, the trash and Settings. An open photo, the albums,
+  screens: the timeline, the albums, the trash and Settings. An open photo,
   the camera, the recovery key and the app lock in Settings, Licences, and
   backup and restore are not built yet.
 - `android/app/photos`: the app, which shows the screens.

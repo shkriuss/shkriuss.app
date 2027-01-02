@@ -2,11 +2,13 @@ package app.shkriuss.feature.photos.ui
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.feature.photos.ActionsViewModel
 import app.shkriuss.feature.photos.AddingViewModel
+import app.shkriuss.feature.photos.AlbumsViewModel
 import app.shkriuss.feature.photos.PhoneTime
 import app.shkriuss.feature.photos.PhotosServices
 import app.shkriuss.feature.photos.PhotosSnackbars
@@ -15,6 +17,7 @@ import app.shkriuss.feature.photos.SquareLooks
 import app.shkriuss.feature.photos.TimelineViewModel
 import app.shkriuss.feature.photos.TrashViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * The ViewModels of the screens of Photos, made once for the activity
@@ -32,6 +35,7 @@ class PhotosModels(owner: ViewModelStoreOwner, private val services: PhotosServi
             owner,
             viewModelFactory {
                 initializer { TimelineViewModel(repository, work) }
+                initializer { AlbumsViewModel(repository, phoneClock.time.map { it.language }, createSavedStateHandle(), work) }
                 initializer { ActionsViewModel(repository, snackbars, scope, work) }
                 initializer { AddingViewModel(adds, phone) }
                 initializer { TrashViewModel(repository, snackbars, phoneClock.time, scope, work) }
@@ -43,7 +47,10 @@ class PhotosModels(owner: ViewModelStoreOwner, private val services: PhotosServi
     /** The timeline, and the choosing in it. */
     val timeline: TimelineViewModel = provider[TimelineViewModel::class.java]
 
-    /** What can be done with photos. */
+    /** The albums, the open one, and the choosing in it. */
+    val albums: AlbumsViewModel = provider[AlbumsViewModel::class.java]
+
+    /** What can be done with photos and albums. */
     val actions: ActionsViewModel = provider[ActionsViewModel::class.java]
 
     /** **Add photos and videos** and the line of adding. */

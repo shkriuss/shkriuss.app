@@ -29,8 +29,8 @@ class AddingViewModel(private val adds: FileAdds<String?, PickedPhoto>, private 
     /** **Continue** in the dialog about the originals. It shows once. */
     fun toldOfOriginals() = phone.keepOriginalsShown()
 
-    /** The picker gave [files], for the timeline. */
-    fun add(files: FilesPicked) = adds.add(files, null)
+    /** The picker gave [files], for the timeline, and also for the album [albumId] if one was open. */
+    fun add(files: FilesPicked, albumId: String?) = adds.add(files, albumId)
 
     /** **Stop** in the line. */
     fun stop() = adds.stop()
