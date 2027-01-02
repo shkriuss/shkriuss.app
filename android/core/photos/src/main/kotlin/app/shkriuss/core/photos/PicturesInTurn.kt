@@ -72,13 +72,17 @@ class PicturesInTurn(
      * ([PictureTries.mayTry]): the user asked for many, not for that one.
      * The picture goes once [use] is done.
      */
-    suspend fun <T> forCopy(id: String, read: suspend () -> ByteArray, decode: (ByteArray) -> Bitmap?, use: (Bitmap?) -> T): T = inTurn {
+    suspend fun <T> forCopy(id: String, read: suspend () -> ByteArray, decode: (ByteArray) -> Bitmap?, use: (Bitmap?) -> T): T {
+        // In the order of OpenPictures: what hangs holds up no other, and a decoder that still works counts as none that ended the app.
         awaitEndOf(id)
-        val picture = if (mayTry(id)) read().let { bytes -> ask(id, CancellationSignal(), CancellationSignal()) { decode(bytes) } } else null
-        try {
-            use(picture)
-        } finally {
-            picture?.recycle()
+        return inTurn {
+            awaitLeftBehind()
+            val picture = if (mayTry(id)) read().let { bytes -> ask(id, CancellationSignal(), CancellationSignal()) { decode(bytes) } } else null
+            try {
+                use(picture)
+            } finally {
+                picture?.recycle()
+            }
         }
     }
 

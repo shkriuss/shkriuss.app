@@ -1,6 +1,7 @@
 package app.shkriuss.core.photos
 
 import android.graphics.Bitmap
+import android.os.CancellationSignal
 import androidx.core.graphics.createBitmap
 import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.testPreferences
@@ -9,6 +10,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,10 +72,49 @@ class PicturesForACopyTest {
     @Test
     fun aDecoderThatHangsKeepsNoOtherWaiting() = runBlocking {
         val goesOn = CountDownLatch(1)
-        val impatient = PicturesInTurn(tries, mostMillis = 200)
+        val impatient = PicturesInTurn(tries, mostMillis = 200, mostMillisLeftBehind = 200)
         assertEquals(null, widthOf("hangs", impatient) { null.also { goesOn.await(60, TimeUnit.SECONDS) } })
         assertEquals(7, widthOf(ID, impatient))
         goesOn.countDown()
+    }
+
+    /** What was given up, such as a photo that the user swiped past, can still hold hundreds of megabytes. */
+    @Test
+    fun aPictureThatWasGivenUpEndsBeforeACopyIsRead() = runBlocking {
+        val goesOn = CountDownLatch(1)
+        val patient = PicturesInTurn(tries, mostMillis = 200, mostMillisLeftBehind = 60_000)
+        assertEquals(null, widthOf("slow", patient) { null.also { goesOn.await(60, TimeUnit.SECONDS) } })
+        var isRead = false
+        val copy = async(Dispatchers.IO) { patient.forCopy(ID, { ByteArray(7).also { isRead = true } }, { createBitmap(5, 5) }) { it?.width } }
+        delay(500)
+        assertFalse(isRead)
+        goesOn.countDown()
+        assertEquals(5, copy.await())
+    }
+
+    /** While its own decoder of before still works, a picture counts as one that ended the app, and it is none. */
+    @Test
+    fun aPictureThatWasJustGivenUpIsCopiedToo() = runBlocking {
+        endsTheApp(ID, times = 1)
+        val goesOn = CountDownLatch(1)
+        val began = CountDownLatch(1)
+        val stop = CancellationSignal()
+        val patient = PicturesInTurn(tries, mostMillis = 60_000, mostMillisLeftBehind = 200)
+        val shows = async(Dispatchers.IO) {
+            patient.ask(ID, stop, CancellationSignal()) {
+                began.countDown()
+                goesOn.await(60, TimeUnit.SECONDS)
+                createBitmap(5, 5)
+            }
+        }
+        assertTrue(began.await(60, TimeUnit.SECONDS))
+        stop.cancel()
+        shows.await()
+        val copy = async(Dispatchers.IO) { widthOf(ID, patient) }
+        delay(500)
+        assertEquals("It waits outside its turn", 7, widthOf("other", patient))
+        goesOn.countDown()
+        assertEquals(7, copy.await())
     }
 
     private companion object {
