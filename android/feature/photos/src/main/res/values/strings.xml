@@ -1,5 +1,207 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of the screens of Photos (docs/apps/photos/spec.md,
+    "Screens", "Coming in", "When things go wrong" and "TalkBack"). Sizes
+    come already in the phone's format, such as "160 MB", and counts in its
+    number format, such as "1,204", so the plurals take them as text and the
+    number as the quantity.
+-->
 <resources>
     <!-- The name that a photo or a video gets when its storage app gives none. -->
     <string name="photo_without_name">Photo</string>
+
+    <!-- The destinations. -->
+    <string name="photos_photos">Photos</string>
+    <string name="photos_trash">Trash</string>
+    <string name="photos_settings">Settings</string>
+
+    <!-- When the database cannot be read. -->
+    <string name="photos_could_not_open">Could not open your photos.</string>
+
+    <!-- The timeline. -->
+    <string name="photos_no_photos_yet">No photos yet</string>
+    <string name="photos_no_photos_yet_body">Tap Add to put photos and videos into Photos.</string>
+    <string name="photos_go_to_a_date">Go to a date</string>
+    <!-- The heading above the photos of a day, when it is not a date. -->
+    <string name="photos_today">Today</string>
+    <string name="photos_yesterday">Yesterday</string>
+    <!-- The floating button, and its menu. -->
+    <string name="photos_add">Add</string>
+    <string name="photos_add_photos">Add photos and videos</string>
+
+    <!-- While several photos are chosen. -->
+    <plurals name="photos_chosen_count">
+        <item quantity="one">%s chosen</item>
+        <item quantity="other">%s chosen</item>
+    </plurals>
+    <string name="photos_choose_all">Choose all</string>
+    <string name="photos_move_to_trash">Move to trash</string>
+
+    <!-- TalkBack: a photo, "Photo, 24 December 2026, 14:05", and what follows, such as "12 days left". -->
+    <string name="photos_spoken_photo">Photo</string>
+    <string name="photos_spoken_video">Video</string>
+    <string name="photos_spoken_parts">%1$s, %2$s</string>
+    <!-- TalkBack: the check of a day. %1$s is its date: "All of 24 December". -->
+    <string name="photos_all_of_a_day">All of %1$s</string>
+
+    <!-- Photos that cannot be opened. -->
+    <string name="photos_not_on_phone">Not on this phone</string>
+    <string name="photos_keys_not_usable">Photos cannot open its photos now. Open Recovery key in Settings.</string>
+    <string name="photos_no_longer_opens">This photo can no longer be opened</string>
+    <string name="photos_damaged">This photo is damaged</string>
+
+    <!-- The snackbars. %2$s is the name of an album. -->
+    <plurals name="photos_trashed">
+        <item quantity="one">%s photo moved to the trash</item>
+        <item quantity="other">%s photos moved to the trash</item>
+    </plurals>
+    <plurals name="photos_removed">
+        <item quantity="one">%1$s removed from %2$s</item>
+        <item quantity="other">%1$s removed from %2$s</item>
+    </plurals>
+    <plurals name="photos_restored">
+        <item quantity="one">%s restored</item>
+        <item quantity="other">%s restored</item>
+    </plurals>
+    <plurals name="photos_added_to_album">
+        <item quantity="one">%1$s added to %2$s</item>
+        <item quantity="other">%1$s added to %2$s</item>
+    </plurals>
+    <!-- After "2 added to Trips". -->
+    <plurals name="photos_were_there">
+        <item quantity="one">%s was there already</item>
+        <item quantity="other">%s were there already</item>
+    </plurals>
+    <!-- When all of them were in the album. -->
+    <plurals name="photos_were_in_album">
+        <item quantity="one">%1$s was in %2$s already</item>
+        <item quantity="other">%1$s were in %2$s already</item>
+    </plurals>
+    <plurals name="photos_added">
+        <item quantity="one">%s added</item>
+        <item quantity="other">%s added</item>
+    </plurals>
+    <plurals name="photos_were_here">
+        <item quantity="one">%s was here already</item>
+        <item quantity="other">%s were here already</item>
+    </plurals>
+    <!-- Two of these after each other: "9 added, 3 were here already". -->
+    <string name="photos_two_parts">%1$s, %2$s</string>
+    <string name="photos_could_not_change">Could not change your photos. Try again.</string>
+
+    <!-- The dialog before the first pick. -->
+    <string name="photos_originals_title">Photos keeps an encrypted copy</string>
+    <string name="photos_originals_text">The original stays where it is, for example in your gallery. If you delete it there, Photos has the only copy until you make a backup.</string>
+    <string name="photos_continue">Continue</string>
+
+    <!-- The line of adding. -->
+    <string name="photos_adding">Adding %1$s of %2$s</string>
+    <string name="photos_stop">Stop</string>
+    <string name="photos_show">Show</string>
+    <string name="photos_close">Close</string>
+    <plurals name="photos_not_confirmed">
+        <item quantity="one">%s is in Photos, but the phone could not confirm it. Keep the original for now.</item>
+        <item quantity="other">%s are in Photos, but the phone could not confirm it. Keep the originals for now.</item>
+    </plurals>
+    <plurals name="photos_not_added">
+        <item quantity="one">%s was not added</item>
+        <item quantity="other">%s were not added</item>
+    </plurals>
+    <!-- Two sentences after each other. -->
+    <string name="photos_two_sentences">%1$s %2$s</string>
+    <plurals name="photos_at_a_time">
+        <item quantity="one">Photos takes %s photo or video at a time.</item>
+        <item quantity="other">Photos takes %s photos and videos at a time.</item>
+    </plurals>
+    <plurals name="photos_too_many_picked">
+        <item quantity="one">%s was not added.</item>
+        <item quantity="other">%s were not added.</item>
+    </plurals>
+    <!-- %1$s is how many were added, %2$s how many were picked. -->
+    <plurals name="photos_stopped">
+        <item quantity="one">Stopped. %1$s of %2$s was added.</item>
+        <item quantity="other">Stopped. %1$s of %2$s were added.</item>
+    </plurals>
+    <plurals name="photos_interrupted">
+        <item quantity="one">Photos stopped while it added %s photo or video. It may be missing. Add it again before you delete the original. Photos skips it if it has it.</item>
+        <item quantity="other">Photos stopped while it added %s photos and videos. Some may be missing. Add them again before you delete the originals. Photos skips those it has.</item>
+    </plurals>
+
+    <!-- Why a photo or a video was not added. Sizes are in the phone's format: "4 GB", "500 MB". -->
+    <string name="photos_too_large">Larger than %1$s.</string>
+    <string name="photos_no_room">Not enough room. Photos keeps %1$s of the phone free.</string>
+    <string name="photos_incomplete">It came incomplete. Try again.</string>
+    <string name="photos_not_read">Could not be read. Pick it again.</string>
+    <string name="photos_not_stored">Could not be saved. The phone may be full.</string>
+    <plurals name="photos_too_many">
+        <item quantity="one">Photos keeps %s photo or video.</item>
+        <item quantity="other">Photos keeps %s photos and videos.</item>
+    </plurals>
+    <string name="photos_cannot_add_now">Photos cannot add photos now. Open Recovery key in Settings.</string>
+    <string name="photos_wrong_type">Not a photo or a video.</string>
+    <string name="photos_empty_file">The file is empty.</string>
+
+    <!-- Trash. -->
+    <plurals name="photos_trash_note">
+        <item quantity="one">Photos erases what is here after %s day.</item>
+        <item quantity="other">Photos erases what is here after %s days.</item>
+    </plurals>
+    <string name="photos_trash_is_empty">The trash is empty.</string>
+    <string name="photos_empty_trash">Empty trash</string>
+    <string name="photos_restore">Restore</string>
+    <string name="photos_erase_now">Erase now</string>
+    <plurals name="photos_days_left">
+        <item quantity="one">%s day left</item>
+        <item quantity="other">%s days left</item>
+    </plurals>
+    <string name="photos_less_than_a_day">Less than a day left</string>
+    <!-- %1$s is such as "3 photos", "1 video" or "2 photos and 1 video", and %2$s their size. -->
+    <string name="photos_erase_question">Erase %1$s?</string>
+    <string name="photos_erase_photos">This erases %1$s, %2$s.</string>
+    <plurals name="photos_erase_text">
+        <item quantity="one">You cannot undo this, and restoring a backup here does not bring it back. A backup you made before still holds it.</item>
+        <item quantity="other">You cannot undo this, and restoring a backup here does not bring them back. A backup you made before still holds them.</item>
+    </plurals>
+    <string name="photos_erase">Erase</string>
+
+    <!-- Counts: "1,204 photos and 37 videos", in Settings with their size after it: "1,204 photos and 37 videos, 12.4 GB". -->
+    <plurals name="photos_photo_count">
+        <item quantity="one">%s photo</item>
+        <item quantity="other">%s photos</item>
+    </plurals>
+    <plurals name="photos_video_count">
+        <item quantity="one">%s video</item>
+        <item quantity="other">%s videos</item>
+    </plurals>
+    <string name="photos_photos_and_videos">%1$s and %2$s</string>
+    <string name="photos_count_and_size">%1$s, %2$s</string>
+
+    <!-- Settings. -->
+    <string name="photos_no_photos">No photos</string>
+    <!-- %1$s is a count and %2$s a size: "In the trash: 14, 1.2 GB". -->
+    <string name="photos_in_the_trash">In the trash: %1$s, %2$s</string>
+    <string name="photos_free">%1$s free on this phone</string>
+    <string name="photos_section_about">About</string>
+    <string name="photos_version">Version</string>
+
+    <string name="photos_ok">OK</string>
+    <string name="photos_cancel">Cancel</string>
+
+    <!--
+        The damaged database file (docs/apps/photos/spec.md, "As in the other apps"). The words that every app shares are
+        in core/security.
+    -->
+    <string name="photos_damaged_title">The file with your photos is damaged</string>
+    <string name="photos_damaged_body">Photos cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Photos.</string>
+    <string name="photos_damaged_start_empty">Photos starts with no photos and no albums. Then restore your latest backup in Settings.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
+    <string name="photos_damaged_delete">It holds the photos you had until %1$s, and Photos cannot open it. Delete it once you have your photos back. You cannot undo this.</string>
+    <string name="photos_lost_title">The file with your photos is empty or gone</string>
+    <string name="photos_lost_body">Your photos are still on this phone. Photos deleted nothing.\n\nUntil you choose, you cannot use Photos.</string>
+    <string name="photos_lost_start_empty">Photos starts with no photos and no albums. Then restore your latest backup in Settings.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <string name="photos_lost_delete">It holds the photos you had until %1$s, and can also hold your latest changes. Photos cannot open them. Delete it once you have your photos back. You cannot undo this.</string>
+    <string name="photos_lost_changes_body">Only a file with your latest changes is still on this phone, and Photos cannot open it alone. Photos deleted nothing.\n\nUntil you choose, you cannot use Photos.</string>
+    <string name="photos_lost_changes_start_empty">Photos starts with no photos and no albums. Then restore your latest backup in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <string name="photos_lost_changes_delete">It holds the latest changes to your photos until %1$s, and Photos cannot open it alone. Delete it once you have your photos back. You cannot undo this.</string>
+    <string name="photos_lost_nothing_body">Nothing of it is left on this phone. Photos did not delete it.\n\nUntil you choose, you cannot use Photos.</string>
+    <string name="photos_lost_nothing_start_empty">Photos starts with no photos and no albums. Then restore your latest backup in Settings.</string>
 </resources>

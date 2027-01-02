@@ -1872,10 +1872,9 @@ between apps gives nothing, since Drive keeps no recovery key
 
 ## Photos (`app.shkriuss.photos`)
 
-Photos is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and no photo can
-be added and no album made yet. It makes no backup, does not sync and
-shows no notification. When it starts, it sweeps: it removes the streams
+Photos is in development. On its screens you add photos and videos. It
+stores them on the phone. No album can be made yet. It makes no backup yet,
+does not sync and shows no notification. When it starts, it sweeps: it removes the streams
 that no photo needs. Then it erases what was in the trash for 30 days.
 
 ### On the phone
@@ -1938,13 +1937,27 @@ Android Keystore holds.
 - Nothing about a photo is written to the phone's log: no name, no time,
   no place.
 
-Android also keeps a picture of Photos' screen in the recent apps, as for
-Water.
+Photos shows no photo in full yet: only its thumbnail is decrypted for the
+screen, in memory. Which photos were added and which were not and why stays
+in memory until Photos stops.
+
+Android also keeps some things for Photos, outside Photos' folders:
+
+- A picture of Photos' screen in the recent apps, which can show
+  **thumbnails of your photos** and their days. While the app lock is on,
+  the picture is blank.
+- The saved state of Photos' screen while it waits in the background: the
+  place that is open in the navigation, how far the timeline and the trash
+  are scrolled, whether the file picker, the dialog about originals or **Go
+  to a date** is open, and the day that is chosen there. Never a name, and
+  never which photo. The addresses of picked photos only when the picker
+  answers while Photos is locked, as in
+  [Meals](#meals-appshkriussmeals).
 
 ### What leaves the phone, and how
 
-Nothing. Photos makes no backup and does not sync, and no screen of it
-saves a copy of a photo yet. It has no courier provider, and the handover
+Nothing. Photos makes no backup yet and does not sync, and no screen of it
+saves a copy of a photo yet. It puts nothing on the clipboard. It has no courier provider, and the handover
 between apps gives nothing, since Photos keeps no recovery key
 ([permissions.md](permissions.md#photos-appshkriussphotos)).
 

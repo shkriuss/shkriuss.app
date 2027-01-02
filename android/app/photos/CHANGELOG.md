@@ -9,33 +9,43 @@ and in albums. Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "The screens of Photos are not built
-  yet." The screens replace it.
-- Everything Photos stores is in place, behind the screens that come next:
-  the records of the photos, the albums and what is in them in one
-  database on the phone, and each photo or video in a file of its own,
-  encrypted with its own key.
-- Photos and videos of up to 4 GB can be added, one after the other, with
-  how far each one is, and **Stop**. Only a whole file is added, byte for
-  byte. Photos says that photos were added once the phone has stored them
-  for good. If Android stops Photos before that, Photos says at the next
-  start that some may be missing. No screen adds one yet.
+- **Photos** shows your photos and videos as a grid of squares, under the
+  day they were taken, the latest first. **Go to a date** in the menu jumps
+  to a day. A tap does not open a photo yet.
+- **Add photos and videos** takes photos and videos of up to 4 GB from
+  Android's file picker, several at once, one after the other, with how far
+  each one is, and **Stop**. Before the first time Photos says that the
+  original stays where it is. Only a whole file is added, byte for byte.
+  Photos says that photos were added once the phone has stored them for
+  good, and which were not added and why. If Android stops Photos before
+  that, Photos says at the next start that some may be missing.
 - The day of a photo is the time that the camera wrote into it, or else
-  when its file last changed. It can be corrected. The place and the other
-  details stay inside the encrypted photo, and nothing reads them yet.
-- A photo that is in Photos already, byte for byte, is not added again. It
-  goes into the album that was open.
-- Each photo and video gets a small square picture for the timeline,
-  encrypted with a key of its own. It is made on the phone, and goes with
-  its photo. No screen shows one yet.
-- Albums: making, renaming and deleting one, putting photos in and taking
-  them out. A photo can be in several.
-- The trash keeps what you move there for 30 days and then erases it. A
-  wrong clock does not empty it. **Undo**, restoring, and erasing at once
-  are in place too. Erasing clears the record and the photo's places in
-  albums, and removes the file.
-- Every screen of Photos is behind the app lock, and a test checks it for
-  every screen, from now on.
+  when its file last changed. The place and the other details stay inside
+  the encrypted photo, and nothing reads them yet.
+- A photo that is in Photos already, byte for byte, is not added again.
+- Each photo and video gets a small square picture for the grid, encrypted
+  with a key of its own. It is made on the phone, and goes with its photo.
+- A long press chooses photos, one by one or a whole day with the check at
+  its heading, to move them to the trash at once. **Undo** brings them
+  back.
+- **Trash** keeps what you move there for 30 days and then erases it. It
+  says how long each photo still has. **Restore** brings a photo back.
+  **Erase now** and **Empty trash** ask first. Erasing clears the record and
+  the photo's places in albums, and removes the file. A wrong clock does not
+  empty the trash.
+- **Settings** says how many photos and videos there are, how much room they
+  take, how much is in the trash and how much room is free on the phone.
+- If the file with your photos is damaged or gone, Photos says so, and asks
+  before it starts empty.
+- TalkBack reads each photo as one: "Photo, 24 December 2026, 14:05".
+- Everything Photos stores is on the phone: the records of the photos in one
+  database, and each photo or video in a file of its own, encrypted with its
+  own key.
+- Albums, and another time for a photo, are in place behind the screens that
+  come next.
+- Every screen, dialog and menu of Photos is behind the app lock, and a test
+  checks it for each. The recovery key, the app lock, Licences and backup
+  have no place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#photos-appshkriussphotos)).
   No network, no storage, no access to the gallery, no camera, no

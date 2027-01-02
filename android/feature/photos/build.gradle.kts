@@ -18,9 +18,6 @@ dependencies {
     // (PhotosServices.APP_NAME). The app class makes its ShkCrypto with it,
     // and core/photos gets the keys of the photos from that.
     implementation(project(":core:crypto"))
-    // No ViewModel is here yet: they come with the screens. Without this line
-    // Gradle reads the metadata of an old Lifecycle, which the verification
-    // file does not list, before it settles on the version of the catalog.
     implementation(libs.lifecycle.viewmodel)
     // The Compose runtime that the Compose compiler of this module needs, and
     // the Shk* components of the screens. It comes before core/photos, as in
@@ -31,9 +28,13 @@ dependencies {
     // The encrypted streams of the photos, their keys, the adding of picked
     // files and the trash (docs/architecture/large-files.md).
     implementation(project(":core:photos"))
-    // The old file keys that were kept for a damaged database go at a start
-    // (deleteUnneededFileKeys).
+    // The section "Damaged file" of Settings, the words of the damaged file
+    // for the question in place of the screens, and the end of the old file
+    // keys that were kept for one (deleteUnneededFileKeys).
     implementation(project(":core:security"))
+    // BackHandler, and the start of Android's file picker. The app has
+    // Activity Compose already.
+    implementation(libs.activity.compose)
     // The time that a camera wrote into a picture (ADR 0062). Only Photos
     // has it.
     implementation(libs.exifinterface)

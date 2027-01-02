@@ -25,10 +25,11 @@ Decisions:
 Code:
 
 - `android/feature/photos`: the data and logic, with the adding of picked
-  photos, their time, their thumbnails, the albums and the trash. The
-  camera, the screens, and backup and restore come next.
-- `android/app/photos`: the app. Until the screens come, it shows one
-  line.
+  photos, their time, their thumbnails, the albums and the trash, and the
+  screens: the timeline, the trash and Settings. An open photo, the albums,
+  the camera, the recovery key and the app lock in Settings, Licences, and
+  backup and restore are not built yet.
+- `android/app/photos`: the app, which shows the screens.
 - `android/core/photos`: the code for encrypted files, shared with other
   apps.
 - What changed:

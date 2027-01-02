@@ -4,32 +4,40 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import app.shkriuss.core.design.ShkScreen
-import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
-import app.shkriuss.core.design.ShkTopBar
-import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DataAppGate
 import app.shkriuss.feature.photos.photosServices
+import app.shkriuss.feature.photos.ui.PhotosDamagedFile
+import app.shkriuss.feature.photos.ui.PhotosModels
+import app.shkriuss.feature.photos.ui.PhotosScreens
 
 /**
- * The one activity of Photos. All of its content is inside [AppLockGate]:
- * while the app is locked, nothing of it is drawn.
+ * The one activity of Photos. All of its content, with every dialog and menu
+ * and the system screens it starts, is inside [DataAppGate], inside
+ * [ShkTheme]: while the app is locked, nothing of it is drawn, and while the
+ * database file is damaged, one question stands in its place.
  * `EveryScreenIsBehindTheAppLockTest` checks it.
  *
  * It says when Photos is on the screen: only then are the keys of the photos
- * used, and the next picked photo is added. When it leaves the screen, the
- * Undo of the snackbar ends, as in every app. It takes nothing from the
- * app that starts it.
+ * used, and the next picked photo is added. Each time it comes to the front,
+ * the screens look again at what may have changed meanwhile, such as the
+ * phone's date and its free room. When it leaves the screen, the Undo of the
+ * snackbar ends, as in every app, but not when it is only made again for a
+ * turn of the phone.
+ *
+ * Any app can start it, and it reads nothing of the intent that did.
  */
 class PhotosActivity : ComponentActivity() {
+    private lateinit var models: PhotosModels
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        models = PhotosModels(this, photosServices)
+        val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { PhotosPlaceholder() }
+                DataAppGate(photosServices.databaseFile, PhotosDamagedFile) { PhotosScreens(models, versionName) }
             }
         }
     }
@@ -37,20 +45,13 @@ class PhotosActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         photosServices.onScreen(true)
+        models.check()
     }
 
     override fun onStop() {
         photosServices.onScreen(false)
         // A turn of the phone also stops the activity, to make it again. Photos stays on the screen, and so does its Undo.
-        if (!isChangingConfigurations) photosServices.snackbars.endUndo()
+        if (!isChangingConfigurations) models.leftScreen()
         super.onStop()
-    }
-}
-
-/** Stands in for the screens of Photos until they are built. They delete it, with its two strings and its screenshots. */
-@Composable
-internal fun PhotosPlaceholder() {
-    ShkScreen(scrollable = true, topBar = { ShkTopBar(title = stringResource(R.string.placeholder_title)) }) {
-        ShkText(stringResource(R.string.placeholder_line))
     }
 }

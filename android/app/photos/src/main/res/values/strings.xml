@@ -2,8 +2,4 @@
 <resources>
     <!-- The app's name under its icon. -->
     <string name="app_name">Photos</string>
-    <!-- The title of the screen that stands in for the screens of Photos until they are built. The screens delete it. -->
-    <string name="placeholder_title">Photos</string>
-    <!-- The one line of the screen that stands in for the screens of Photos until they are built. The screens delete it. -->
-    <string name="placeholder_line">The screens of Photos are not built yet.</string>
 </resources>
