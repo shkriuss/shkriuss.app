@@ -21,7 +21,8 @@ Not released yet.
   that, Photos says at the next start that some may be missing.
 - The day of a photo is the time that the camera wrote into it, or else
   when its file last changed. The place and the other details stay inside
-  the encrypted photo, and nothing reads them yet.
+  the encrypted photo, and nothing reads them yet. Android's file picker
+  can take the place out of a photo or a video before Photos gets it.
 - A photo that is in Photos already, byte for byte, is not added again.
 - Each photo and video gets a small square picture for the grid, encrypted
   with a key of its own. It is made on the phone, and goes with its photo.

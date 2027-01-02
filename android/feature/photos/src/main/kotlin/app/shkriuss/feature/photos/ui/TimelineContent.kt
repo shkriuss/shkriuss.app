@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,8 +70,8 @@ internal fun TimelineContent(models: PhotosModels, pick: () -> Unit, format: Pho
         floatingActionButton = if (screen.isChoosing) null else ({ AddButton(models.adding, pick, onHeight = { buttonHeight = it }) }),
         snackbarHostState = snackbar,
     ) {
-        // In a low window the line would leave no room for the photos, so it goes up with them.
-        val lineGoesUp = isLowWindow() && screen.photos.days.isNotEmpty()
+        // In a low window the line would leave no room for the photos, so it goes up with them while it only counts.
+        val lineGoesUp = isLowWindow() && screen.photos.days.isNotEmpty() && onlyCounts(models.adding)
         if (!lineGoesUp) AddingLine(models.adding, format, isInGrid = false)
         val room = if (screen.isChoosing) ShkSpacing.Large else with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
         Photos(screen, place, models, format, room) { if (lineGoesUp) AddingLine(models.adding, format, isInGrid = true) }
@@ -84,6 +85,19 @@ internal fun TimelineContent(models: PhotosModels, pick: () -> Unit, format: Pho
             onClose = { picksDate = false },
         )
     }
+}
+
+/**
+ * True while the line of adding says no more than "Adding 3 of 12". Words
+ * that stay until **Close**, such as "2 were not added", must be in sight
+ * and reach TalkBack wherever the photos are scrolled to: the user may
+ * delete the originals next. The steps of its bar do not draw the screen
+ * again.
+ */
+@Composable
+private fun onlyCounts(adding: AddingViewModel): Boolean {
+    val line = adding.line.collectAsState()
+    return remember(line) { derivedStateOf { line.value?.let { it.now != null && it.interrupted == 0 } == true } }.value
 }
 
 /** The photos under [top], or why there are none. Words end above the floating button, with [room] for it. */

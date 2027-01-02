@@ -1980,10 +1980,10 @@ Android also keeps some things for Photos, outside Photos' folders:
 - The saved state of Photos' screen while it waits in the background: the
   place that is open in the navigation, how far the timeline and the trash
   are scrolled, whether the file picker, the dialog about originals or **Go
-  to a date** is open, and the day that is chosen there. Never a name, and
-  never which photo. The addresses of picked photos only when the picker
-  answers while Photos is locked, as in
-  [Meals](#meals-appshkriussmeals).
+  to a date** is open, and the day that is chosen there. While the trash
+  shows, also the random IDs of the photos in sight there. Never a name.
+  The addresses of picked photos only when the picker answers while Photos
+  is locked, as in [Meals](#meals-appshkriussmeals).
 
 ### What leaves the phone, and how
 

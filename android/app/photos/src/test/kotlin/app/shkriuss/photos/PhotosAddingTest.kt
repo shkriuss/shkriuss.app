@@ -8,8 +8,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.testing.openedForResult
 import app.shkriuss.core.testing.pickedAnswer
@@ -205,6 +208,39 @@ class PhotosAddingTest : PhotosScreenTest() {
         compose.waitForText("Adding 2 of 2")
         compose.onNode(hasText("Adding 2 of 2")).assertIsDisplayed()
         compose.onNode(hasText("Adding 2 of 2") and hasAnyAncestor(hasScrollToNodeAction())).assertExists()
+    }
+
+    /** Nobody would see or hear it at the top of a grid that is scrolled down, and there is no snackbar for it. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysWhatWasNotAddedShowsWhereverThePhotosAre() {
+        repeat(40) { photo("2026-10-%02dT10:00".format(1 + it % 28), ByteArray(100 + it)) }
+        start()
+        val last = hasContentDescription("Photo, October 1, 2026", substring = true)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(last)
+        compose.waitForTheWork()
+        compose.addPhotos(scenario, StorageApp.document("garden.jpg", hills(), size = 6_000_000))
+        shows("1 was not added")
+        compose.onNode(hasText(words(R.string.photos_show))).assertIsDisplayed()
+        compose.tap(R.string.photos_close)
+        isGone(hasText("1 was not added"))
+        compose.onAllNodes(last).onFirst().assertIsDisplayed()
+    }
+
+    /** As above: a stop by Android is told at the start, when Android can bring the photos back scrolled down. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAStopIsToldAboveThePhotos() {
+        aFewPhotos()
+        services.phone.keepAdding(300)
+        services.start()
+        start()
+        val words = hasText("Photos stopped while it added 300 photos and videos.", substring = true)
+        compose.waitFor(words)
+        compose.onNode(words and hasAnyAncestor(hasScrollToNodeAction())).assertDoesNotExist()
+        addOneAndAHalf()
+        compose.waitForText("Adding 2 of 2")
+        compose.onNode(words).assertIsDisplayed()
     }
 
     @Test
