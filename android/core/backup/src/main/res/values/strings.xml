@@ -20,11 +20,12 @@
 
     <!--
         The dialogs of a backup and a restore. While it works, one of these three with a progress circle, or with a bar and
-        the percent in an app that stores files.
+        the percent in an app that stores files. In an app with large files, such as Drive, they have the button Stop.
     -->
     <string name="backup_writing">Writing the backup</string>
     <string name="backup_checking">Checking the backup</string>
     <string name="backup_restoring">Restoring the backup</string>
+    <string name="backup_stop">Stop</string>
     <string name="backup_ok">OK</string>
     <!-- A backup is read again and checked right after it is written (the owner's decision). -->
     <string name="backup_written_title">Backup written</string>
@@ -40,6 +41,11 @@
     <string name="backup_not_checked_text">The backup is written. %1$s could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question.</string>
     <string name="backup_not_written_title">The backup could not be written</string>
     <string name="backup_not_written_text">Writing the file failed, for example because the storage is full. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
+    <!-- After backup_not_written_text, in an app with large files. -->
+    <string name="backup_not_written_large">Some memory cards take no file over 4 GB.</string>
+    <!-- After Stop while the backup was written. -->
+    <string name="backup_stopped_title">Backup stopped</string>
+    <string name="backup_stopped_text">No backup was made. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
     <!-- At the next start, when the app stopped before the backup was done, or before the user read why it failed. -->
     <string name="backup_not_finished_title">The backup was not finished</string>
     <string name="backup_not_finished_text">%1$s may have been closed before the backup was done. Make it again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
@@ -54,6 +60,11 @@
     <string name="backup_made_at">%1$s, %2$s</string>
     <string name="backup_restored_title">Backup restored</string>
     <string name="backup_restored_text">For every record, the newest edit stays.</string>
+    <!-- After backup_restored_text, in an app with large files, when the phone could not confirm that it stored them for good. -->
+    <string name="backup_restored_keep_backup">The phone could not confirm that everything is saved. Keep the backup for now.</string>
+    <!-- After Stop while the file was checked, or read for a restore. -->
+    <string name="backup_restore_stopped_title">Restore stopped</string>
+    <string name="backup_restore_stopped_text">Nothing in %1$s has changed.</string>
     <!-- The same as backup_not_finished_title for a restore. -->
     <string name="backup_restore_not_finished_title">The restore was not finished</string>
     <string name="backup_restore_not_finished_text">%1$s may have been closed before the restore was done. Restore the same backup again. For every record, the newest edit stays.</string>
@@ -76,6 +87,8 @@
     <string name="backup_not_read_text">Nothing in %1$s has changed. Try again.</string>
     <string name="backup_no_room_title">Not enough room on the phone</string>
     <string name="backup_no_room_text">A restore needs free room for about the size of the backup. Nothing in %1$s has changed.</string>
+    <!-- In an app with large files, found out before the file is read. %2$s is a size, such as "13 GB". -->
+    <string name="backup_no_room_large_text">A restore needs free room for about the size of the backup. Free %2$s more, then try again. Nothing in %1$s has changed.</string>
     <string name="backup_unreadable_title">%1$s cannot read this backup</string>
     <string name="backup_unreadable_text">It holds something this version of %1$s cannot read. Nothing in %1$s has changed.</string>
 </resources>

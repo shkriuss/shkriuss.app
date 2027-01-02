@@ -125,11 +125,13 @@ class BackupsTest {
         assertTrue(backups.check(picked) { checking += it } is CheckResult.Good)
         assertEquals(RestoreResult.Restored(summary), backups.restore(picked, summary) { restoring += it })
 
+        assertEquals("before the app changes, it can be stopped no more", BackupProgress(length, length, canStop = false), restoring.removeAt(restoring.lastIndex))
         for ((what, told) in listOf("check" to checking, "restore" to restoring)) {
             assertEquals("$what: the total is the length of the document", setOf(length), told.map { it.total }.toSet())
             assertEquals("$what: all of it was read", length, told.last().done)
             assertTrue("$what: it only goes forward", told.zipWithNext().all { (before, after) -> after.done > before.done })
             assertTrue("$what: it is told on the way, not only at the end", told.size > 2)
+            assertTrue("$what: and can be stopped", told.all { it.canStop })
         }
     }
 

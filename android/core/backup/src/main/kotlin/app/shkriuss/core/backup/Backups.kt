@@ -8,7 +8,6 @@ import app.shkriuss.core.crypto.BackupCrypto
 import app.shkriuss.core.data.Clock
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -41,6 +40,8 @@ class Backups(
     stagingFolder: File,
     clock: Clock,
     private val io: CoroutineContext,
+    /** In an app with large files, the room that a restore needs. */
+    private val large: LargeFiles? = null,
 ) {
     private val staging = BackupStaging(stagingFolder)
     private val engine = BackupEngine(crypto, appName, content, staging, clock)
@@ -71,13 +72,17 @@ class Backups(
      * as it was: nothing of it was cut off, so an older backup in it is
      * still whole.
      *
+     * [opens] is called right before the document is opened. From then on
+     * an older backup in it is gone.
+     *
      * [progress] is told the bytes of the files written so far, out of the
      * total the app gave (`BackupSink.fileBytes`).
      */
-    suspend fun export(to: Uri, progress: (BackupProgress) -> Unit = {}): ExportResult = withContext(io) {
+    suspend fun export(to: Uri, opens: () -> Unit = {}, progress: (BackupProgress) -> Unit = {}): ExportResult = withContext(io) {
         requireFromPicker(to)
         try {
             engine.write(progress) {
+                opens()
                 providerCall { resolver.openOutputStream(to, WRITE_AND_CUT) }
                     ?: throw IOException("The document cannot be opened for writing")
             }
@@ -101,10 +106,16 @@ class Backups(
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it.
+     *
+     * With [forRestore], an app with large files finds out as early as it
+     * can that the phone has not enough room for a restore: before it reads
+     * more than the header. It throws the [NotEnoughRoomException].
      */
-    suspend fun check(from: Uri, progress: (BackupProgress) -> Unit = {}): CheckResult = withContext(io) {
+    suspend fun check(from: Uri, forRestore: Boolean = false, progress: (BackupProgress) -> Unit = {}): CheckResult = withContext(io) {
         requireFromPicker(from)
-        open(from, progress).use { engine.check(it) }
+        open(from, progress).use { document ->
+            engine.check(document.buffered(), isOurs = { if (forRestore) requireRoomFor(document.total) })
+        }
     }
 
     /**
@@ -119,9 +130,11 @@ class Backups(
      * ([BackupContent.checker]) too.
      *
      * A read of the document that fails throws its [IOException]. Staging
-     * that cannot be written throws [BackupStagingException]. What the
-     * app's own [BackupContent.checker] and [BackupContent.restore] throw
-     * passes through.
+     * that cannot be written throws [BackupStagingException]. In an app
+     * with large files, a document that says its length and does not fit on
+     * the phone throws [NotEnoughRoomException] before anything is put
+     * aside. What the app's own [BackupContent.checker] and
+     * [BackupContent.restore] throw passes through.
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it. When all of it is read, the app's
@@ -129,7 +142,15 @@ class Backups(
      */
     suspend fun restore(from: Uri, shown: BackupSummary, progress: (BackupProgress) -> Unit = {}): RestoreResult = withContext(io) {
         requireFromPicker(from)
-        open(from, progress).use { engine.restore(it, shown) }
+        open(from, progress).use { document ->
+            engine.restore(document.buffered(), shown, isOurs = { requireRoomFor(document.total) }, changes = document::ends)
+        }
+    }
+
+    /** Throws if [length] bytes do not fit on the phone. A document that does not say its length is read until the room ends. */
+    private fun requireRoomFor(length: Long?) {
+        val missing = large?.missingFor(length ?: return) ?: return
+        if (missing > 0) throw NotEnoughRoomException(missing)
     }
 
     /**
@@ -138,7 +159,7 @@ class Backups(
      * length of the document that its provider tells, or of the file
      * behind it; a provider that streams the document tells none.
      */
-    private fun open(document: Uri, progress: (BackupProgress) -> Unit): InputStream {
+    private fun open(document: Uri, progress: (BackupProgress) -> Unit): CountingInput {
         val descriptor = providerCall { resolver.openAssetFileDescriptor(document, READ) }
             ?: throw IOException("The document cannot be opened for reading")
         val total = try {
@@ -153,7 +174,7 @@ class Backups(
             runCatching { descriptor.close() }
             throw failed
         }
-        return CountingInput(input, total, progress).buffered()
+        return CountingInput(input, total, progress)
     }
 
     /**

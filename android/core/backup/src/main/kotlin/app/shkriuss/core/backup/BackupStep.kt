@@ -9,7 +9,8 @@ import java.time.LocalDateTime
  */
 sealed interface BackupStep {
     /**
-     * The app works: the dialog has no button, and nothing closes it.
+     * The app works: nothing closes the dialog, and its one button is
+     * **Stop**, while [canStop].
      * [percent] says how far the work has come, rounded down, so that 100
      * means done. It is null while that is not known, and always in an app
      * that stores no files: the dialog then shows a circle.
@@ -17,6 +18,9 @@ sealed interface BackupStep {
     sealed interface Working : BackupStep {
         /** How far the work has come, from 0 to 100, or null. */
         val percent: Int?
+
+        /** Whether **Stop** ends it now. Always false in an app without large files ([LargeFiles]). */
+        val canStop: Boolean get() = false
     }
 
     /**
@@ -27,13 +31,13 @@ sealed interface BackupStep {
     data class CheckingFiles(override val percent: Int? = null) : Working
 
     /** "Writing the backup", at [percent] of the bytes of the files. */
-    data class Writing(override val percent: Int? = null) : Working
+    data class Writing(override val percent: Int? = null, override val canStop: Boolean = false) : Working
 
     /** "Checking the backup": the file just written, or the file picked for a restore, at [percent] of it. */
-    data class Checking(override val percent: Int? = null) : Working
+    data class Checking(override val percent: Int? = null, override val canStop: Boolean = false) : Working
 
-    /** "Restoring the backup", at [percent] of the file read. */
-    data class Restoring(override val percent: Int? = null) : Working
+    /** "Restoring the backup", at [percent] of the file read. Once the app changes, it cannot be stopped. */
+    data class Restoring(override val percent: Int? = null, override val canStop: Boolean = false) : Working
 
     /**
      * The backup is written, and the file was read again and is whole. It
@@ -52,13 +56,16 @@ sealed interface BackupStep {
      * The backup is written, but it was not checked: the file could not be
      * read again, the keys could not be used, as once the phone is locked,
      * or what was read is not the backup just written, such as an older
-     * copy that a storage app handed back. [leftOut] files are not in it,
-     * as in [Written].
+     * copy that a storage app handed back. Or the user stopped the check.
+     * [leftOut] files are not in it, as in [Written].
      */
     data class WrittenNotChecked(val leftOut: Long = 0) : BackupStep
 
     /** Writing the file failed, for example because the storage is full. */
     data object NotWritten : BackupStep
+
+    /** "Backup stopped": the user stopped it while it was written. What is in the document is not a backup. */
+    data object Stopped : BackupStep
 
     /**
      * The app stopped before a backup was done, or before the user had read
@@ -105,6 +112,16 @@ sealed interface BackupStep {
     data object RestoredFilesLeft : BackupStep
 
     /**
+     * "Backup restored", with all its files, but the phone could not confirm
+     * that it stored them for good ([NotStoredForGoodException]). The user
+     * keeps the backup for now.
+     */
+    data object RestoredKeepBackup : BackupStep
+
+    /** "Restore stopped": the user stopped it while the file was read. Nothing in the app changed. */
+    data object RestoreStopped : BackupStep
+
+    /**
      * The app stopped before a restore was done, or before the user had read
      * why it failed. The next start of the app says so ([BackupMark]). The
      * records are all restored or none is, and in an app that stores files
@@ -120,6 +137,9 @@ sealed interface BackupStep {
 
     /** The backup could not be put aside on the phone, for example because there is no room. Nothing in the app changed. */
     data object NoRoom : BackupStep
+
+    /** In an app with large files ([LargeFiles]), a restore needs [missing] more free bytes on the phone. Nothing in the app changed. */
+    data class NotEnoughRoom(val missing: Long) : BackupStep
 
     /** The backup holds something this version of the app cannot read. Nothing in the app changed. */
     data object Unreadable : BackupStep

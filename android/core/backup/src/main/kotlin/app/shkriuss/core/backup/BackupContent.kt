@@ -206,3 +206,13 @@ class NotWipedException : Exception("A deleted record is not wiped yet")
  * read, and say that nothing in the app changed.
  */
 class FilesNotMovedInException : Exception("Some files of the restore did not move in")
+
+/**
+ * Thrown by [BackupContent.restore], at its very end, when every record and
+ * file came in, but the phone could not confirm that it stored them for
+ * good: a power loss could still take them. The user then keeps the backup
+ * for now. An app whose restore flushes nothing never throws it.
+ *
+ * It is no `IOException`, as [FilesNotMovedInException].
+ */
+class NotStoredForGoodException : Exception("The phone did not confirm that the restore is stored")

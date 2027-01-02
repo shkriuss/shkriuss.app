@@ -60,7 +60,7 @@ class BackupRunner(
     // The staging folder is in the no-backup files folder, next to the keys, and not in the cache folder, which
     // Android may empty at any time (docs/architecture/backup-format.md, "Staging").
     private val backups =
-        Backups(context.contentResolver, crypto.backups, appName, content, File(context.noBackupFilesDir, STAGING_FOLDER), clock, work)
+        Backups(context.contentResolver, crypto.backups, appName, content, File(context.noBackupFilesDir, STAGING_FOLDER), clock, work, app.large)
 
     /**
      * The one backup or restore that runs for the app, and the dialog that
@@ -69,7 +69,7 @@ class BackupRunner(
      */
     internal val running = RunningBackup(this, BackupMark(File(context.noBackupFilesDir, MARK)), PickedAccess(context), work)
 
-    /** The deletion of what a stopped restore left in the staging folder, once [start] began it. A restore waits for it. */
+    /** The deletion of what a stopped restore left in the staging folder, once [start] began it. A restore waits for it, and [look] can. */
     @Volatile
     private var clearing: Job? = null
 
@@ -91,7 +91,8 @@ class BackupRunner(
      * folder when the app stopped in the middle of it. That can be
      * thousands of files, so the first screen does not wait for it. A
      * restore waits until it is done, so it never deletes what a new
-     * restore puts aside.
+     * restore puts aside. In an app with large files, the look before it
+     * waits too.
      */
     fun start(scope: CoroutineScope) {
         clearing = scope.launch(work) {
@@ -141,6 +142,20 @@ class BackupRunner(
     /** The name suggested for a new backup, such as `water-2026-11-13.shkbackup`. The user may change it. */
     fun suggestedName(): String = BackupDocuments.fileName(appName, clock.nowMillis(), zone())
 
+    /**
+     * Whether the app has large files ([LargeFiles]). A backup, once its
+     * document is opened, its check and the reading of a restore can then
+     * be stopped: what is told a step throws a `CancellationException`, and
+     * that comes out of [write], [look] or [restore].
+     */
+    internal val hasLargeFiles: Boolean = app.large != null
+
+    /** The step that shows from the first moment of a check before a restore. */
+    internal val firstLook: BackupStep = BackupStep.Checking(canStop = hasLargeFiles)
+
+    /** The step that shows from the first moment of a restore. */
+    internal val firstOfRestore: BackupStep = BackupStep.Restoring(canStop = hasLargeFiles)
+
     /** The step that shows from the first moment of a backup, before [write] tells its own. */
     val firstStep: BackupStep
         get() = when (app.files) {
@@ -167,8 +182,10 @@ class BackupRunner(
         if (!wipedFirst()) return BackupStep.NotWiped
         if (!lookedAtFiles(show)) return BackupStep.NotWritten
         show(BackupStep.Writing())
+        // Until the document is opened, an older backup in it is still whole. What the dialog says after Stop is wrong until then.
+        val opens = { if (hasLargeFiles) show(BackupStep.Writing(canStop = true)) }
         val export = try {
-            when (val result = backups.export(to, percentsOf(show) { BackupStep.Writing(it) })) {
+            when (val result = backups.export(to, opens, percentsOf(show, BackupStep::Writing))) {
                 is ExportResult.Written -> result
                 ExportResult.NotReady -> return if (fileKeysStillMove()) BackupStep.FilesStillMoving else BackupStep.NoKeys
                 ExportResult.NoKeysNow -> return BackupStep.NoKeys
@@ -179,7 +196,7 @@ class BackupRunner(
             return BackupStep.NotWritten
         }
         written(export.filesLeftOut)
-        show(BackupStep.Checking())
+        show(firstLook)
         return checkWritten(to, export, show)
     }
 
@@ -245,7 +262,7 @@ class BackupRunner(
      * one be checked.
      */
     private suspend fun checkWritten(written: Uri, export: ExportResult.Written, show: (BackupStep) -> Unit): BackupStep = try {
-        when (val checked = backups.check(written, percentsOf(show) { BackupStep.Checking(it) })) {
+        when (val checked = backups.check(written, progress = percentsOf(show, BackupStep::Checking))) {
             is CheckResult.Good -> {
                 refuseFiles(checked.backup)
                 if (export.isThe(checked.backup)) {
@@ -270,15 +287,20 @@ class BackupRunner(
      * Checks the document [picked] before a restore, with [show] told
      * "Checking the backup" and its percent. A good one gives the question,
      * with what the backup says about itself. One that holds something the
-     * app cannot read is refused here already, before the question.
+     * app cannot read is refused here already, before the question. So is
+     * one that an app with large files has no room for. What a stopped
+     * restore left may be much of that room, so it is deleted first.
      */
     suspend fun look(picked: Uri, show: (BackupStep) -> Unit): BackupStep = try {
-        when (val checked = backups.check(picked, percentsOf(show) { BackupStep.Checking(it) })) {
+        if (hasLargeFiles) clearing?.join()
+        when (val checked = backups.check(picked, forRestore = true, percentsOf(show, BackupStep::Checking))) {
             is CheckResult.Good -> questionOf(checked.backup)
             is CheckResult.Refused -> BackupStep.Refused(checked.answer)
         }
     } catch (_: UnreadableBackupException) {
         BackupStep.Unreadable
+    } catch (noRoom: NotEnoughRoomException) {
+        BackupStep.NotEnoughRoom(noRoom.missing)
     } catch (_: IOException) {
         BackupStep.NotRead
     }
@@ -296,15 +318,19 @@ class BackupRunner(
     suspend fun restore(picked: Uri, question: BackupStep.Question, show: (BackupStep) -> Unit): BackupStep = withContext(NonCancellable) {
         clearing?.join()
         try {
-            when (val restored = backups.restore(picked, question.backup, percentsOf(show) { BackupStep.Restoring(it) })) {
+            when (val restored = backups.restore(picked, question.backup, percentsOf(show, BackupStep::Restoring))) {
                 is RestoreResult.Restored -> BackupStep.Restored
                 is RestoreResult.Changed -> questionOf(restored.backup)
                 is RestoreResult.Refused -> BackupStep.Refused(restored.answer)
             }
         } catch (_: FilesNotMovedInException) {
             BackupStep.RestoredFilesLeft
+        } catch (_: NotStoredForGoodException) {
+            BackupStep.RestoredKeepBackup
         } catch (_: UnreadableBackupException) {
             BackupStep.Unreadable
+        } catch (noRoom: NotEnoughRoomException) {
+            BackupStep.NotEnoughRoom(noRoom.missing)
         } catch (_: BackupStagingException) {
             BackupStep.NoRoom
         } catch (_: SQLException) {
@@ -339,14 +365,18 @@ class BackupRunner(
     /**
      * What tells [show] the [step] with its percent, for [Backups]. In an
      * app that stores no files it tells nothing: a backup of records alone
-     * takes a moment, and its dialog shows a circle.
+     * takes a moment, and its dialog shows a circle. Only an app with large
+     * files has a step that can be stopped.
      */
-    private fun percentsOf(show: (BackupStep) -> Unit, step: (percent: Int?) -> BackupStep): (BackupProgress) -> Unit = when (app.files) {
-        BackupFiles.None -> { _ -> }
-        is BackupFiles.Stored -> { progress -> show(step(percentOf(progress))) }
-    }
+    private fun percentsOf(show: (BackupStep) -> Unit, step: (percent: Int?, canStop: Boolean) -> BackupStep): (BackupProgress) -> Unit =
+        when (app.files) {
+            BackupFiles.None -> { _ -> }
+            is BackupFiles.Stored -> { progress -> show(step(percentOf(progress), progress.canStop && hasLargeFiles)) }
+        }
 
     private companion object {
+        val AppBackup.large: LargeFiles? get() = (files as? BackupFiles.Stored)?.large
+
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only [Backups] uses it. */
         const val STAGING_FOLDER = "shk-restore"
 

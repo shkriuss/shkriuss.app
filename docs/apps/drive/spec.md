@@ -619,7 +619,7 @@ Wiped, a folder and a file:
 
    | When | What follows |
    |---|---|
-   | While it writes | "Backup stopped", "No backup was made. The unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, that one is gone." |
+   | While it writes | "Backup stopped", "No backup was made. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
    | While it checks what it wrote | "Backup written, not checked", with Water's words |
    | While a restore reads and checks | "Restore stopped", "Nothing in Drive has changed." |
    | Once a restore writes | There is no **Stop**. |

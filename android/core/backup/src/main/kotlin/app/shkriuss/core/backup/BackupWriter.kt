@@ -78,8 +78,9 @@ internal class BackupWriter(private val out: DataOutputStream, private val progr
         filesLeftOut += count
     }
 
-    /** Writes the last entry, with the counts that prove the backup is whole. */
+    /** Writes the last entry, with the counts that prove the backup is whole. Before it, the backup can be stopped for the last time. */
     fun end() {
+        progress(BackupProgress(fileDone, fileTotal, canStop = false))
         out.writeByte(BackupFormat.TAG_END)
         out.writeLong(records)
         out.writeLong(files)

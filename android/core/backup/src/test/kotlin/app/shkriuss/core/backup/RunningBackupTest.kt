@@ -22,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -425,6 +426,32 @@ class RunningBackupTest {
         assertEquals(BackupStep.Written(count = 0), screen.step)
     }
 
+    /** The last dialog shows while the work still has its last step to do. The mark does not wait for that: the app may be closed right after **OK**. */
+    @Test
+    fun okForgetsABackupThatEndedAtOnce() {
+        var waiting: Runnable? = null
+        var holds = true
+        val inPlaceOnceLetGo = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = if (holds) waiting = block else block.run()
+        }
+        runner = runner(work = inPlaceOnceLetGo)
+        app.add(record(1))
+        val screen = Screen()
+        var saidAfterOk: BackupStep? = BackupStep.NotWritten
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch {
+            screen.model.state.first { it.step is BackupStep.Written }
+            screen.model.close()
+            saidAfterOk = saidAtTheNextStart()
+        }
+
+        screen.model.write(document)
+        holds = false
+        checkNotNull(waiting).run()
+
+        assertTrue(watching.isCompleted)
+        assertNull(saidAfterOk)
+    }
+
     /** Closing with no dialog, as a second quick tap on OK does, must not take away what a slow start is about to say. */
     @Test
     fun closingNothingForgetsNothing() {
@@ -433,17 +460,6 @@ class RunningBackupTest {
         Screen().model.close()
 
         assertEquals(BackupStep.NotFinished, saidAtTheNextStart())
-    }
-
-    /** What was given last runs first, as threads that take the work in any order can have it. */
-    private class LastFirst : CoroutineDispatcher() {
-        private val waiting = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) = waiting.addLast(block)
-
-        fun runAll() {
-            while (waiting.isNotEmpty()) waiting.removeLast().run()
-        }
     }
 
     @Test
@@ -604,6 +620,38 @@ class RunningBackupTest {
         screen.model.look(PickerDocuments.uri("photo.jpg"))
 
         assertEquals(BackupStep.Refused(BackupAnswer.NotABackup), screen.step)
+        assertEquals(emptyMap<Uri, Int>(), phone.kept)
+    }
+
+    /** In an app with large files, **Stop** ends the dialog at once. The work ends later, and gives the access back then. */
+    @Test
+    fun aStoppedWorkGivesTheAccessBackButNeverThatOfTheNextOne() {
+        aBackupOfTwo()
+        val threads = LastFirst()
+        runner = runner(StoresFiles(large = LargeFiles({ Long.MAX_VALUE }, keepFree = 0)), work = threads)
+        val screen = Screen()
+        screen.model.look(document)
+        screen.model.stop()
+        assertEquals(BackupStep.RestoreStopped, screen.step)
+        screen.model.close()
+        assertEquals("the work has not ended", setOf(document), phone.kept.keys)
+        threads.runAll()
+        assertEquals(emptyMap<Uri, Int>(), phone.kept)
+
+        screen.model.look(document)
+        screen.model.stop()
+        screen.model.close()
+        screen.model.look(document)
+        whenOpened("r") { assertTrue("the second one has the same document", document in phone.kept) }
+        threads.runAll()
+
+        assertEquals(2L, (screen.step as BackupStep.Question).count)
+        assertEquals("the question goes on with it", setOf(document), phone.kept.keys)
+        screen.model.restore()
+        screen.model.stop()
+        threads.runAll()
+        assertEquals(BackupStep.RestoreStopped, screen.step)
+        assertEquals(0, app.restores)
         assertEquals(emptyMap<Uri, Int>(), phone.kept)
     }
 
