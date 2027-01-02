@@ -367,12 +367,18 @@ second build must write the same mapping file, or the release stops. See
   ([Shared test helpers](#shared-test-helpers)).
 - Each test task runs in a JVM of its own, with a heap of 2 GB. At most
   two of them run at once in the whole build. With Robolectric's graphics
-  such a JVM takes up to 2.5 GB, and four at once, beside Gradle, outgrow
+  such a JVM takes up to 3 GB, and four at once, beside Gradle, outgrow
   the 16 GB of a GitHub runner ([ci.md](ci.md#job-check)).
   `TestJvmsAtOnceTest` in `build-logic` shows that the test tasks of
   every module share the two places. It also applies the real plugins to
   a sample module, with Gradle TestKit, and shows that the unit-test
-  plugin puts the module's tests in those places.
+  plugin puts the module's tests in those places, with the two limits
+  that follow.
+- Java clears memory outside the heap only when the heap fills, which is
+  seldom in a test. Tests that encrypt large files would take up to 9 GB.
+  So a test JVM has at most 512 MB of buffers outside the heap, and gives
+  what is free back every 2 seconds (`MEMORY_JVM_FLAGS` in
+  `AndroidUnitTestConventionPlugin`).
 - `core/design` has, among others, `ShkColorsContrastTest`,
   `ShkThemeMaterialTest`, `ShkComponentsTest`, `ShkIconSizeTest`,
   `ShkTextFieldTest`, `ShkSliderTest`, `ShkProgressBarTest`,

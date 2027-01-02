@@ -47,7 +47,8 @@ import org.gradle.process.CommandLineArgumentProvider
  *   tests run for debug only, so an app's manifest test reads these to
  *   check the manifests that ship as well.
  * - At most two test JVMs run at once in the whole build
- *   ([limitTestJvmsAtOnce]).
+ *   ([limitTestJvmsAtOnce]), and each gives free memory outside its
+ *   heap back ([MEMORY_JVM_FLAGS]).
  */
 class AndroidUnitTestConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -67,7 +68,7 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
             limitTestJvmsAtOnce()
             tasks.withType<Test>().configureEach {
                 maxHeapSize = "2g"
-                jvmArgs(ROBOLECTRIC_JVM_FLAGS)
+                jvmArgs(ROBOLECTRIC_JVM_FLAGS + MEMORY_JVM_FLAGS)
                 testLogging {
                     events("failed")
                     exceptionFormat = TestExceptionFormat.FULL
@@ -146,6 +147,19 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
         val ROBOLECTRIC_JVM_FLAGS = listOf(
             "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
         )
+
+        /**
+         * Pictures, and the files that a test encrypts, take memory outside
+         * the heap. Java frees it only when the heap fills, which is seldom in
+         * a test, and the C library then keeps what is free. The tests of one
+         * app took 9 GB. So: at most 512 MB for the buffers of the
+         * encryption, and every 2 seconds what is free goes back.
+         */
+        val MEMORY_JVM_FLAGS = listOf(
+            "-XX:MaxDirectMemorySize=512m",
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:TrimNativeHeapInterval=2000",
+        )
     }
 }
 
@@ -217,7 +231,7 @@ internal class MergedManifestsArgument(
 /**
  * Lets at most [MOST_TEST_JVMS_AT_ONCE] unit-test tasks of the whole build
  * run at once, each in a JVM of its own. With Robolectric's graphics such
- * a JVM takes up to 2.5 GB. Four at once, beside Gradle, outgrow the 16 GB
+ * a JVM takes up to 3 GB. Four at once, beside Gradle, outgrow the 16 GB
  * of a GitHub runner, and the runner stops answering
  * (docs/development/ci.md, "Job Check").
  */

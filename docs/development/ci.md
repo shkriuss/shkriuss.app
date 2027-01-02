@@ -340,7 +340,7 @@ is 90 minutes, so a slow run still finishes.
 A runner has 4 processors and 16 GB of memory. The build fits in that
 with room to spare, at about 11 GB at most:
 
-- At most two unit-test JVMs run at once, each with up to 2.5 GB
+- At most two unit-test JVMs run at once, each with up to 3 GB
   ([build.md](build.md#unit-tests)).
 - Kotlin compiles inside the Gradle daemon, under its 4 GB heap, not in
   a Kotlin daemon of its own. `android/gradle.properties` says so for the
