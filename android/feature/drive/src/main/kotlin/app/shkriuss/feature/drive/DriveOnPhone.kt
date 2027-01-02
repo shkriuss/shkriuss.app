@@ -2,6 +2,7 @@ package app.shkriuss.feature.drive
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import app.shkriuss.core.photos.files.FilesOnPhone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,7 @@ class DriveOnPhone(private val file: SharedPreferences) {
     /** The user chose [order]. If it cannot be stored, it holds until Drive stops. */
     fun keepOrder(order: ListOrder) {
         orderNow.value = order
-        file.edit().putInt(ORDER, order.ordinal).apply()
+        file.edit { putInt(ORDER, order.ordinal) }
     }
 
     private fun number(key: String): Int? = try {

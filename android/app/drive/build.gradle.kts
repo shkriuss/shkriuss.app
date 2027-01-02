@@ -21,7 +21,7 @@ dependencies {
     // before the Compose BOM settles the version.
     implementation(project(":core:design"))
     implementation(project(":feature:drive"))
-    // The app lock: SecurityHost, AppLockWatcher and AppLockGate. The
+    // The app lock: SecurityHost, AppLockWatcher and DataAppGate. The
     // module adds two permissions, eight screens and a status provider.
     // Only the handover screen and the status provider are exported, and
     // each checks the calling app first (ADR 0041,

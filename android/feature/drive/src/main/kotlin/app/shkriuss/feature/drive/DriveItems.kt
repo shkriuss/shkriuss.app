@@ -22,6 +22,14 @@ class FolderInside(
     val items: Int,
 )
 
+/** A file that shows, for its own view. */
+class ShownFile(
+    /** The file. */
+    val file: FileHead,
+    /** The `id` of the folder it shows in, or [FIRST_LEVEL]. */
+    val place: String,
+)
+
 /** Files and their bytes: "14 files, 1.2 GB". */
 data class FileTotals(
     /** How many files. */
@@ -64,6 +72,9 @@ class EveryItem(
     /** The shown files. */
     val shownFiles: Sequence<FileHead>
         get() = files.asSequence().filter { it.trashedAt == null && folders.isShown(folders.placeIn(it.folderId)) }
+
+    /** The shown file [id], or null if there is none. */
+    fun shownFile(id: String): FileHead? = files.firstOrNull { it.id == id }?.takeIf { it.trashedAt == null && folders.isShown(folders.placeIn(it.folderId)) }
 
     /** The shown folders. */
     val shownFolders: Sequence<FolderInside>
