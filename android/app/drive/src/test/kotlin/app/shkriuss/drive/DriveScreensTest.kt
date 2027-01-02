@@ -1,5 +1,6 @@
 package app.shkriuss.drive
 
+import android.app.Application
 import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.testing.hasError
@@ -29,9 +31,11 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.drive.DriveOnPhone
 import app.shkriuss.feature.drive.FIRST_LEVEL
 import app.shkriuss.feature.drive.R
 import app.shkriuss.feature.drive.data.FolderEntity
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -603,6 +607,43 @@ class DriveScreensTest : DriveScreenTest() {
         compose.onNode(list).performScrollToNode(rowMatcher("Old letters.zip, "))
         compose.onNode(rowMatcher("Old letters.zip, ")).assertIsDisplayed()
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("Adding 1 of 1")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Out of sight, the line would leave the user with the belief that the file was added, and its original could go. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFileThatWasNotAddedIsSaidWhereverTheListIs() {
+        repeat(40) { newFolder("Folder ${it + 100}") }
+        start()
+        testApp.test.services.adds.add(FilesPicked(listOf(HeldFile("Film.mp4", size = 6_000, heldAfter = 3_000, held, says = 9_000))), FIRST_LEVEL)
+        shows("Adding 1 of 1")
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 130"))
+        isGone(hasText("Adding 1 of 1"))
+        held.countDown()
+        shows("1 file was not added")
+        compose.onNode(hasText(words(R.string.drive_show))).assertIsDisplayed()
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 139"))
+        compose.onNode(rowMatcher("Folder 139")).assertIsDisplayed()
+        shows("1 file was not added")
+        compose.tap(R.string.drive_close)
+        isGone(hasText("1 file was not added"))
+        compose.onNode(rowMatcher("Folder 139")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAnAddingThatEndedWithDriveIsSaidWhereverTheListIs() {
+        repeat(40) { newFolder("Folder ${it + 100}") }
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        DriveOnPhone.of(app).files.keepAdding(3)
+        runBlocking { testApp.test.services.adds.lookForInterrupted() }
+        start()
+        val stopped = app.resources.getQuantityString(R.plurals.drive_interrupted, 3, "3")
+        shows(stopped)
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 139"))
+        shows(stopped)
+        testApp.test.services.adds.add(FilesPicked(listOf(HeldFile("Film.mp4", size = 6_000, heldAfter = 3_000, held))), FIRST_LEVEL)
+        shows(stopped)
     }
 
     /** On a phone held upright it stays in sight, over the field. */

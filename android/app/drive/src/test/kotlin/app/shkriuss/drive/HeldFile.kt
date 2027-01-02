@@ -14,8 +14,16 @@ import java.util.concurrent.CountDownLatch
  * does. A pipe would be closer to it, but one of Robolectric ends where
  * nothing is written yet.
  */
-class HeldFile(private val name: String, private val size: Int, private val heldAfter: Int = size, private val held: CountDownLatch = CountDownLatch(0)) : PickedFile {
-    override fun facts(stop: CancellationSignal): PickedFacts = PickedFacts(name = name, mimeType = TYPES.getValue(name.substringAfterLast('.')), size = size.toLong())
+class HeldFile(
+    private val name: String,
+    private val size: Int,
+    private val heldAfter: Int = size,
+    private val held: CountDownLatch = CountDownLatch(0),
+    /** The size that the storage app says. A file with fewer bytes comes incomplete. */
+    private val says: Int = size,
+) : PickedFile {
+    override fun facts(stop: CancellationSignal): PickedFacts =
+        PickedFacts(name = name, mimeType = TYPES.getValue(name.substringAfterLast('.')), size = says.toLong())
 
     override fun open(stop: CancellationSignal): InputStream = object : FilterInputStream(ByteArrayInputStream(ByteArray(size))) {
         private var given = 0
