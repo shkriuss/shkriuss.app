@@ -7,10 +7,9 @@ thumbnails are kept.
 - Status: agreed for Drive and Photos. Drive builds it, and Photos then
   uses the same code. Built so far, in the shared modules: reading from
   the middle, the adding of picked files one after the other, the trash
-  that empties itself, the progress of **Save a copy**, and the
-  thumbnails. Drive uses the adding, the trash and the progress. Photos'
-  data and logic are built on all of them but the progress, and no screen
-  of Photos uses them yet.
+  that empties itself, the progress of **Save a copy**, the thumbnails,
+  and the opening of a picture. Drive uses the adding, the trash and the
+  progress. Photos uses all of them but the progress and the opening.
 - Decision: [ADR 0056](../adr/0056-large-files-and-their-thumbnails.md).
 - The bytes of a file stream and of a wrapped file key are in
   [crypto-design.md](../security/crypto-design.md#kind-2-file-stream).
@@ -177,7 +176,9 @@ decode. Android then ends the app. Nothing stored is lost by that.
    and Android does not say how large it is.
 2. That does not find every such picture. A raw picture (DNG) and an icon
    file (ICO) can hold much more than the size that Android says, and no
-   check of the app finds all of it.
+   check of the app finds all of it. An ordinary picture within the limit
+   can take a lot too: a progressive JPEG with four colours, or an
+   interlaced PNG with 16 bits a colour, about 1.6 GB.
 3. A row or a view that decodes such a picture by itself would end the
    app each time it shows. So an app that shows the files it was given
    keeps on the phone, from before a picture is decoded until that has
@@ -194,6 +195,23 @@ decode. Android then ends the app. Nothing stored is lost by that.
 6. An app that makes its own small photo from a picked one, as Meals
    does, needs no number: it decodes the picked picture once, when it is
    picked, and after that only what it made itself.
+
+### A picture that shows
+
+1. It is decoded for the size it shows at, in the one place that the
+   section above names. What is transparent is white. Of an animation it
+   is the first image.
+2. One picture is decoded at a time, for a thumbnail or to show it. The app
+   waits at most 20 seconds for it. Nothing can end a decoder: one that
+   was given up, because its time was over, its view closed or the app
+   locked, works on and keeps its memory until it is done. Meanwhile the
+   thumbnails wait. A picture that the user opens waits too, so that a
+   swipe past many photos decodes one and not all of them at once. But it
+   waits at most 5 seconds for each decoder, since one can hang for hours.
+   The same picture waits for its own decoder for up to 20 seconds, and
+   the others go on meanwhile.
+3. A video needs no number. Android decodes it outside the app and scales
+   its first image down there.
 
 ### The PDF process
 

@@ -1,11 +1,14 @@
 package app.shkriuss.core.photos.files
 
 import android.os.CancellationSignal
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+import kotlinx.coroutines.delay
 
 /**
  * Lets a reader of Android or of Google's library look into a file, on a
@@ -15,14 +18,32 @@ import kotlin.concurrent.thread
  * after [mostMillis], and the thread is left behind.
  */
 class ReaderThread(private val mostMillis: Long) {
-    @Volatile
-    private var leftBehind: Thread? = null
+    /** A reader that was given up, and how long it was waited for since then. */
+    private class LeftBehind(val reader: Thread, val waitedMillis: AtomicLong = AtomicLong()) {
+        val isWorking: Boolean get() = reader.isAlive
+    }
+
+    private val leftBehind = CopyOnWriteArrayList<LeftBehind>()
 
     /**
-     * True while the reader that was given up last still works, with all that
-     * it holds in memory. Ask before the next one, if that can be much.
+     * True while a reader that was given up still works, with all that it
+     * holds in memory. Ask before the next one, if that can be much.
      */
-    val isOneLeftBehind: Boolean get() = leftBehind?.isAlive == true
+    val isOneLeftBehind: Boolean get() = leftBehind.any { it.isWorking }
+
+    /**
+     * Waits until no reader that was given up works any more. One can hang
+     * for hours, so each is waited for only [mostMillis] in all, and a later
+     * call waits for it only the rest of them.
+     */
+    suspend fun awaitLeftBehind(mostMillis: Long) {
+        while (true) {
+            val working = leftBehind.filter { it.isWorking && it.waitedMillis.get() < mostMillis }
+            if (working.isEmpty()) return
+            delay(WAIT_MILLIS)
+            working.forEach { it.waitedMillis.addAndGet(WAIT_MILLIS) }
+        }
+    }
 
     /**
      * The answer of [read], or null if it takes too long or [stop] is
@@ -48,7 +69,10 @@ class ReaderThread(private val mostMillis: Long) {
         reader.priority = Thread.MIN_PRIORITY
         // What it still answers is kept nowhere: it can be a decrypted picture, and the app can be locked by now.
         // If that comes too late, the reader has just ended, and none is left behind.
-        if (answer.cancel(false)) leftBehind = reader
+        if (answer.cancel(false)) {
+            leftBehind.removeIf { !it.isWorking }
+            leftBehind += LeftBehind(reader)
+        }
         return null
     }
 

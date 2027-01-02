@@ -2,6 +2,7 @@ package app.shkriuss.photos
 
 import android.app.Application
 import android.database.SQLException
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.Clock
@@ -67,11 +68,15 @@ class PhotosAppTest {
         val kept = leaveAPhoto()
         File(files, "22222222-2222-4222-8222-222222222222").writeBytes(byteArrayOf(1))
         File(files, "33333333-3333-4333-8333-333333333333.part").writeBytes(byteArrayOf(1))
-        FilesOnPhone(context.getSharedPreferences(PhotosServices.PHONE_FILE, 0)).keepAdding(3)
+        val phone = context.getSharedPreferences(PhotosServices.PHONE_FILE, 0)
+        FilesOnPhone(phone).keepAdding(3)
+        // Photos ended while it decoded these two.
+        phone.edit(commit = true) { putInt("picture-$kept", 2).putInt("picture-22222222-2222-4222-8222-222222222222", 1) }
         val photos = start().photos
         assertEquals(listOf(kept), runBlocking { photos.database.photos().shown() }.map { it.id })
         assertEquals(listOf(kept), files.list()?.toList())
         assertEquals("Photos stopped while it added 3 photos and videos", 3, photos.adds.state.value?.interrupted)
+        assertEquals(setOf("picture-$kept"), phone.all.keys.filter { it.startsWith("picture-") }.toSet())
     }
 
     /** A photo as an earlier run left it. */

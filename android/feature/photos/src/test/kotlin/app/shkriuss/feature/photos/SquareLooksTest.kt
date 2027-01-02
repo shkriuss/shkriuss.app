@@ -1,8 +1,11 @@
 package app.shkriuss.feature.photos
 
+import app.shkriuss.core.photos.PictureTries
+import app.shkriuss.core.photos.PicturesInTurn
 import app.shkriuss.core.photos.Thumbnails
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.testing.jpeg
+import app.shkriuss.core.testing.testPreferences
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +32,15 @@ class SquareLooksTest {
     private val screen = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val looks = SquareLooks(
         streams.reader,
-        Thumbnails(streams.reader, photos.store, streams.keys.crypto.files, streams.isUsable, PhotosLimits.THUMBNAIL, Dispatchers.IO),
+        Thumbnails(
+            streams.reader,
+            photos.store,
+            streams.keys.crypto.files,
+            streams.isUsable,
+            PhotosLimits.THUMBNAIL,
+            PicturesInTurn(PictureTries(testPreferences())),
+            Dispatchers.IO,
+        ),
     )
 
     @After

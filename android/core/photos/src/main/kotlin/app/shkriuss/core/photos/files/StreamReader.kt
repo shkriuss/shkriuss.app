@@ -111,7 +111,7 @@ class StreamReader(
     internal fun streamOf(id: String): Int = damaged.streamOf(id)
 
     /** True if a read found the stream of the file [id] damaged while the app runs, and it is still that stream. */
-    internal fun isFoundDamaged(id: String): Boolean = id in damaged
+    fun isFoundDamaged(id: String): Boolean = id in damaged
 
     /**
      * The state of the file [id] of [size] bytes, from its stream on the

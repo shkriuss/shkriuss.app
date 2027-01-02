@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.media.MediaDataSource
+import android.os.CancellationSignal
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import app.shkriuss.core.crypto.AppName
@@ -15,8 +16,10 @@ import app.shkriuss.core.photos.files.NewFileWriter
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.TestRecords
 import app.shkriuss.core.photos.files.read
+import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.png
+import app.shkriuss.core.testing.testPreferences
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -80,14 +83,17 @@ class ThumbnailsTest {
         look: ThumbnailLook = WHOLE,
         mostMillis: Long = 60_000,
         fileKeysUsable: Flow<Boolean> = usable,
+        decoder: PicturesInTurn = PicturesInTurn(tries, mostMillis),
         ofPicture: (ByteArray, ThumbnailLook) -> ByteArray? = ThumbnailMaker::ofPicture,
     ): Thumbnails {
         val firstImage = { video: MediaDataSource, _: ThumbnailLook ->
             asked.incrementAndGet()
             image(video)
         }
-        return Thumbnails(reader, records.store, keys.crypto.files, fileKeysUsable, look, Dispatchers.IO, mostMillis, firstImage, ofPicture)
+        return Thumbnails(reader, records.store, keys.crypto.files, fileKeysUsable, look, decoder, Dispatchers.IO, mostMillis, firstImage, ofPicture)
     }
+
+    private val tries by lazy { PictureTries(testPreferences()) }
 
     private val thumbnails by lazy { thumbnails() }
 
@@ -502,6 +508,57 @@ class ThumbnailsTest {
         decoder.goesOn.countDown()
         assertEquals(70 to 50, withTimeout(30_000) { row.await() }.size())
         assertEquals(1, decoder.most.get())
+    }
+
+    /** Else its row would end the app at each start. */
+    @Test
+    fun aPictureThatEndedTheAppTwiceIsNotDecodedAgain() = runBlocking {
+        val file = stored(jpeg(50, 50))
+        val decoded = AtomicInteger()
+        val counted = { bytes: ByteArray, look: ThumbnailLook ->
+            decoded.incrementAndGet()
+            ThumbnailMaker.ofPicture(bytes, look)
+        }
+        endsTheApp(file.id, times = 2)
+        assertNull(thumbnails(ofPicture = counted).ofPicture(file))
+        assertEquals(0, decoded.get())
+        assertEquals("Another one shows", 60 to 50, thumbnails(ofPicture = counted).ofPicture(stored(jpeg(60, 50))).size())
+
+        // The user opened it, and it showed.
+        tries.decode(file.id) { "a picture" }
+        assertEquals(50 to 50, thumbnails.ofPicture(file).size())
+    }
+
+    /** One end of the app says little: a swipe of the user does it too. */
+    @Test
+    fun aPictureThatWasDecodedWhenTheAppEndedOnceIsDecodedAgain() = runBlocking {
+        val file = stored(jpeg(50, 50))
+        endsTheApp(file.id, times = 1)
+        assertEquals(50 to 50, thumbnails.ofPicture(file).size())
+        assertFalse("It is forgotten", file.id in testPreferences().all.keys.joinToString())
+    }
+
+    /** A view that closes too early leaves its decoder behind, and that one counts as a second end while it works. */
+    @Test
+    fun aRowWaitsForItsOwnPictureThatWasJustClosed() = runBlocking {
+        val file = stored(jpeg(50, 50))
+        endsTheApp(file.id, times = 1)
+        val goesOn = CountDownLatch(1)
+        val closed = CancellationSignal()
+        val decoder = PicturesInTurn(tries)
+        val view = async(Dispatchers.IO) {
+            decoder.ask(file.id, closed, CancellationSignal()) {
+                closed.cancel()
+                goesOn.await()
+                null
+            }
+        }
+        assertNull(view.await())
+        val row = async(Dispatchers.IO) { thumbnails(decoder = decoder).ofPicture(file) }
+        delay(700)
+        assertFalse(row.isCompleted)
+        goesOn.countDown()
+        assertEquals(50 to 50, withTimeout(30_000) { row.await() }.size())
     }
 
     /** A video that hangs takes no memory of the app. */
