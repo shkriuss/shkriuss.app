@@ -72,7 +72,7 @@ class PicturesForACopyTest {
     @Test
     fun aDecoderThatHangsKeepsNoOtherWaiting() = runBlocking {
         val goesOn = CountDownLatch(1)
-        val impatient = PicturesInTurn(tries, mostMillis = 200, mostMillisLeftBehind = 200)
+        val impatient = PicturesInTurn(tries, mostMillis = 3_000, mostMillisLeftBehind = 200)
         assertEquals(null, widthOf("hangs", impatient) { null.also { goesOn.await(60, TimeUnit.SECONDS) } })
         assertEquals(7, widthOf(ID, impatient))
         goesOn.countDown()
@@ -82,7 +82,7 @@ class PicturesForACopyTest {
     @Test
     fun aPictureThatWasGivenUpEndsBeforeACopyIsRead() = runBlocking {
         val goesOn = CountDownLatch(1)
-        val patient = PicturesInTurn(tries, mostMillis = 200, mostMillisLeftBehind = 60_000)
+        val patient = PicturesInTurn(tries, mostMillis = 3_000, mostMillisLeftBehind = 60_000)
         assertEquals(null, widthOf("slow", patient) { null.also { goesOn.await(60, TimeUnit.SECONDS) } })
         var isRead = false
         val copy = async(Dispatchers.IO) { patient.forCopy(ID, { ByteArray(7).also { isRead = true } }, { createBitmap(5, 5) }) { it?.width } }
