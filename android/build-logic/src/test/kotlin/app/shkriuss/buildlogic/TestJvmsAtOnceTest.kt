@@ -17,7 +17,8 @@ import java.io.File
  * ([limitTestJvmsAtOnce]). A limit for each module alone would still let
  * four modules run their tests at once, more than the memory of a GitHub
  * runner holds. It also shows that the unit-test plugin switches the limit
- * on, in a sample module that applies the real plugins.
+ * on, and lets a test JVM keep little memory outside its heap, in a sample
+ * module that applies the real plugins.
  */
 class TestJvmsAtOnceTest {
     @get:Rule
@@ -57,7 +58,7 @@ class TestJvmsAtOnceTest {
     }
 
     @Test
-    fun theUnitTestPluginPutsTheTestsOfAModuleInThePlaces() {
+    fun theUnitTestPluginPutsTheTestsOfAModuleInThePlacesAndLimitsTheirMemory() {
         val sample = folder.newFolder("sample")
         val catalog = File("../gradle/libs.versions.toml").canonicalFile
         File(sample, "settings.gradle").writeText(
@@ -80,6 +81,7 @@ class TestJvmsAtOnceTest {
                 tasks.withType(Test).each { task ->
                     def taken = places != null && task.requiredServices.isServiceRequired(places.service)
                     println "${'$'}{task.name} takes a place: ${'$'}taken"
+                    println "${'$'}{task.name} runs with: ${'$'}{task.jvmArgs}"
                 }
             }
             """.trimIndent(),
@@ -88,5 +90,7 @@ class TestJvmsAtOnceTest {
         val output = GradleRunner.create().withProjectDir(sample).withPluginClasspath().withArguments("help").build().output
 
         assertTrue(output, output.contains("testDebugUnitTest takes a place: true"))
+        val jvm = output.lines().single { it.startsWith("testDebugUnitTest runs with: ") }
+        assertTrue(jvm, listOf("-XX:MaxDirectMemorySize=512m", "-XX:TrimNativeHeapInterval=2000").all { it in jvm })
     }
 }
