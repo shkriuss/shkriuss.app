@@ -93,6 +93,9 @@
 
     <!-- A file that is open. -->
     <string name="drive_cannot_open_kind">Drive cannot open this kind of file.</string>
+    <string name="drive_cannot_show">Drive cannot show this file.</string>
+    <string name="drive_too_large_to_show">This file is too large to show in Drive.</string>
+    <string name="drive_opening">Opening the file</string>
 
     <!-- Files that cannot be opened. -->
     <string name="drive_not_on_phone">Not on this phone</string>

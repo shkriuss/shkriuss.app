@@ -227,6 +227,40 @@ class DriveScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun aText() {
+        // With a line from right to left, and a table with tabs.
+        val more = "\nדירה 4: נא לסגור את Wi-Fi בלילה!\n\nRoom\tPrice\n12\t30\n"
+        fileOf("House rules.txt", houseRules(12) + more.toByteArray())
+        drive {
+            compose.openFile("House rules.txt")
+            compose.waitForText("Please leave your shoes", substring = true)
+            captureScreen("Text")
+        }
+    }
+
+    @Test
+    fun aTextThatLoads() {
+        fileOf("House rules.txt", houseRules(12))
+        drive {
+            testApp.test.services.onScreen(false)
+            compose.openFile("House rules.txt")
+            compose.waitForText(words(R.string.drive_opening))
+            captureScreen("TextLoads")
+            testApp.test.services.onScreen(true)
+        }
+    }
+
+    @Test
+    fun aTextThatIsTooLarge() {
+        file("Messages.txt", 1_000_001, "text/plain")
+        drive {
+            compose.openFile("Messages.txt")
+            compose.waitForText(words(R.string.drive_too_large_to_show), substring = true)
+            captureScreen("TextTooLarge")
+        }
+    }
+
+    @Test
     fun aFileThatCannotBeOpened() {
         removeTheStreamOf(file("Map of the harbour.pdf", 830_000))
         drive {
@@ -515,6 +549,19 @@ class DriveScreenshotTest(private val config: ScreenshotConfig) {
             compose.waitForText(words(R.string.drive_could_not_open))
             captureScreen("SettingsCouldNotOpen")
         }
+    }
+
+    @Test
+    fun licences() = drive {
+        compose.openLicences()
+        captureScreen("Licences")
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() = drive {
+        compose.openTheNoticeOfTheWordList()
+        captureScreen("LicenceNotice")
     }
 
     // The damaged or lost database file. Its words are Drive's own.

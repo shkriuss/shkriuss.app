@@ -1,6 +1,8 @@
 package app.shkriuss.drive
 
+import android.app.Application
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,12 +13,16 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.photos.files.FilesPicked
 import app.shkriuss.core.testing.hasError
@@ -28,9 +34,13 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
+import app.shkriuss.feature.drive.DriveOnPhone
 import app.shkriuss.feature.drive.FIRST_LEVEL
 import app.shkriuss.feature.drive.R
 import app.shkriuss.feature.drive.data.FolderEntity
+import java.io.FileInputStream
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -82,6 +92,91 @@ class DriveScreensTest : DriveScreenTest() {
         compose.openFile("Map.pdf")
         compose.waitFor(hasText("Not on this phone"))
         assertNo(hasText(words(R.string.drive_save_copy)))
+    }
+
+    @Test
+    fun aTextOpensInDriveAndKeepsItsPlace() {
+        fileOf("House rules.txt", houseRules())
+        start()
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText("House rules") and !isHeading())
+        compose.onNode(list).performScrollToNode(hasText("60. ", substring = true))
+        shows("60. Close the windows when you leave.")
+        assertNo(hasText("House rules") and !isHeading())
+        // Drive leaves the screen, which drops the text, and comes back.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        shows("60. Close the windows when you leave.")
+        scenario.recreate()
+        shows("60. Close the windows when you leave.")
+        pressBack()
+        compose.row("House rules.txt, ").assertIsDisplayed()
+    }
+
+    /** As a program writes it. In one row it would be higher than Android can draw. */
+    @Test
+    fun aTextOfOneLongLineShowsToItsEnd() {
+        fileOf("Data.json", ByteArray(999_999) { 'a'.code.toByte() } + 'z'.code.toByte(), "application/json")
+        start()
+        compose.openFile("Data.json")
+        compose.waitFor(hasText("aaa", substring = true))
+        compose.onNode(list).performScrollToNode(hasText("az", substring = true))
+        compose.onNode(hasText("az", substring = true)).assertIsDisplayed()
+    }
+
+    /** A phone in English, and a file in two languages. */
+    @Test
+    fun eachLineOfATextGoesInItsOwnDirection() {
+        fileOf("Prices.txt", "מחיר: 12.50 - iPhone 15, חדש.\nPrice:\t12.50\n".toByteArray())
+        start()
+        compose.openFile("Prices.txt")
+        compose.waitForText("מחיר", substring = true)
+        val hebrew = layoutOf(hasText("מחיר", substring = true))
+        val english = layoutOf(hasText("Price:    12.50"))
+        // What the text is drawn with. Where its letters are, this answer of TalkBack's works out anew, and not as they are drawn.
+        assertEquals(LayoutDirection.Rtl to LayoutDirection.Ltr, hebrew.layoutInput.layoutDirection to english.layoutInput.layoutDirection)
+        assertEquals("Each row is as wide as the screen", hebrew.size.width, english.size.width)
+    }
+
+    private fun layoutOf(text: SemanticsMatcher): TextLayoutResult = mutableListOf<TextLayoutResult>().also { layouts ->
+        compose.runOnUiThread { compose.onNode(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
+    }.single()
+
+    /** That says nothing against the file: the next tap reads it again. */
+    @Test
+    fun aTextThatTheStorageDoesNotGiveSaysSo() {
+        fileOf("House rules.txt", houseRules())
+        start()
+        testApp.test.openStream = { throw IOException("The storage does not answer") }
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText(words(R.string.drive_cannot_show), substring = true))
+        pressBack()
+        testApp.test.openStream = ::FileInputStream
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText("House rules") and !isHeading())
+    }
+
+    @Test
+    fun aTextThatDriveCannotShowSaysWhy() {
+        file("Messages.txt", 1_000_001, "text/plain")
+        file("Empty.txt", 0, "text/plain")
+        damageTheStreamOf(fileOf("Notes.json", houseRules(), "application/json"))
+        removeTheStreamOf(file("Away.txt", 10, "text/plain"))
+        start()
+        compose.openFile("Messages.txt")
+        shows("Text · 1 MB\nThis file is too large to show in Drive.")
+        shows(words(R.string.drive_save_copy))
+        pressBack()
+        compose.openFile("Empty.txt")
+        shows("Text · 0 B")
+        pressBack()
+        compose.openFile("Away.txt")
+        shows("Not on this phone")
+        pressBack()
+        compose.openFile("Notes.json")
+        shows("This file is damaged")
+        // What can be saved is before the damage, if anything is.
+        shows(words(R.string.drive_save_copy))
     }
 
     @Test
@@ -549,6 +644,43 @@ class DriveScreensTest : DriveScreenTest() {
         compose.onNode(list).performScrollToNode(rowMatcher("Old letters.zip, "))
         compose.onNode(rowMatcher("Old letters.zip, ")).assertIsDisplayed()
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("Adding 1 of 1")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Out of sight, the line would leave the user with the belief that the file was added, and its original could go. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAFileThatWasNotAddedIsSaidWhereverTheListIs() {
+        repeat(40) { newFolder("Folder ${it + 100}") }
+        start()
+        testApp.test.services.adds.add(FilesPicked(listOf(HeldFile("Film.mp4", size = 6_000, heldAfter = 3_000, held, says = 9_000))), FIRST_LEVEL)
+        shows("Adding 1 of 1")
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 130"))
+        isGone(hasText("Adding 1 of 1"))
+        held.countDown()
+        shows("1 file was not added")
+        compose.onNode(hasText(words(R.string.drive_show))).assertIsDisplayed()
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 139"))
+        compose.onNode(rowMatcher("Folder 139")).assertIsDisplayed()
+        shows("1 file was not added")
+        compose.tap(R.string.drive_close)
+        isGone(hasText("1 file was not added"))
+        compose.onNode(rowMatcher("Folder 139")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysAnAddingThatEndedWithDriveIsSaidWhereverTheListIs() {
+        repeat(40) { newFolder("Folder ${it + 100}") }
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        DriveOnPhone.of(app).files.keepAdding(3)
+        runBlocking { testApp.test.services.adds.lookForInterrupted() }
+        start()
+        val stopped = app.resources.getQuantityString(R.plurals.drive_interrupted, 3, "3")
+        shows(stopped)
+        compose.onNode(list).performScrollToNode(rowMatcher("Folder 139"))
+        shows(stopped)
+        testApp.test.services.adds.add(FilesPicked(listOf(HeldFile("Film.mp4", size = 6_000, heldAfter = 3_000, held))), FIRST_LEVEL)
+        shows(stopped)
     }
 
     /** On a phone held upright it stays in sight, over the field. */

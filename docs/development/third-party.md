@@ -172,6 +172,21 @@ APK](#on-the-class-path-not-in-the-apk), the copy of the word list's
 licence, and [how to check again](#how-to-check-again), where `shelf`
 is one more `<app>`.
 
+## What ships in Drive
+
+The same seven parts, in the same versions, in the release APK that the
+repository builds. Drive has no release yet. Its release runtime class
+path has the same libraries as Meals', and R8 removes the same of them
+([How the list is made](#how-the-list-is-made)).
+
+The app's list is `Licences` in `android/feature/drive`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app: `drive_notice_<part>.txt` and
+`drive_licence_<part>.txt`. `LicencesTest` of Drive checks the seven, as
+Water's does. As for Shelf, what the rest of this page says of the other
+apps holds for Drive too, and `drive` is one more `<app>` in
+[How to check again](#how-to-check-again).
+
 ## What ships in Photos
 
 The same seven parts, in the same versions, in the release APK that the

@@ -2653,7 +2653,7 @@ second build must write the same mapping file, or the release stops. See
     form is captured to its end. The date picker shows a month that is
     over, because Material's picker marks the real today in the month it
     shows.
-- `feature/drive` has 17 test classes with 190 tests: the schema,
+- `feature/drive` has 20 test classes with 213 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the files,
   and that nothing of an erased folder or file stays in any file of the
   database (`DriveDatabaseTest`); the limits of every column, the numbers
@@ -2670,23 +2670,28 @@ second build must write the same mapping file, or the release stops. See
   how these parts work together, such as the adding, the trash and the
   move of the file keys (`DriveServicesTest`); **Save a copy** with its
   **Stop**, also while a storage app holds it up, and the state of each
-  file (`DriveCopiesTest`); the ViewModels: the open folder, the search,
-  the choosing and the order (`FilesViewModelTest`), the open file
+  file (`DriveCopiesTest`); the text of a file, also one that is too
+  large, damaged or cannot be read, that it is dropped when Drive leaves
+  the screen, and that nothing of it is written to the phone
+  (`TextFilesTest`), and the rows it is cut into (`TextPiecesTest`); the
+  ViewModels: the open folder, the search, the choosing and the order
+  (`FilesViewModelTest`), the open file
   (`FileViewModelTest`), the dialog of a name, **Details** and **Move to
   trash** (`ActionsViewModelTest`), the sheet of **Move**
   (`MoveSheetTest`), the trash (`TrashViewModelTest`) and the lines of
   Settings (`SettingsViewModelTest`), each also when the database cannot be
-  read, when a write is refused and when what shows goes away; and what the
-  screens write and TalkBack reads, also in other languages, zones and
-  clocks (`DriveFormatTest`). The tests use a database in memory,
+  read, when a write is refused and when what shows goes away; the licences
+  (`LicencesTest`); and what the screens write and TalkBack reads, also in
+  other languages, zones and clocks (`DriveFormatTest`). The tests use a database in memory,
   but for `DriveDatabaseTest`. Each waits for the state it expects.
 - `app/drive` has ten test classes:
   - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
     screen while the app is locked. It also locks the app over an open
-    folder and an open file, every menu, dialog and sheet, the line of
-    adding, the trash, the progress dialog of **Save a copy**, held open by
-    the test, and the questions about a damaged file. A name that was typed
-    goes on after the unlock.
+    folder, an open file and an open text, every menu, dialog and sheet,
+    the line of adding, the trash, the progress dialog of **Save a copy**,
+    held open by the test, Licences with the notice of a part, and the
+    questions about a damaged file. An open file closes then, and a name
+    that was typed goes on after the unlock.
   - `DamagedFileTest`, as in Notes, with the stream of a file.
   - `DriveActivityTest`: the Undo of the snackbar ends when Drive leaves
     the screen, but a turn of the phone keeps it; the file keys may be
@@ -2696,20 +2701,23 @@ second build must write the same mapping file, or the release stops. See
   - `DriveScreensTest`: what the screens do and what TalkBack hears, on a
     phone and on a tablet: folders and Back, lists that stay where they
     were, the order, the search, an open file in place of the list or
-    beside it, the choosing of several, the dialogs of a name, **Details**,
-    the sheet of **Move**, the end of **Undo**, what a turn of the phone and
-    a stop by Android keep, and a phone held sideways.
+    beside it, an open text that keeps its place, the choosing of several,
+    the dialogs of a name, **Details**, the sheet of **Move**, the end of
+    **Undo**, what a turn of the phone and a stop by Android keep, and a
+    phone held sideways.
   - `DriveAddingTest`: **Add files** and **Save a copy** with a storage app
     of the test: the dialog about originals, the folder that the files come
     into, also after a stop, **Stop**, **Show** and **Close**, a full phone,
     a damaged file, and a phone with no app for files.
   - `DriveTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
-    days left, and the lines of Settings.
+    days left, the lines of Settings, and Licences with every part, whose
+    Back closes the notice first, and which stays when the phone is turned.
   - `DriveScreenshotTest`: every screen, sheet, dialog and menu in the four
     standard configurations, also with nothing yet, when the database cannot
-    be read, with files that cannot be opened, while files are added and
-    after some were not, with the snackbars, and with the questions about a
-    damaged, a lost and an empty file. Each screen is captured to its end.
+    be read, with files that cannot be opened, with a text, while files are
+    added and after some were not, with the snackbars, with the questions
+    about a damaged, a lost and an empty file, and with the Licences list
+    and a notice. Each screen is captured to its end.
   - `DriveManifestTest` names everything Drive's merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Drive's screen, with the launcher's intent filter and no

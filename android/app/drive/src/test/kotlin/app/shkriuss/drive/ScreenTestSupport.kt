@@ -40,6 +40,7 @@ import app.shkriuss.core.testing.tapAsTalkBack
 import app.shkriuss.core.testing.theOpenedScreenCloses
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.drive.DriveRepository
 import app.shkriuss.feature.drive.FIRST_LEVEL
@@ -105,6 +106,15 @@ private fun add(file: NewFile, name: String, type: String, place: String, modifi
     check(addFile(file, PickedRecord(place, name, type, modifiedAt))) { "The file of the test was not added" }
     file.id
 }
+
+private val RULES = listOf("Close the windows when you leave.", "The bins go out on Tuesday.", "No loud music after ten.", "Water the herbs in the kitchen.")
+
+/** A text with [rules] numbered lines, an empty line and a line that wraps. 60 are longer than a screen. */
+fun houseRules(rules: Int = 60): ByteArray = buildString {
+    append("House rules\n\nPlease leave your shoes at the door, and take the slippers that stand under the bench. ")
+    append("There is a pair for everyone.\n\n")
+    for (rule in 1..rules) append("$rule. ${RULES[rule % RULES.size]}\n")
+}.toByteArray()
 
 /** A new file with [content], with a key of the test app. It does not need Drive on the screen. */
 private fun encrypted(content: ByteArray): NewFile = runBlocking {
@@ -242,6 +252,20 @@ fun ComposeTestRule.type(label: Int, text: String) {
 /** Taps the destination with the words of string [label] in the navigation. */
 fun ComposeTestRule.destination(label: Int) =
     tap(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+
+/** Opens Licences from Settings. */
+fun ComposeTestRule.openLicences() {
+    destination(R.string.drive_settings)
+    tap(DesignR.string.shk_licences)
+    waitForText(words(DesignR.string.shk_licences_intro, "Drive"))
+}
+
+/** Opens Licences, and in it the word list, whose licence is the shortest. */
+fun ComposeTestRule.openTheNoticeOfTheWordList() {
+    openLicences()
+    tap("BIP-39 English word list")
+    waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+}
 
 /** The phone's "Use 24-hour format", for the times in **Details**: "12:00". */
 fun use24HourClock() {

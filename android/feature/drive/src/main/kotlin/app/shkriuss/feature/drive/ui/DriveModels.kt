@@ -39,7 +39,7 @@ class DriveModels(owner: ViewModelStoreOwner, private val context: Context, priv
             owner,
             viewModelFactory {
                 initializer { FilesViewModel(repository, phone, language, createSavedStateHandle(), work) }
-                initializer { FileViewModel(repository, createSavedStateHandle(), work) }
+                initializer { FileViewModel(repository, texts::of, gateOpen, createSavedStateHandle(), work) }
                 initializer { ActionsViewModel(repository, snackbars, phone, language, scope, work) }
                 initializer { AddingViewModel(adds, phone.files) }
                 initializer { TrashViewModel(repository, snackbars, clock, scope, work) }

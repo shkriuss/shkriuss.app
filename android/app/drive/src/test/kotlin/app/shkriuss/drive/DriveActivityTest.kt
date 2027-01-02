@@ -120,7 +120,7 @@ class DriveActivityTest {
         // Without this, the names above could be some that Drive no longer reads.
         val services = test.services
         val files = FilesViewModel(services.repository, services.phone, services.language, SavedStateHandle(mapOf("openFolder" to trips)), services.work)
-        val file = FileViewModel(services.repository, SavedStateHandle(mapOf("openFile" to ticket)), services.work)
+        val file = FileViewModel(services.repository, services.texts::of, services.gateOpen, SavedStateHandle(mapOf("openFile" to ticket)), services.work)
         assertEquals(trips, files.state.value.open)
         assertEquals(ticket, runBlocking { withTimeout(WAIT_MILLIS) { file.state.first { it != null } } }?.id)
         listOf(files, file).forEach { it.viewModelScope.cancel() }

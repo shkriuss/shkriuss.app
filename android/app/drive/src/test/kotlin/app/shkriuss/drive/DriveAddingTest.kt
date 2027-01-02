@@ -205,9 +205,9 @@ class DriveAddingTest : DriveScreenTest() {
 
     @Test
     fun aCopyThatTheUserDoesNotWantSaysNothing() {
-        fileOf("House rules.txt", ByteArray(10))
+        fileOf("Old letters.zip", ByteArray(10), "application/zip")
         start()
-        compose.openFile("House rules.txt")
+        compose.openFile("Old letters.zip")
         compose.tap(R.string.drive_save_copy)
         compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         compose.theOpenedScreenCloses(scenario)

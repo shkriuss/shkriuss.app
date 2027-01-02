@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkLicencesScreen
 import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkProgressBar
 import app.shkriuss.core.design.ShkSnackbarHostState
@@ -23,6 +24,7 @@ import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.feature.drive.DriveCopies
 import app.shkriuss.feature.drive.DriveMessage
 import app.shkriuss.feature.drive.DriveSnackbars
+import app.shkriuss.feature.drive.Licences
 import app.shkriuss.feature.drive.R
 
 /**
@@ -33,9 +35,9 @@ import app.shkriuss.feature.drive.R
  * - Each destination keeps its scroll position, and Files its open folder
  *   and its open file, when the user switches between them. Changing the
  *   destination ends the **Undo** of a snackbar.
- * - Back from Trash or Settings goes to Files. In Files it goes from a file
- *   to its folder, and from a folder to the one above it. Back from the
- *   first level leaves the app.
+ * - Back from Trash or Settings goes to Files. Licences closes first. In
+ *   Files it goes from a file to its folder, and from a folder to the one
+ *   above it. Back from the first level leaves the app.
  * - The dialogs, the sheet of **Move** and the system screens for files are
  *   drawn and started here, once, so they don't depend on which screen
  *   shows, and come back after the app lock.
@@ -50,13 +52,14 @@ import app.shkriuss.feature.drive.R
 @Composable
 fun DriveScreens(models: DriveModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(DriveDestination.FILES) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: DriveDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
             destination = to
         }
     }
-    // What shows in Files and Trash has a Back of its own, which comes first.
+    // What shows in Files and Trash, and Licences, have a Back of their own, which comes first.
     BackHandler(enabled = destination != DriveDestination.FILES) { go(DriveDestination.FILES) }
     val format = rememberDriveFormat(models)
     val snackbar = rememberShkSnackbarHostState()
@@ -71,11 +74,17 @@ fun DriveScreens(models: DriveModels, versionName: String) {
         selectedIndex = destination.ordinal,
         onSelect = { go(DriveDestination.entries[it]) },
     ) {
-        saved.SaveableStateProvider(destination.name) {
+        val licences = destination == DriveDestination.SETTINGS && licencesOpen
+        // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+        saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
             when (destination) {
                 DriveDestination.FILES -> FilesContent(models, documents, format, inFront)
                 DriveDestination.TRASH -> TrashContent(models.trash, format, inFront)
-                DriveDestination.SETTINGS -> SettingsContent(models, versionName, format, inFront)
+                DriveDestination.SETTINGS -> if (licences) {
+                    ShkLicencesScreen(stringResource(R.string.drive_app_name), Licences.parts, onBack = { licencesOpen = false })
+                } else {
+                    SettingsContent(models, versionName, format, inFront, onLicences = { licencesOpen = true })
+                }
             }
         }
     }
@@ -134,5 +143,8 @@ private fun DriveSnackbar(snackbars: DriveSnackbars, host: ShkSnackbarHostState,
         onGone = { snackbars.gone(it.message) },
     )
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 private const val PERCENT = 100f

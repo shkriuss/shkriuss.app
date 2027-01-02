@@ -44,7 +44,8 @@ import app.shkriuss.feature.drive.R
  * something has to be said, those words with **Show** and **Close**. It
  * takes at most two fifths of the window and scrolls then, so that the list
  * keeps the rest. One that [isInList] is the first thing in the list, scrolls
- * with the rows, and is as high as it is.
+ * with the rows, and is as high as it is: in a low window, only while it
+ * counts.
  *
  * TalkBack announces a new file, and not each step of the bar.
  */

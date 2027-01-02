@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +48,7 @@ import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkTopBarAction
 import app.shkriuss.core.design.ShkWindowWidth
+import app.shkriuss.feature.drive.AddingViewModel
 import app.shkriuss.feature.drive.DriveItem
 import app.shkriuss.feature.drive.FIRST_LEVEL
 import app.shkriuss.feature.drive.FilesScreen
@@ -109,8 +111,9 @@ private fun FilesPane(
         floatingActionButton = if (screen.isChoosing) null else ({ AddButton(screen, models, documents, onHeight = { buttonHeight = it }) }),
         snackbarHostState = snackbar,
     ) {
-        // In a low window the line would leave no room for the rows, so it goes up with them.
-        val lineGoesUp = isLowWindow() && screen.rows.isNotEmpty()
+        // In a low window "Adding 3 of 12" would leave no room for the rows, so it goes up with them. Words that stay until
+        // Close never do: out of sight, they would not say that a file was not added.
+        val lineGoesUp = isLowWindow() && screen.rows.isNotEmpty() && onlyCounts(models.adding)
         if (!lineGoesUp) AddingLine(models.adding, format, isInList = false)
         ShkTextField(
             value = screen.typed,
@@ -185,6 +188,15 @@ private fun placesOfFolders(screen: FilesScreen): SaveableStateHolder {
         visited += path
     }
     return places
+}
+
+/** True while the line of adding says "Adding 3 of 12" and nothing that stays until **Close**. */
+@Composable
+private fun onlyCounts(model: AddingViewModel): Boolean {
+    val line = model.line.collectAsState()
+    // The bar moves many times a second, and this only when a pick begins or ends.
+    val onlyCounts by remember(line) { derivedStateOf { line.value.let { it?.now != null && it.interrupted == 0 } } }
+    return onlyCounts
 }
 
 /** True in a window under 480dp high, such as a phone held sideways. */

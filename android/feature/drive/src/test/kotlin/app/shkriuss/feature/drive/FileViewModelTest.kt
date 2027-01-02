@@ -1,6 +1,12 @@
 package app.shkriuss.feature.drive
 
 import androidx.lifecycle.SavedStateHandle
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,5 +114,85 @@ class FileViewModelTest {
         assertEquals(FileScreen(a, Loading.FAILED), file.state.await { it?.loading == Loading.FAILED })
         drive.database.sql("ALTER TABLE file_away RENAME TO file")
         file.shows("a.pdf")
+    }
+
+    /** What is asked for the text of each file, and what it gives. */
+    private val texts = ConcurrentHashMap<String, MutableStateFlow<FileText?>>()
+    private val asked = CopyOnWriteArrayList<String>()
+
+    private fun textOf(id: String, size: Long): Flow<FileText?> {
+        asked += "$id $size"
+        return texts.getOrPut(id) { MutableStateFlow(null) }
+    }
+
+    @Test
+    fun aTextShowsInTheViewOfItsFileOnly() {
+        val a = drive.file("a.txt", size = 7, type = "text/plain")
+        val b = drive.file("b.json", type = "application/json")
+        val file = models.file(textOf = ::textOf)
+        file.open(a)
+        assertNull("It loads", file.shows("a.txt").text)
+        eventually { texts[a] != null }
+        texts.getValue(a).value = FileText.TooLarge
+        file.state.await { it?.text == FileText.TooLarge }
+        file.open(b)
+        assertNull("Nothing of the one before", file.shows("b.json").text)
+        eventually { texts[b] != null }
+        stays { file.state.value?.text == null }
+        assertEquals(listOf("$a 7", "$b 5"), asked)
+        file.close()
+        file.state.await { it == null }
+    }
+
+    /** The view of the new file is there before the first word about its own text. */
+    @Test
+    fun theTextOfTheFileBeforeNeverShowsInTheNextOne() {
+        val a = drive.file("a.txt", type = "text/plain")
+        val b = drive.file("b.txt", type = "text/plain")
+        val file = models.file(textOf = { id, _ -> if (id == a) flowOf(FileText.TooLarge) else emptyFlow() })
+        file.open(a)
+        file.state.await { it?.text == FileText.TooLarge }
+        file.open(b)
+        file.shows("b.txt")
+        stays { file.state.value?.text == null }
+    }
+
+    /** It would go back to "Opening the file", and lose its place. */
+    @Test
+    fun aTextIsNotReadAgainForAnotherName() {
+        val a = drive.file("a.txt", type = "text/plain")
+        val file = models.file(textOf = ::textOf)
+        file.open(a)
+        file.shows("a.txt")
+        rename(a, "b.txt")
+        file.shows("b.txt")
+        stays { asked.size == 1 }
+    }
+
+    @Test
+    fun aFileOfAnotherKindIsNotReadAsAText() {
+        val a = drive.file("a.zip", type = "application/zip")
+        val file = models.file(textOf = ::textOf)
+        file.open(a)
+        file.shows("a.zip")
+        stays { asked.isEmpty() && file.state.value?.text == null }
+    }
+
+    /** "Keys and the app lock", point 2 in docs/architecture/large-files.md. */
+    @Test
+    fun anOpenFileClosesWhenTheAppLocks() {
+        val a = drive.file("a.pdf")
+        // At a start the gate is not open yet: what Android kept stays.
+        models.gateOpen.value = false
+        val saved = SavedStateHandle(mapOf("openFile" to a))
+        val file = models.file(saved)
+        file.shows("a.pdf")
+        models.gateOpen.value = true
+        stays { file.state.value?.id == a }
+        models.gateOpen.value = false
+        file.state.await { it == null }
+        assertNull(saved.get<String>("openFile"))
+        models.gateOpen.value = true
+        stays { file.state.value == null }
     }
 }
