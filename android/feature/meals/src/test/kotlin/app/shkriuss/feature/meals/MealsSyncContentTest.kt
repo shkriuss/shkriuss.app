@@ -987,7 +987,7 @@ class MealsSyncContentTest {
         val phone = syncingPhone()
         phone.take(tablet.batch())
         // Room for two of the three, as 2 GB is for Meals.
-        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, phone.meals.services.fetchFolder, mostStreamBytes = a.size * 5 / 2)
 
         assertTrue("nothing is here yet: each fits", listOf(a, b, c).all { room.wantsStream(it.record.id) })
         assertEquals(StreamFinish.STORED, phone.fetchStream(a.record.id, tablet))
@@ -1038,7 +1038,7 @@ class MealsSyncContentTest {
         tablet.sendStreams(a.record.id, b.record.id)
         val phone = syncingPhone()
         phone.take(tablet.batch())
-        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, phone.meals.services.fetchFolder, mostStreamBytes = a.size * 5 / 2)
 
         // A form here holds a new photo: its stream is on the phone, its record not yet.
         val held = phone.meals.newPhoto(bytes)
@@ -1062,7 +1062,7 @@ class MealsSyncContentTest {
         val dinner = tablet.meals.meal("Lobio", bytes)
         val c = tablet.meals.photosOf(dinner).single()
         val phone = syncingPhone()
-        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, mostStreamBytes = a.size * 5 / 2)
+        val room = MealsSyncFiles(phone.meals.database, phone.repository, { false }, {}, phone.meals.services.fetchFolder, mostStreamBytes = a.size * 5 / 2)
 
         // As a server could hand them out: an old version of the lunch with its later photos, whose streams come.
         phone.takeOne(before)

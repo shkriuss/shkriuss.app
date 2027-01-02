@@ -2,6 +2,8 @@ package app.shkriuss.feature.meals
 
 import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.sync.KeptFile
+import app.shkriuss.core.sync.StreamRoom
 import app.shkriuss.core.sync.SyncFiles
 import app.shkriuss.core.sync.mayBeStored
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -25,16 +27,27 @@ class MealsSyncFiles(
     private val repository: MealsRepository,
     private val fileKeysPending: () -> Boolean,
     private val sealAgain: suspend () -> Unit,
+    /** Where sync writes the bytes of a fetch, one file per photo's `id`, before they move in. */
+    fetchFolder: File,
     /** The most bytes of photos that sync fills this phone with: Meals' 2 GB. Tests give less. */
-    private val mostStreamBytes: Long = MealLimits.MOST_ALL_PHOTO_BYTES,
-    /** Where sync writes the bytes of a fetch, one file per photo's `id`, before they move in. None: no fetch is counted. */
-    private val fetchFolder: File? = null,
+    mostStreamBytes: Long = MealLimits.MOST_ALL_PHOTO_BYTES,
 ) : SyncFiles {
     private val store = repository.store
 
-    /** The bytes of the photos whose stream is here or being fetched, as worked out last, and for which state. */
-    @Volatile
-    private var counted: StreamsHeld? = null
+    /**
+     * What the photos here, and those on their way, leave of Meals' 2 GB.
+     * The new photos of an open form count too: their streams are on the
+     * phone, and their records not yet.
+     */
+    private val room = StreamRoom(
+        mostStreamBytes,
+        fetchFolder,
+        recordsState = { database.photos().lastChangeNumber() },
+        streamsState = store::changeCount,
+        keptFiles = { database.photos().keptSizes().map { KeptFile(it.id, it.size) } },
+        isHere = store::isWhole,
+        bytesWithoutARecord = repository::newPhotoBytes,
+    )
 
     /**
      * True while a file key is sealed by the random key of this phone: the
@@ -83,36 +96,8 @@ class MealsSyncFiles(
     override suspend fun wantsStream(fileId: String): Boolean {
         val photo = database.photos().find(fileId) ?: return false
         if (database.meals().find(photo.mealId)?.record?.isDeleted != false) return false
-        val fetching = fetchesNow()
-        // Once held, as while its fetch goes on, or damaged but as long as it should be, it is counted already: not twice.
-        val own = if (isHeld(fileId, photo.size, fetching)) photo.size else 0L
-        return bytesHeld(fetching) + repository.newPhotoBytes() - own + photo.size <= mostStreamBytes
+        return room.has(fileId, photo.size)
     }
-
-    /** The `id` of each photo whose bytes sync is fetching now, by the names in [fetchFolder]. */
-    private fun fetchesNow(): Set<String> = fetchFolder?.list()?.toSortedSet().orEmpty()
-
-    /**
-     * The bytes of the photos whose stream is on the phone, or is being
-     * fetched ([fetching]): every photo that is not wiped, also one that
-     * shows nowhere, as a photo of a deleted meal, whose stream Meals
-     * keeps. Sync asks for every stream of a look, so it is worked out once
-     * for each state of the database, of the folder of streams and of the
-     * fetches, not once a photo.
-     */
-    private suspend fun bytesHeld(fetching: Set<String>): Long {
-        val state = Triple(database.photos().lastChangeNumber(), store.changeCount, fetching)
-        counted?.takeIf { it.state == state }?.let { return it.bytes }
-        val bytes = database.photos().keptSizes().sumOf { if (isHeld(it.id, it.size, fetching)) it.size else 0L }
-        counted = StreamsHeld(state, bytes)
-        return bytes
-    }
-
-    /** True if the photo [id] of [size] bytes takes room on the phone: a stream of its length is here, or it is being fetched. */
-    private fun isHeld(id: String, size: Long, fetching: Set<String>): Boolean = id in fetching || store.isWhole(id, size)
-
-    /** [bytes] of kept photos whose stream is here or being fetched, worked out in [state]: the change number, the store's changes and the fetches. */
-    private class StreamsHeld(val state: Triple<Long, Long, Set<String>>, val bytes: Long)
 
     /** Seals the file keys again under the new recovery key: the move of the file keys. */
     override suspend fun sealFileKeysAgain() = sealAgain()

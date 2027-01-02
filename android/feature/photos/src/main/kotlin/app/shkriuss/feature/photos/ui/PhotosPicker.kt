@@ -13,29 +13,48 @@ import app.shkriuss.core.photos.files.FilePicker
 import app.shkriuss.feature.photos.PhotosLimits
 
 /**
- * Opens Android's "open document" screen for pictures and videos
- * (docs/apps/photos/spec.md, "Adding photos and videos", point 1), once at a
- * time, and adds what it gives. Call it once, where it stays while other
- * parts of Photos show, so that the answer does not depend on which screen
- * shows, and comes back after the app lock, which keeps this saved state.
+ * **Add photos and videos** (docs/apps/photos/spec.md, "Adding photos and
+ * videos", point 1): opens Android's "open document" screen for pictures
+ * and videos, once at a time, and adds what it gives, also to the album
+ * that is open at the press, whose `id` it gets. Before the first time the
+ * dialog about the originals shows.
+ *
+ * Call it once, where it stays while other parts of Photos show, so that
+ * the answer does not depend on which screen shows, and comes back after
+ * the app lock, which keeps this saved state.
  */
 @Composable
-internal fun rememberPhotosPicker(models: PhotosModels): () -> Unit {
+internal fun rememberAddPhotos(models: PhotosModels): (albumId: String?) -> Unit {
     val context = LocalContext.current
     var isOpen by rememberSaveable { mutableStateOf(false) }
+    var tellsOfOriginals by rememberSaveable { mutableStateOf(false) }
+    var album by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (isOpen) models.adding.add(FilePicker.filesOf(result.resultCode, result.data, context, PhotosLimits.MOST_OF_A_PICK))
+        if (isOpen) models.adding.add(FilePicker.filesOf(result.resultCode, result.data, context, PhotosLimits.MOST_OF_A_PICK), album)
         isOpen = false
     }
-    return {
+    val pick = {
+        isOpen = true
+        try {
+            picker.launch(FilePicker.intent(PHOTOS_AND_VIDEOS))
+        } catch (_: ActivityNotFoundException) {
+            // As if the picker was left.
+            isOpen = false
+        }
+    }
+    if (tellsOfOriginals) {
+        OriginalsDialog(
+            onContinue = {
+                models.adding.toldOfOriginals()
+                pick()
+            },
+            onClose = { tellsOfOriginals = false },
+        )
+    }
+    return { albumId ->
         if (!isOpen) {
-            isOpen = true
-            try {
-                picker.launch(FilePicker.intent(PHOTOS_AND_VIDEOS))
-            } catch (_: ActivityNotFoundException) {
-                // As if the picker was left.
-                isOpen = false
-            }
+            album = albumId
+            if (models.adding.mustTellOfOriginals()) tellsOfOriginals = true else pick()
         }
     }
 }

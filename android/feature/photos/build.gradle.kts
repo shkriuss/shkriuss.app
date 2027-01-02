@@ -32,8 +32,9 @@ dependencies {
     // for the question in place of the screens, and the end of the old file
     // keys that were kept for one (deleteUnneededFileKeys).
     implementation(project(":core:security"))
-    // BackHandler, and the start of Android's file picker. The app has
-    // Activity Compose already.
+    // SavedStateHandle, in which Android keeps the open album, BackHandler,
+    // and the start of Android's file picker. The app has Activity Compose
+    // already.
     implementation(libs.activity.compose)
     // The time that a camera wrote into a picture (ADR 0062). Only Photos
     // has it.

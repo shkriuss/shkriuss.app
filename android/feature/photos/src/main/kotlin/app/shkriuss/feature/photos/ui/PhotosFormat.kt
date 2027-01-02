@@ -16,6 +16,9 @@ import app.shkriuss.core.photos.files.Adding
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.TrashAge
 import app.shkriuss.feature.photos.AddedToAlbum
+import app.shkriuss.feature.photos.AlbumNames
+import app.shkriuss.feature.photos.AlbumProblem
+import app.shkriuss.feature.photos.AlbumToDelete
 import app.shkriuss.feature.photos.ClockTime
 import app.shkriuss.feature.photos.PhoneTime
 import app.shkriuss.feature.photos.PhotosCount
@@ -23,6 +26,7 @@ import app.shkriuss.feature.photos.PhotosLimits
 import app.shkriuss.feature.photos.PhotosMessage
 import app.shkriuss.feature.photos.R
 import app.shkriuss.feature.photos.TrashSquare
+import app.shkriuss.feature.photos.data.AlbumSquare
 import app.shkriuss.feature.photos.data.PhotoSquare
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -90,6 +94,37 @@ class PhotosFormat(private val resources: Resources, private val locale: Locale,
 
     /** "3 chosen", while some are chosen. */
     fun chosen(photos: Int): String = counted(R.plurals.photos_chosen_count, photos)
+
+    // Albums.
+
+    /** "214 photos" or "Empty", under the name of [album]. */
+    fun photosIn(album: AlbumSquare): String =
+        if (album.photos == 0) text(R.string.photos_no_photos_in_album) else counted(R.plurals.photos_photo_count, album.photos)
+
+    /** An album as TalkBack reads it: "Trips, album, 214 photos". */
+    fun spoken(album: AlbumSquare): String = text(R.string.photos_spoken_album, album.name, photosIn(album))
+
+    /** Why the name of an album was not saved. */
+    fun albumProblem(problem: AlbumProblem): String = when (problem) {
+        AlbumProblem.EMPTY -> text(R.string.photos_name_missing)
+        AlbumProblem.TOO_LONG -> counted(R.plurals.photos_name_too_long, AlbumNames.MOST)
+        AlbumProblem.TAKEN -> text(R.string.photos_name_taken)
+        AlbumProblem.TOO_MANY -> counted(R.plurals.photos_too_many_albums, PhotosLimits.MOST_ALBUMS)
+        AlbumProblem.NOT_SAVED -> text(R.string.photos_name_not_saved)
+    }
+
+    /** "Delete the album “Trips”?" */
+    fun deleteTitle(album: AlbumToDelete): String = text(R.string.photos_delete_question, album.name)
+
+    /** "Its 214 photos stay in Photos. You cannot undo this, and …". Of an empty album only the second. */
+    fun deleteText(album: AlbumToDelete): String {
+        val cannotUndo = text(R.string.photos_delete_text)
+        if (album.photos == 0) return cannotUndo
+        return text(R.string.photos_two_sentences, counted(R.plurals.photos_delete_photos_stay, album.photos), cannotUndo)
+    }
+
+    /** "Add 3 to an album". */
+    fun addToAlbumTitle(photos: Int): String = counted(R.plurals.photos_add_to_an_album, photos)
 
     // Trash and Settings.
 

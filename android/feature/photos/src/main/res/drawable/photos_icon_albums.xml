@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A frame with a hill, in front of the edge of another one, for the destination Albums. Drawn for the suite on the 24 dp
+    grid; not taken from an icon set. The colour is replaced by the icon colour of its place.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8,3H20A1,1 0,0 1,21 4V16A1,1 0,0 1,20 17H8A1,1 0,0 1,7 16V4A1,1 0,0 1,8 3ZM7,14L11.5,9.5L19,17M3,7V20A1,1 0,0 0,4 21H17"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

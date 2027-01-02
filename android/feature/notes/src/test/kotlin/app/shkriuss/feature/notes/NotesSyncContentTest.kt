@@ -979,7 +979,7 @@ class NotesSyncContentTest {
         phone.take(tablet.batch())
         // Room for two of the three, as 1 GB is for Notes.
         val services = phone.notes.services
-        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, phone.notes.services.fetchFolder, mostStreamBytes = 2_500)
         val (a, b, c) = added.map { it.record.id }
 
         assertTrue("nothing is here yet: each fits", listOf(a, b, c).all { room.wantsStream(it) })
@@ -1004,7 +1004,7 @@ class NotesSyncContentTest {
         val plan = tablet.notes.note("Plan")
         val c = tablet.notes.add(plan, picked("c.jpg", 1_000)).single()
         val phone = syncingPhone()
-        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, phone.notes.services.fetchFolder, mostStreamBytes = 2_500)
 
         // As a server could hand them out: an old version of Trip with its later files, whose streams come.
         phone.takeOne(before.copy(changeNumber = 0))
@@ -1071,7 +1071,7 @@ class NotesSyncContentTest {
         val phone = syncingPhone()
         val id = phone.notes.note("Trip")
         val (a, b) = phone.notes.add(id, picked("a.jpg", 1_000), picked("b.jpg", 1_000))
-        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, mostStreamBytes = 2_500)
+        val room = NotesSyncFiles(phone.notes.database, phone.repository, { false }, {}, phone.notes.services.fetchFolder, mostStreamBytes = 2_500)
 
         // As sync asks for a stream that does not fit its hash: the new one takes the place of the one that is here.
         assertTrue(room.wantsStream(a.record.id))

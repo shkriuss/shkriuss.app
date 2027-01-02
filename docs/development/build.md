@@ -642,12 +642,14 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 21 test classes with 213 tests. They are the
+- `core/sync-client` has 23 test classes with 227 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
   from the Sync app (`CourierLayoutsTest`), what an app that stores no
-  files answers about them (`NoSyncFilesTest`), and the section "Sync"
+  files answers about them (`NoSyncFilesTest`), the count of an app's
+  files against its limit (`StreamRoomTest`), the parts of sync as an
+  app builds them (`SyncPartsTest`), and the section "Sync"
   of a data app's Settings (`DataAppSyncTest`, `SyncSectionViewModelTest`,
   `SyncLineFormatTest`).
   - They use real keys: `SoftwareKeysApp` from the
@@ -704,6 +706,10 @@ second build must write the same mapping file, or the release stops. See
     order, and the pokes, on Lists. `SyncSectionViewModelTest` checks
     that a tap is written in order and also after the screen is left,
     and that a read the tap overtakes does not turn the switch back.
+  - `SyncPartsTest` checks, on Lists, that the client, the answers to the
+    Sync app and the section are parts of one sync, that only an app with
+    files says that they wait for Wi-Fi, when the streams are looked at,
+    and what follows a restore.
   - `CourierOnAndroidTest` runs on the emulator
     ([emulator-tests.md](emulator-tests.md#the-tests-of-the-courier-interface)).
 - Catalog has `CatalogScreenTest`. It starts the app's activity and checks
@@ -2751,11 +2757,15 @@ second build must write the same mapping file, or the release stops. See
     the hour and when Photos comes back.
   - `SquareLooksTest`: what a square shows, with real keys: the picture, a
     photo without one, a photo that is missing or damaged, and locked keys.
-  - `TimelineViewModelTest`, `ActionsViewModelTest`, `TrashViewModelTest`
-    and `SettingsViewModelTest`: the choosing, **Move to trash** with its
-    **Undo**, the trash and the lines of Settings, each also when the
+  - `TimelineViewModelTest`, `AlbumsViewModelTest`,
+    `ActionsViewModelTest`, `TrashViewModelTest` and
+    `SettingsViewModelTest`: the choosing, the open album, **Move to
+    trash** and **Remove from album** with their **Undo**, **Delete
+    album**, the trash and the lines of Settings, each also when the
     database cannot be read, when a write is refused and when what shows
     goes away.
+  - `AlbumNamesAndSheetTest`: **New album**, **Rename** and **Add to
+    album**, each reason why a name is refused, and a second press.
   - `PhotosFormatTest`: what the screens write and TalkBack reads.
   - `PlacesInTheGridTest`: where **Go to a date** finds a day in the grid.
 
@@ -2764,9 +2774,9 @@ second build must write the same mapping file, or the release stops. See
   of adding goes on, and the trash by age, are tested in `core/photos`.
 - `app/photos` has these test classes:
   - `EveryScreenIsBehindTheAppLockTest`: each screen shows only the lock
-    screen while the app is locked. It also locks the app over every menu
-    and dialog, the line of adding, the trash, and the questions about a
-    damaged file.
+    screen while the app is locked. It also locks the app over every menu,
+    dialog and sheet, the line of adding, the albums, the trash, and the
+    questions about a damaged file.
   - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `PhotosActivityTest`, `PhotosManifestTest`, `PhotosAppTest` and
     `OriginalVideosTest`, as in Drive.
@@ -2774,15 +2784,19 @@ second build must write the same mapping file, or the release stops. See
     the photos, a photo that cannot be opened, the choosing of photos and
     of a whole day, **Go to a date**, the end of **Undo**, and what a turn of
     the phone, a stop by Android and the next day change.
+  - `PhotosAlbumsTest`: the albums and an open one, each name, **Add
+    photos and videos** in an album, **Add to album**, **Remove from
+    album**, **Delete album**, Back, and what a turn of the phone and a
+    stop by Android change.
   - `PhotosAddingTest`: **Add photos and videos** with a storage app of the
     test: the dialog about originals, the picker, also after a stop, a photo
     that is here already, **Stop**, **Show** and **Close**, a full phone, a
     phone held sideways, and a phone with no app for files.
   - `PhotosTrashTest`: **Restore**, **Erase now**, **Empty trash** and the
     days left, and the lines of Settings.
-  - `PhotosScreenshotTest`: every screen, dialog and menu in the four
-    standard configurations, also with nothing yet, when the database cannot
-    be read, while photos are added and after some were not, with the
+  - `PhotosScreenshotTest`: every screen, dialog, sheet and menu in the
+    four standard configurations, also with nothing yet, when the database
+    cannot be read, while photos are added and after some were not, with the
     snackbars, and with the questions about a damaged, a lost and an empty
     file. Each screen is captured to its end.
 

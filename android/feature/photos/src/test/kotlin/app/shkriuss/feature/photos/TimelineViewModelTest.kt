@@ -30,17 +30,17 @@ class TimelineViewModelTest {
     @After
     fun close() = models.close()
 
-    private val TimelineScreen.ids: List<List<String>> get() = photos.days.map { day -> day.photos.map { it.id } }
+    private val PhotosShown.ids: List<List<String>> get() = photos.days.map { day -> day.photos.map { it.id } }
 
     private fun shown(): TimelineViewModel = models.timeline().also { it.shows(listOf(late, early), listOf(older)) }
 
-    private fun TimelineViewModel.shows(vararg days: List<String>): TimelineScreen = state.await { it.loading == Loading.DONE && it.ids == days.toList() }
+    private fun TimelineViewModel.shows(vararg days: List<String>): PhotosShown = state.await { it.loading == Loading.DONE && it.ids == days.toList() }
 
     private val TimelineViewModel.chosen: Set<String> get() = state.value.chosen
 
     @Test
     fun thePhotosShowUnderTheirDaysAndFollowWhatIsStored() {
-        assertEquals(Loading.WAITS, TimelineScreen().loading)
+        assertEquals(Loading.WAITS, PhotosShown().loading)
         val timeline = shown()
         assertEquals(listOf(christmas, dayBefore), timeline.state.value.photos.days.map { it.date })
         photos.trash(older)
@@ -87,6 +87,20 @@ class TimelineViewModelTest {
         timeline.chooseAll()
         assertEquals(setOf(late, early, older), timeline.chosen)
         timeline.endChoosing()
+        assertFalse(timeline.state.value.isChoosing)
+    }
+
+    /** A write of thousands of photos takes seconds, and the user can choose others meanwhile. */
+    @Test
+    fun whatWasDoneEndsOnlyItsOwnChoosing() {
+        val timeline = shown()
+        timeline.choose(late)
+        val done = timeline.chosen
+        timeline.choose(early)
+        timeline.endChoosingAfter(done)
+        assertEquals(setOf(late, early), timeline.chosen)
+        timeline.choose(early)
+        timeline.endChoosingAfter(done)
         assertFalse(timeline.state.value.isChoosing)
     }
 

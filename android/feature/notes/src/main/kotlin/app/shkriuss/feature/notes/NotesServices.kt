@@ -19,7 +19,7 @@ import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.sync.SyncClient
-import app.shkriuss.core.sync.SyncKeys
+import app.shkriuss.core.sync.SyncParts
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
 import java.io.FileInputStream
@@ -28,12 +28,10 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
@@ -206,8 +204,8 @@ class NotesServices(
      */
     val keys: SettingsKeys = SettingsKeys(crypto, work, UnreadKeys.SAY_SO, moveFileKeys = { keyMove.run() })
 
-    /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
-    internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)
+    /** Where sync writes a fetched stream: beside the folder of the streams, so it moves in by a rename. */
+    internal val fetchFolder: File = SyncParts.fetchFolder(context)
 
     /**
      * Sync in Notes: its state in the `sync_` tables of [database], its
@@ -232,20 +230,16 @@ class NotesServices(
         undoMayBringBack = snackbars::undoMayBringBack,
     )
 
+    private val syncParts = SyncParts(context, database, syncContent, crypto.records, syncApp, scope, work, clock, zone)
+
     /** Sync's side in Notes, which the courier provider answers through. Tests call it as the Sync app would. */
-    val syncClient: SyncClient = SyncClient(
-        database,
-        syncContent,
-        SyncKeys.ofSealer(crypto.records),
-        clock,
-        fetchFolder,
-    )
+    val syncClient: SyncClient = syncParts.client
 
     /** The answers of Notes' courier provider to the Sync app. */
-    val courier: CourierAnswers = CourierAnswers(syncClient)
+    val courier: CourierAnswers = syncParts.courier
 
     /** The Sync section of Settings, and the pokes. Notes stores files, so its line can say that they wait for Wi-Fi. */
-    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone, hasFiles = true)
+    val sync: DataAppSync = syncParts.section
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
@@ -278,21 +272,9 @@ class NotesServices(
      * While Notes may use its file keys: reads each stream here that is
      * another one than sync knows for its file, and says whether it is
      * whole, so that sync replaces only a damaged one (docs/apps/notes/spec.md,
-     * "Sync"). It starts when the keys may be used again, and each time
-     * sync asks, and stops when that ends. After a look that gave sync
-     * something to do, a poke.
+     * "Sync").
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun lookAtStreams() = fileKeysUsable.collectLatest { usable ->
-        if (!usable) return@collectLatest
-        syncClient.streamsToLookAt.collect {
-            try {
-                if (syncClient.lookAtStreams(::isWhole)) sync.poke()
-            } catch (_: SQLException) {
-                // Tried again the next time.
-            }
-        }
-    }
+    private suspend fun lookAtStreams() = syncParts.keepLookingAtStreams(fileKeysUsable, ::isWhole)
 
     private suspend fun isWhole(fileId: String): Boolean? {
         val size = database.attachments().find(fileId)?.size ?: return null
@@ -309,12 +291,7 @@ class NotesServices(
      */
     private suspend fun afterRestore() {
         sweep()
-        try {
-            syncClient.lookAgainAfterRestore()
-        } catch (_: SQLException) {
-            // The restore is done. Each stream still counts as one that does not fit, so the next look settles it.
-        }
-        sync.poke()
+        syncParts.afterRestore()
     }
 
     /**
@@ -355,9 +332,6 @@ class NotesServices(
 
         /** The folder of the streams, in the no-backup files folder. */
         const val ATTACHMENTS_FOLDER: String = "attachments"
-
-        /** The folder where sync writes a stream while it is fetched, until it moves in. */
-        const val FETCH_FOLDER: String = "shk-sync-fetch"
 
         /** The name of Notes' own preferences file. */
         const val PHONE_FILE: String = "app.shkriuss.notes"

@@ -19,9 +19,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Notes the fourth, Budget the fifth, Meals the sixth, Calendar the
   seventh, Trades the eighth, Shelf the ninth, Repairs the tenth, Drive
   the eleventh and Photos the twelfth. Drive and Photos are not released
-  yet. Drive has its data, its logic and its screens, but no backup yet.
-  Photos has its data and its logic, and no screens. Neither syncs in its
-  first version.
+  yet. Both have their data, their logic and their screens, but no backup
+  yet. Neither syncs in its first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
   Repairs also their reminders. None of the four syncs yet.

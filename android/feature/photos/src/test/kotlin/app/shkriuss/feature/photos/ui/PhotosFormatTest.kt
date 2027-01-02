@@ -6,6 +6,8 @@ import app.shkriuss.core.photos.files.FileBeingAdded
 import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.photos.files.NotAdded
 import app.shkriuss.feature.photos.AddedToAlbum
+import app.shkriuss.feature.photos.AlbumProblem
+import app.shkriuss.feature.photos.AlbumToDelete
 import app.shkriuss.feature.photos.PhoneTime
 import app.shkriuss.feature.photos.PhotosCount
 import app.shkriuss.feature.photos.PhotosMessage
@@ -13,6 +15,7 @@ import app.shkriuss.feature.photos.TestPhotos
 import app.shkriuss.feature.photos.TrashSquare
 import app.shkriuss.feature.photos.clockTime
 import app.shkriuss.feature.photos.context
+import app.shkriuss.feature.photos.data.AlbumSquare
 import app.shkriuss.feature.photos.data.PhotoSquare
 import app.shkriuss.feature.photos.data.TrashedPhoto
 import java.time.LocalDate
@@ -30,7 +33,7 @@ class PhotosFormatTest {
     private val format = formatIn(Locale.UK)
 
     private fun formatIn(locale: Locale, is24Hour: Boolean = true, today: LocalDate = december(26)) =
-        PhotosFormat(context.resources, locale, PhoneTime(0, today, is24Hour))
+        PhotosFormat(context.resources, locale, PhoneTime(0, today, is24Hour, locale))
 
     private fun december(day: Int, year: Int = 2026): LocalDate = LocalDate.of(year, 12, day)
 
@@ -77,6 +80,41 @@ class PhotosFormatTest {
             assertEquals("Photo, 24 December 2026, 14:05, $text, 1 day left", format.spoken(trashed("image/png", 1), state))
         }
         assertNull(format.cannotOpen(FileState.READY))
+    }
+
+    private fun album(photos: Int) = AlbumSquare("a", "Trips", photos, newest = null)
+
+    private fun toDelete(photos: Int) = AlbumToDelete("a", "Trips", photos)
+
+    @Test
+    fun anAlbumSaysHowManyPhotosItShows() {
+        assertEquals("214 photos", format.photosIn(album(214)))
+        assertEquals("1 photo", format.photosIn(album(1)))
+        assertEquals("Empty", format.photosIn(album(0)))
+        assertEquals("Trips, album, 1,214 photos", format.spoken(album(1_214)))
+        assertEquals("Trips, album, Empty", format.spoken(album(0)))
+        assertEquals("Add 3 to an album", format.addToAlbumTitle(3))
+    }
+
+    @Test
+    fun theQuestionBeforeAnAlbumIsDeletedSaysWhatStays() {
+        val cannotUndo = "You cannot undo this, and restoring a backup here does not bring the album back."
+        assertEquals("Delete the album “Trips”?", format.deleteTitle(toDelete(214)))
+        assertEquals("Its 214 photos stay in Photos. $cannotUndo", format.deleteText(toDelete(214)))
+        assertEquals("Its 1 photo stays in Photos. $cannotUndo", format.deleteText(toDelete(1)))
+        assertEquals(cannotUndo, format.deleteText(toDelete(0)))
+    }
+
+    @Test
+    fun aNameThatWasNotSavedSaysWhy() {
+        val words = listOf(
+            "Enter a name.",
+            "Use at most 100 characters.",
+            "There is already an album with this name.",
+            "Photos keeps 1,000 albums.",
+            "Could not save the name. Try again.",
+        )
+        assertEquals(words, AlbumProblem.entries.map(format::albumProblem))
     }
 
     @Test

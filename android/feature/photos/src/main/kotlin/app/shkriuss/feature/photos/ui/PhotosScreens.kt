@@ -23,20 +23,23 @@ import app.shkriuss.feature.photos.R
 
 /**
  * Every screen of Photos (docs/apps/photos/spec.md, "Screens"): Photos,
- * Trash and Settings, in a navigation bar under 600dp and a rail from
- * 600dp. Photos, the timeline, is the start screen.
+ * Albums, Trash and Settings, in a navigation bar under 600dp and a rail
+ * from 600dp. Photos, the timeline, is the start screen.
  *
- * - Each destination keeps its scroll position when the user switches
- *   between them. Changing the destination ends the **Undo** of a snackbar.
- * - Back from Trash or Settings goes to Photos. Back from there leaves the
- *   app.
- * - The dialogs and Android's file picker are drawn and started here, once,
- *   so they don't depend on which screen shows, and come back after the app
- *   lock.
+ * - Each destination keeps its scroll position, and Albums its open album,
+ *   when the user switches between them. Changing the destination ends the
+ *   **Undo** of a snackbar.
+ * - Back from an open album goes to Albums, and from another destination to
+ *   Photos. Back from there leaves the app.
+ * - The dialogs, the sheet of **Add to album** and Android's file picker are
+ *   drawn and started here, once, so they don't depend on which screen
+ *   shows, and come back after the app lock.
+ * - The one snackbar shows in one place: on the sheet of **Add to album**
+ *   while it is open, and else on the screen in front.
  * - The screen stays on while photos are added.
  *
- * The activity puts this in `DataAppGate`, and every dialog and menu of
- * Photos is drawn from inside it. [versionName] is the version name of the
+ * The activity puts this in `DataAppGate`, and every sheet, dialog and menu
+ * of Photos is drawn from inside it. [versionName] is the version name of the
  * installed app, such as `1.0.0`.
  */
 @Composable
@@ -48,12 +51,15 @@ fun PhotosScreens(models: PhotosModels, versionName: String) {
             destination = to
         }
     }
-    // What shows in Photos and Trash has a Back of its own, which comes first.
+    // What shows in Photos, Albums and Trash has a Back of its own, which comes first.
     BackHandler(enabled = destination != PhotosDestination.PHOTOS) { go(PhotosDestination.PHOTOS) }
     val format = rememberPhotosFormat(models)
     val snackbar = rememberShkSnackbarHostState()
     PhotosSnackbar(models.snackbars, snackbar, format)
-    val picker = rememberPhotosPicker(models)
+    // One place at a time, so TalkBack announces each snackbar once.
+    val choosesAlbum = models.actions.toAlbum.state.collectAsState().value != null
+    val inFront = snackbar.takeIf { !choosesAlbum }
+    val addPhotos = rememberAddPhotos(models)
     val saved = rememberSaveableStateHolder()
     ShkNavigationScaffold(
         destinations = PhotosDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
@@ -62,12 +68,14 @@ fun PhotosScreens(models: PhotosModels, versionName: String) {
     ) {
         saved.SaveableStateProvider(destination.name) {
             when (destination) {
-                PhotosDestination.PHOTOS -> TimelineContent(models, picker, format, snackbar)
-                PhotosDestination.TRASH -> TrashContent(models, format, snackbar)
-                PhotosDestination.SETTINGS -> SettingsContent(models, versionName, format, snackbar)
+                PhotosDestination.PHOTOS -> TimelineContent(models, { addPhotos(null) }, format, inFront)
+                PhotosDestination.ALBUMS -> AlbumsContent(models, addPhotos, format, inFront)
+                PhotosDestination.TRASH -> TrashContent(models, format, inFront)
+                PhotosDestination.SETTINGS -> SettingsContent(models, versionName, format, inFront)
             }
         }
     }
+    AlbumDialogs(models, format, snackbar = snackbar.takeIf { choosesAlbum })
     NotAddedDialog(models.adding, format)
     if (models.adding.line.collectAsState().value?.isRunning == true) KeepScreenOn()
 }
@@ -75,6 +83,7 @@ fun PhotosScreens(models: PhotosModels, versionName: String) {
 /** The destinations of Photos, in the order the navigation shows them. */
 private enum class PhotosDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     PHOTOS(R.string.photos_photos, R.drawable.photos_icon_photos),
+    ALBUMS(R.string.photos_albums, R.drawable.photos_icon_albums),
     TRASH(R.string.photos_trash, R.drawable.photos_icon_trash),
     SETTINGS(R.string.photos_settings, R.drawable.photos_icon_settings),
 }

@@ -15,10 +15,8 @@ import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
 import app.shkriuss.core.sync.SyncApp
-import app.shkriuss.core.sync.SyncClient
-import app.shkriuss.core.sync.SyncKeys
+import app.shkriuss.core.sync.SyncParts
 import app.shkriuss.feature.budget.data.BudgetDatabase
-import java.io.File
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -103,20 +101,13 @@ class BudgetServices(
      */
     private val syncContent = BudgetSyncContent(database, clock, ids, checkpoint = repository::checkpointAfterSync)
 
-    private val syncClient = SyncClient(
-        database,
-        syncContent,
-        SyncKeys.ofSealer(crypto.records),
-        clock,
-        // Budget fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.
-        File(context.noBackupFilesDir, FETCH_FOLDER),
-    )
+    private val syncParts = SyncParts(context, database, syncContent, crypto.records, syncApp, scope, work, clock, zone)
 
     /** The answers of Budget's courier provider to the Sync app. */
-    val courier: CourierAnswers = CourierAnswers(syncClient)
+    val courier: CourierAnswers = syncParts.courier
 
     /** The Sync section of Settings, and the pokes. */
-    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
+    val sync: DataAppSync = syncParts.section
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it calls
@@ -146,9 +137,6 @@ class BudgetServices(
     companion object {
         /** The name of the app in keys and backups (docs/apps/budget/spec.md). The app class makes its `ShkCrypto` with it. */
         val APP_NAME: AppName = AppName.of("budget")
-
-        /** The folder where sync would put a stream while it is fetched. Budget has none, so it stays empty. */
-        private const val FETCH_FOLDER = "shk-sync-fetch"
     }
 }
 

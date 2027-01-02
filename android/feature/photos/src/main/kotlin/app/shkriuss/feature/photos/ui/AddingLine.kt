@@ -35,8 +35,8 @@ import app.shkriuss.feature.photos.AddingViewModel
 import app.shkriuss.feature.photos.R
 
 /**
- * The line of adding, above the timeline (docs/apps/photos/spec.md, "The
- * line of adding"): "Adding 3 of 12", the name, a bar once the picker gave
+ * The line of adding, above the timeline and the photos of an open album
+ * (docs/apps/photos/spec.md, "The line of adding"): "Adding 3 of 12", the name, a bar once the picker gave
  * the size, and **Stop**. Once it ended and something has to be said, those
  * words with **Show** and **Close**. It takes at most two fifths of the
  * window and scrolls then, so that the photos keep the rest. One that

@@ -1904,10 +1904,11 @@ copy and paste, so a text you copy goes to the clipboard.
 
 ## Photos (`app.shkriuss.photos`)
 
-Photos is in development. On its screens you add photos and videos. It
-stores them on the phone. No album can be made yet. It makes no backup yet,
-does not sync and shows no notification. When it starts, it sweeps: it removes the streams
-that no photo needs. Then it erases what was in the trash for 30 days.
+Photos is in development. On its screens you add photos and videos and put
+them into albums. It stores them on the phone. It makes no backup yet,
+does not sync and shows no notification. When it starts, it sweeps: it
+removes the streams that no photo needs. Then it erases what was in the
+trash for 30 days.
 
 ### On the phone
 
@@ -1976,15 +1977,23 @@ in memory until Photos stops.
 Android also keeps some things for Photos, outside Photos' folders:
 
 - A picture of Photos' screen in the recent apps, which can show
-  **thumbnails of your photos** and their days. While the app lock is on,
-  the picture is blank.
+  **thumbnails of your photos**, their days and **the names of your
+  albums**. While the app lock is on, the picture is blank.
 - The saved state of Photos' screen while it waits in the background: the
-  place that is open in the navigation, how far the timeline and the trash
-  are scrolled, whether the file picker, the dialog about originals or **Go
-  to a date** is open, and the day that is chosen there. While the trash
-  shows, also the random IDs of the photos in sight there. Never a name.
-  The addresses of picked photos only when the picker answers while Photos
-  is locked, as in [Meals](#meals-appshkriussmeals).
+  place that is open in the navigation, which album is open, by its random
+  ID, how far the timeline, the albums and the trash are scrolled, whether
+  the file picker, the dialog about originals or **Go to a date** is open,
+  the day that is chosen there, the random ID of the album that the picked
+  photos go into, and whether the name in an open dialog was still the old
+  one. While the trash shows, also the random IDs of the photos in sight
+  there. Never a name. The addresses of picked photos only when the picker
+  answers while Photos is locked, as in
+  [Meals](#meals-appshkriussmeals).
+
+The keyboard app sees what is typed into the name of an album, as in any
+app. Photos asks it not to keep the text in its own dictionary
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore the request
+([Water](#water-appshkriusswater)).
 
 ### What leaves the phone, and how
 
