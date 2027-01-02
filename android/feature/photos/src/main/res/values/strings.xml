@@ -10,6 +10,9 @@
     <!-- The name that a photo or a video gets when its storage app gives none. -->
     <string name="photo_without_name">Photo</string>
 
+    <!-- The app's name, as its screens say it. -->
+    <string name="photos_app_name">Photos</string>
+
     <!-- The destinations. -->
     <string name="photos_photos">Photos</string>
     <string name="photos_albums">Albums</string>

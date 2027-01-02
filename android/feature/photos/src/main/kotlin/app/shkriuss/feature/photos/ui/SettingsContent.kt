@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -19,10 +20,17 @@ import app.shkriuss.feature.photos.R
  * section headers. **Photos** has lines that are not buttons: how many
  * photos there are, how many are in the trash, and the phone's free room.
  * When they cannot be counted, only that section says so. Then About, with
- * [versionName], the version name of the installed app, such as `1.0.0`.
+ * [versionName], the version name of the installed app, such as `1.0.0`, and
+ * Licences, which [onLicences] opens.
  */
 @Composable
-internal fun SettingsContent(models: PhotosModels, versionName: String, format: PhotosFormat, snackbar: ShkSnackbarHostState?) {
+internal fun SettingsContent(
+    models: PhotosModels,
+    versionName: String,
+    format: PhotosFormat,
+    snackbar: ShkSnackbarHostState?,
+    onLicences: () -> Unit,
+) {
     val photos by models.settings.photos.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.photos_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, PhotosDamagedFile)
@@ -38,5 +46,6 @@ internal fun SettingsContent(models: PhotosModels, versionName: String, format: 
         }
         ShkSectionHeader(stringResource(R.string.photos_section_about))
         ShkListItem(headline = stringResource(R.string.photos_version), supportingText = versionName)
+        ShkListItem(headline = stringResource(DesignR.string.shk_licences), onClick = onLicences)
     }
 }

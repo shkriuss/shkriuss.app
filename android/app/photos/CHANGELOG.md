@@ -42,7 +42,9 @@ Not released yet.
   the photo's places in albums, and removes the file. A wrong clock does not
   empty the trash.
 - **Settings** says how many photos and videos there are, how much room they
-  take, how much is in the trash and how much room is free on the phone.
+  take, how much is in the trash and how much room is free on the phone. It
+  has the version and **Licences**: the parts made by others that Photos
+  contains, each with its notice and its licence.
 - If the file with your photos is damaged or gone, Photos says so, and asks
   before it starts empty.
 - TalkBack reads each photo as one, "Photo, 24 December 2026, 14:05", and
@@ -52,8 +54,8 @@ Not released yet.
   own key.
 - Another time for a photo is in place behind the screens that come next.
 - Every screen, dialog, sheet and menu of Photos is behind the app lock, and a test
-  checks it for each. The recovery key, the app lock, Licences and backup
-  have no place in Settings yet.
+  checks it for each. The recovery key, the app lock and backup have no
+  place in Settings yet.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#photos-appshkriussphotos)).
   No network, no storage, no access to the gallery, no camera, no
