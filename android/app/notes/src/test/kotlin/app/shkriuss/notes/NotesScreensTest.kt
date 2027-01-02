@@ -33,11 +33,13 @@ import androidx.test.espresso.Espresso
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.endsTheApp
 import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.row
 import app.shkriuss.core.testing.rowMatcher
 import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.testPreferences
 import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
@@ -46,6 +48,7 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.FileState
 import app.shkriuss.feature.notes.NoteLimits
 import app.shkriuss.feature.notes.NoteRules
+import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.OpenNoteViewModel
 import app.shkriuss.feature.notes.R
 import org.junit.After
@@ -476,6 +479,35 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitFor(rowMatcher("ticket.png"))
+    }
+
+    @Test
+    fun anImageThatEndedNotesOpensOnlyWhenTheUserAsksAndItsNoteStays() {
+        val trip = seed { addNote("Trip", "Passport") }
+        start()
+        compose.addFiles(trip, BytesPick("sunset.dng", "image/x-adobe-dng", pngBytes()))
+        val file = storedFiles().single()
+        val kept = testPreferences(NotesServices.PHONE_FILE)
+        endsTheApp(file.id, times = 2, kept)
+        openNote("Trip")
+
+        // Its row has all actions of an image. Nothing was decoded for it: the number would be gone.
+        compose.waitFor(hasContentDescription("sunset.dng, image", substring = true))
+        assertEquals(
+            listOf(words(R.string.notes_open), words(R.string.notes_save_copy), words(R.string.notes_remove)),
+            compose.row("sunset.dng").fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label },
+        )
+        assertEquals(mapOf("picture-${file.id}" to 2), kept.all)
+
+        compose.tap(rowMatcher("sunset.dng"))
+        compose.waitForText(words(R.string.notes_closed_by_image))
+        compose.onNode(hasText(words(R.string.notes_save_copy)) and hasClickAction()).assertExists()
+        assertEquals(mapOf("picture-${file.id}" to 2), kept.all)
+
+        compose.tap(R.string.notes_open_anyway)
+        compose.waitFor(hasContentDescription("sunset.dng") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        assertEquals("It showed, so it counts no more", emptyMap<String, Any>(), kept.all)
+        assertEquals(listOf(file), storedFiles())
     }
 
     @Test

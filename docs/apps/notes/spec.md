@@ -133,9 +133,10 @@ no account and no network, and encrypts every file.
    image that can be shown, a file icon otherwise; the name; under it
    the size, "2.4 MB", or why it [cannot be opened](#files-that-cannot-be-opened);
    at the end a **More** button with **Save a copy** and **Remove**. A
-   tap on an image opens the [image view](#the-image-view); on another
-   file, the same menu. While a file is added, its row says "Adding
-   ticket.jpg", with a `ShkProgressBar` once the picker gives its size.
+   tap on an image opens the [image view](#the-image-view), also on an
+   image that [ended Notes](#an-image-that-ends-notes) and so has the file
+   icon; on another file, the same menu. While a file is added, its row
+   says "Adding ticket.jpg", with a `ShkProgressBar` once the picker gives its size.
 5. A new note opens with the keyboard in the text. A note that exists
    opens at its top, with no keyboard. Both fields ask the keyboard not
    to learn what is typed, as the titles of Reminders and Tasks do.
@@ -182,6 +183,9 @@ no account and no network, and encrypts every file.
    while zoomed, double tap to switch between 1× and 2.5×.
 3. While it is decoded: `ShkLoadingState`. When it cannot be shown:
    "Notes cannot show this image.", with the button **Save a copy**.
+4. When the image [ended Notes](#an-image-that-ends-notes) before: "Notes
+   closed while it opened this image.", with the buttons **Save a copy**
+   and **Open anyway**. **Open anyway** decodes it now.
 
 ### Settings
 
@@ -306,9 +310,9 @@ A deleted record keeps its content only until it is
 | The stream of each file, named by the file's `id`, and `<id>.part` while one is written | The folder `attachments/` in Notes' no-backup files folder |
 | A stream while the Sync app fetches it | The folder `shk-sync-fetch/` in Notes' no-backup files folder ([Streams](#streams)) |
 | The state of sync on this phone | The seven `sync_` tables in `notes.db` ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)) |
+| For an image that is being decoded, or was when Notes ended: how often that began and did not end ([An image that ends Notes](#an-image-that-ends-notes)). A value that cannot be read counts as missing: the image is tried again. | The preferences file `app.shkriuss.notes`, `picture-` and the file's `id` |
 
-Notes has no preferences file of its own. The files of `core/security`
-and `core/crypto` are as in Water.
+The files of `core/security` and `core/crypto` are as in Water.
 
 ## Limits and defaults
 
@@ -321,6 +325,7 @@ and `core/crypto` are as in Water.
 | One file | At most 25 MB: 25,000,000 bytes |
 | All files | At most 1 GB: 1,000,000,000 bytes, of shown files |
 | File name | 1 to 255 characters. A longer one keeps its first 255. |
+| An image that shows | At most 210 million pixels. A larger one is a file like any other. |
 | A row of the list | Keeps the first 1,000 characters of its note's text |
 | Pinned | Off for a new note |
 | Saving | One second after the last change, and at least every 10 seconds while typing goes on |
@@ -392,8 +397,9 @@ phone's time zone and format.
 
 ### Showing an image, and saving a copy
 
-1. A file is an image when its type starts with `image/` and Android's
-   `ImageDecoder` reads it. It is decoded from the stream in memory, at
+1. A file is an image when its type starts with `image/`, Android's
+   `ImageDecoder` reads it, and it has at most 210 million pixels. It is
+   decoded from the stream in memory, at
    the size it shows at, when its row or the image view shows. Decoded
    images are dropped when their note closes and when Notes locks.
    Nothing Notes decodes is written anywhere.
@@ -405,6 +411,27 @@ phone's time zone and format.
 3. A copy is the one way a file leaves Notes. It holds all the picked
    file held, such as where a photo was taken. Notes never reads or
    changes that.
+
+### An image that ends Notes
+
+A small image can be made so that it takes gigabytes of memory to
+decode. Android then ends Notes. Nothing stored is lost, but a note with
+such an image would end Notes each time it opens. The limit of pixels
+does not find every such image, so Notes does as
+[large-files.md](../../architecture/large-files.md#a-picture-that-fills-the-memory)
+says:
+
+1. Before Notes decodes an image, it writes on the phone that it does,
+   and takes that away when the decoding has ended, with an image or
+   without.
+2. If Notes ended twice while it decoded an image, it does not decode it
+   by itself again. The row shows the file icon, and a tap opens the
+   [image view](#the-image-view), which offers **Save a copy** and **Open
+   anyway**.
+3. If **Open anyway** shows the image, or Android refuses it, Notes
+   decodes it by itself again from then on.
+4. The file is never changed or deleted for this. It stays in the note,
+   in backups and in sync.
 
 ### Files that cannot be opened
 
@@ -1077,7 +1104,8 @@ As in Water and Tasks, and:
    is on a checklist item, the text field has the action "Tick" or "Open
    again".
 4. A file row is one item: "ticket.jpg, image, 2.4 megabytes", or with
-   its state. Its actions: "Open" for an image, "Save a copy", "Remove".
+   its state. Its actions: "Open" for an image, also one that ended Notes,
+   "Save a copy", "Remove".
    The small image has no label of its own.
 5. The image view reads the file's name, with the actions "Zoom in" and
    "Zoom out".
@@ -1231,6 +1259,14 @@ For the app lock, one more:
     changes to send." for it
     ([What syncs](#what-syncs), point 3,
     [ADR 0050](../../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
+
+For images that fill the memory, one more:
+
+27. **An image that ended Notes twice** while it was decoded is not
+    decoded by itself again. Its row shows the file icon, and its image
+    view offers **Save a copy** and **Open anyway**. An image of more than
+    210 million pixels shows as a file
+    ([An image that ends Notes](#an-image-that-ends-notes)).
 
 ## Assumptions
 

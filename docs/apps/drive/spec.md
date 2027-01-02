@@ -129,7 +129,7 @@ Under it, by its type:
 
 | Kind | Type | What shows |
 |---|---|---|
-| Picture | `image/`, at most 50,000,000 bytes and 200 million pixels | As [Notes' image view](../notes/spec.md#the-image-view), point 2: pinch from 1× to 5×, drag, double tap. Of an animation, the first frame. |
+| Picture | `image/`, at most 50,000,000 bytes and 210 million pixels | As [Notes' image view](../notes/spec.md#the-image-view), point 2: pinch from 1× to 5×, drag, double tap. Of an animation, the first frame. |
 | Video | `video/` | The picture, fitted to the pane, with **Play** or **Pause**, a slider for the place, and "0:42 of 3:10". It starts at a tap on **Play**. The screen stays on while it plays. |
 | Sound | `audio/` | The icon, and the same controls |
 | Text | `text/`, `application/json` or `application/xml`, at most 1,000,000 bytes | The text, read as UTF-8, a byte that is none as "�". It scrolls. It cannot be changed or selected. |

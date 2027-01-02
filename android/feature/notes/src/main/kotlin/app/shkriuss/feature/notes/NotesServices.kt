@@ -10,6 +10,7 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.photos.PictureTries
 import app.shkriuss.core.security.SettingsKeys
 import app.shkriuss.core.security.UnreadKeys
 import app.shkriuss.core.security.deleteUnneededFileKeys
@@ -161,8 +162,11 @@ class NotesServices(
     /** The look through every file before a backup, and what was found of each stream. */
     internal val filesLook: FilesLook = FilesLook(repository, reader, fileKeysUsable, work)
 
+    /** Which images end Notes, kept on this phone only. */
+    private val tries = PictureTries(context.getSharedPreferences(PHONE_FILE, Context.MODE_PRIVATE))
+
     /** The images of files, decoded in memory for the screens. */
-    val images: NoteImages = NoteImages(reader, work)
+    val images: NoteImages = NoteImages(reader, tries, work)
 
     /** The phone's clock for the screens: a last change shows as a time today, else as a date. */
     val now: NotesNow = NotesNow(clock, scope, zone)
@@ -250,7 +254,8 @@ class NotesServices(
      * deleted records are wiped, the files of deleted and wiped notes go
      * with their note's time, streams that no record needs and every part
      * go, and the write-ahead file is checkpointed. The bytes of a fetch of
-     * a deleted file go too. The old file keys that were kept for a damaged
+     * a deleted file go too, and what is remembered of an image that is not
+     * there any more. The old file keys that were kept for a damaged
      * database go, once none is put aside. Then it goes on with a pending
      * move of the file keys. What fails is tried again at the next start.
      *
@@ -262,6 +267,7 @@ class NotesServices(
         backups.start(scope)
         scope.launch {
             sweep()
+            tries.forgetMissing(repository.store::has)
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
         }
@@ -352,6 +358,9 @@ class NotesServices(
 
         /** The folder where sync writes a stream while it is fetched, until it moves in. */
         const val FETCH_FOLDER: String = "shk-sync-fetch"
+
+        /** The name of Notes' own preferences file. */
+        const val PHONE_FILE: String = "app.shkriuss.notes"
     }
 }
 

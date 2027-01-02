@@ -3,7 +3,6 @@ package app.shkriuss.core.photos
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
-import android.graphics.PixelFormat
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import app.shkriuss.core.photos.files.FileBytes
@@ -45,17 +44,9 @@ internal object ThumbnailMaker {
 
     /** The picture in [bytes], as large as its thumbnail. Throws if it is too large, and what Android's decoder throws. */
     fun decoded(bytes: ByteArray, look: ThumbnailLook): Bitmap =
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
-            val width = info.size.width
-            val height = info.size.height
-            check(width.toLong() * height <= StoredPhoto.MOST_PIXELS) { "Too many pixels" }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decodePicture(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, width, height ->
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             look.fit(width, height).applyTo(decoder)
-            // An "Ultra HDR" photo holds a second picture, its gain map. That can be huge in a small photo, and Android does
-            // not say its size, so the limit above can't count it. Android decodes none for an app that has a last step of
-            // its own. This one changes nothing.
-            decoder.setPostProcessor { PixelFormat.UNKNOWN }
         }
 
     /** The thumbnail of the image that [decode] gives, or null if it gives none or cannot be decoded. */
@@ -98,9 +89,8 @@ internal object ThumbnailMaker {
 
     /** The thumbnail [webp], at most [pixels] wide and high. */
     fun shown(webp: ByteArray, pixels: Int): Bitmap? = try {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(webp))) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            ImageFit(info.size.width, info.size.height, pixels, pixels, cover = false).applyTo(decoder)
+        decodePicture(ImageDecoder.createSource(ByteBuffer.wrap(webp))) { decoder, width, height ->
+            ImageFit(width, height, pixels, pixels, cover = false).applyTo(decoder)
         }
     } catch (_: IOException) {
         null

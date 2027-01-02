@@ -1901,6 +1901,18 @@ Status: **Met for what is built.**
     tried, each provider looked up once, by its name without a user
     before it, and at most 21 wait in the queue at a time, the next
     coming in as each ends. The rest are told as not added.
+  - Notes shows an attached image as it came from a stranger, each time
+    its note is open, with Android's image decoder. That is native code
+    inside Notes, where the keys are. A fault in it could give an image
+    what Notes can reach. Android's updates fix such faults, and Notes
+    has no internet permission. An image of more than 210 million pixels
+    is not decoded, nor the gain map of an "Ultra HDR" photo, a second
+    picture whose size Android does not say. An image that is made to use
+    up memory can still make Android end Notes, and nothing that is
+    stored is lost by that. Once that happened twice, Notes no longer
+    decodes this image by itself, so it cannot keep the user from the
+    note
+    ([large-files.md](../architecture/large-files.md#a-picture-that-fills-the-memory)).
   - Meals, Shelf and Repairs take a picked photo from, and write a copy
     to, only a `content:` address of another app's provider, with the
     same check. Of a picker's answer, only the first 4 addresses are
@@ -1908,8 +1920,12 @@ Status: **Met for what is built.**
     meal, an item and an entry hold no more, each provider looked up
     once. Every photo, picked or taken by the camera, is read through
     Android's image decoder, and refused before it is decoded if it has more than
-    200 million pixels
-    ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
+    210 million pixels
+    ([spec.md](../apps/meals/spec.md#making-the-stored-photo)). The gain
+    map of an "Ultra HDR" photo is not decoded. A raw picture or an icon
+    file that is made for it can still use up the memory, and Android
+    then ends the app, once, when the user adds it. Nothing that is
+    stored is lost by that, and the app does not decode it again.
   - Drive takes a picked file from, and writes a copy to, only a
     `content:` address of another app's provider, with the same check. Of
     a picker's answer, only the first 1,000 addresses are looked at
@@ -1927,7 +1943,7 @@ Status: **Met for what is built.**
     knows. A fault in it could give a picture what Photos can reach.
     Android's updates fix such faults, and Photos has no internet
     permission. A picture of more than 100 MB is not decoded, nor one that
-    Android says has more than 200 million pixels, nor the gain map of an
+    Android says has more than 210 million pixels, nor the gain map of an
     "Ultra HDR" photo, a second picture whose size Android does not say.
     Photos waits at most 20 seconds for a picture. One that breaks the
     decoder gives no thumbnail. One made to use up memory can make Android

@@ -256,7 +256,7 @@ the shown photos.
 ### Making the stored photo
 
 1. Meals reads the image with Android's `ImageDecoder`, which turns it
-   upright by its orientation. From the header: more than 200 million
+   upright by its orientation. From the header: more than 210 million
    pixels is refused, "This photo is too large." An image Android
    cannot decode: "Meals cannot read this photo."
 2. It decodes at a size whose longer side is at most 2,048 pixels,
@@ -415,7 +415,7 @@ No preferences file of its own. The files of `core/security` and
 |---|---|
 | Meals | At most 50,000 shown meals made in Meals |
 | Photos per meal | At most 4 |
-| An image to add | At most 200 million pixels |
+| An image to add | At most 210 million pixels |
 | A stored photo | A JPEG at quality 85, its longer side at most 2,048 pixels, 1 to 10,000,000 bytes |
 | All photos | At most 2 GB: 2,000,000,000 bytes, of shown and new photos |
 | A new meal's time | The current minute on today; 12:00 on another day |
@@ -730,7 +730,7 @@ Choices this page made without a decision by the owner on that point.
    its kind, day and time. A day's meals run earliest first, and
    History lists only days that have a meal.
 4. Limits: 50,000 meals, a name of 100 characters, a note of 500, 4
-   photos a meal, 2 GB, 10 MB a stored photo, 200 million pixels an
+   photos a meal, 2 GB, 10 MB a stored photo, 210 million pixels an
    image to add. A JPEG at quality 85, in sRGB.
 5. New photos wait in the form until Save. **Cancel**, **Delete** and a
    stop drop them. A photo removed in the form is wiped after Save, with

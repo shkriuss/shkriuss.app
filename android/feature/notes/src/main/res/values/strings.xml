@@ -112,6 +112,9 @@
     <!-- The image view. -->
     <string name="notes_opening_image">Opening the image</string>
     <string name="notes_cannot_show">Notes cannot show this image.</string>
+    <!-- Android ended Notes twice while it decoded this image: it is too large for the memory. Then the two buttons Save a copy and Open anyway. -->
+    <string name="notes_closed_by_image">Notes closed while it opened this image.</string>
+    <string name="notes_open_anyway">Open anyway</string>
     <string name="notes_zoom_in">Zoom in</string>
     <string name="notes_zoom_out">Zoom out</string>
 
