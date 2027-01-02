@@ -227,6 +227,38 @@ class DriveScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun aText() {
+        fileOf("House rules.txt", houseRules(12))
+        drive {
+            compose.openFile("House rules.txt")
+            compose.waitForText("Please leave your shoes", substring = true)
+            captureScreen("Text")
+        }
+    }
+
+    @Test
+    fun aTextThatLoads() {
+        fileOf("House rules.txt", houseRules(12))
+        drive {
+            testApp.test.services.onScreen(false)
+            compose.openFile("House rules.txt")
+            compose.waitForText(words(R.string.drive_opening))
+            captureScreen("TextLoads")
+            testApp.test.services.onScreen(true)
+        }
+    }
+
+    @Test
+    fun aTextThatIsTooLarge() {
+        file("Messages.txt", 1_000_001, "text/plain")
+        drive {
+            compose.openFile("Messages.txt")
+            compose.waitForText(words(R.string.drive_too_large_to_show), substring = true)
+            captureScreen("TextTooLarge")
+        }
+    }
+
+    @Test
     fun aFileThatCannotBeOpened() {
         removeTheStreamOf(file("Map of the harbour.pdf", 830_000))
         drive {

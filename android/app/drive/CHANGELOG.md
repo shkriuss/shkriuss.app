@@ -23,10 +23,12 @@ Not released yet.
 - **New folder**, **Rename**, **Move**, **Details** and **Move to trash**
   are in the menu of each item. A long press chooses several, to move them
   or put them in the trash at once.
-- An open file shows its name, its kind and its size. **Save a copy**
-  writes it, decrypted, to the place you pick, with a progress bar and
-  **Stop**. Drive does not show what is in a picture, a video, a text or a
-  PDF yet, and has no thumbnails yet.
+- A text of up to 1 MB opens inside Drive. Any other file shows its name,
+  its kind and its size when it is open. Drive does not show what is in a
+  picture, a video or a PDF yet, and has no thumbnails yet. An open file
+  closes when Drive locks.
+- **Save a copy** writes a file, decrypted, to the place you pick, with a
+  progress bar and **Stop**.
 - **Trash** keeps what you move there for 30 days and then erases it. It
   says how long each item still has. **Restore** brings an item back to its
   folder. **Erase now** and **Empty trash** ask first. Erasing clears the

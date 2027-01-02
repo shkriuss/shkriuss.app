@@ -42,8 +42,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -242,7 +244,11 @@ internal class TestModels(val drive: TestDrive = TestDrive()) {
     fun files(saved: SavedStateHandle = SavedStateHandle(), wait: suspend (Long) -> Unit = {}): FilesViewModel =
         FilesViewModel(drive.repository, phone, language, saved, Dispatchers.IO, wait).also(made::add)
 
-    fun file(saved: SavedStateHandle = SavedStateHandle()): FileViewModel = FileViewModel(drive.repository, saved, Dispatchers.IO).also(made::add)
+    /** What the gate of the app lock says. */
+    val gateOpen = MutableStateFlow(true)
+
+    fun file(saved: SavedStateHandle = SavedStateHandle(), textOf: (String, Long) -> Flow<FileText?> = { _, _ -> flowOf(null) }): FileViewModel =
+        FileViewModel(drive.repository, textOf, gateOpen, saved, Dispatchers.IO).also(made::add)
 
     fun actions(): ActionsViewModel = ActionsViewModel(drive.repository, snackbars, phone, language, writes, Dispatchers.IO).also(made::add)
 

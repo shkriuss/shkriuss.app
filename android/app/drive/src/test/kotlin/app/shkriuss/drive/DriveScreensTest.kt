@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -82,6 +83,59 @@ class DriveScreensTest : DriveScreenTest() {
         compose.openFile("Map.pdf")
         compose.waitFor(hasText("Not on this phone"))
         assertNo(hasText(words(R.string.drive_save_copy)))
+    }
+
+    @Test
+    fun aTextOpensInDriveAndKeepsItsPlace() {
+        fileOf("House rules.txt", houseRules())
+        start()
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText("House rules") and !isHeading())
+        compose.onNode(list).performScrollToNode(hasText("60. ", substring = true))
+        shows("60. Close the windows when you leave.")
+        assertNo(hasText("House rules") and !isHeading())
+        // Drive leaves the screen, which drops the text, and comes back.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        shows("60. Close the windows when you leave.")
+        scenario.recreate()
+        shows("60. Close the windows when you leave.")
+        pressBack()
+        compose.row("House rules.txt, ").assertIsDisplayed()
+    }
+
+    /** As a program writes it. In one row it would be higher than Android can draw. */
+    @Test
+    fun aTextOfOneLongLineShowsToItsEnd() {
+        fileOf("Data.json", ByteArray(999_999) { 'a'.code.toByte() } + 'z'.code.toByte(), "application/json")
+        start()
+        compose.openFile("Data.json")
+        compose.waitFor(hasText("aaa", substring = true))
+        compose.onNode(list).performScrollToNode(hasText("az", substring = true))
+        compose.onNode(hasText("az", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTextThatDriveCannotShowSaysWhy() {
+        file("Messages.txt", 1_000_001, "text/plain")
+        file("Empty.txt", 0, "text/plain")
+        damageTheStreamOf(fileOf("Notes.json", houseRules(), "application/json"))
+        removeTheStreamOf(file("Away.txt", 10, "text/plain"))
+        start()
+        compose.openFile("Messages.txt")
+        shows("Text · 1 MB\nThis file is too large to show in Drive.")
+        shows(words(R.string.drive_save_copy))
+        pressBack()
+        compose.openFile("Empty.txt")
+        shows("Text · 0 B")
+        pressBack()
+        compose.openFile("Away.txt")
+        shows("Not on this phone")
+        pressBack()
+        compose.openFile("Notes.json")
+        shows("This file is damaged")
+        // What can be saved is before the damage, if anything is.
+        shows(words(R.string.drive_save_copy))
     }
 
     @Test

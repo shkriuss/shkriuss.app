@@ -107,6 +107,15 @@ private fun add(file: NewFile, name: String, type: String, place: String, modifi
     file.id
 }
 
+private val RULES = listOf("Close the windows when you leave.", "The bins go out on Tuesday.", "No loud music after ten.", "Water the herbs in the kitchen.")
+
+/** A text with [rules] numbered lines, an empty line and a line that wraps. 60 are longer than a screen. */
+fun houseRules(rules: Int = 60): ByteArray = buildString {
+    append("House rules\n\nPlease leave your shoes at the door, and take the slippers that stand under the bench. ")
+    append("There is a pair for everyone.\n\n")
+    for (rule in 1..rules) append("$rule. ${RULES[rule % RULES.size]}\n")
+}.toByteArray()
+
 /** A new file with [content], with a key of the test app. It does not need Drive on the screen. */
 private fun encrypted(content: ByteArray): NewFile = runBlocking {
     val services = testApp.test.services

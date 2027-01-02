@@ -1853,27 +1853,30 @@ Android Keystore holds.
   the names of the files that wait. Nothing of it is written anywhere but
   into the stream, encrypted.
 
-Drive shows nothing yet of what is in a file, so it decrypts one only to
-save a copy, a small piece at a time, in memory. Which files were added
-and which were not and why, and which files a copy found damaged, stay in
-memory until Drive stops. So do a search and a name that is typed.
+Drive decrypts a file only to save a copy, a small piece at a time, and to
+show a text of at most 1 MB, which it holds whole. Both are in memory only.
+A text is dropped when its file closes, when Drive leaves the screen and
+when it locks, which also closes the file. Which files were added
+and which were not and why, and which files were found damaged while they
+were read, stay in memory until Drive stops. So do a search and a name that
+is typed.
 
 Android also keeps some things for Drive, outside Drive's folders:
 
 - A picture of Drive's screen in the recent apps, which can show the names
-  of files and folders, sizes and days. While the app lock is on, the
-  picture is blank.
+  of files and folders, sizes and days, and a part of an open text. While
+  the app lock is on, the picture is blank.
 - The saved state of Drive's screen while it waits in the background:
   the place that is open in the navigation, a part of Licences, the
   random IDs of the open folder and of the open file, whether the dialog
-  "Sort by" or the one about originals is open, how far each list is
-  scrolled, for a folder by its random ID, where the cursor is in a name
-  that is typed, whether it was still the old name when its dialog
-  opened, the random ID of the folder for which the file picker is open,
-  and the random ID and the size of the file whose copy is being saved.
-  Never a name, and never a search. The addresses of picked files or of
-  the place chosen for a copy only when the picker answers while Drive
-  is locked, as in [Meals](#meals-appshkriussmeals).
+  "Sort by" or the one about originals is open, how far each list and an
+  open text are scrolled, for a folder by its random ID, where the
+  cursor is in a name that is typed, whether it was still the old name
+  when its dialog opened, the random ID of the folder for which the file
+  picker is open, and the random ID and the size of the file whose copy
+  is being saved. Never a name, and never a search. The addresses of
+  picked files or of the place chosen for a copy only when the picker
+  answers while Drive is locked, as in [Meals](#meals-appshkriussmeals).
 
 The keyboard app sees what is typed into the search and into a name, as in
 any app. Drive asks it not to learn them

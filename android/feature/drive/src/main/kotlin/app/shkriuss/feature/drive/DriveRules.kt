@@ -17,6 +17,9 @@ object DriveLimits {
     /** The largest file, in bytes: 4 GB. */
     const val MOST_BYTES: Long = 4_000_000_000L
 
+    /** The largest text that Drive shows, in bytes: 1 MB. A larger one is only saved as a copy. */
+    const val MOST_BYTES_OF_A_TEXT: Long = 1_000_000L
+
     /** The bytes of the phone that Drive leaves free: 500 MB. */
     const val KEEP_FREE_BYTES: Long = 500_000_000L
 

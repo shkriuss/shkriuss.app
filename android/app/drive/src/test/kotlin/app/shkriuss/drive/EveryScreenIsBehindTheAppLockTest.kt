@@ -85,6 +85,22 @@ class EveryScreenIsBehindTheAppLockTest {
 
     @Test
     @Config(application = AppLockOnDriveApp::class)
+    fun anOpenTextGoesWhenTheAppLocksAndItsFileCloses() {
+        fileOf("House rules.txt", houseRules())
+        ActivityScenario.launch(DriveActivity::class.java).use {
+            compose.waitForText("House rules.txt")
+            compose.openFile("House rules.txt")
+            compose.waitForText("Please leave your shoes", substring = true)
+            lockTheApp()
+            AppLockCheck.checkLockedNow(compose, DriveActivity::class.java.name)
+            unlock()
+            compose.waitFor(title(words(R.string.drive_files)))
+            compose.waitFor(rowMatcher("House rules.txt, "))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnDriveApp::class)
     fun theMenuOfAnItemGoesWhenTheAppLocks() = withAFewThings {
         compose.openMenuOfRow("Garden.jpg, ")
         compose.waitForText(words(R.string.drive_rename))

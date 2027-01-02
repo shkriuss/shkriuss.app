@@ -55,7 +55,7 @@ class DriveServices(
     /** The app's one `ShkCrypto`, made with [APP_NAME]. Its file keys seal the key of each file. */
     private val crypto: ShkCrypto,
     /** True while the gate of the app lock is open. */
-    gateOpen: Flow<Boolean>,
+    val gateOpen: Flow<Boolean>,
     /** Where the reads and writes run, off the main thread. Tests pass their own. */
     val work: CoroutineContext = Dispatchers.IO,
     /** Opens the stream of a file. Tests pass one that fails. */
@@ -132,6 +132,9 @@ class DriveServices(
 
     /** Whether each file that shows can be opened. */
     val states: FileStates = FileStates(reader)
+
+    /** The text of a file, for its view. */
+    val texts: TextFiles = TextFiles(reader, states, fileKeysUsable, work)
 
     /** **Save a copy**. */
     val copies: DriveCopies = DriveCopies(reader, states, snackbars, scope, work)
