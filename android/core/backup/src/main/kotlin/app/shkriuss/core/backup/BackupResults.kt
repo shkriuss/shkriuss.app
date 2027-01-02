@@ -117,6 +117,14 @@ sealed class RestoreResult {
      * says.
      */
     data class Changed(val backup: BackupSummary) : RestoreResult()
+
+    /**
+     * In an app with large files ([LargeFiles]): the document is longer
+     * than what fits on the phone now. It was not read, and may hold
+     * another backup than the one the app asked about, so the app checks it
+     * again before it says anything about it. Nothing in the app changed.
+     */
+    data object NotEnoughRoom : RestoreResult()
 }
 
 /**

@@ -98,21 +98,18 @@ internal class BackupEngine(
      * describes. Otherwise nothing changes, and the answer is
      * [RestoreResult.Changed] with what the file holds now, once the app's
      * own checks took all of it, as at a [check]. What they throw passes
-     * through. [isOurs] is called once the header says that the backup is
-     * of this app and its key is here, before anything is put aside, and
-     * [changes] right before the app's own code gets the backup: if one of
-     * them throws, nothing changes.
+     * through. [changes] is called right before the app's own code gets
+     * the backup: if it throws, nothing changes.
      */
     suspend fun restore(
         input: InputStream,
         shown: BackupSummary? = null,
-        isOurs: () -> Unit = {},
         changes: () -> Unit = {},
     ): RestoreResult {
         val staged = StagingOnDemand(staging)
         try {
             val summary = try {
-                read(input, staged, isOurs)
+                read(input, staged)
             } catch (refused: BackupRefused) {
                 return RestoreResult.Refused(refused.answer)
             }
@@ -147,7 +144,7 @@ internal class BackupEngine(
      * [BackupRefused] with the answer of the first rule that does not
      * hold. A read of [input] that fails stays the failure it was.
      */
-    private suspend fun read(input: InputStream, sink: BodySink, isOurs: () -> Unit = {}): BackupSummary {
+    private suspend fun read(input: InputStream, sink: BodySink): BackupSummary {
         val header = BackupHeader.read(input)
         if (header.appName != appName.value) throw BackupRefused(BackupAnswer.OtherApp(header.appName))
         val hasKey = try {
@@ -156,7 +153,6 @@ internal class BackupEngine(
             throw BackupRefused(BackupAnswer.NoKeysNow)
         }
         if (!hasKey) throw BackupRefused(BackupAnswer.OtherRecoveryKey(header.keyId))
-        isOurs()
 
         return try {
             val body = crypto.decryptingStream(header.bytes, input).buffered(BackupFormat.COPY_BUFFER)

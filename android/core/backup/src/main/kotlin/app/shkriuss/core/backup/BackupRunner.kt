@@ -313,9 +313,11 @@ class BackupRunner(
      * percent. The restore and what the app does in it, such as moving its
      * files in, are one step: it is not cut when its caller goes away. If
      * the document now holds another backup, nothing changes, and the
-     * answer is the question again, with what the document holds now. If
-     * the database refuses the records, as on a full disk, the transaction
-     * rolls back and the answer is that the phone has not enough room.
+     * answer is the question again, with what the document holds now. In an
+     * app with large files, one that does not fit on the phone any more is
+     * looked at again first, as [look] does. If the database refuses the
+     * records, as on a full disk, the transaction rolls back and the answer
+     * is that the phone has not enough room.
      */
     suspend fun restore(picked: Uri, question: BackupStep.Question, show: (BackupStep) -> Unit): BackupStep = withContext(NonCancellable) {
         clearing?.join()
@@ -324,6 +326,8 @@ class BackupRunner(
                 is RestoreResult.Restored -> BackupStep.Restored
                 is RestoreResult.Changed -> questionOf(restored.backup)
                 is RestoreResult.Refused -> BackupStep.Refused(restored.answer)
+                // The phone filled up since the question, or the document holds another file now. Only a look can say which.
+                RestoreResult.NotEnoughRoom -> look(picked, show)
             }
         } catch (_: FilesNotMovedInException) {
             BackupStep.RestoredFilesLeft
@@ -331,8 +335,6 @@ class BackupRunner(
             BackupStep.RestoredKeepBackup
         } catch (_: UnreadableBackupException) {
             BackupStep.Unreadable
-        } catch (noRoom: NotEnoughRoomException) {
-            BackupStep.NotEnoughRoom(noRoom.missing, questionOf(noRoom.backup))
         } catch (_: BackupStagingException) {
             BackupStep.NoRoom
         } catch (_: SQLException) {
