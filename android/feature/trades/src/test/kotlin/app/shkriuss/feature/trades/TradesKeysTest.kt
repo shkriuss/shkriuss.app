@@ -38,7 +38,8 @@ class TradesKeysTest {
         TestIdSource(),
         crypto,
         Dispatchers.Unconfined,
-    ) { TBILISI }
+        zone = { TBILISI },
+    )
 
     @After
     fun close() {

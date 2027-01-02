@@ -167,6 +167,24 @@ class TradesRulesTest {
         }
     }
 
+    /**
+     * The same on every phone, whatever its Android counts as a space: a
+     * text that one phone stores and another refuses could neither sync nor
+     * be restored. Android 15 and 16 count U+180E as one, Android 17 and
+     * this machine do not.
+     */
+    @Test
+    fun whichCharactersAreSpacesIsFixed() {
+        val spaces = " \n\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000"
+        val isSpace = { char: Char -> TradeText.REASON.toStore("${char}a$char") == "a" }
+        // Control characters go before, at whichever place.
+        val others = (Char.MIN_VALUE..Char.MAX_VALUE).filter { !it.isSurrogate() && !it.isISOControl() && it !in spaces }
+        assertEquals("", spaces.filterNot(isSpace))
+        assertEquals(emptyList<Char>(), others.filter(isSpace))
+        assertEquals("\u180EBTC\u180E", TradeText.ASSET.toStore(" \u180EBTC\u180E "))
+        assertEquals("this machine counts no others", emptyList<Char>(), others.filter { it.isWhitespace() })
+    }
+
     @Test
     fun theCountsThatStopAForm() {
         assertNull(ShownCounts(9_999, 49_999).refusalOfATrade)

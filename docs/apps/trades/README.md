@@ -20,8 +20,8 @@ Decisions:
 
 Code:
 
-- `android/feature/trades`: the data, the logic, the screens, and backup
-  and restore. Sync is not built yet.
+- `android/feature/trades`: the data, the logic, the screens, backup
+  and restore, and sync.
 - `android/app/trades`: the app, which shows the screens.
 - What changed:
   [CHANGELOG.md](../../../android/app/trades/CHANGELOG.md).

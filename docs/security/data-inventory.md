@@ -1342,9 +1342,9 @@ neither reads nor writes Android's own calendar.
 ## Trades (`app.shkriuss.trades`)
 
 Trades is in development. On its screens you type trades, their buys and
-sells, and the currency of new trades. It stores them on the phone, and
-makes and restores backups. It does not sync yet. When it starts, it
-wipes what is still deleted.
+sells, and the currency of new trades. It stores them on the phone, makes
+and restores backups, and syncs through the Sync app while sync is on. It
+shows no notification. When it starts, it wipes what is still deleted.
 
 ### On the phone
 
@@ -1356,6 +1356,7 @@ Android Keystore holds.
 | The database `trades.db` | Trades' database folder | Three record tables ([spec.md](../apps/trades/spec.md#data)). `trade`, one row per trade: **its asset**, such as "AAPL", its currency, **why you opened it and what you learned**, and how often its buys and sells changed. `fill`, one row per buy or sell: the random ID of its trade, whether it is a buy or a sell, **its day and time, its quantity, its price and its fee**. `settings`, one row per settings record: the currency that new trades start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of assets, and the reasons and lessons.** A result is not stored: Trades works it out each time. | `trade`, `fill` and `settings`: yes, deleted rows only in their wiped form. The change numbers, `change_counter` and the `sync_` tables: no |
 | The preferences file `app.shkriuss.core.security` | Trades' preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Trades shows no notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
 | Key files, `shk-keys/` | Trades' no-backup folder | As in Water. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The fetch folder, `shk-sync-fetch/` | Trades' no-backup folder | Where sync would keep a file's stream while it is fetched. Trades has no files, so it stays empty and is not made. | Not applicable |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Trades' no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Trades' no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that was damaged, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
@@ -1371,10 +1372,11 @@ Android Keystore holds.
   ([spec.md](../apps/trades/spec.md#the-wiped-form)). A stop before a wipe
   is mended at the next start. Before a backup, Trades wipes too, and
   makes no backup if it cannot. A restore wipes what it brings. A buy or
-  sell that a restore brings for a trade deleted here, and that is older
-  than the deletion, is deleted and wiped too, right after the restore. A
-  newer one stays in the database, shows nowhere, and goes into backups
-  ([spec.md](../apps/trades/spec.md#deleting-and-the-wipe)).
+  sell that sync or a restore brings for a trade deleted here, and that
+  is older than the deletion, is deleted and wiped too: with sync at
+  once, or right after the restore. A newer one stays in the database,
+  shows nowhere, and goes into backups and sync
+  ([spec.md](../apps/trades/spec.md#what-syncs), point 5).
 - `trades.db` is opened with SQLite's `secure_delete` on, so the bytes a
   write clears are written over. After a wipe, SQLite also
   [writes the whole file anew](#the-database-file-after-a-wipe), so that
@@ -1382,8 +1384,9 @@ Android Keystore holds.
   write-ahead
   files `trades.db-wal` and `trades.db-shm` next to the database. They can
   hold rows and texts too, until SQLite writes them into `trades.db`.
-  After a wipe, and at every start, Trades moves them into `trades.db` and
-  cuts the write-ahead file to zero.
+  After a wipe, after a page of sync that took content away, and at every
+  start, Trades moves them into `trades.db` and cuts the write-ahead file
+  to zero.
 - What a wipe cannot reach: a backup made before it, and old blocks that
   the flash storage keeps, of `trades.db` and of its write-ahead file,
   under Android's file-based encryption.
@@ -1435,7 +1438,7 @@ currencies, as in any app. Trades asks it not to learn it
 2. **A restore** reads one file that you pick. It writes nothing outside
    Trades.
 
-One more thing leaves Trades' storage. It stays inside the phone:
+Two more things leave Trades' storage. They stay inside the phone:
 
 3. **Keys to another app of the suite on the phone**, through the
    handover between apps, as in Water: only when you allow it on Trades'
@@ -1447,12 +1450,36 @@ One more thing leaves Trades' storage. It stays inside the phone:
    status provider says only whether Trades keeps the recovery key now,
    and the short name of the key its keys come from, to such an app and
    to the Sync app. Trades takes its own keys from a keeper the same way.
+4. **Sealed records to the Sync app**, only while **Sync with your
+   server** is on ([spec.md](../apps/trades/spec.md#sync)), through
+   Trades' courier provider, as in Water, and only to the Sync app of the
+   suite signed with exactly Trades' own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `trade`, `fill` and `settings`, deleted
+     ones only in their wiped form, with the assets, the currencies, the
+     reasons and lessons, and the days, times, quantities, prices and
+     fees of the buys and sells, sealed with Trades' record key, which
+     comes from the recovery key. A deleted record waits on the phone
+     while its **Undo** is open, and goes once it is wiped. In the clear
+     beside a record: its record ID, and the number of records in a
+     batch. Its length is in the clear too. That of a trade gives away
+     how long its asset, reason and lesson are together, in bytes. Every
+     buy and sell has the same length, and 8 bytes more once it is
+     deleted
+     ([threat-model.md](threat-model.md#the-sync-server), point 1). Also
+     Trades' sync status, as Water's. Never a key, the recovery key or a
+     record in the clear.
+   - What comes in: sealed records of the three types, which Trades opens
+     and checks as a restore does.
+   - Trades pokes the Sync app after each write of its own while sync is
+     on, a wipe and a restore too, and asks it for its `state` each time
+     Trades comes to the front, as Water does.
+   - The Sync app carries the sealed records to the user's own server
+     ([Sync](#sync-appshkriusssync)).
 
-Trades does not sync yet: its courier provider answers no call
-([permissions.md](permissions.md#trades-appshkriusstrades)). Trades never
-looks up a price. It puts nothing on the clipboard itself and writes no
-log. Its text fields allow the usual copy and paste, so a text you copy
-goes to the clipboard.
+Trades has no network permission, and never looks up a price. It puts
+nothing on the clipboard itself and writes no log. Its text fields allow
+the usual copy and paste, so a text you copy goes to the clipboard.
 
 ### How to delete it
 
@@ -1462,6 +1489,13 @@ goes to the clipboard.
 - Backup files stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
   that holds its keys on a phone.
+- With sync on, your trades, their buys and sells and the settings stay
+  on your server and on your other phones; deleted ones only as wiped
+  deletion markers. To delete them everywhere: close the server from the
+  Sync app, delete the server's Worker, database and bucket in the
+  Cloudflare dashboard
+  ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and
+  clear Trades' storage on each phone.
 
 ## Shelf (`app.shkriuss.shelf`)
 

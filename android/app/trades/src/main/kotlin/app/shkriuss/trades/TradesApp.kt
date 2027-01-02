@@ -6,6 +6,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.trades.TradesHost
 import app.shkriuss.feature.trades.TradesServices
 import app.shkriuss.feature.trades.data.TradesDatabase
@@ -14,9 +16,10 @@ import app.shkriuss.feature.trades.data.TradesDatabase
  * The app class of Trades. It builds the one [ShkCrypto], [AppLockWatcher]
  * and [TradesServices] of the app, and hands them to the screens, which
  * Android creates itself (docs/architecture/security-screens.md, "What an
- * app does").
+ * app does"). The courier provider of `core/sync-client` takes the answers
+ * of Trades to the Sync app from it.
  */
-class TradesApp : Application(), SecurityHost, TradesHost {
+class TradesApp : Application(), SecurityHost, TradesHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, TradesServices.APP_NAME).also { it.start() } }
 
     // Trades shows no notifications: the app lock has no text to hide, and its screen leaves out that setting.
@@ -26,6 +29,8 @@ class TradesApp : Application(), SecurityHost, TradesHost {
         val file = TradesDatabase.file(this)
         TradesServices(this, file, TradesDatabase.open(file), Clock.System, IdSource.RandomUuid, crypto)
     }
+
+    override val courier: CourierAnswers get() = trades.courier
 
     override fun onCreate() {
         super.onCreate()

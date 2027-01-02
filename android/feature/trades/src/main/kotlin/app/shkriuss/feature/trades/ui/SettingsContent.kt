@@ -18,6 +18,7 @@ import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.SecuritySectionContent
+import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.feature.trades.CurrencyOpener
 import app.shkriuss.feature.trades.Loading
 import app.shkriuss.feature.trades.R
@@ -27,7 +28,7 @@ import app.shkriuss.feature.trades.R
  * under section headers. The section **Money** has one row, **Currency**,
  * "US dollar (USD)", with "New trades start in this currency." under it; a
  * tap opens the currency dialog, and the currency chosen there becomes the
- * settings currency. Then Backup and Security, whose rows start
+ * settings currency. Then Backup, Sync and Security, which start
  * [firstNeed], and About, with [versionName], the version name of the
  * installed app, such as `1.0.0`, and Licences, which [onLicences] opens.
  * The [snackbar] says when a choice could not be saved.
@@ -42,6 +43,7 @@ internal fun SettingsContent(
 ) {
     val setting by models.settings.state.collectAsState()
     val keys by models.keys.state.collectAsState()
+    val sync by models.sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.trades_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, TradesDamagedFile)
         ShkSectionHeader(stringResource(R.string.trades_section_money))
@@ -53,8 +55,10 @@ internal fun SettingsContent(
             }
         }
         // Nothing until the keys were read once, so no row says "Not set up" for a moment in an app that has its recovery key.
-        keys?.let {
+        // The three show together, so that none comes in above a row that a finger is on.
+        keys?.takeIf { sync.loaded }?.let {
             BackupSectionContent(it.recoveryKey, firstNeed)
+            SyncSectionContent(sync, models.sync, firstNeed, stringResource(R.string.trades_app_name))
             SecuritySectionContent(it, firstNeed)
         }
         ShkSectionHeader(stringResource(R.string.trades_section_about))

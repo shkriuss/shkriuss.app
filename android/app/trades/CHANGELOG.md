@@ -21,9 +21,9 @@ Not released yet.
   result, how many trades won, lost and were even, and the fees, and under
   them a row for each month.
 - **Settings** has the currency that new trades start in, backup and
-  restore, the recovery key, the app lock, the version, and **Licences**:
-  the parts made by others that Trades contains, each with its notice and
-  its licence.
+  restore, sync, the recovery key, the app lock, the version, and
+  **Licences**: the parts made by others that Trades contains, each with
+  its notice and its licence.
 - **Make a backup** writes one encrypted file with every trade, its buys
   and sells, and the settings, to the place you pick, and reads it again
   to check it. What you deleted before is wiped first, so the new backup
@@ -33,14 +33,24 @@ Not released yet.
   how many trades it holds, and asks. Of each record the newer edit stays,
   so nothing is lost and nothing is there twice, also when you restore the
   same file again. If it cannot finish, nothing changes.
+- **Sync** keeps your trades the same on your phones, through the Sync
+  app and a server of your own. It is off until you turn on **Sync with
+  your server**. The server gets only locked records. Two buys typed on
+  two phones both stay. Of two changes of the same trade, buy or sell the
+  later one wins. A trade deleted on one phone goes on the others, with
+  its buys and sells, once its **Undo** has ended.
+- If a trade is changed on a phone that has not seen its deletion yet, it
+  comes back on every phone, with only the buys and sells that were added
+  or changed there after the deletion.
 - The **recovery key** comes when it is first needed: for a backup, a
-  restore or the **app lock**. One made in another app of the suite works
+  restore, sync or the **app lock**. One made in another app of the suite works
   here too.
 - A trade can change its currency only to one with as many decimal places,
   so that its fees stay right. The currency dialog then shows only those,
   and says so.
 - If the file with the trades is damaged or gone, Trades says so, and asks
-  before it starts empty. Then you can restore your latest backup.
+  before it starts empty. Then you can restore your latest backup, or turn
+  on sync.
 - TalkBack reads each trade, buy, sell and card as one item, and a result
   in words: "gain of 120.50 US dollars".
 - Everything Trades stores is in one database on the phone: trades, their
@@ -58,7 +68,7 @@ Not released yet.
   buttons of a form that you open meanwhile. When the Undo ends, what was
   deleted is wiped. At every start Trades wipes what a stop left.
 - Every screen, sheet, dialog and menu of Trades is behind the app lock,
-  and a test checks it for each. Trades does not sync yet.
+  and a test checks it for each.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#trades-appshkriusstrades)).
   No network, no notifications, no storage. Trades never looks up a
@@ -66,5 +76,4 @@ Not released yet.
 - No other app can reach any part of Trades but its screen, the two parts
   of the handover between apps and the courier provider of sync. The
   handover gives another app of the suite its keys only when you allow it
-  on Trades' screen, and the courier provider answers nothing until Trades
-  syncs.
+  on Trades' screen, and the courier provider answers only the Sync app.

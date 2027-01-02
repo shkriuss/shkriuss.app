@@ -5,6 +5,7 @@ import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
 import app.shkriuss.core.testing.StoppedSetupAppForTests
@@ -37,10 +38,12 @@ class TestTrades(
         .build(),
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
     databaseFile: DatabaseFile = TradesDatabase.file(app),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     val clock: TestClock = TestClock(NEW_YEARS_EVE.toInstant(ZoneOffset.UTC).toEpochMilli())
     val services: TradesServices =
-        TradesServices(app, databaseFile, database, clock, TestIdSource(), (app as SecurityHost).crypto, work, zone = { ZoneOffset.UTC })
+        TradesServices(app, databaseFile, database, clock, TestIdSource(), (app as SecurityHost).crypto, work, zone = { ZoneOffset.UTC }, syncApp = syncApp)
 }
 
 /** The app class of every test of the screens. */
