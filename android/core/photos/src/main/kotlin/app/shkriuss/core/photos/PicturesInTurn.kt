@@ -64,6 +64,24 @@ class PicturesInTurn(
     internal fun <T : Any> ask(id: String, stop: CancellationSignal, givenUp: CancellationSignal, decode: () -> T?): T? =
         reader.ask(stop, givenUp) { tries.decode(id, decode) }
 
+    /**
+     * Gives [use] the picture [id] for something that does not show, such as
+     * a copy: the bytes that [read] gives, as [decode] decodes them. It waits
+     * its turn like every other picture. [use] gets null if [decode] gives
+     * none, if it takes too long, and for a picture that ended the app
+     * ([PictureTries.mayTry]): the user asked for many, not for that one.
+     * The picture goes once [use] is done.
+     */
+    suspend fun <T> forCopy(id: String, read: suspend () -> ByteArray, decode: (ByteArray) -> Bitmap?, use: (Bitmap?) -> T): T = inTurn {
+        awaitEndOf(id)
+        val picture = if (mayTry(id)) read().let { bytes -> ask(id, CancellationSignal(), CancellationSignal()) { decode(bytes) } } else null
+        try {
+            use(picture)
+        } finally {
+            picture?.recycle()
+        }
+    }
+
     internal companion object {
         private const val WAIT_MILLIS = 20L
 
