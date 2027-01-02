@@ -1185,9 +1185,9 @@ the clipboard.
 ## Calendar (`app.shkriuss.calendar`)
 
 Calendar is in development. On its screens you type events and calendars.
-It stores them on the phone, reminds you of events, and makes and restores
-backups. It does not sync yet. When it starts, it wipes what is still
-deleted, and sets the alarms of its events.
+It stores them on the phone, reminds you of events, makes and restores
+backups, and syncs through the Sync app while sync is on. When it starts,
+it wipes what is still deleted, and sets the alarms of its events.
 
 ### On the phone
 
@@ -1203,6 +1203,7 @@ Android Keystore holds.
 | Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | The note of the recovery key, the file `shk-keys-recovery-key-id` | Calendar's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Calendar's no-backup folder | A copy of a keyset file, kept before the file is written again or removed: one that was damaged, the `record` or `backup` that a start over replaces, or a kept recovery key that was of no use. Still wrapped. | No |
+| The fetch folder, `shk-sync-fetch/` | Calendar's no-backup folder | Where sync would keep a file's stream while it is fetched. Calendar has no files, so it stays empty and is not made. | Not applicable |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
 | The restore staging folder, `shk-restore/` | Calendar's no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, the names of calendars and the titles, places and notes of events too, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Calendar. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 | The mark of the last backup or restore, the file `shk-backup-mark` | Calendar's no-backup folder | One line, not encrypted, from the moment a backup or a restore begins until you close the dialog that says how it ended: which of the two it was, how far it came, and of a backup how many events it holds. It names no file and no place, and holds nothing of a record. The next start says by it what you were not told ([backup-format.md](../architecture/backup-format.md#work-that-goes-on)). | No |
@@ -1221,11 +1222,12 @@ Android Keystore holds.
   open. The random ID of the event and that date stay stored, so that the
   date stays away. A stop before a wipe is mended at the next start.
   Before a backup, Calendar wipes too, and makes no backup if it cannot.
-  A restore wipes what it brings. When a backup and this phone each
-  changed the same date of an event, the older of the two is deleted and
-  wiped right after the restore. An event that a restore brings for a
-  calendar deleted here stays and shows in My calendar, and a changed date
-  whose event is deleted stays as an entry of its own
+  A restore wipes what it brings. When a backup or another phone and this
+  phone each changed the same date of an event, the older of the two is
+  deleted and wiped right after the restore or the page of sync. It waits
+  while an **Undo** of that date is open. An event that sync or a restore
+  brings for a calendar deleted here stays and shows in My calendar, and a
+  changed date whose event is deleted stays as an entry of its own
   ([spec.md](../apps/calendar/spec.md#one-occurrence-alone), point 4).
 - `calendar.db` is opened with SQLite's `secure_delete` on, so the bytes
   a write clears are written over. After a wipe, SQLite also
@@ -1234,8 +1236,9 @@ Android Keystore holds.
   write-ahead
   files `calendar.db-wal` and `calendar.db-shm` next to the database.
   They can hold rows, titles, places and notes too, until SQLite writes
-  them into `calendar.db`. After a wipe, and at every start, Calendar
-  moves them into `calendar.db` and cuts the write-ahead file to zero.
+  them into `calendar.db`. After a wipe, after a page of sync that took
+  content away, and at every start, Calendar moves them into
+  `calendar.db` and cuts the write-ahead file to zero.
 - What a wipe cannot reach: a backup made before it, and old blocks that
   the flash storage keeps, of `calendar.db` and of its write-ahead file,
   under Android's file-based encryption.
@@ -1291,7 +1294,7 @@ the request ([threat-model.md](threat-model.md#out-of-scope), point 3).
 2. **A restore** reads one file that you pick. It writes nothing outside
    Calendar.
 
-Three more things leave Calendar's storage. They stay inside the phone:
+Four more things leave Calendar's storage. They stay inside the phone:
 
 3. **Notifications.** An event's reminder shows its title, when it takes
    place and its place: "14:00 · Room 2", with the button **Snooze 10
@@ -1325,10 +1328,39 @@ Three more things leave Calendar's storage. They stay inside the phone:
    and the short name of the key its keys come from, to such an app and
    to the Sync app. Calendar takes its own keys from a keeper the same
    way.
+6. **Sealed records to the Sync app**, only while **Sync with your
+   server** is on ([spec.md](../apps/calendar/spec.md#sync)), through
+   Calendar's courier provider, as in Water, and only to the Sync app of
+   the suite signed with exactly Calendar's own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `calendar`, `event`, `occurrence` and
+     `settings`, deleted ones only in their wiped form, with the names of
+     calendars, the titles, places and notes, and the days, times, time
+     zones, repeats and reminders of events, sealed with Calendar's record
+     key, which comes from the recovery key. A deleted record waits on the
+     phone while its **Undo** is open, and goes once it is wiped. A single
+     date that was deleted alone goes at once, with no words. In the clear
+     beside a record: its record ID, and the number of records in a batch.
+     Its length is in the clear too. That of an event or of a changed date
+     gives away how long its title, its place, its note and the name of
+     its time zone are together, in bytes, and that of a calendar how long
+     its name is
+     ([threat-model.md](threat-model.md#the-sync-server), point 1). Also
+     Calendar's sync status, as Water's. Never a key, the recovery key or
+     a record in the clear. Never what only this phone knows, such as a
+     snooze, and never a holiday or a feast.
+   - What comes in: sealed records of the four types, which Calendar opens
+     and checks as a restore does. Reminders of events that came from
+     another phone show here too.
+   - Calendar pokes the Sync app after each write of its own while sync is
+     on, a wipe and a restore too, and asks it for its `state` each time
+     Calendar comes to the front, as Water does. A reminder and **Snooze 10
+     min** poke nothing.
+   - The Sync app carries the sealed records to the user's own server
+     ([Sync](#sync-appshkriusssync)).
 
-Calendar does not sync yet: its courier provider answers no call
-([permissions.md](permissions.md#calendar-appshkriusscalendar)). Calendar
-neither reads nor writes Android's own calendar.
+Calendar has no network permission. It neither reads nor writes Android's
+own calendar.
 
 ### How to delete it
 
@@ -1338,6 +1370,13 @@ neither reads nor writes Android's own calendar.
 - Backup files stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
   that holds its keys on a phone.
+- With sync on, your calendars, events, single dates and settings stay on
+  your server and on your other phones; deleted ones only as wiped
+  deletion markers. To delete them everywhere: close the server from the
+  Sync app, delete the server's Worker, database and bucket in the
+  Cloudflare dashboard
+  ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and
+  clear Calendar's storage on each phone.
 
 ## Trades (`app.shkriuss.trades`)
 

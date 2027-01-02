@@ -16,8 +16,8 @@ Not released yet.
   - **Upcoming**: the next 12 months, day by day, with their events,
     public holidays and feasts.
   - **Settings**: your calendars, which of them show, whether public
-    holidays and feasts show, backup and restore, the recovery key, the
-    app lock, the version, and **Licences**: the parts made by others
+    holidays and feasts show, backup and restore, sync, the recovery key,
+    the app lock, the version, and **Licences**: the parts made by others
     that Calendar contains, each with its notice and its licence.
 - A tap on an event opens it, with its repeat, its reminders, its time
   zone, its place and its note. From there you change it or delete it.
@@ -26,7 +26,8 @@ Not released yet.
   events, single dates that were changed or cancelled, and what is shown.
 - If Calendar cannot read its data any more, it says so and asks before it
   puts the damaged file aside and starts anew. Then you can restore your
-  latest backup. Settings can delete the file that was put aside.
+  latest backup, or turn on sync. Settings can delete the file that was
+  put aside.
 - **Make a backup** writes one encrypted file with your calendars, every
   event with its changed and deleted dates, and what is shown, to the
   place you pick, and reads it again to check it. What you deleted before
@@ -39,8 +40,22 @@ Not released yet.
   restore the same file again. If it cannot finish, nothing changes.
 - After a restore the reminders of its events are set at once. One whose
   time passed before the restore does not show.
+- **Sync** keeps your calendars and events the same on your phones,
+  through the Sync app and a server of your own. It is off until you turn
+  on **Sync with your server**. The server gets only locked records. Of
+  two changes of the same event, or of the same single date, the later one
+  wins. An event deleted on one phone goes on the others once its **Undo**
+  has ended.
+- If an event is deleted on one phone and one of its dates is changed on
+  another, that date stays on every phone as an entry of its own. If an
+  event is changed on a phone that has not seen its deletion yet, it comes
+  back on every phone, without the changes of its single dates.
+- With sync on, every phone reminds you, each at the right moment for its
+  own time zone. **Snooze 10 min** counts only on the phone where you tap
+  it. When an event is moved or deleted on one phone, its notification
+  goes on the others too.
 - The **recovery key** comes when it is first needed: for a backup, a
-  restore or the **app lock**. One made in another app of the suite works
+  restore, sync or the **app lock**. One made in another app of the suite works
   here too.
 - An event keeps its clock time and its time zone. Summer time, a trip,
   or new rules for a time zone never change what you typed.
@@ -80,7 +95,7 @@ Not released yet.
     snoozed with Android's own button comes back with **Snooze 10 min**
     still working, also if Calendar started meanwhile.
 - Every screen and dialog of Calendar is behind the app lock, and a test
-  checks it for each. Calendar does not sync yet.
+  checks it for each.
 - Permissions: the three for reminders and the two of the app lock's
   screens
   ([permissions.md](../../../docs/security/permissions.md#calendar-appshkriusscalendar)).
@@ -89,5 +104,5 @@ Not released yet.
 - No other app can reach any part of Calendar but its screen, the two
   parts of the handover between apps and the courier provider of sync.
   The handover gives another app of the suite its keys only when you allow
-  it on Calendar's screen, and the courier provider answers nothing until
-  Calendar syncs.
+  it on Calendar's screen, and the courier provider answers only the Sync
+  app.

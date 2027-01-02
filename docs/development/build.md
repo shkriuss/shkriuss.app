@@ -90,7 +90,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/feature/calendar/`: the data and logic of Calendar: its
   database, with the committed schemas in `schemas/`, its rules, with
   the repeats, the time zones and the Georgian holidays, its reminders,
-  its backup, its ViewModels, and its screens, in the package `ui`. See
+  its backup, its records for sync, its ViewModels, and its screens, in
+  the package `ui`. See
   [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/feature/trades/`: the data and logic of Trades: its database,
   with the committed schemas in `schemas/`, its rules, with prices,
@@ -2133,11 +2134,12 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 29 test classes with 452 tests: the schema,
+- `feature/calendar` has 32 test classes with 500 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
-  the limits of every column, the rules that join two, and the wiped
-  forms (`CalendarRulesTest`); clock times in time zones, through the
+  the limits of every column, the rules that join two, the characters
+  that count as spaces on every Android, and the wiped forms
+  (`CalendarRulesTest`); clock times in time zones, through the
   hours that summer time leaves out or repeats (`CalendarTimeTest`); the
   dates of a repeat, up to 2100 (`RepeatsTest`); an event with its
   changed and cancelled dates, and which record counts when two phones
@@ -2148,9 +2150,10 @@ second build must write the same mapping file, or the release stops. See
   names, and the change of 2100; the repository, with Undo, the wipe, the
   sweep, a date left out by a new repeat, and a write that the database
   refuses (`CalendarRepositoryTest`); the one snackbar and the end of its
-  Undo (`CalendarSnackbarsTest`); what every start does
-  (`CalendarServicesTest`); the time zones and their search
-  (`TimeZonesTest`); the fields of the form (`EventFieldsTest`); how
+  Undo (`CalendarSnackbarsTest`); what every start does, the poke after
+  each write while sync is on, and what follows a page of sync with all
+  parts put together (`CalendarServicesTest`); the time zones and their
+  search (`TimeZonesTest`); the fields of the form (`EventFieldsTest`); how
   dates, times, repeats and reminders read (`CalendarFormatTest`); the
   licences (`LicencesTest`); the ViewModels (`EventFormViewModelTest`,
   `EventSheetViewModelTest`, `MonthAndUpcomingTest`,
@@ -2194,9 +2197,33 @@ second build must write the same mapping file, or the release stops. See
     whose time has passed, a snooze, a notification on screen, and an Undo
     that is open or that writes at that moment.
 
-  The tests use a database in memory, but for `CalendarDatabaseTest`. Each
-  waits for the state it expects. A trigger that aborts every write to a
-  table stands for a disk that refuses a write.
+  Sync:
+  - `CalendarSyncContentTest` sends the calendars, events, single dates
+    and settings of two and three phones with the same recovery key
+    through `core/sync-client`, with the phones of `SyncTestSupport.kt`:
+    each comes as it was, and a changed date before its event shows by
+    itself until the event comes. Of two changes of the same date the
+    later counts, and the other is wiped on both phones. A deleted event
+    waits while its Undo is open and goes only wiped, and an Undo brings
+    it back on both. An event that another phone changed after its
+    deletion comes back without the dates that were deleted. The reminders
+    hear of what is new to remind of, and of nothing else. What fails
+    after a page is done after the next one. A record that a restore would
+    refuse is not valid.
+  - `ThreePhonesSyncTest`: three phones change, delete, undo, sync and
+    restore each other's backups in a random order. In the end every phone
+    holds the latest write of each record.
+  - `RemindersAfterSyncTest`: the reminders of a phone that gets pages
+    from another, on the real `core/notify`: the table of the
+    specification, two phones in two time zones, something saved, snoozed
+    or shown between a page and the step after it, a page that the
+    database took back, a database that cannot be read, and a stop after a
+    page.
+
+  The tests use a database in memory, but for `CalendarDatabaseTest` and
+  `CalendarServicesTest`. Each waits for the state it expects. A trigger
+  that aborts every write to a table stands for a disk that refuses a
+  write.
 - `app/calendar` has 14 test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also locks
     the app over the event sheet and its questions, the form, new, to edit
@@ -2224,8 +2251,10 @@ second build must write the same mapping file, or the release stops. See
     picker, with the words that count the events, a tap on a reminder
     while a backup is written or before a restore, whose sheet opens only
     after the dialog and never on another date, the events on their day
-    and their alarms after a restore, and the dialog for the moment the
-    recovery key is first needed, which goes on to the file picker.
+    and their alarms after a restore, which pokes the Sync app, and the
+    dialog for the moment the recovery key is first needed, which goes on
+    to the file picker, or turns sync on. Also the section "Sync", between
+    Backup and Security: its switch, the line under it and **Open Sync**.
   - `BackupScreenshotTest`: the screenshots of every dialog of a backup
     and a restore.
   - `CalendarNotificationsTest`: a tap on a reminder, which opens its day
@@ -2240,7 +2269,8 @@ second build must write the same mapping file, or the release stops. See
   - `CalendarAppTest`: the real app class, with its own threads and
     database, connects its reminders with `core/notify`: the alarm, the
     notification, its button, what a start removes, and the text that goes
-    when the app lock is on or nobody can tell.
+    when the app lock is on or nobody can tell. Its courier provider gets
+    the sync of the same services.
   - `CalendarManifestTest` names everything Calendar's merged manifest
     lets another app reach: five permissions and none that it defines, the
     three receivers of `core/notify`, not exported, Calendar's screen,
@@ -2250,9 +2280,10 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarScreenshotTest`: the screenshots of every screen, sheet and
     dialog, on a day in November 2026 in Tbilisi, and of Settings with a
-    recovery key that is set up, not set up, not finished or not readable
-    and with an app lock that needs a repair. Material's date picker
-    marks the real today, which that month never holds again.
+    recovery key that is set up, not set up, not finished or not readable,
+    with an app lock that needs a repair and with sync on, also without
+    the Sync app, and the first-need dialog for sync. Material's date
+    picker marks the real today, which that month never holds again.
 - `feature/trades` has 20 test classes with 258 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database

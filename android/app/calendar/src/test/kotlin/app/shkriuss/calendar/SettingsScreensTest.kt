@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.row
 import app.shkriuss.core.testing.rowMatcher
@@ -223,7 +224,7 @@ class SettingsScreensTest {
         refuseReadsOf("calendar")
         compose.waitForText(words(R.string.calendar_could_not_open))
         compose.onNode(hasText(words(R.string.calendar_version))).assertExists()
-        nothingShows(isToggleable() and hasClickAction())
+        nothingShows(isToggleable() and hasClickAction() and !hasText(words(SyncR.string.appsync_switch)))
     }
 
     // Licences. How the screen works on a tablet is tested in core/design.

@@ -23,8 +23,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   yet. Neither syncs in its first version.
   Calendar, Trades, Shelf and Repairs are not released yet. They have
   their data, their logic, their screens and their backups, Calendar and
-  Repairs also their reminders. Trades also syncs, the other three not
-  yet.
+  Repairs also their reminders. Calendar and Trades also sync, the other
+  two not yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -313,8 +313,8 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app (today Water, Reminders, Tasks, Notes, Budget, Meals and Trades,
-   and Calendar, Shelf and Repairs, whose providers answer nothing until
+   app (today Water, Reminders, Tasks, Notes, Budget, Meals, Calendar
+   and Trades, and Shelf and Repairs, whose providers answer nothing until
    they sync)
    and, in the
    Sync app, its courier provider and its job service. Any app may reach the two parts of the
@@ -424,7 +424,7 @@ What stops it:
    courier interface of sync
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)),
    built on both sides, in the Sync app and in Water, Reminders, Tasks,
-   Notes, Budget, Meals and Trades.
+   Notes, Budget, Meals, Calendar and Trades.
    The handover:
    - The suite defines no permission for it. Its screen and its status
      provider are exported to every app
@@ -598,7 +598,7 @@ What stops it:
    ([crypto-design.md](crypto-design.md#associated-data)).
 3. Conflicts are resolved on the devices, not on the server. The end
    does not depend on the order in which records arrive, but for one
-   case in Notes, Meals and Budget (below).
+   case each in Notes, Meals, Trades, Budget and Calendar (below).
 4. An older version that is handed out again loses on a device that
    has a newer one, but for one case in Notes and Meals (below). Deletion markers
    are never purged, so a deleted record does not come back on a device
@@ -628,7 +628,7 @@ What does not:
    local-first, so each device keeps its own copy. Backups are
    separate files.
 4. Keeping what it was asked to delete.
-5. Changing the order of records, in one rare case in Notes. A file is
+5. Changing the order of records, in rare cases. In Notes, a file is
    added on one phone while another phone deletes its note, and the
    first phone then edits the note before it sees the deletion. If the
    server hands out the file before that edit, the file goes on every
@@ -636,10 +636,15 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
-   The same holds for a photo of a meal in Meals. In Budget it can
+   The same holds for a photo of a meal in Meals, and for a buy or sell
+   of a trade in Trades. In Budget it can
    happen to a limit of a deleted category that is renamed on another
    phone, but only if the server holds the new name back until Budget
-   has started again.
+   has started again. In Calendar it can happen to a changed date of a
+   repeating event, when another phone changes the same date later and
+   then deletes the event: the older change is deleted if its phone gets
+   the later one first, and stays as an entry of its own if it gets only
+   the deletion.
 6. Handing out an old deletion of a file in Notes, or of a photo in
    Meals. A phone that does
    not hold the file's bytes takes the deletion over its own later
@@ -1553,7 +1558,7 @@ Status: **Met for what is built.**
   except the launcher screen, the two parts of the handover and, in
   Water, Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf
   and Repairs, the courier provider of `core/sync-client`, which answers
-  only the Sync app, and in Calendar, Shelf and Repairs nothing yet. The
+  only the Sync app, and in Shelf and Repairs nothing yet. The
   two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
@@ -1657,7 +1662,7 @@ Status: **Met for what is built.**
   app and, in the Sync app, its job service are exported. Water,
   Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf and
   Repairs each have the courier provider of `core/sync-client`, which
-  answers only the Sync app, and in Calendar, Shelf and Repairs nothing
+  answers only the Sync app, and in Shelf and Repairs nothing
   yet. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
@@ -2189,7 +2194,7 @@ Sync:
 10. The protocol. The server, what each data app does
     (`core/sync-client`), the courier provider of each data app and the
     Sync app are built, and Water, Reminders, Tasks, Notes, Budget,
-    Meals and Trades sync
+    Meals, Calendar and Trades sync
     ([sync-protocol.md](../architecture/sync-protocol.md),
     [ADR 0009](../adr/0009-sync-protocol-and-server.md)). Open there:
     a proof that the server held nothing back, and the other points

@@ -483,7 +483,8 @@ class CalendarRepository(
      * `updatedAt` of the one that counts, so every phone that has both
      * writes the same record, and a later edit of the lost one still wins
      * (ADR 0046). One whose occurrence an open Undo, [openUndo], is about
-     * waits. It runs when an Undo ended; the sweep does the same.
+     * waits. It runs after a page of sync and when an Undo ended; the sweep
+     * does the same.
      */
     suspend fun deleteLost(openUndo: Set<String> = emptySet()) {
         if (writing { deleteLostNow(openUndo) } == 0) return
@@ -497,6 +498,16 @@ class CalendarRepository(
         counting != null && records.none { it.record.id in openUndo } &&
             occurrenceWriter.deleteAndWipeAt(lost.record.id, counting.record.updatedAt, CalendarRules::wiped) != null
     }
+
+    /**
+     * After a page of sync that took a deletion, or a cancelled date in
+     * place of a changed one: those words are gone from the tables, so the
+     * write-ahead file is checkpointed, as after every wipe (spec,
+     * "Deleting and the wipe", point 4). It pokes nothing: sync wrote, not
+     * Calendar. False if the checkpoint could not finish now: it is tried
+     * again as after a wipe.
+     */
+    internal suspend fun checkpointAfterSync(): Boolean = checkpoint()
 
     private suspend fun checkpoint(): Boolean = withContext(NonCancellable) { writeAhead.checkpointOrRetry() }
 

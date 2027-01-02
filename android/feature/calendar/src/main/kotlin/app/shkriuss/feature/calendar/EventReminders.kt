@@ -55,6 +55,19 @@ interface ReminderFollower {
      */
     suspend fun followingARestore(restore: suspend () -> Map<String, String>)
 
+    /**
+     * Follows a page of sync that is written. Each of the items that [came]
+     * counts from the moment this was called, also one that was here before
+     * with the same timing: its snooze ends, and its notification goes
+     * (spec, "Every phone reminds"). One that is not stored as it came any
+     * more, or that a write on this phone moved since, is left alone. The
+     * alarms and everything else follow by themselves, as after any write.
+     *
+     * It throws if the database cannot be read now. Nothing of [came] is
+     * followed then, and the caller gives them again.
+     */
+    suspend fun followingAPage(came: List<ItemFromSync>)
+
     /** A phone without reminders, as in tests of the records alone. */
     object None : ReminderFollower {
         override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T = write()
@@ -62,8 +75,27 @@ interface ReminderFollower {
         override suspend fun followingARestore(restore: suspend () -> Map<String, String>) {
             restore()
         }
+
+        override suspend fun followingAPage(came: List<ItemFromSync>) = Unit
     }
 }
+
+/**
+ * An item that a page of sync brought to this phone: new, back after a
+ * delete, with another timing or other reminders, or a changed occurrence
+ * that counts now in place of another record (docs/apps/calendar/spec.md,
+ * "Every phone reminds"). It has at least one reminder.
+ */
+class ItemFromSync(
+    /** The `id` of the event or of the changed occurrence. */
+    val id: String,
+    /** The timing key it came with ([Item.timingKey]). */
+    val timingKey: String,
+    /** The `updatedAt` it came with. */
+    val updatedAt: Long,
+    /** When sync took it, on this phone's clock. */
+    val takenAt: Long,
+)
 
 /**
  * The reminders of the events and of the changed occurrences
@@ -150,6 +182,30 @@ class EventReminders internal constructor(
 
     override suspend fun followingARestore(restore: suspend () -> Map<String, String>) =
         following(wrote = { _: Unit -> true }) { countAnew(restore()) }
+
+    override suspend fun followingAPage(came: List<ItemFromSync>) {
+        val began = now().millis
+        if (came.isNotEmpty()) {
+            turns.withLock {
+                val remembered = memory.all()
+                val stillAsTheyCame = reads.storedAsTheyCame(came).filterNot { isMovedSince(it, remembered[it.id]) }
+                settle(remembered, stillAsTheyCame.associate { it.id to Remembered(it.timingKey, mark = began) })
+            }
+        }
+        notify().sync()
+    }
+
+    /**
+     * True if something that came after the page counts for [item] already: an
+     * **Undo**, a restore, a timing that was changed and changed back, a
+     * reminder that showed, or a press of **Snooze 10 min**. Each of them
+     * counts from its own moment.
+     */
+    private fun isMovedSince(item: ItemFromSync, remembered: Remembered?): Boolean {
+        if (remembered?.writtenFor != item.timingKey) return false
+        val snoozedAt = remembered.snoozedUntil?.let { it - SNOOZE_MINUTES * A_MINUTE }
+        return listOfNotNull(remembered.mark, snoozedAt).any { it >= item.takenAt }
+    }
 
     /** Each of the items [taken] counts from now, also one that this phone does not remember. [follow] drops the values that are not needed. */
     private fun countAnew(taken: Map<String, String>) {

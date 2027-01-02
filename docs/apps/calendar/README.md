@@ -20,8 +20,7 @@ Decisions:
 Code:
 
 - `android/feature/calendar`: the data and logic, with the holidays and
-  the reminders, the screens, and backup and restore. Sync is not built
-  yet.
+  the reminders, the screens, backup and restore, and sync.
 - `android/app/calendar`: the app.
 - What changed:
   [CHANGELOG.md](../../../android/app/calendar/CHANGELOG.md).

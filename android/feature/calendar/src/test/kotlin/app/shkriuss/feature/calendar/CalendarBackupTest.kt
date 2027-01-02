@@ -14,6 +14,7 @@ import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.testing.OtherContent
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.otherRecord
@@ -70,6 +71,7 @@ class CalendarBackupTest {
     private val database = memoryDatabase()
     private val clock = clockAt()
     private val crypto = SoftwareKeysApp(File(app.filesDir, "shk-keys"), CalendarServices.APP_NAME).crypto
+    private val syncApp = FakeSyncApp()
     private val services = CalendarServices(
         app,
         CalendarDatabase.file(app),
@@ -80,7 +82,9 @@ class CalendarBackupTest {
         notify = { app.notify },
         crypto,
         Dispatchers.Unconfined,
-    ) { TBILISI }
+        zone = { TBILISI },
+        syncApp = syncApp,
+    )
     private val repository get() = services.repository
     private val snackbars get() = services.snackbars
     private val document = TestDocuments.uri(NAME)
@@ -458,20 +462,39 @@ class CalendarBackupTest {
         assertEquals("the reminder is dealt with", 0, device.shownCount())
     }
 
-    /** What the backup holds in an older form, or not at all, goes on as it was. */
+    /** docs/apps/calendar/spec.md, "Settings, pokes and the courier provider", point 2. */
+    @Test
+    fun aRestorePokesTheSyncAppOnceItsRecordsAreThere() {
+        val here = event(add(dentist))
+        runBlocking { services.sync.setOn(true) }
+        assertEquals("When it was turned on", 1, syncApp.pokes.get())
+        var storedAtThePoke = 0
+        syncApp.beforePoke = { storedAtThePoke = runBlocking { database.events().every().size } }
+
+        assertEquals(BackupStep.Restored, restoreRows(here.copy(record = here.record.copy(id = TestIdSource.idNumber(99)))))
+
+        eventually { syncApp.pokes.get() == 2 }
+        assertEquals(2, storedAtThePoke)
+    }
+
+    /** What the backup holds as it is here, or in an older form, goes on as it was. */
     @Test
     fun anEventThatTheRestoreDidNotTakeKeepsItsSnoozeAndItsNotification() {
         val snoozed = add(dentist)
         val showing = add(dentist)
-        assertEquals(BackupStep.Written(count = 2), write())
+        val older = add(dentist)
+        assertEquals(BackupStep.Written(count = 3), write())
+        setClock("2026-11-16T13:00")
+        runBlocking { repository.changeEvent(older, EventEdit(wasAllDay = false, title = "Changed after the backup")) }
         fireTheAlarmAt("2026-11-16T13:45")
-        device.fireTheAlarm()
+        repeat(2) { device.fireTheAlarm() }
         device.press(snoozed, 0)
         setClock("2026-11-16T13:46")
 
         assertEquals(BackupStep.Restored, restore())
 
         assertEquals("Dentist", device.shown(showing)?.title)
+        assertEquals("Changed after the backup", device.shown(older)?.title)
         assertAlarms("2026-11-16T13:55")
         fireTheAlarmAt("2026-11-16T13:55")
         assertEquals("Dentist", device.shown(snoozed)?.title)

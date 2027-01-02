@@ -754,6 +754,8 @@ class CalendarRepositoryTest {
             }
 
             override suspend fun followingARestore(restore: suspend () -> Map<String, String>) = error("No repository restores")
+
+            override suspend fun followingAPage(came: List<ItemFromSync>) = error("No repository takes a page of sync")
         }
         val followed = CalendarRepository(database, clock, TestIdSource(), checkpoint = { log.add("checkpoint") }, reminders = follower, changed = { log += "poke" })
         suspend fun logOf(write: suspend () -> Unit): List<String> = log.also { it.clear() }.let { write(); it.toList() }

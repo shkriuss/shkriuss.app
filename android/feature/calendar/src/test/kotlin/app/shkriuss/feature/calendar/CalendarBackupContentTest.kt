@@ -409,7 +409,12 @@ class CalendarBackupContentTest {
         assertEquals(occurrence(ID_1).toItem(eventCalendarId = null).timingKey, taken.single()[ID_1])
 
         restore(encoded(standup, moved), into = telling)
-        assertEquals("nothing newer, neither the event nor the single date", emptyMap<String, String>(), taken.last())
+        assertEquals("the same as here, the event and the single date", emptyMap<String, String>(), taken.last())
+
+        restore(encoded(standup.copy(record = fields(STANDUP_ID, updatedAt = 2_000)), moved.copy(record = fields(ID_1, updatedAt = 2_000))), into = telling)
+        assertEquals("newer than here", setOf(STANDUP_ID, ID_1), taken.last().keys)
+        restore(encoded(standup, moved), into = telling)
+        assertEquals("older than here", emptyMap<String, String>(), taken.last())
 
         restore(encoded(moved.deleted(), birthday.deleted()), into = telling)
         assertEquals("both are deleted", emptyMap<String, String>(), taken.last())

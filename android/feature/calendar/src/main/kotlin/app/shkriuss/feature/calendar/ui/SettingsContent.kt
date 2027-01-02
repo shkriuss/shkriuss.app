@@ -20,6 +20,7 @@ import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.SecuritySectionContent
+import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.feature.calendar.CalendarColour
 import app.shkriuss.feature.calendar.R
 import app.shkriuss.feature.calendar.ShownGroup
@@ -29,7 +30,7 @@ import app.shkriuss.feature.calendar.ShownGroup
  * under section headers. The section **Calendars** has a row for My
  * calendar, for each calendar of the user, for the Georgian public holidays
  * and for the Orthodox feasts, each with the tick that shows or hides it,
- * and **New calendar**. Then Backup and Security, whose rows start
+ * and **New calendar**. Then Backup, Sync and Security, whose rows start
  * [firstNeed], and About, with [versionName], the version name of the
  * installed app, such as `1.0.0`, and Licences, which [onLicences] opens.
  * The [snackbar] says when a tick could not be saved, and offers **Undo**
@@ -44,14 +45,17 @@ internal fun SettingsContent(
     onLicences: () -> Unit,
 ) {
     val keys by models.keys.state.collectAsState()
+    val sync by models.sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.calendar_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         DamagedFileSection(models.databaseFile, CalendarDamagedFile)
         ShkSectionHeader(stringResource(R.string.calendar_section_calendars))
         CalendarsSection(models)
 
         // Nothing until the keys were read once, so no row says "Not set up" for a moment in an app that has its recovery key.
-        keys?.let {
+        // The three sections show together, so that none comes in above a row a finger is on.
+        keys?.takeIf { sync.loaded }?.let {
             BackupSectionContent(it.recoveryKey, firstNeed)
+            SyncSectionContent(sync, models.sync, firstNeed, stringResource(R.string.calendar_app_name))
             SecuritySectionContent(it, firstNeed)
         }
 

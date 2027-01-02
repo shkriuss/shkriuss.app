@@ -104,8 +104,7 @@ fun CalendarScreens(models: CalendarModels, versionName: String) {
     EventFormSheet(models, snackbar.takeIf { inFront == CalendarSheet.FORM })
     CalendarDialogContent(models.calendarDialog)
     NotificationQuestion(models.reminders)
-    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
-    BackupFlow(models.backup, firstNeed, CalendarBackupWords, goOnWithSync = {})
+    BackupFlow(models.backup, firstNeed, CalendarBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The words of Calendar in the dialogs of a backup and a restore, which `core/backup` draws. */

@@ -9,6 +9,7 @@ import app.shkriuss.core.security.AppLockLine
 import app.shkriuss.core.security.KeysNow
 import app.shkriuss.core.security.RecoveryKeyLine
 import app.shkriuss.core.security.RecoveryKeyNeed
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import app.shkriuss.feature.calendar.ui.CalendarModels
@@ -49,7 +50,9 @@ class CalendarKeysTest {
         notify = { notify },
         crypto,
         Dispatchers.Unconfined,
-    ) { TBILISI }
+        zone = { TBILISI },
+        syncApp = FakeSyncApp(),
+    )
 
     private val notify: Notify by lazy {
         Notify(context, listOf(EventReminders.CHANNEL), services.reminders, services.reminders, clockAt(), hidesText = { false }, worker = { it.run() })

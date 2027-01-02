@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.backup.BackupViewModel
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.security.KeysViewModel
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.calendar.CalendarDialogViewModel
 import app.shkriuss.feature.calendar.CalendarNow
 import app.shkriuss.feature.calendar.CalendarServices
@@ -67,6 +68,7 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
                 initializer { CalendarDialogViewModel(services.repository, services.snackbars, deletes = services.scope) }
                 initializer { SettingsViewModel(services.repository, services.snackbars, services.now) }
                 initializer { KeysViewModel(services.keys) }
+                initializer { SyncSectionViewModel(services.sync) }
             },
         )
     }
@@ -92,6 +94,9 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
     /** What Settings shows about the keys: the rows "Recovery key" and "App lock", and the note of "Backup". */
     val keys: KeysViewModel = provider[KeysViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /** Backup and restore, and the way on once the recovery key is there. It reads the keys through [keys], so that the rows follow. */
     val backup: BackupViewModel = keys.let { keys ->
         ViewModelProvider(owner, viewModelFactory { initializer { BackupViewModel(services.backups, keys::read) } })[BackupViewModel::class.java]
@@ -103,13 +108,15 @@ class CalendarModels(owner: ViewModelStoreOwner, services: CalendarServices) {
      * was away. The line about notifications reads their state again: the
      * user can change it in Android's settings at any moment. Settings reads
      * the keys again: on the way back from a screen of `core/security` the
-     * recovery key or the app lock may have changed. The activity calls it
-     * each time it comes to the front.
+     * recovery key or the app lock may have changed. The section "Sync" asks
+     * the Sync app again: this is also the way back from it. The activity
+     * calls it each time it comes to the front.
      */
     fun check() {
         now.check()
         reminders.check()
         keys.refresh()
+        sync.refresh()
     }
 
     /**
