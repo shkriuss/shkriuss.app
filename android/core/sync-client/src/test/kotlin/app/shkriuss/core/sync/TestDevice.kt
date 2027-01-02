@@ -4,6 +4,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.RecordKeyIds
+import app.shkriuss.core.crypto.RecordSealer
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -108,6 +109,9 @@ class TestDevice(
     private val keysApp: SoftwareKeysApp = from?.keysApp ?: SoftwareKeysApp(File(root, "keys"), LISTS).also {
         it.crypto.setup.storeDerivedKeys(recoveryKey)
     }
+
+    /** The record keys of the app itself, as an app gives them to [SyncParts]. */
+    val records: RecordSealer get() = keysApp.crypto.records
 
     /** The keys sync uses, unless [appKeys]. A test may give the device a second recovery key. */
     val keys: ManyKeys = from?.keys ?: ManyKeys(keysApp.crypto)
