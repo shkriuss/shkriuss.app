@@ -143,10 +143,10 @@ class BackupRunner(
     fun suggestedName(): String = BackupDocuments.fileName(appName, clock.nowMillis(), zone())
 
     /**
-     * Whether the app has large files ([LargeFiles]). A backup, once its
-     * document is opened, its check and the reading of a restore can then
-     * be stopped: what is told a step throws a `CancellationException`, and
-     * that comes out of [write], [look] or [restore].
+     * Whether the app has large files ([LargeFiles]). The writing of a
+     * backup, its check and the reading of a restore can then be stopped:
+     * what is told a step throws a `CancellationException`, and that comes
+     * out of [write], [look] or [restore].
      */
     internal val hasLargeFiles: Boolean = app.large != null
 
@@ -181,9 +181,10 @@ class BackupRunner(
     internal suspend fun write(to: Uri, show: (BackupStep) -> Unit, written: (leftOut: Long) -> Unit): BackupStep {
         if (!wipedFirst()) return BackupStep.NotWiped
         if (!lookedAtFiles(show)) return BackupStep.NotWritten
-        show(BackupStep.Writing())
-        // Until the document is opened, an older backup in it is still whole. What the dialog says after Stop is wrong until then.
-        val opens = { if (hasLargeFiles) show(BackupStep.Writing(canStop = true)) }
+        val begins = BackupStep.Writing(canStop = hasLargeFiles)
+        show(begins)
+        // After Stop this throws. The document is then never opened, and an older backup in it stays whole.
+        val opens = { if (hasLargeFiles) show(begins) }
         val export = try {
             when (val result = backups.export(to, opens, percentsOf(show, BackupStep::Writing))) {
                 is ExportResult.Written -> result
@@ -288,8 +289,9 @@ class BackupRunner(
      * "Checking the backup" and its percent. A good one gives the question,
      * with what the backup says about itself. One that holds something the
      * app cannot read is refused here already, before the question. So is
-     * one that an app with large files has no room for. What a stopped
-     * restore left may be much of that room, so it is deleted first.
+     * a good one that an app with large files has no room for. What a
+     * stopped restore left may be much of that room, so it is deleted
+     * first.
      */
     suspend fun look(picked: Uri, show: (BackupStep) -> Unit): BackupStep = try {
         if (hasLargeFiles) clearing?.join()

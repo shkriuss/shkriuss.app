@@ -138,7 +138,11 @@ sealed interface BackupStep {
     /** The backup could not be put aside on the phone, for example because there is no room. Nothing in the app changed. */
     data object NoRoom : BackupStep
 
-    /** In an app with large files ([LargeFiles]), a restore needs [missing] more free bytes on the phone. Nothing in the app changed. */
+    /**
+     * In an app with large files ([LargeFiles]), a restore needs [missing]
+     * more free bytes on the phone. The whole file was read before, and is
+     * good. Nothing in the app changed.
+     */
     data class NotEnoughRoom(val missing: Long) : BackupStep
 
     /** The backup holds something this version of the app cannot read. Nothing in the app changed. */

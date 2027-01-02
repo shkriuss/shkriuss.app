@@ -137,9 +137,9 @@ internal fun BackupDialog(
 /**
  * What the app does, and a bar with the percent, or a circle while that is
  * not known. Its only button is **Stop**, while the work can be stopped.
- * While a backup is written it is always there, but it does nothing until
- * the document is opened and at the very end: both take a moment, and the
- * check that follows can be stopped again.
+ * While a backup is written it is always there, but at the very end it does
+ * nothing: that takes a moment, and the check that follows can be stopped
+ * again.
  */
 @Composable
 private fun Progress(step: BackupStep.Working, words: BackupWords, onStop: () -> Unit, hasLargeFiles: Boolean) {

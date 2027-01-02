@@ -120,18 +120,48 @@ class RoomAndStopTest {
     // The room.
 
     @Test
-    fun aBackupThatDoesNotFitIsRefusedAtTheLookBeforeItIsRead() = runBlocking {
+    fun aBackupThatDoesNotFitIsRefusedBeforeTheQuestion() = runBlocking {
         aBackupAndAnEmptyApp()
         free = KEEP_FREE + lengthOfTheBackup() - 1
         val steps = mutableListOf<BackupStep>()
-        app.checked.clear()
 
         assertEquals(BackupStep.NotEnoughRoom(missing = 1), runner().look(document) { steps += it })
 
-        assertEquals("under one percent was read", setOf(BackupStep.Checking(0, canStop = true)), steps.toSet())
-        assertEquals("the app's own checks got nothing", emptyList<String>(), app.checked)
+        assertEquals("the whole file was read", BackupStep.Checking(100, canStop = true), steps.last())
         free++
         assertTrue("with one byte more it fits", runner().look(document) {} is BackupStep.Question)
+        assertTheAppIsEmpty()
+    }
+
+    /**
+     * The look is the only way to check an older backup by hand, and
+     * several dialogs send the user there. On a phone that is more than
+     * half full with the files of the app, no backup of it fits. Whoever
+     * makes room by erasing files that are "in the backup" must know that
+     * the backup is whole.
+     */
+    @Test
+    fun onAPhoneWithoutRoomACutOrChangedBackupIsStillDamaged() = runBlocking {
+        aBackupAndAnEmptyApp()
+        free = 0
+        val whole = PickerDocuments.file("drive.shkbackup").readBytes()
+        val middle = whole.size / 2
+        val broken = mapOf(
+            "cut in the middle" to whole.copyOf(middle),
+            "without its last byte" to whole.copyOf(whole.size - 1),
+            "one byte changed" to whole.copyOf().also { it[middle] = (it[middle] + 1).toByte() },
+        )
+
+        broken.forEach { (what, bytes) ->
+            PickerDocuments.file("drive.shkbackup").writeBytes(bytes)
+            assertEquals(what, BackupStep.Refused(BackupAnswer.Damaged), runner().look(document) {})
+        }
+        assertEquals(0, looksAtTheRoom)
+        PickerDocuments.file("drive.shkbackup").writeBytes(whole)
+        app.cannotRead = "end"
+        assertTrue("so do the app's own checks", runCatching { runner().look(document) {} }.exceptionOrNull() is CannotReadException)
+        app.cannotRead = null
+        assertTrue(runner().look(document) {} is BackupStep.NotEnoughRoom)
         assertTheAppIsEmpty()
     }
 
@@ -259,31 +289,33 @@ class RoomAndStopTest {
 
     /**
      * The app reads its records once before the document is opened, which
-     * cuts off an older backup in it. "If you saved over an older backup,
-     * that one is gone" is wrong until then, and the user could delete a
-     * good backup: so **Stop** does nothing yet.
+     * cuts off an older backup in it. A **Stop** until then saves that one.
      */
     @Test
-    fun untilTheDocumentIsOpenedABackupCannotBeStoppedSinceAnOlderOneIsStillThere() {
+    fun aBackupThatIsStoppedBeforeTheDocumentIsOpenedLeavesTheOlderOneWhole() {
         aBackupAndAnEmptyApp()
         val older = PickerDocuments.file("drive.shkbackup").readBytes()
         val model = BackupViewModel(runner(), {}, Dispatchers.Unconfined)
+        val opened = mutableListOf<String>()
+        PickerDocuments.onOpen = { opened += it }
         var lists = 0
         app.beforeTheEnd = {
             lists++
+            assertEquals(BackupStep.Writing(canStop = true), model.state.value.step)
             model.stop()
-            if (lists == 1) {
-                assertEquals(BackupStep.Writing(canStop = false), model.state.value.step)
-                assertArrayEquals("the older backup is whole", older, PickerDocuments.file("drive.shkbackup").readBytes())
-            } else {
-                assertEquals(BackupStep.Stopped, model.state.value.step)
-            }
+            assertEquals("at once", BackupStep.Stopped, model.state.value.step)
         }
 
         model.write(document)
 
-        assertEquals("before the document is opened, and into it", 2, lists)
+        assertEquals("only the read before the document is opened", 1, lists)
+        assertEquals(emptyList<String>(), opened)
+        assertArrayEquals(older, PickerDocuments.file("drive.shkbackup").readBytes())
         assertEquals(BackupStep.Stopped, model.state.value.step)
+        model.close()
+        assertNull(saidAtTheNextStart())
+        model.look(document)
+        assertTrue("as the dialog said, it can be checked", model.state.value.step is BackupStep.Question)
     }
 
     /** With the last bytes the document would be a backup, and "No backup was made" would be wrong. */

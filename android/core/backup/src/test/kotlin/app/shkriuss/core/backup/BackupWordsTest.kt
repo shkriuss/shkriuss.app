@@ -383,7 +383,8 @@ class BackupWordsTest {
             Triple(
                 BackupStep.NotEnoughRoom(12_345_678_901),
                 "Not enough room on the phone",
-                "A restore needs free room for about the size of the backup. Free 13 GB more, then try again. Nothing in Lists has changed.",
+                "The backup is whole. A restore needs free room for about the size of the backup. Free 13 GB more, then try again. " +
+                    "Nothing in Lists has changed.",
             ),
         )
 

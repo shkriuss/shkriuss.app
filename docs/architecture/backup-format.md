@@ -562,12 +562,14 @@ from the answers and from each other:
    room. An app with [large files](large-files.md#room) learns that
    before anything is put aside: it says how much room is free and how
    much stays free (`LargeFiles`), and that is compared with the length
-   of the document, right after the header and its key ID are known to be
-   the app's. The check before the question of a restore does the same,
-   once what a stopped restore left in the staging folder is deleted.
-   The check of a backup that was just written does not: it puts nothing
-   aside. A document whose provider tells no length is read until the
-   room ends.
+   of the document. A restore does so right after the header and its key
+   ID are known to be the app's. The check before the question of a
+   restore does so too, once the whole document was read and found good,
+   and what a stopped restore left in the staging folder is deleted. So a
+   backup that is cut or damaged is called so on a phone without room
+   too. The check of a backup that was just written does not look at the
+   room: it puts nothing aside. A document whose provider tells no length
+   is read until the room ends.
 3. The app's own code that fails while it takes the records. A check
    runs the app's own checks of the records too. What they refuse comes
    out only once the whole file was read and found good.
@@ -708,9 +710,8 @@ nobody would be told.
    dialog has a button, **Stop**, while the backup is written, while a
    file is checked, and while a restore reads. Nothing else closes the
    dialog. While the app looks at its files, and once a restore changes
-   the app, there is none. The button does nothing until the document of
-   a backup is opened, since an older backup in it is whole until then,
-   and at the very end of a backup.
+   the app, there is none. At the very end of a backup the button does
+   nothing.
 
    - The dialog says at once how it ended, also while a storage app does
      not answer: the backup was stopped and none was made; the backup is
@@ -723,7 +724,8 @@ nobody would be told.
      access stays.
    - The mark stays until the user closes the dialog, as after every end,
      and goes then, also while the work still ends.
-   - A storage app can fail to open the document after **Stop**. An older
+   - After a **Stop** before the document is opened, it is never opened.
+     A storage app can also fail to open it after **Stop**. An older
      backup in it is then whole. So the dialog says to check that file,
      as after every backup that was not written.
 6. **Keys** are used as if the screen were still there: the work takes
@@ -1066,13 +1068,15 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
     The next start says what the user was not told, for a stop at every
     step, and says nothing once the dialog was closed. The access to the
     document is kept until the end, and then given back.
-17. An app with large files: a backup that does not fit is refused before
-    it is read, by one byte, and a document without a length is read.
-    What a stopped restore left goes before the look at the room.
+17. An app with large files: a good backup that does not fit is refused
+    before the question, by one byte, and again before a restore puts
+    anything aside. One that is cut or changed is damaged, also without
+    room. A document without a length is read. What a stopped restore
+    left goes before the look at the room.
     **Stop** at each step, with a storage app that hangs, with one that
-    fails, and with a next work on the same document; its first moment,
-    until which an older backup stays whole, and its last; and nothing of
-    it in an app with small files.
+    fails, and with a next work on the same document and on another; that
+    an older backup stays whole until the document is opened; the very
+    end of a backup; and nothing of it in an app with small files.
 
 In `core/data`: `takeFromBackup` gives each of its three answers, keeps
 the four fields, takes a change number only when it writes, and several

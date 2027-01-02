@@ -73,7 +73,8 @@ class Backups(
      * still whole.
      *
      * [opens] is called right before the document is opened. From then on
-     * an older backup in it is gone.
+     * an older backup in it is gone. If it throws, the document is not
+     * opened.
      *
      * [progress] is told the bytes of the files written so far, out of the
      * total the app gave (`BackupSink.fileBytes`).
@@ -107,14 +108,16 @@ class Backups(
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it.
      *
-     * With [forRestore], an app with large files finds out as early as it
-     * can that the phone has not enough room for a restore: before it reads
-     * more than the header. It throws the [NotEnoughRoomException].
+     * With [forRestore], an app with large files then also finds out
+     * whether the phone has room for a restore. A backup that is good and
+     * does not fit throws [NotEnoughRoomException]. One that is not good
+     * never does: without room too, this is how the user learns that an
+     * older backup is cut or damaged.
      */
     suspend fun check(from: Uri, forRestore: Boolean = false, progress: (BackupProgress) -> Unit = {}): CheckResult = withContext(io) {
         requireFromPicker(from)
         open(from, progress).use { document ->
-            engine.check(document.buffered(), isOurs = { if (forRestore) requireRoomFor(document.total) })
+            engine.check(document.buffered()).also { if (forRestore && it is CheckResult.Good) requireRoomFor(document.total) }
         }
     }
 

@@ -655,6 +655,30 @@ class RunningBackupTest {
         assertEquals(emptyMap<Uri, Int>(), phone.kept)
     }
 
+    /** The next work keeps the access to its own document. That of the stopped one must go all the same, or it stays as long as the app. */
+    @Test
+    fun aStoppedWorkGivesTheAccessBackWhileTheNextOneHasAnotherDocument() {
+        aBackupOfTwo()
+        val other = PickerDocuments.uri("other.shkbackup")
+        PickerDocuments.file("other.shkbackup").writeBytes(PickerDocuments.file("notes.shkbackup").readBytes())
+        val threads = LastFirst()
+        runner = runner(StoresFiles(large = LargeFiles({ Long.MAX_VALUE }, keepFree = 0)), work = threads)
+        val screen = Screen()
+        screen.model.look(document)
+        screen.model.stop()
+        screen.model.close()
+        screen.model.look(other)
+        assertEquals("the first one has not ended", setOf(document, other), phone.kept.keys)
+
+        threads.runAll()
+
+        assertEquals(2L, (screen.step as BackupStep.Question).count)
+        assertEquals("the question goes on with it", setOf(other), phone.kept.keys)
+        screen.model.close()
+        threads.runAll()
+        assertEquals(emptyMap<Uri, Int>(), phone.kept)
+    }
+
     @Test
     fun anAccessThatAndroidDoesNotPassOnStopsNothingWhileTheScreenIsThere() {
         phone.refuses = true

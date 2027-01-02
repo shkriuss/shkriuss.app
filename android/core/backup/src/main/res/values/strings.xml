@@ -87,8 +87,8 @@
     <string name="backup_not_read_text">Nothing in %1$s has changed. Try again.</string>
     <string name="backup_no_room_title">Not enough room on the phone</string>
     <string name="backup_no_room_text">A restore needs free room for about the size of the backup. Nothing in %1$s has changed.</string>
-    <!-- In an app with large files, found out before the file is read. %2$s is a size, such as "13 GB". -->
-    <string name="backup_no_room_large_text">A restore needs free room for about the size of the backup. Free %2$s more, then try again. Nothing in %1$s has changed.</string>
+    <!-- In an app with large files, once the whole file was read and is good. %2$s is a size, such as "13 GB". -->
+    <string name="backup_no_room_large_text">The backup is whole. A restore needs free room for about the size of the backup. Free %2$s more, then try again. Nothing in %1$s has changed.</string>
     <string name="backup_unreadable_title">%1$s cannot read this backup</string>
     <string name="backup_unreadable_text">It holds something this version of %1$s cannot read. Nothing in %1$s has changed.</string>
 </resources>

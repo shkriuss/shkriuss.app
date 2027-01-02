@@ -78,14 +78,12 @@ internal class BackupEngine(
      * Checks the backup in [input] as a restore would, the app's own
      * checks of what each record and file holds too, and changes nothing.
      * What those checks throw passes through, as at a restore, but only
-     * once the whole file was read and found good. [isOurs] is called once
-     * the header says that the backup is of this app and its key is here,
-     * before anything else is read. What it throws passes through.
+     * once the whole file was read and found good.
      */
-    suspend fun check(input: InputStream, isOurs: () -> Unit = {}): CheckResult {
+    suspend fun check(input: InputStream): CheckResult {
         val sink = CheckingSink(content)
         val summary = try {
-            read(input, sink, isOurs)
+            read(input, sink)
         } catch (refused: BackupRefused) {
             return CheckResult.Refused(refused.answer)
         }
@@ -100,8 +98,10 @@ internal class BackupEngine(
      * describes. Otherwise nothing changes, and the answer is
      * [RestoreResult.Changed] with what the file holds now, once the app's
      * own checks took all of it, as at a [check]. What they throw passes
-     * through. [isOurs] is called as in [check], and [changes] right before
-     * the app's own code gets the backup: if it throws, nothing changes.
+     * through. [isOurs] is called once the header says that the backup is
+     * of this app and its key is here, before anything is put aside, and
+     * [changes] right before the app's own code gets the backup: if one of
+     * them throws, nothing changes.
      */
     suspend fun restore(
         input: InputStream,
@@ -147,7 +147,7 @@ internal class BackupEngine(
      * [BackupRefused] with the answer of the first rule that does not
      * hold. A read of [input] that fails stays the failure it was.
      */
-    private suspend fun read(input: InputStream, sink: BodySink, isOurs: () -> Unit): BackupSummary {
+    private suspend fun read(input: InputStream, sink: BodySink, isOurs: () -> Unit = {}): BackupSummary {
         val header = BackupHeader.read(input)
         if (header.appName != appName.value) throw BackupRefused(BackupAnswer.OtherApp(header.appName))
         val hasKey = try {
