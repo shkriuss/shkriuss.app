@@ -220,7 +220,8 @@ class OpenPicturesTest {
     /** A picture can be made so that Android decodes it for hours. */
     @Test
     fun aPictureThatTakesTooLongDoesNotShowAndKeepsNoOtherWaiting() = runBlocking {
-        val hasty = PicturesInTurn(tries, mostMillis = 300, mostMillisLeftBehind = 300)
+        // The limit counts for the good picture too, and its number is flushed to the disk twice meanwhile.
+        val hasty = PicturesInTurn(tries, mostMillis = 3_000, mostMillisLeftBehind = 300)
         val slow = Slow(hasty)
         val file = stored(jpeg())
         assertEquals(OpenPicture.CannotShow, slow.pictures.shows(file))

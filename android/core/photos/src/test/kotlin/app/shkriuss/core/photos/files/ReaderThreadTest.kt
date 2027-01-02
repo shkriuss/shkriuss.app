@@ -111,6 +111,17 @@ class ReaderThreadTest {
         withTimeout(30_000) { wait.await() }
     }
 
+    /** Else one picture that hangs would bring back what a fast swipe did: a decoder for each photo. */
+    @Test
+    fun besideAReaderThatHangsTheNextOneIsStillWaitedFor() = runBlocking {
+        val readers = ReaderThread(mostMillis = 100)
+        assertNull(readers.ask(stop, givenUp, hang))
+        readers.awaitLeftBehind(mostMillis = 200)
+        assertNull(readers.ask(CancellationSignal(), CancellationSignal(), hang))
+        val waited = measureTime { readers.awaitLeftBehind(mostMillis = 200) }.inWholeMilliseconds
+        assertTrue("The next one was waited for only $waited ms", waited >= 150)
+    }
+
     /** One can hang for hours. It must not hold up each picture that the user opens after it. */
     @Test
     fun aReaderThatHangsIsWaitedForOnce() = runBlocking {
