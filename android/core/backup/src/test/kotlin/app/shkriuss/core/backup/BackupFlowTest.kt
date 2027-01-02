@@ -303,7 +303,8 @@ class BackupFlowTest {
     @Test
     fun aBackupOfLargeFilesIsStoppedWithItsButton() {
         val goesOn = CompletableDeferred<Unit>()
-        show(StoresFiles(large = LargeFiles({ 0 }, keepFree = 0)), LISTS_WITH_SCANS)
+        show(StoresFiles(large = LargeFiles({ Long.MAX_VALUE }, keepFree = 0)), LISTS_WITH_SCANS)
+        val notes = app.records.values.toTypedArray()
         var lists = 0
         // The first list only reads the records. The document is opened for the second.
         app.beforeTheEnd = { if (++lists == 2) goesOn.await() }
@@ -318,6 +319,14 @@ class BackupFlowTest {
         compose.tap("OK")
         compose.waitForGone(isDialog())
         assertEquals(emptyList<String>(), notesOfTheBackup())
+
+        compose.waitForText("Damaged or changed")
+        compose.tap("OK")
+        app.add(*notes)
+        model.write(document)
+        compose.waitForText("Backup written")
+        compose.tap("OK")
+        assertEquals("one that is not stopped holds them", notes.map { it.fields.id }, notesOfTheBackup())
     }
 
     /** The records in the document, or none if it is no backup. */
