@@ -681,8 +681,7 @@ Other components that libraries add, none of them a permission:
 - The courier provider of `core/sync-client`, authority
   `app.shkriuss.trades.courier`, exported with no permission, as in
   Water. It answers only the Sync app
-  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)),
-  and answers nothing while Trades does not sync yet.
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)).
 - `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
   exported. Trades does not use multi-instance invalidation.
 - `androidx.startup.InitializationProvider`: not exported. The emoji font

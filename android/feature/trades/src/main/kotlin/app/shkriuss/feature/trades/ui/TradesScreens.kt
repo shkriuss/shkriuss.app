@@ -93,8 +93,7 @@ fun TradesScreens(models: TradesModels, versionName: String) {
         }
     }
     TradeForms(models, place)
-    // Settings has no section "Sync" yet, so nothing starts the way on for sync.
-    BackupFlow(models.backup, firstNeed, TradesBackupWords, goOnWithSync = {})
+    BackupFlow(models.backup, firstNeed, TradesBackupWords, goOnWithSync = models.sync::keysAreThere)
 }
 
 /** The words of Trades in the dialogs of a backup and a restore, which `core/backup` draws. */
