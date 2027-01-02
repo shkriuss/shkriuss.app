@@ -2,6 +2,7 @@ package app.shkriuss.drive
 
 import android.app.Application
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,7 +18,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
@@ -35,6 +38,8 @@ import app.shkriuss.feature.drive.DriveOnPhone
 import app.shkriuss.feature.drive.FIRST_LEVEL
 import app.shkriuss.feature.drive.R
 import app.shkriuss.feature.drive.data.FolderEntity
+import java.io.FileInputStream
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,6 +122,38 @@ class DriveScreensTest : DriveScreenTest() {
         compose.waitFor(hasText("aaa", substring = true))
         compose.onNode(list).performScrollToNode(hasText("az", substring = true))
         compose.onNode(hasText("az", substring = true)).assertIsDisplayed()
+    }
+
+    /** A phone in English, and a file in two languages. */
+    @Test
+    fun eachLineOfATextGoesInItsOwnDirection() {
+        fileOf("Prices.txt", "מחיר: 12.50 - iPhone 15, חדש.\nPrice:\t12.50\n".toByteArray())
+        start()
+        compose.openFile("Prices.txt")
+        compose.waitForText("מחיר", substring = true)
+        val hebrew = layoutOf(hasText("מחיר", substring = true))
+        val english = layoutOf(hasText("Price:    12.50"))
+        // What the text is drawn with. Where its letters are, this answer of TalkBack's works out anew, and not as they are drawn.
+        assertEquals(LayoutDirection.Rtl to LayoutDirection.Ltr, hebrew.layoutInput.layoutDirection to english.layoutInput.layoutDirection)
+        assertEquals("Each row is as wide as the screen", hebrew.size.width, english.size.width)
+    }
+
+    private fun layoutOf(text: SemanticsMatcher): TextLayoutResult = mutableListOf<TextLayoutResult>().also { layouts ->
+        compose.runOnUiThread { compose.onNode(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
+    }.single()
+
+    /** That says nothing against the file: the next tap reads it again. */
+    @Test
+    fun aTextThatTheStorageDoesNotGiveSaysSo() {
+        fileOf("House rules.txt", houseRules())
+        start()
+        testApp.test.openStream = { throw IOException("The storage does not answer") }
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText(words(R.string.drive_cannot_show), substring = true))
+        pressBack()
+        testApp.test.openStream = ::FileInputStream
+        compose.openFile("House rules.txt")
+        compose.waitFor(hasText("House rules") and !isHeading())
     }
 
     @Test

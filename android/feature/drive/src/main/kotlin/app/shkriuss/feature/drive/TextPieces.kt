@@ -1,5 +1,7 @@
 package app.shkriuss.feature.drive
 
+import android.text.TextDirectionHeuristics
+
 /**
  * A text in the pieces that its list shows, one in each row: a line, or a
  * part of a long one. A row that holds a whole file of one line would be
@@ -15,8 +17,25 @@ class TextPieces(text: String) {
     /** How many pieces the text has. An empty one has none. */
     val count: Int = starts.size - 1
 
-    /** The piece [index], without the end of its line. */
-    operator fun get(index: Int): String = text?.substring(starts[index], starts[index + 1])?.trimEnd('\n', '\r').orEmpty()
+    /**
+     * The piece [index], without the end of its line. A tab is four spaces:
+     * Android draws one so narrow that "12" and "30" beside it read as 1230.
+     */
+    operator fun get(index: Int): String =
+        text?.substring(starts[index], starts[index + 1])?.trimEnd('\n', '\r')?.replace("\t", TAB).orEmpty()
+
+    /**
+     * Whether the piece [index] reads from right to left, as its line does
+     * from its first letter on: a file can be in another language than the
+     * phone, and each of its lines in another one than the next.
+     */
+    fun isRightToLeft(index: Int): Boolean {
+        val text = text ?: return false
+        // A later part of a long line goes as its line began.
+        var first = index
+        while (first > 0 && !text[starts[first] - 1].endsALine()) first--
+        return TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, starts[first], starts[first + 1] - starts[first])
+    }
 
     /** Lets go of the text, also where a screen that Android stopped still holds this. Each piece is empty from then on. */
     fun drop() {
@@ -26,6 +45,9 @@ class TextPieces(text: String) {
     internal companion object {
         /** The most characters of one piece. */
         const val MOST_OF_A_PIECE = 1_000
+        private const val TAB = "    "
+
+        private fun Char.endsALine(): Boolean = this == '\n' || this == '\r'
 
         private fun startsOf(text: String): IntArray {
             var count = 0

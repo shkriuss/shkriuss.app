@@ -228,7 +228,9 @@ class DriveScreenshotTest(private val config: ScreenshotConfig) {
 
     @Test
     fun aText() {
-        fileOf("House rules.txt", houseRules(12))
+        // With a line from right to left, and a table with tabs.
+        val more = "\nדירה 4: נא לסגור את Wi-Fi בלילה!\n\nRoom\tPrice\n12\t30\n"
+        fileOf("House rules.txt", houseRules(12) + more.toByteArray())
         drive {
             compose.openFile("House rules.txt")
             compose.waitForText("Please leave your shoes", substring = true)

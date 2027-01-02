@@ -5,6 +5,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -140,6 +142,19 @@ class FileViewModelTest {
         assertEquals(listOf("$a 7", "$b 5"), asked)
         file.close()
         file.state.await { it == null }
+    }
+
+    /** The view of the new file is there before the first word about its own text. */
+    @Test
+    fun theTextOfTheFileBeforeNeverShowsInTheNextOne() {
+        val a = drive.file("a.txt", type = "text/plain")
+        val b = drive.file("b.txt", type = "text/plain")
+        val file = models.file(textOf = { id, _ -> if (id == a) flowOf(FileText.TooLarge) else emptyFlow() })
+        file.open(a)
+        file.state.await { it?.text == FileText.TooLarge }
+        file.open(b)
+        file.shows("b.txt")
+        stays { file.state.value?.text == null }
     }
 
     /** It would go back to "Opening the file", and lose its place. */

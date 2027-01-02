@@ -14,6 +14,9 @@ import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.drive.DriveHost
 import app.shkriuss.feature.drive.DriveServices
 import app.shkriuss.feature.drive.data.DriveDatabase
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.map
@@ -41,6 +44,9 @@ class TestDrive(
     /** The free bytes of the phone. */
     @Volatile var free: Long = 48_200_000_000
 
+    /** Opens the stream of a file. A test can let it fail. */
+    @Volatile var openStream: (File) -> InputStream = ::FileInputStream
+
     private val host = app as SecurityHost
 
     val services: DriveServices = DriveServices(
@@ -52,6 +58,7 @@ class TestDrive(
         host.crypto,
         gateOpen = host.appLock.gate.map { it == AppGate.OPEN },
         work = work,
+        openStream = { openStream(it) },
         freeBytes = { free },
         zone = { ZoneOffset.UTC },
     )

@@ -151,8 +151,16 @@ class TextFilesTest {
         val id = file()
         val whole = streamOf(id).readBytes()
         damage(id)
-        val view = viewOf(id)
-        eventually { stateOf(id).state == FileState.DAMAGED }
+        val view = MutableStateFlow<FileText?>(null)
+        val loads = AtomicInteger()
+        watching.launch {
+            services.texts.of(id, content.size.toLong()).collect {
+                view.value = it
+                if (it == null) loads.incrementAndGet()
+            }
+        }
+        // Once while it was read, and once when the view itself was told of the damage. Before that, a whole stream is no news to it.
+        eventually { loads.get() == 2 }
         streamOf(id).writeBytes(whole)
         services.reader.streamMovedIn(id)
         view.shown()

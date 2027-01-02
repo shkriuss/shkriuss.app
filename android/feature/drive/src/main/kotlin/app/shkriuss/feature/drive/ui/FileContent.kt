@@ -5,13 +5,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import app.shkriuss.core.design.ShkEmptyState
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkLoadingState
@@ -78,11 +81,14 @@ internal fun FilePane(
     }
 }
 
-/** The lines of a text under each other. They cannot be changed or selected. */
+/** The lines of a text under each other, each in its own direction. They cannot be changed or selected. */
 @Composable
 private fun TextOfFile(text: TextPieces, place: LazyListState, modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), state = place) {
-        items(text.count) { ShkText(text[it]) }
+        items(text.count) { index ->
+            val direction = if (text.isRightToLeft(index)) LayoutDirection.Rtl else LayoutDirection.Ltr
+            CompositionLocalProvider(LocalLayoutDirection provides direction) { ShkText(text[index], Modifier.fillMaxWidth()) }
+        }
     }
 }
 

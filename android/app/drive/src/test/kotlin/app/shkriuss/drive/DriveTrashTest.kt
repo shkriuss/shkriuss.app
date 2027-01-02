@@ -1,10 +1,13 @@
 package app.shkriuss.drive
 
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.testing.readsAs
@@ -159,6 +162,25 @@ class DriveTrashTest : DriveScreenTest() {
         isGone(hasText(intro))
         assertTrue(pressBack())
         compose.waitFor(title(words(R.string.drive_files)))
+    }
+
+    /** In a low window, Licences is out of sight until Settings scrolls. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun settingsIsWhereItWasWhenLicencesCloses() {
+        aTrash()
+        start()
+        compose.destination(R.string.drive_settings)
+        val licences = hasText(words(DesignR.string.shk_licences)) and hasClickAction()
+        compose.waitFor(licences)
+        compose.onNode(licences).assertIsNotDisplayed()
+        compose.onNode(licences).performScrollTo()
+        val place = compose.onNode(licences).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        compose.tap(licences)
+        compose.waitForText(words(DesignR.string.shk_licences_intro, "Drive"))
+        pressBack()
+        compose.waitFor(licences)
+        assertEquals(place, compose.onNode(licences).fetchSemanticsNode().boundsInRoot)
     }
 
     @Test
