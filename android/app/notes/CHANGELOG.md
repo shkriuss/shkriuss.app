@@ -26,6 +26,13 @@ again with search. Its specification is
   file. If an image still closes Notes twice, Notes no longer opens it by
   itself: a tap on its row offers **Save a copy** and **Open anyway**. We
   know of no such case.
+- If your keyboard typed a letter and deleted it again in the same
+  instant, the letter came back, and one that it deleted and typed again
+  could be missing. Notes now keeps both as the keyboard left them.
+- After Enter in a list, the mark of the next item could be missing when
+  the keyboard ended its word in the same instant. Now it is missing only
+  if the keyboard types more in that instant too. Nothing you type is
+  lost.
 
 ## 1.1.3 (2027-01-01)
 

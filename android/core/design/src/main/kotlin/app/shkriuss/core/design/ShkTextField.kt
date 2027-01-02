@@ -329,10 +329,15 @@ private fun FieldWithItsSelection(
  * is typed and deleted again before the next frame, and the letter would
  * stay.
  */
-private fun neverTheSame(value: String): AnnotatedString = buildAnnotatedString {
+internal fun neverTheSame(value: String): AnnotatedString = buildAnnotatedString {
     append(value)
-    addStringAnnotation(tag = "drawn", annotation = "", start = 0, end = 0)
+    addStringAnnotation(tag = DRAWN, annotation = "", start = 0, end = 0)
 }
+
+/** True for a text that comes from what was drawn ([neverTheSame]), such as after an arrow key, and not from the keyboard. */
+internal fun AnnotatedString.isAsDrawn(): Boolean = hasStringAnnotations(tag = DRAWN, start = 0, end = length)
+
+private const val DRAWN = "drawn"
 
 /** Tells whether the field gets the focus from a tap on it. */
 private class TouchOnField {

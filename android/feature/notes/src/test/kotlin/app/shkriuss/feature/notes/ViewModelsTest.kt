@@ -458,6 +458,28 @@ class ViewModelsTest {
         assertTrue("no save waits", pauses.isEmpty())
     }
 
+    /** The keyboard goes on with a title that was refused until the field shows the old one again. */
+    @Test
+    fun aLetterRefusedByAFullTitleAndDeletedKeepsAVersionFromSync() {
+        val full = "x".repeat(NoteLimits.MOST_TITLE)
+        val id = phone.note(full, "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+
+        note.onTitleChange(full + "y", full)
+        note.onTitleChange(full + "yz", full + "y")
+        fromSync(id, "Trip", "Passport")
+        note.state.await { it.title == "Trip" }
+        note.onTitleChange(full + "y", full + "yz")
+        note.onTitleChange(full, full + "y")
+        assertEquals("Trip", note.state.value.title)
+        assertTrue("no save waits", pauses.isEmpty())
+
+        // What is typed on the old title wins, as always.
+        note.onTitleChange(full.dropLast(1), full)
+        assertEquals(full.dropLast(1), note.state.value.title)
+    }
+
     @Test
     fun aCursorThatAVersionFromSyncPutsInAnEmojiGoesInFrontOfIt() {
         val id = phone.note("Trip", "ab tickets")

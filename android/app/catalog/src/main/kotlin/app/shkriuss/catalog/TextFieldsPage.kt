@@ -99,7 +99,7 @@ private fun FixedEditor(
         text = text,
         selectionStart = selection.first,
         selectionEnd = selection.second,
-        onChange = { _, _, _ -> },
+        onChange = { _, _, _, _ -> },
         hint = stringResource(R.string.sample_editor_hint),
         looks = looks,
         errorText = error,
@@ -120,8 +120,8 @@ private fun TextEditorToTry() {
         text = text,
         selectionStart = selection.first,
         selectionEnd = selection.second,
-        onChange = { changed, from, to ->
-            text = changed
+        onChange = { changed, from, to, madeOn ->
+            if (changed != madeOn) text = changed
             selection = from to to
         },
         hint = stringResource(R.string.sample_editor_hint),

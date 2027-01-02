@@ -1,14 +1,17 @@
 package app.shkriuss.core.design
 
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +36,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,7 +62,9 @@ import org.robolectric.annotation.GraphicsMode
  *   focuses it,
  * - TalkBack offers the caller's action, by its label, and an error once,
  *   as the error,
- * - asked to, it tells the keyboard not to learn what is typed.
+ * - asked to, it tells the keyboard not to learn what is typed,
+ * - no change that the keyboard makes within one frame is lost, and each
+ *   comes with the text it was made on.
  *
  * Graphics run natively, so text is laid out with the real font.
  */
@@ -77,7 +83,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
 
     @Test
     fun takesA48dpTouchTargetAndReadsItsHintWhileEmpty() {
-        compose.setContent { ShkTheme { ShkTextEditor(text = "", selectionStart = 0, selectionEnd = 0, onChange = { _, _, _ -> }, hint = HINT) } }
+        compose.setContent { ShkTheme { ShkTextEditor(text = "", selectionStart = 0, selectionEnd = 0, onChange = { _, _, _, _ -> }, hint = HINT) } }
 
         editor.assertWidthIsAtLeast(ShkSpacing.MinTouchTarget).assertHeightIsAtLeast(ShkSpacing.MinTouchTarget)
         val config = editor.fetchSemanticsNode().config
@@ -89,7 +95,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
     @Test
     fun withTextTalkBackReadsTheTextAsItIsAndTheHintStillAsItsLabel() {
         compose.setContent {
-            ShkTheme { ShkTextEditor(text = TEXT, selectionStart = 0, selectionEnd = 0, onChange = { _, _, _ -> }, hint = HINT, looks = LOOKS) }
+            ShkTheme { ShkTextEditor(text = TEXT, selectionStart = 0, selectionEnd = 0, onChange = { _, _, _, _ -> }, hint = HINT, looks = LOOKS) }
         }
 
         val config = editor.fetchSemanticsNode().config
@@ -108,7 +114,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = text,
                     selectionStart = cursor,
                     selectionEnd = cursor,
-                    onChange = { changed, start, _ ->
+                    onChange = { changed, start, _, _ ->
                         // The caller keeps at most five characters.
                         if (changed.length <= 5) {
                             text = changed
@@ -141,7 +147,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = TEXT,
                     selectionStart = 0,
                     selectionEnd = 0,
-                    onChange = { _, start, _ -> selection = start },
+                    onChange = { _, start, _, _ -> selection = start },
                     hint = HINT,
                     looks = LOOKS,
                     tapRanges = listOf(BOX),
@@ -175,7 +181,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = text,
                     selectionStart = 0,
                     selectionEnd = 0,
-                    onChange = { _, _, _ -> },
+                    onChange = { _, _, _, _ -> },
                     hint = HINT,
                     tapRanges = listOf(first, second),
                     onTapRange = { tapped += it },
@@ -209,7 +215,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                         text = long,
                         selectionStart = 0,
                         selectionEnd = 0,
-                        onChange = { _, _, _ -> },
+                        onChange = { _, _, _, _ -> },
                         hint = HINT,
                         tapRanges = listOf(BOX),
                         onTapRange = { tapped = it },
@@ -237,7 +243,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = text,
                     selectionStart = cursor,
                     selectionEnd = cursor,
-                    onChange = { changed, start, _ ->
+                    onChange = { changed, start, _, _ ->
                         text = changed
                         cursor = start
                     },
@@ -265,6 +271,130 @@ class ShkTextEditorTest(private val fontScale: Float) {
         compose.runOnIdle { assertEquals("The word typed before stays", "Milk bread", text) }
     }
 
+    /**
+     * Keyboards send more than one change before the next frame. Compose does
+     * not report a change that brings back the text it drew last, so a letter
+     * that was typed and deleted again would stay.
+     */
+    @Test
+    fun noChangeOfTheKeyboardIsLostWithinOneFrameAndEachSaysWhatItWasMadeOn() {
+        val caller = Caller("ab")
+        compose.setContent { ShkTheme { caller.Editor() } }
+        keyboardRequest()
+        fun inOneFrame(vararg changes: InputConnection.() -> Unit) {
+            caller.told.clear()
+            sendInOneFrame(*changes)
+            assertEquals("ab", caller.text)
+            assertEquals("ab", shownText())
+            assertEquals(TextRange(2), caller.selection)
+        }
+
+        // Twice: the text that shows then is one that the keyboard brought.
+        repeat(2) {
+            inOneFrame({ commitText("c", 1) }, { deleteSurroundingText(1, 0) })
+            assertEquals(listOf("abc" to "ab", "ab" to "abc"), caller.told)
+        }
+        inOneFrame({ deleteSurroundingText(1, 0) }, { commitText("b", 1) })
+        assertEquals(listOf("a" to "ab", "ab" to "a"), caller.told)
+        inOneFrame({ setSelection(0, 2) }, { commitText("x", 1) }, { deleteSurroundingText(1, 0) }, { commitText("ab", 1) })
+        assertEquals(listOf("ab" to "ab", "x" to "ab", "" to "x", "ab" to ""), caller.told)
+        inOneFrame({ setSelection(0, 0) }, { setSelection(2, 2) })
+        assertEquals("The cursor went and came back", listOf("ab" to "ab", "ab" to "ab"), caller.told)
+        inOneFrame({ commitText("c", 1) }, { finishComposingText() }, { deleteSurroundingText(1, 0) }, { finishComposingText() })
+        assertEquals("A word that ends changes nothing", listOf("abc" to "ab", "ab" to "abc"), caller.told)
+    }
+
+    @Test
+    fun theEditorThatKeepsItsOwnSelectionLosesNoChangeWithinOneFrame() {
+        var title by mutableStateOf("ab")
+        val told = mutableListOf<Pair<String, String>>()
+        compose.setContent {
+            ShkTheme {
+                ShkTextEditor(
+                    text = title,
+                    onTextChange = { changed, madeOn ->
+                        told += changed to madeOn
+                        title = changed
+                    },
+                    hint = HINT,
+                    singleLine = true,
+                )
+            }
+        }
+        keyboardRequest()
+        fun inOneFrame(vararg changes: InputConnection.() -> Unit) {
+            told.clear()
+            sendInOneFrame(*changes)
+            assertEquals("ab", title)
+            assertEquals("ab", shownText())
+        }
+
+        repeat(2) {
+            inOneFrame({ commitText("c", 1) }, { deleteSurroundingText(1, 0) })
+            assertEquals(listOf("abc" to "ab", "ab" to "abc"), told)
+        }
+        inOneFrame({ deleteSurroundingText(1, 0) }, { commitText("b", 1) })
+        assertEquals(listOf("a" to "ab", "ab" to "a"), told)
+        inOneFrame({ setSelection(0, 0) }, { setSelection(2, 2) })
+        assertEquals("A cursor that moves is no new text", emptyList<Pair<String, String>>(), told)
+    }
+
+    /** An arrow key moves the cursor of the text that was drawn, and brings that text along. */
+    @Test
+    fun anArrowKeyWithinTheFrameOfALetterMovesOnlyTheCursor() {
+        val caller = Caller("ab")
+        compose.setContent { ShkTheme { caller.Editor() } }
+        keyboardRequest()
+        caller.told.clear()
+
+        sendInOneFrame({ commitText("c", 1) }, { pressLeft() })
+        assertEquals(listOf("abc" to "ab", "ab" to "ab"), caller.told)
+        assertEquals("abc", shownText())
+        assertEquals(TextRange(1), caller.selection)
+
+        caller.told.clear()
+        sendInOneFrame({ commitText("d", 1) }, { pressLeft() }, { deleteSurroundingText(1, 0) })
+        assertEquals(listOf("adbc" to "abc", "abc" to "abc", "abc" to "adbc"), caller.told)
+        assertEquals("abc", shownText())
+    }
+
+    /** What the caller refused is gone with the next frame, and the next change is made on the text that shows. */
+    @Test
+    fun theChangeAfterARefusedOneIsMadeOnTheTextThatShows() {
+        val caller = Caller("ab", accepts = { it.length <= 2 })
+        compose.setContent { ShkTheme { caller.Editor() } }
+        keyboardRequest()
+        caller.told.clear()
+
+        sendInOneFrame({ commitText("c", 1) })
+        assertEquals("ab", shownText())
+        sendInOneFrame({ setSelection(1, 1) })
+        sendInOneFrame({ commitText("c", 1) })
+        sendInOneFrame({ commitText("c", 1) }, { setSelection(0, 2) }, { commitText("x", 1) })
+
+        assertEquals(listOf("abc" to "ab", "ab" to "ab", "acb" to "ab", "acb" to "ab", "acb" to "acb", "xb" to "acb"), caller.told)
+        assertEquals("xb", shownText())
+    }
+
+    /** Most keyboards mark the word that is being typed, and change all of it with each letter. */
+    @Test
+    fun aWordIsComposedOverManyFrames() {
+        val caller = Caller("my ")
+        compose.setContent { ShkTheme { caller.Editor() } }
+        keyboardRequest()
+
+        listOf("t", "ti", "tic", "tick").forEach { word ->
+            sendInOneFrame({ setComposingText(word, 1) })
+            assertEquals("my $word", caller.text)
+        }
+        sendInOneFrame({ commitText("ticket", 1) })
+        assertEquals("my ticket", caller.text)
+        sendInOneFrame({ setComposingText("s", 1) })
+        sendInOneFrame({ finishComposingText() })
+        sendInOneFrame({ setComposingText("!", 1) })
+        assertEquals("A word that is done stays", "my tickets!", caller.text)
+    }
+
     @Test
     fun aTouchBesideTheRangesFocusesTheEditor() {
         var tapped: IntRange? = null
@@ -274,7 +404,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = TEXT,
                     selectionStart = 0,
                     selectionEnd = 0,
-                    onChange = { _, _, _ -> },
+                    onChange = { _, _, _, _ -> },
                     hint = HINT,
                     tapRanges = listOf(BOX),
                     onTapRange = { tapped = it },
@@ -297,7 +427,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
                     text = TEXT,
                     selectionStart = 3,
                     selectionEnd = 3,
-                    onChange = { _, _, _ -> },
+                    onChange = { _, _, _, _ -> },
                     hint = HINT,
                     action = ShkEditorAction(TICK) { ticked++ },
                     errorText = ERROR,
@@ -317,7 +447,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
     @Test
     fun askedToTheEditorTellsTheKeyboardNotToLearn() {
         compose.setContent {
-            ShkTheme { ShkTextEditor(text = "", onTextChange = {}, hint = HINT, singleLine = true, keyboardLearns = false) }
+            ShkTheme { ShkTextEditor(text = "", onTextChange = { _, _ -> }, hint = HINT, singleLine = true, keyboardLearns = false) }
         }
 
         val info = keyboardRequest()
@@ -327,7 +457,7 @@ class ShkTextEditorTest(private val fontScale: Float) {
 
     @Test
     fun byDefaultTheEditorDoesNotAskTheKeyboardNotToLearn() {
-        compose.setContent { ShkTheme { ShkTextEditor(text = "", onTextChange = {}, hint = HINT) } }
+        compose.setContent { ShkTheme { ShkTextEditor(text = "", onTextChange = { _, _ -> }, hint = HINT) } }
 
         assertEquals(0, keyboardRequest().imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
     }
@@ -347,16 +477,56 @@ class ShkTextEditorTest(private val fontScale: Float) {
     }
 
     /** The connection the keyboard gets from the editor that has the focus. */
-    private fun inputConnection(): android.view.inputmethod.InputConnection? =
+    private fun inputConnection(): InputConnection? =
         textEditor(compose.activity.window.decorView)?.onCreateInputConnection(EditorInfo())
+
+    /** What the keyboard types through, since [keyboardRequest]. */
+    private lateinit var keyboard: InputConnection
 
     /** What the editor tells the keyboard once it has the focus. */
     private fun keyboardRequest(): EditorInfo {
         editor.performClick()
         compose.waitForIdle()
         val info = EditorInfo()
-        compose.runOnUiThread { checkNotNull(textEditor(compose.activity.window.decorView)).onCreateInputConnection(info) }
+        compose.runOnUiThread { keyboard = checkNotNull(checkNotNull(textEditor(compose.activity.window.decorView)).onCreateInputConnection(info)) }
         return info
+    }
+
+    /** The keyboard sends all of [changes] before the next frame. */
+    private fun sendInOneFrame(vararg changes: InputConnection.() -> Unit) {
+        compose.runOnUiThread { changes.forEach { it(keyboard) } }
+        compose.waitForIdle()
+    }
+
+    /** The left arrow of a keyboard with real keys. */
+    private fun pressLeft() {
+        checkNotNull(textEditor(compose.activity.window.decorView)).dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+    }
+
+    private fun shownText(): String = editor.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** A screen that keeps each text its editor tells it, if it [accepts] it, and notes it with the one it was made on. */
+    private class Caller(start: String, private val accepts: (String) -> Boolean = { true }) {
+        var text by mutableStateOf(start)
+            private set
+        var selection by mutableStateOf(TextRange(start.length))
+            private set
+        val told = mutableListOf<Pair<String, String>>()
+
+        @Composable
+        fun Editor() = ShkTextEditor(
+            text = text,
+            selectionStart = selection.start,
+            selectionEnd = selection.end,
+            onChange = { changed, start, end, madeOn ->
+                told += changed to madeOn
+                if (accepts(changed)) {
+                    if (changed != madeOn) text = changed
+                    selection = TextRange(start, end)
+                }
+            },
+            hint = HINT,
+        )
     }
 
     /** The view that takes the keyboard's input: the Compose view, once an editor has the focus. */
