@@ -610,11 +610,11 @@ class BudgetSyncContentTest {
         assertEquals(SettingsEntity.TABLE, phone.content.find(settings)?.entry?.type)
         assertNull(phone.content.find("33333333-3333-4333-8333-000000000001"))
         assertTrue("Budget wipes", phone.content.wipes)
-        assertFalse(phone.content.fileKeysOnlyOnThisPhone())
-        assertFalse(phone.content.hasStream(lunch.id, 0))
-        assertFalse(phone.content.wantsStream(lunch.id))
+        assertFalse(phone.content.files.fileKeysOnlyOnThisPhone())
+        assertFalse(phone.content.files.hasStream(lunch.id, 0))
+        assertFalse(phone.content.files.wantsStream(lunch.id))
         val fetched = File(temporary.newFolder(), "fetched").apply { writeBytes(ByteArray(3)) }
-        assertFalse(phone.content.moveStreamIn(lunch.id, fetched))
+        assertFalse(phone.content.files.moveStreamIn(lunch.id, fetched))
         assertFalse("a stream no record names is deleted", fetched.exists())
     }
 

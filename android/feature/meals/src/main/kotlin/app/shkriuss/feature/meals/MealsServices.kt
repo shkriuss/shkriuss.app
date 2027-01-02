@@ -220,11 +220,15 @@ class MealsServices(
         repository,
         clock,
         ids,
-        fileKeysPending = { crypto.setup.fileKeyMoveIsPending() },
-        // Sync's own work: it pokes nothing.
-        sealAgain = { keyMove.run(poke = false) },
+        files = MealsSyncFiles(
+            database,
+            repository,
+            fileKeysPending = { crypto.setup.fileKeyMoveIsPending() },
+            // Sync's own work: it pokes nothing.
+            sealAgain = { keyMove.run(poke = false) },
+            fetchFolder = fetchFolder,
+        ),
         undoMayBringBack = snackbars::undoMayBringBack,
-        fetchFolder = fetchFolder,
     )
 
     /** Sync's side in Meals, which the courier provider answers through. Tests call it as the Sync app would. */

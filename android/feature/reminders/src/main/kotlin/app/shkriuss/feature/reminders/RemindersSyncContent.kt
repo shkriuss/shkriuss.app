@@ -8,13 +8,13 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.data.SyncTaken
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.sync.NoSyncFiles
 import app.shkriuss.core.sync.SyncChange
 import app.shkriuss.core.sync.SyncContent
+import app.shkriuss.core.sync.SyncFiles
 import app.shkriuss.core.sync.SyncRecord
 import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
-import java.io.File
-import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -58,9 +58,8 @@ class SyncedReminder(val row: ReminderEntity, val countsFromNow: Boolean) {
 /**
  * Reminders' records for sync (docs/apps/reminders/spec.md, "Sync"): every
  * reminder, deleted ones too, as a backup holds it, in data version 1
- * ([RemindersBackupCodec]). Reminders stores no files and wipes nothing,
- * so it holds no record back, and the parts of [SyncContent] for streams
- * and file keys have nothing to do.
+ * ([RemindersBackupCodec]). Reminders stores no files ([files]) and wipes
+ * nothing, so it holds no record back.
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`.
  * The mark, the snooze and `showing` stay on this phone, so [take] keeps,
@@ -90,6 +89,8 @@ class RemindersSyncContent(
     override val dataVersion: Int = RemindersBackupContent.DATA_VERSION
 
     override val wipes: Boolean = false
+
+    override val files: SyncFiles = NoSyncFiles
 
     override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> =
         database.reminders().changedSince(afterChangeNumber, limit).map { SyncChange(it.record.id, it.changeNumber) }
@@ -151,26 +152,6 @@ class RemindersSyncContent(
         synchronized(taken) { ids.forEach { taken.remove(it) } }
     }
 
-    /** Reminders' records have no wrapped file key. */
-    override fun fileKeysOnlyOnThisPhone(): Boolean = false
-
-    /** Reminders stores no streams. */
-    override fun hasStream(fileId: String, length: Long): Boolean = false
-
-    override fun mayHaveStream(fileId: String, length: Long): Boolean = false
-
-    /** Never called: [hasStream] finds none. */
-    override fun openStream(fileId: String): InputStream = throw IllegalStateException("Reminders stores no streams")
-
-    /** No record of Reminders names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
-        fetched.delete()
-        return false
-    }
-
-    /** Reminders stores no streams, so there is none to remove. */
-    override suspend fun removeStream(fileId: String) = Unit
-
     /**
      * After a page is written: the entries and the notifications follow
      * what it brought, so that no alarm runs on a new time with an old
@@ -217,9 +198,6 @@ class RemindersSyncContent(
             { synced -> synchronized(taken) { taken[synced.id] === synced } },
         ) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
     }
-
-    /** Reminders has no file keys to seal again. */
-    override suspend fun sealFileKeysAgain() = Unit
 
     private fun syncRecordOf(row: ReminderEntity): SyncRecord = SyncRecord(RemindersBackupCodec.encode(row), changeNumber = row.changeNumber)
 }

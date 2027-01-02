@@ -7,22 +7,21 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SyncTaken
+import app.shkriuss.core.sync.NoSyncFiles
 import app.shkriuss.core.sync.SyncChange
 import app.shkriuss.core.sync.SyncContent
+import app.shkriuss.core.sync.SyncFiles
 import app.shkriuss.core.sync.SyncRecord
 import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.IntakeEntity
 import app.shkriuss.feature.water.data.SettingsEntity
 import app.shkriuss.feature.water.data.WaterDatabase
-import java.io.File
-import java.io.InputStream
 
 /**
  * Water's records for sync (docs/apps/water/spec.md, "Sync"): drinks,
  * goals and the settings record, each as a backup holds it, in data
- * version 1 ([WaterBackupCodec]). Water stores no files and wipes nothing,
- * so it holds no record back, and the parts of [SyncContent] for streams
- * and file keys have nothing to do.
+ * version 1 ([WaterBackupCodec]). Water stores no files ([files]) and
+ * wipes nothing, so it holds no record back.
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`
  * of its table. After the last page of a fetch, [afterFetch] lets the
@@ -42,6 +41,8 @@ class WaterSyncContent(
     override val dataVersion: Int = WaterBackupContent.DATA_VERSION
 
     override val wipes: Boolean = false
+
+    override val files: SyncFiles = NoSyncFiles
 
     override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> {
         // Each table gives its lowest change numbers; the lowest of the three lists together are the lowest of all.
@@ -82,30 +83,7 @@ class WaterSyncContent(
             else -> error("decode gives only the three record types")
         }
 
-    /** Water's records have no wrapped file key. */
-    override fun fileKeysOnlyOnThisPhone(): Boolean = false
-
-    /** Water stores no streams. */
-    override fun hasStream(fileId: String, length: Long): Boolean = false
-
-    override fun mayHaveStream(fileId: String, length: Long): Boolean = false
-
-    /** Never called: [hasStream] finds none. */
-    override fun openStream(fileId: String): InputStream = throw IllegalStateException("Water stores no streams")
-
-    /** No record of Water names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
-        fetched.delete()
-        return false
-    }
-
-    /** Water stores no streams, so there is none to remove. */
-    override suspend fun removeStream(fileId: String) = Unit
-
     override suspend fun afterImport() = afterFetch()
-
-    /** Water has no file keys to seal again. */
-    override suspend fun sealFileKeysAgain() = Unit
 
     private fun syncRecordOf(row: Record<*>): SyncRecord = recordOf(encodeAgain(row), row.changeNumber)
 
