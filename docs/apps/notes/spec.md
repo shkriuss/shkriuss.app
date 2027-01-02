@@ -1260,6 +1260,14 @@ For the app lock, one more:
     ([What syncs](#what-syncs), point 3,
     [ADR 0050](../../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 
+For images that fill the memory, one more:
+
+27. **An image that ended Notes twice** while it was decoded is not
+    decoded by itself again. Its row shows the file icon, and its image
+    view offers **Save a copy** and **Open anyway**. An image of more than
+    200 million pixels shows as a file
+    ([An image that ends Notes](#an-image-that-ends-notes)).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
