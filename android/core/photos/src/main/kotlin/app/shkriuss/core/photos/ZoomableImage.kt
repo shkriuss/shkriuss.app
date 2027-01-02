@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -138,6 +139,7 @@ private suspend fun PointerInputScope.detectPinchAndDrag(zoom: ZoomState) = awai
     var scale = 1f
     var moved = Offset.Zero
     var isTaken = false
+    var passed = Offset.Zero
     awaitFirstDown(requireUnconsumed = false)
     do {
         val event = awaitPointerEvent()
@@ -157,6 +159,10 @@ private suspend fun PointerInputScope.detectPinchAndDrag(zoom: ZoomState) = awai
                 zoom.moveBy(pan)
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
+        } else if (!isOfAnother) {
+            passed += event.calculatePan()
+            // Else a drag that nothing takes would count as a tap, and two of them would zoom. What is around the picture had its turn before the final pass.
+            if (passed.getDistance() > viewConfiguration.touchSlop) awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
         }
     } while (!isOfAnother && event.changes.any { it.pressed })
 }

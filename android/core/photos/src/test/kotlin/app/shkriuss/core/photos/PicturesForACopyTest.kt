@@ -11,7 +11,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,8 +54,10 @@ class PicturesForACopyTest {
         isFirstDecoded.await()
         val second = async(Dispatchers.IO) { pictures.forCopy("second", { ByteArray(7).also { isSecondRead = true } }, { createBitmap(5, 5) }) { it?.width } }
         Thread.sleep(200)
-        assertFalse(isSecondRead)
+        val isReadTooEarly = isSecondRead
+        // First: a test that fails while the other one waits would never end.
         isFirstUsed.complete(Unit)
+        assertFalse(isReadTooEarly)
         first.await()
         assertEquals(5, second.await())
     }
@@ -112,9 +116,26 @@ class PicturesForACopyTest {
         shows.await()
         val copy = async(Dispatchers.IO) { widthOf(ID, patient) }
         delay(500)
-        assertEquals("It waits outside its turn", 7, widthOf("other", patient))
+        assertEquals("It waits outside its turn", 7, withTimeout(30_000) { widthOf("other", patient) })
         goesOn.countDown()
         assertEquals(7, copy.await())
+    }
+
+    /** **Stop**, or the end of the screen: the photo that the user opens next waits for it only as for every decoder that was given up. */
+    @Test
+    fun aCopyThatWasStoppedGivesItsTurnBack() = runBlocking {
+        val goesOn = CountDownLatch(1)
+        val began = CountDownLatch(1)
+        var isUsed = false
+        val patient = PicturesInTurn(tries, mostMillis = 60_000, mostMillisLeftBehind = 200)
+        val copy = launch(Dispatchers.IO) {
+            patient.forCopy("large", { ByteArray(7) }, { began.countDown(); null.also { goesOn.await(60, TimeUnit.SECONDS) } }) { isUsed = true }
+        }
+        assertTrue(began.await(60, TimeUnit.SECONDS))
+        copy.cancel()
+        assertEquals(7, withTimeout(30_000) { widthOf(ID, patient) })
+        assertFalse(isUsed)
+        goesOn.countDown()
     }
 
     private companion object {

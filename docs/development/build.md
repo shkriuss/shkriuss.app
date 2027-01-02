@@ -862,7 +862,7 @@ second build must write the same mapping file, or the release stops. See
   (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 37 test classes with 412 tests. The file part: the
+- `core/photos` has 37 test classes with 415 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -936,10 +936,12 @@ second build must write the same mapping file, or the release stops. See
   its place, when it is dropped, that a swipe past many decodes one at a
   time, and that it waits for no decoder that hangs
   (`OpenPicturesTest`); a picture that is decoded for a copy, one at a
-  time, which waits for decoders that were given up and is not tried
-  again once it ended the app twice (`PicturesForACopyTest`); the capture
+  time, which waits for decoders that were given up, gives its turn back
+  once it is stopped, and is not tried again after it ended the app twice
+  (`PicturesForACopyTest`); the capture
   files, one for each camera, which of them go, and that the next run can
-  take back those that are left (`PhotoCameraTest`); the camera
+  take back those that are left, or hears that it could not look
+  (`PhotoCameraTest`); the camera
   provider in an app that has no camera, and with another authority
   (`CameraProviderTest`); what an app starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes
@@ -958,7 +960,7 @@ second build must write the same mapping file, or the release stops. See
   damage that only the read finds, and one copy at a time
   (`PhotoViewTest`); how a picture zooms and moves under the fingers and
   with TalkBack, and that it leaves a swipe to what is around it while it
-  is not zoomed (`ZoomableImageTest`); and how far a zoomed photo can be
+  is not zoomed, and takes none for a tap (`ZoomableImageTest`); and how far a zoomed photo can be
   dragged (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
 - `feature/water` has 17 test classes with 307 tests: the units, the

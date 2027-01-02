@@ -2,7 +2,6 @@ package app.shkriuss.core.photos
 
 import android.database.SQLException
 import android.graphics.Bitmap
-import android.os.CancellationSignal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,9 +17,7 @@ import app.shkriuss.core.photos.files.StreamReader
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -121,7 +118,7 @@ class OpenPictures(
 
     private suspend fun opened(id: String, size: Long, place: IntSize): OpenPicture = try {
         val bytes = bytesOf(id, size)
-        if (bytes == null) OpenPicture.NotOpened(isFoundDamaged = true) else decodedInTime(id, bytes, place)
+        if (bytes == null) OpenPicture.NotOpened(isFoundDamaged = true) else decoder.askUntilCancelled(id) { shown(bytes, place) } ?: OpenPicture.CannotShow
     } catch (_: BlobException) {
         OpenPicture.NotOpened(isFoundDamaged = false)
     } catch (_: IOException) {
@@ -147,17 +144,6 @@ class OpenPictures(
             if (count == bytes.size && file.read() < 0) bytes else null.also { file.foundDamage() }
         } catch (_: BlobException) {
             null
-        }
-    }
-
-    /** Decodes on a thread of its own. Nothing can end that, but the wait for it ends with the caller. */
-    private suspend fun decodedInTime(id: String, bytes: ByteArray, place: IntSize): OpenPicture = coroutineScope {
-        val stop = CancellationSignal()
-        val answer = async { decoder.ask(id, stop, givenUp = CancellationSignal()) { shown(bytes, place) } }
-        try {
-            answer.await() ?: OpenPicture.CannotShow
-        } finally {
-            stop.cancel()
         }
     }
 

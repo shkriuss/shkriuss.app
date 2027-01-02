@@ -9,7 +9,7 @@ import android.provider.Settings
 
 /**
  * Whether Android leaves the place in the pictures and videos that the user
- * picks (docs/architecture/large-files.md, "The place in a picture").
+ * picks.
  *
  * Without [PERMISSION], Android writes zeros over the place before the app
  * gets a byte, and tells nobody. The user may then delete an original and

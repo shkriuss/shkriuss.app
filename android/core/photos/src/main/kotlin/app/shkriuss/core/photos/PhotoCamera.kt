@@ -67,11 +67,14 @@ class PhotoCamera(
      * that they are in use as if this one had made them. With [areWaiting]
      * their cameras may still write, also one that Android starts the app
      * for: call it before the app hands out its [CameraHost.camera]. Only
-     * the first call finds them.
+     * the first call finds them. Null if the folder cannot be read just now.
+     * A photo may be there then: call this again, and [removeLeftCaptures]
+     * only once it worked.
      */
-    fun takeLeftCaptures(areWaiting: Boolean): List<CaptureFile> = synchronized(lock) {
+    fun takeLeftCaptures(areWaiting: Boolean): List<CaptureFile>? = synchronized(lock) {
+        if (!folder.exists()) return emptyList()
         val known = inUse.map { it.file }
-        folder.listFiles().orEmpty().filter { it !in known }.map { captureOf(it, areWaiting) }
+        folder.listFiles()?.filter { it !in known }?.map { captureOf(it, areWaiting) }
     }
 
     private fun remove(capture: CaptureFile): Boolean = synchronized(lock) {

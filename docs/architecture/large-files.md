@@ -204,13 +204,13 @@ decode. Android then ends the app. Nothing stored is lost by that.
 2. One picture is decoded at a time, for a thumbnail, to show it, or for a
    copy that the app makes from it. The app waits at most 20 seconds for
    it. Nothing can end a decoder: one that was given up, because its time
-   was over, its view closed or the app locked, works on and keeps its
-   memory until it is done. Meanwhile the thumbnails wait. A picture that
-   the user opens, and one for a copy, wait too, so that a swipe past many
-   photos decodes one and not all of them at once. But they wait at most
-   5 seconds for each decoder, since one can hang for hours.
-   The same picture waits for its own decoder for up to 20 seconds, and
-   the others go on meanwhile.
+   was over, its view closed, its copy was stopped or the app locked,
+   works on and keeps its memory until it is done. Meanwhile the
+   thumbnails wait. A picture that the user opens, and one for a copy,
+   wait too, so that a swipe past many photos decodes one and not all of
+   them at once. But they wait at most 5 seconds for each decoder, since
+   one can hang for hours. The same picture waits for its own decoder for
+   up to 20 seconds, and the others go on meanwhile.
 3. A video needs no number. Android decodes it outside the app and scales
    its first image down there.
 

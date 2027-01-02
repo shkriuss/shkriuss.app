@@ -9,6 +9,8 @@ import android.graphics.PixelFormat
 import android.os.CancellationSignal
 import app.shkriuss.core.photos.files.ReaderThread
 import java.nio.ByteBuffer
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,19 +72,31 @@ class PicturesInTurn(
      * its turn like every other picture. [use] gets null if [decode] gives
      * none, if it takes too long, and for a picture that ended the app
      * ([PictureTries.mayTry]): the user asked for many, not for that one.
-     * The picture goes once [use] is done.
+     * The picture goes once [use] is done. When the caller is cancelled, it
+     * gives its turn back at once, and [use] is not called.
      */
     suspend fun <T> forCopy(id: String, read: suspend () -> ByteArray, decode: (ByteArray) -> Bitmap?, use: (Bitmap?) -> T): T {
         // In the order of OpenPictures: what hangs holds up no other, and a decoder that still works counts as none that ended the app.
         awaitEndOf(id)
         return inTurn {
             awaitLeftBehind()
-            val picture = if (mayTry(id)) read().let { bytes -> ask(id, CancellationSignal(), CancellationSignal()) { decode(bytes) } } else null
+            val picture = if (mayTry(id)) read().let { bytes -> askUntilCancelled(id) { decode(bytes) } } else null
             try {
                 use(picture)
             } finally {
                 picture?.recycle()
             }
+        }
+    }
+
+    /** As [ask], but the wait also ends with the caller. Nothing can end the decoder itself. */
+    internal suspend fun <T : Any> askUntilCancelled(id: String, decode: () -> T?): T? = coroutineScope {
+        val stop = CancellationSignal()
+        val answer = async { ask(id, stop, givenUp = CancellationSignal(), decode) }
+        try {
+            answer.await()
+        } finally {
+            stop.cancel()
         }
     }
 

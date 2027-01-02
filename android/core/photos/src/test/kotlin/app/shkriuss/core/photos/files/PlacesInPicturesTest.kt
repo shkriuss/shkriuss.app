@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
-/** When an app asks for the place in pictures (docs/architecture/large-files.md, "The place in a picture"). */
+/** When an app asks for the place in pictures. */
 @RunWith(RobolectricTestRunner::class)
 class PlacesInPicturesTest {
     private val app: Application = RuntimeEnvironment.getApplication()

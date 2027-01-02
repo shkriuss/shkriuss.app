@@ -148,6 +148,20 @@ class ZoomableImageTest {
         assertEquals(2.5f, zoom.scale)
     }
 
+    /** As when the user looks for the next photo in a view that shows only one. */
+    @Test
+    fun twoQuickSwipesAreNoDoubleTap() {
+        show()
+        image.performTouchInput {
+            repeat(2) {
+                swipe(Offset(150f, 100f), Offset(50f, 100f), 100)
+                advanceEventTime(120)
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(1f, zoom.scale)
+    }
+
     @Test
     fun talkBackOffersWhatTheAppAdds() {
         var turned = 0

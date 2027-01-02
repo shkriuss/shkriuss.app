@@ -115,7 +115,7 @@ class PhotoCameraTest {
         val nextRun = PhotoCamera(folder, AUTHORITY)
         val ofThisRun = nextRun.newCapture()
 
-        val left = nextRun.takeLeftCaptures(areWaiting = true).sortedBy { it.isEmpty }
+        val left = nextRun.takeLeftCaptures(areWaiting = true)!!.sortedBy { it.isEmpty }
 
         assertEquals(earlier, left.map { it.file })
         assertEquals(listOf(false, true), left.map { it.isEmpty })
@@ -127,7 +127,21 @@ class PhotoCameraTest {
         assertEquals("They are in use now", 3, namesInTheFolder().size)
         assertTrue(left.first().remove())
         assertTrue("A file that is gone holds nothing", left.first().isEmpty)
-        assertFalse(PhotoCamera(folder, AUTHORITY).takeLeftCaptures(areWaiting = false).any { it.isWaiting })
+        val laterRun = PhotoCamera(folder, AUTHORITY)
+        assertFalse(laterRun.takeLeftCaptures(areWaiting = false)!!.any { it.isWaiting })
+        assertTrue(laterRun.removeLeftCaptures())
+        assertEquals("In use too, though no camera writes", 2, namesInTheFolder().size)
+    }
+
+    /** As with too many open files. An app that took this for "nothing is left" would remove the only copy of a photo. */
+    @Test
+    fun aFolderThatCannotBeReadDoesNotCountAsEmpty() {
+        camera.newCapture().file.writeBytes(byteArrayOf(1))
+        val unreadable = object : File(folder.path) {
+            override fun listFiles(): Array<File>? = null
+        }
+        assertEquals(null, PhotoCamera(unreadable, AUTHORITY).takeLeftCaptures(areWaiting = true))
+        assertEquals(1, PhotoCamera(folder, AUTHORITY).takeLeftCaptures(areWaiting = true)?.size)
     }
 
     @Test
