@@ -641,12 +641,14 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 21 test classes with 213 tests. They are the
+- `core/sync-client` has 23 test classes with 227 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
   from the Sync app (`CourierLayoutsTest`), what an app that stores no
-  files answers about them (`NoSyncFilesTest`), and the section "Sync"
+  files answers about them (`NoSyncFilesTest`), the count of an app's
+  files against its limit (`StreamRoomTest`), the parts of sync as an
+  app builds them (`SyncPartsTest`), and the section "Sync"
   of a data app's Settings (`DataAppSyncTest`, `SyncSectionViewModelTest`,
   `SyncLineFormatTest`).
   - They use real keys: `SoftwareKeysApp` from the
@@ -703,6 +705,10 @@ second build must write the same mapping file, or the release stops. See
     order, and the pokes, on Lists. `SyncSectionViewModelTest` checks
     that a tap is written in order and also after the screen is left,
     and that a read the tap overtakes does not turn the switch back.
+  - `SyncPartsTest` checks, on Lists, that the client, the answers to the
+    Sync app and the section are parts of one sync, that only an app with
+    files says that they wait for Wi-Fi, when the streams are looked at,
+    and what follows a restore.
   - `CourierOnAndroidTest` runs on the emulator
     ([emulator-tests.md](emulator-tests.md#the-tests-of-the-courier-interface)).
 - Catalog has `CatalogScreenTest`. It starts the app's activity and checks
