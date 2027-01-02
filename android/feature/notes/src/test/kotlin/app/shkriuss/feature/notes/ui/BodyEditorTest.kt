@@ -191,6 +191,36 @@ class BodyEditorTest {
         assertTrue("no save waits", pauses.isEmpty())
     }
 
+    /** Enter is refused for the mark it would add. Without the mark the text fits, so the note can hold it later, and then it is a text like any other. */
+    @Test
+    fun aLineBreakRefusedAfterAnItemCanBeDeletedOnceAVersionFromSyncBringsIt() {
+        val full = fullList(NoteLimits.MOST_BODY - 1)
+        val id = phone.note("Trip", full)
+        val note = opened(id)
+        sendInOneFrame({ commitText("\n", 1) })
+        assertEquals(FieldProblem.TEXT_TOO_LONG, note.state.value.problem)
+        assertEquals(full, note.state.value.body.text)
+
+        fromSync(id, "Trip", full + "\n")
+        note.state.await { it.body.text == full + "\n" }
+        compose.waitForIdle()
+        sendInOneFrame({ setSelection(NoteLimits.MOST_BODY, NoteLimits.MOST_BODY) }, { deleteSurroundingText(1, 0) })
+
+        assertEquals(TextEdit(full, full.length), note.state.value.body)
+        assertEquals(full, saved(note))
+    }
+
+    /** The same text, this time from the keyboard: a letter after the refused line break makes a text that fits. */
+    @Test
+    fun aLineBreakRefusedAfterAnItemCanBeDeletedOnceALetterCameAfterIt() {
+        val full = fullList(NoteLimits.MOST_BODY - 2)
+        val note = opened(phone.note("Trip", full))
+
+        sendInOneFrame({ commitText("\n", 1) }, { commitText("b", 1) }, { deleteSurroundingText(1, 0) }, { deleteSurroundingText(1, 0) })
+
+        assertEquals(TextEdit(full, full.length), note.state.value.body)
+    }
+
     /** Typing on the old text wins over the version from sync, and what is typed next within the frame is no cursor move either. */
     @Test
     fun whatIsTypedAndDeletedOnTheOldTextBeforeTheFrameOfAVersionFromSyncIsTyped() {
@@ -292,6 +322,9 @@ class BodyEditorTest {
         }
         return null
     }
+
+    /** A text of [length] characters that ends with an item of a list. */
+    private fun fullList(length: Int): String = "\n- abcdef".let { "x".repeat(length - it.length) + it }
 
     private fun shownText(): String = editor.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 

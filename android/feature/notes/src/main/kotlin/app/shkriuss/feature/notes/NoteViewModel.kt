@@ -364,7 +364,8 @@ class NoteViewModel(
      * note: a letter that is refused and deleted again changes nothing.
      */
     fun onBodyChange(edit: TextEdit, madeOn: String? = null) {
-        val base = refusedBody.baseOf(madeOn)
+        // Enter can be refused for the mark it would add. The same text without it fits, and once the note holds it, it is not refused.
+        val base = if (madeOn == shown.value.body.text) madeOn else refusedBody.baseOf(madeOn)
         if (edit.text == madeOn || edit.text == base) {
             moveSelection(edit.start, edit.end)
             return
