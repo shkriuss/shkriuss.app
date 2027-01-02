@@ -97,7 +97,8 @@ class SyncPartsTest : SyncTest() {
         assertTrue(parts.client.isOn())
         assertEquals(true, status(parts, device)?.isOn)
         assertFalse("its own record keys are the ones it syncs with", parts.client.look().otherKey)
-        assertEquals("on the app's clock", LocalDateTime.of(1970, 1, 1, 4, 0), parts.section.local(0))
+        assertEquals("in the app's time zone", LocalDateTime.of(1970, 1, 1, 4, 0), parts.section.local(0))
+        assertEquals("on the app's clock", parts.section.local(clock.nowMillis).toLocalDate(), parts.section.today())
     }
 
     @Test
